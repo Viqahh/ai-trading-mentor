@@ -1,0 +1,37 @@
+"use client";
+import { createBrowserClient } from "@supabase/ssr";
+import { useState } from "react";
+
+export default function Login() {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const f = new FormData(e.currentTarget);
+    const sb = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+    const { error } = await sb.auth.signInWithPassword({ email: String(f.get("email")), password: String(f.get("password")) });
+    setBusy(false);
+    if (error) setError("Email atau password salah.");
+    else window.location.replace("/");
+  }
+  return (
+    <main className="login">
+      <form onSubmit={submit} aria-labelledby="login-title">
+        <h1 id="login-title">AI Trading Mentor</h1>
+        <p className="muted">Prototype lokal · akun pengembangan</p>
+        <label>
+          Email
+          <input name="email" type="email" autoComplete="username" required />
+        </label>
+        <label>
+          Password
+          <input name="password" type="password" autoComplete="current-password" required />
+        </label>
+        {error && <p role="alert" className="error">{error}</p>}
+        <button className="primary" disabled={busy}>{busy ? "Masuk…" : "Masuk"}</button>
+      </form>
+    </main>
+  );
+}

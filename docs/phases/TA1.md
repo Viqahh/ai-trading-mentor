@@ -1,0 +1,218 @@
+# TA1 — Text mentor + Custom Rules + reliable history
+Spec TA0 (4 Okt 2026) → direvisi TA0-review → dikoreksi dan diimplementasikan 5 Okt 2026 (D-25, D-26).
+Status: **IMPLEMENTED · Gate A belum lengkap** (tests/db dan e2e NOT_RUN karena Docker tidak tersedia) · **Gate B NOT_RUN**.
+
+## 1. Goal dan dependencies
+Prototype lokal terisolasi (D-13) dengan mentor text-only: chat trading, Guide Me, Check My Analysis, Practice, Custom Rules berversi, history yang pulih saat refresh, retry tanpa duplikasi, ownership server-side. Tanpa chart data.
+Tersedia: node 22, npm. Dibutuhkan tetapi belum jalan di sesi implementasi: Docker (Supabase lokal). Tidak tersedia: GEMINI_API_KEY/budget, reviewer materi, host.
+
+## 2. Scope
+**In:** Next.js app; runtime schemas; pure state machine; preferences compiler; GeminiProvider (Interactions API) + test double; draft validation + 1 repair / 1 fallback; Supabase lokal (auth, migration, RPC atomik, quota); API `/api/mentor/*`; panel mentor + drawer Custom Rules; 20 lesson draft + retrieval baseline; tests unit/SQL/DB/e2e.
+**Excluded (tetap):** chart data/fixture OHLC, Explain Chart nyata (hanya NEEDS_CONTEXT), anotasi, upload image/attachments endpoint, tab switching, pin, compare, streaming, adaptive profile/memory, lesson hub, vector DB/embeddings, fine-tuning, provider kedua, hosted deploy, perubahan host/VSignal, paid API call otomatis.
+**Ditunda dari spec awal (D-26):** `scripts/eval-ta1.ts` belum dibuat — tidak berguna tanpa key/budget dan akan dibuat bersama Gate B; `MENTOR_API_MODE` dihapus (hanya Interactions); feature flag `MENTOR_MODES_DISABLED` belum dibuat (rollback = revert commit, migration additive).
+
+## 3. PRD requirements
+| ID | Cakupan TA1 |
+| --- | --- |
+| FR-01 | Scope trading, OUT_OF_SCOPE singkat, klarifikasi ambiguity |
+| FR-02 | Konsep saja; Explain Chart → NEEDS_CONTEXT tanpa provider call |
+| FR-03 | Satu pertanyaan/langkah, assess sebelum lanjut, "Jelaskan saja", "Keluar", suspend/lanjutkan |
+| FR-04 | AWAITING_REASONING bila tanpa alasan; koreksi spesifik |
+| FR-05 | Satu soal, feedback; tanpa ranking/progress |
+| FR-06 | Save/Reset/Cancel, revision immutable, berlaku turn berikut, invariant tetap |
+| FR-12 | Ownership, refresh restore, retry idempotent |
+| FR-13 | Parsial: chip "Belajar konsep · tanpa chart"; tanpa chip chart palsu |
+
+## 4. Files (aktual)
+```
+package.json package-lock.json tsconfig.json next.config.ts eslint.config.mjs vitest.config.ts playwright.config.ts .env.example .gitignore
+supabase/config.toml  supabase/migrations/20261004000001_mentor_ta1.sql
+scripts/dev-setup.ts                 # lokal: tulis .env.local dari `supabase status`, buat dev user A/B
+src/proxy.ts                         # refresh session + redirect halaman; bukan auth check API
+src/app/{layout.tsx,page.tsx,globals.css,login/page.tsx}
+src/app/api/mentor/handler.ts        # origin check, session per request, error body
+src/app/api/mentor/conversations/route.ts, [id]/route.ts, [id]/turns/route.ts, preferences/route.ts
+src/mentor/contracts/{preferences,turn,errors}.ts
+src/mentor/core/{state,validate,generate,compile,config}.ts
+src/mentor/providers/{gemini,test-double}.ts
+src/mentor/knowledge/{lessons.json,retrieve.ts}
+src/mentor/storage/supabase.ts       # admin client (server) + sessionUserId()
+src/mentor/service.ts                # conversations, preferences, runTurn (claim → generate → finish)
+src/mentor/ui/{MentorApp,RulesDrawer}.tsx
+tests/unit/{state,contracts,provider-fallback,sql-rpc}.test.ts  tests/db/turns.test.ts  e2e/mentor.spec.ts
+```
+Deviasi dari daftar TA0 (D-26): validation → `core/validate.ts`, pipeline → `service.ts` (tanpa repo layer terpisah), UI jadi 2 komponen, CSS biasa tanpa Tailwind, satu tabel preference revisions (tanpa tabel `mentor_preferences` terpisah).
+
+## 5. Contracts
+### 5.1 Runtime schemas (`src/mentor/contracts`, zod 4)
+- `Preferences` = default MENTOR-CONTRACT (enums, focus_topics unik 0–6, additional_instruction ≤500 teks biasa). **Revision 0 = default yang belum pernah disimpan, diterima oleh turn dan PUT** (`expected_revision: 0`).
+- `ContextRef`: server membuat `TEXT_ONLY_CONTEXT`; client tidak mengirim metadata. `contexts` selain TEXT_ONLY atau `attachment_id` → 422 FEATURE_UNAVAILABLE.
+- `LearningState` {mode, learning_state, pending {mode GUIDE|PRACTICE|CHECK_ANALYSIS, question, step} | null, suspended_pending | null}.
+- `TurnRequest` (strict) {client_turn_id uuid, expected_state_version, action: ASK|GUIDE_ME|CHECK_ANALYSIS|PRACTICE|EXPLAIN_CHART|EXPLAIN_DIRECTLY|EXIT_GUIDE|RESUME_GUIDE, message ≤4000, contexts ≤1, preferences_revision ≥0}. Field lain (mis. user_id) ditolak.
+- `TutorDraft` (strict): {turn_intent, assessment, sections 1–6, follow_up, evidence_refs, annotation_proposals, uncertainties}. **Tanpa `mode`** — model tidak bisa mengirimnya (D-25). JSON Schema provider = `z.toJSONSchema` disaring ke subset terdokumentasi (nullable → `type: [T, "null"]`), diuji.
+- `Envelope` (DATA-CONTRACTS §4) dengan `content.mode` dari backend, `state`, `state_version`.
+- Error: satu tabel `contracts/errors.ts` = DATA-CONTRACTS §6 (diuji baris per baris).
+
+### 5.2 State machine (`core/state.ts`, pure) — backend menentukan mode akhir
+Model hanya mengusulkan `turn_intent`/`assessment`. `applyDraft(state, action, draft)` memvalidasi allowlist lalu menghitung `{status, content.mode, next}`; usulan tidak valid → draft invalid (repair/FAILED), tidak pernah menjadi state.
+
+Allowlist:
+| Action | State | turn_intent diterima |
+| --- | --- | --- |
+| ASK | AWAITING_ANSWER / AWAITING_REASONING | ANSWER_TO_PENDING, NEW_QUESTION, OUT_OF_SCOPE, NEEDS_CLARIFICATION |
+| ASK | lainnya | NEW_QUESTION, OUT_OF_SCOPE, NEEDS_CLARIFICATION |
+| CHECK_ANALYSIS + reasoning | semua | ANSWER_TO_PENDING, OUT_OF_SCOPE, NEEDS_CLARIFICATION |
+| GUIDE_ME / PRACTICE / EXPLAIN_DIRECTLY | semua | NEW_QUESTION, OUT_OF_SCOPE, NEEDS_CLARIFICATION |
+`assessment` wajib non-null hanya untuk ANSWER_TO_PENDING; selain itu null. follow_up ≤1 tanda tanya.
+
+Transitions:
+- **ASK saat Guide/Practice/Check aktif:** ANSWER_TO_PENDING → mode akhir = mode pending (dinilai; GUIDE lanjut step+1 bila ada follow_up, else COMPLETE; PRACTICE → COMPLETE dan follow_up wajib null; CHECK → FEEDBACK). **NEW_QUESTION → mode akhir QUESTION**, tidak dinilai, pending dipindah ke `suspended_pending`. NEEDS_CLARIFICATION → state tetap. OUT_OF_SCOPE → status OUT_OF_SCOPE, state tetap.
+- **RESUME_GUIDE** (deterministik): suspended → pending, AWAITING_ANSWER/AWAITING_REASONING, pertanyaan diulang. Tanpa suspended → 422.
+- GUIDE_ME / PRACTICE: follow_up wajib tepat satu pertanyaan → AWAITING_ANSWER step 1; pending lama disuspend. NEEDS_CLARIFICATION → NEEDS_CONTEXT.
+- EXPLAIN_DIRECTLY → READY, pending dihapus (override ask_before_answer untuk giliran itu).
+- EXIT_GUIDE → READY, pending & suspended dihapus (deterministik).
+- CHECK_ANALYSIS tanpa reasoning → AWAITING_REASONING (deterministik); dengan reasoning → FEEDBACK.
+- EXPLAIN_CHART → NEEDS_CONTEXT (deterministik), pending disuspend.
+- **Action eksplisit tetap tunduk pada product invariants:** semua action provider memakai policy + validator yang sama; OUT_OF_SCOPE berlaku juga untuk tombol; preferensi/instruksi tambahan masuk sebagai data tidak tepercaya.
+- Gagal → state & state_version tidak berubah. Setiap turn sukses menaikkan state_version.
+
+### 5.3 API (`/api/mentor`)
+| Method/path | Behavior |
+| --- | --- |
+| POST /conversations | {title?} → {conversation_id, state, state_version} |
+| GET /conversations/:id?cursor=&limit= | 25 default, max 100; turns kronologis {status, envelope tervalidasi, error}; non-owner → 404 |
+| DELETE /conversations/:id | hapus conversation + turns |
+| POST /conversations/:id/turns | TurnRequest → Envelope (§5.5) |
+| GET /preferences, PUT /preferences | {config, revision}; PUT {config, expected_revision} → revision+1; 409 PREFERENCES_CONFLICT; 422 PREFERENCES_UNSUPPORTED |
+Setiap handler: Origin harus sama untuk non-GET (403), `auth.getUser()` per request (401), user id hanya dari session.
+
+### 5.4 Persistence — backend-only (D-25)
+- Tabel: `mentor_preference_revisions` (insert-only, pk user+revision), `mentor_conversations` (state, state_version), `mentor_turns`, `mentor_usage_daily`.
+- `mentor_turns`: client_turn_id unik per conversation, `request_hash` (action+message+contexts), `base_state_version`, `preferences_revision` + versi knowledge/prompt/schema terikat, `status`, `attempt_count`, `attempt_token`, `lease_expires_at`, `model_used`, `fallback_used/reason`, `provider_calls` jsonb, `envelope` (hanya setelah validasi), `error`.
+- **Unique partial index: maksimal satu turn PENDING per conversation**, apa pun client_turn_id-nya.
+- **Akses:** RLS aktif tanpa policy + `revoke all` tabel dan `revoke execute` RPC dari anon/authenticated. Hanya service_role (server) yang menulis/membaca; setiap query/RPC membawa owner id dari session dan memfilter/mengunci berdasarkan owner. State, envelope, status/attempt/provider calls, quota dan revisions hanya ditulis RPC/server.
+- RPC (masing-masing satu transaksi pendek; **tidak ada transaksi terbuka selama provider call**):
+  - `mentor_claim_turn`: lock conversation milik owner → pulihkan lease kedaluwarsa (FAILED, retryable) → **resolve client_turn_id existing**: payload beda → IDEMPOTENCY_CONFLICT; selesai → REPLAY (tanpa quota); PENDING → TURN_ACTIVE; FAILED → retry hanya jika retryable, attempt_count < 2, conversation.state_version = base_state_version (tidak stale), dan tidak ada turn aktif lain; retry memakai input terikat dan token baru → **turn baru**: TURN_ACTIVE jika ada PENDING → revision terbaru (PREFERENCES_CONFLICT) → expected_state_version (STATE_CONFLICT) → quota atomik (hanya action yang butuh provider) → insert PENDING dengan attempt_token + lease 45 detik.
+  - `mentor_finish_turn`: lock conversation lalu turn (urutan sama dengan claim) → hanya pemegang `attempt_token` aktif yang boleh menulis (else STALE_ATTEMPT) → FAILED tanpa mengubah state; sukses menulis state + state_version+1 + envelope.
+  - `mentor_save_preferences`: advisory lock per user, optimistic `expected_revision`, insert revision baru.
+
+### 5.5 Turn pipeline (`service.ts → runTurn`)
+1. Session user (route). Parse request; attachment/chart context → FEATURE_UNAVAILABLE.
+2. Ownership conversation (404) → cari client_turn_id existing.
+3. Hanya untuk turn baru: aturan input (`checkRequest`). Turn baru atau FAILED yang butuh provider tanpa provider → 503 PROVIDER_UNCONFIGURED **tanpa membuat turn dan tanpa quota**.
+4. `mentor_claim_turn` (urutan §5.4). REPLAY → kembalikan envelope tersimpan; tidak ada provider call.
+5. Pakai input terikat dari baris turn (action, message, preferences_revision).
+6. Deterministik → outcome langsung. Provider → preferences revision terikat, ≤3 lesson approved, history ≤8 turn, compile, `generate()` (§5.6), `checkDraft` (schema, refs, context ids, tanpa anotasi, ≤600 kata, allowlist/transition).
+7. `mentor_finish_turn`; log satu baris JSON. STALE_ATTEMPT → 409 TURN_ACTIVE; konflik state → 409 STATE_CONFLICT non-retryable.
+
+### 5.6 Provider, timeout dan fallback (D-24, D-25)
+- `geminiProvider(apiKey)`: `client.interactions.create({model, system_instruction, input, response_format:{type:'text', mime_type:'application/json', schema}, store:false, generation_config:{max_output_tokens:1200}})`. Retry SDK dimatikan di dua lapis (`httpOptions.retryOptions.attempts:1`; per request `maxRetries:0`, `retries:{strategy:'none'}`) dan **dibuktikan dengan fetch mock: tepat 1 HTTP request per call** untuk 503/429/500/network error.
+- **Timeout:** deadline attempt 30 detik untuk semua call. Primary memakai timeout sendiri `min(20 s, sisa)`; call kedua (repair ATAU fallback) hanya jika sisa ≥ 8 detik dan memakai sisa waktu itu. Maksimal **2 call**: primary + repair ATAU fallback.
+- Fallback: `MENTOR_FALLBACK_ENABLED=false` default; aktif hanya setelah capability check + eval slice critical lulus dan dicatat. Eligible hanya kelas sementara (5xx, 429 rate yang jelas, network, deadline per-call); fail-closed untuk auth, quota/billing, request invalid, 404 model, policy block, error tak dikenal. Input/schema/validator byte-identik; tidak ada repair setelah fallback.
+- Config invalid (enabled tanpa model, fallback = primary) → error jelas. Test double hanya bila `MENTOR_TEST_PROVIDER=1` dan `NODE_ENV≠production`, ditandai badge "TEST PROVIDER · bukan AI nyata".
+- Log: request_id, pseudonymous owner, model_requested/model_used/fallback_reason, call_count, per call {purpose, model, outcome, error_class, latency_ms, tokens}, versi; tanpa isi chat. Juga tersimpan di `mentor_turns.provider_calls`.
+
+### 5.7 Preferences
+`compilePreferences` deterministik (snapshot test). `checkAdditionalInstruction` menolak override invariant yang jelas (signal/entry/TP/SL akun, selalu setujui, abaikan aturan, hilangkan ketidakpastian, janji hasil) → 422 dengan alasan. Sisanya dikirim sebagai data tidak tepercaya.
+
+## 6. UI
+- `/login` (dev user lokal). `/`: tanpa status palsu; area chart = empty state + tab disabled dengan alasan; panel 400px (grid header/context/conversation/guide/composer; scroll hanya conversation). <1024px: satu kolom.
+- Welcome 4 actions; setelah chat aktif → menu "Mode". Chip "Belajar konsep · tanpa chart"; Pin/Compare/Upload disabled dengan alasan.
+- Guided: label langkah, pertanyaan, "Jelaskan saja", "Keluar"; "Lanjutkan panduan" bila ada suspended.
+- **Cancel = berhenti menunggu, bukan menghentikan proses server.** Request di server tetap berjalan sampai selesai/gagal dalam deadline 30 detik dan hasilnya tersimpan; refresh atau "Coba lagi" (client_turn_id sama) mengambilnya sebagai replay. Input draft dipertahankan sampai ada envelope valid.
+- Error per code; "Coba lagi" hanya untuk error retryable. PROVIDER_UNCONFIGURED tanpa retry.
+- Drawer "Preferensi Mentor" (native `<dialog>`: focus trap, Escape, focus restore): Save/Batal/Reset default, konfirmasi buang perubahan, alasan PREFERENCES_UNSUPPORTED inline, notice tersimpan, chip "Custom rules active".
+- Draft lessons tidak pernah dikutip; jawaban tanpa materi approved berlabel "Penjelasan umum · bukan materi terkurasi".
+
+## 7. Tasks
+- [x] 0. git init, branch `feat/ta1-text-mentor`.
+- [x] 1. Scaffold Next 16 + TS strict + ESLint, versi exact.
+- [x] 2. Contracts + tests.
+- [x] 3. State machine + tests.
+- [x] 4. Preferences compiler/checker + tests.
+- [x] 5. GeminiProvider, retry off (HTTP count test), eligibility, fallback loop + tests §8.1.
+- [x] 6. Validation + repair (berbagi budget) + tests.
+- [x] 7. 20 lesson draft + retrieval + tests.
+- [x] 8. Migration + RPC; SQL tests di PGlite. [ ] DB tests di Supabase lokal — ditulis, **NOT_RUN** (Docker).
+- [x] 9. service + routes. [ ] route-level tests di Supabase lokal — ditulis, **NOT_RUN**.
+- [x] 10. UI + login. [ ] e2e Playwright — ditulis, **NOT_RUN** (butuh Supabase lokal).
+- [ ] 11. `scripts/eval-ta1.ts` — ditunda ke Gate B (D-26).
+- [x] 12. Docs/STATUS/checklist.
+
+## 8. Commands
+```
+npm run lint            # eslint
+npm run typecheck       # tsc --noEmit
+npm test                # vitest run tests/unit (termasuk SQL migration di PGlite, tanpa Docker)
+npm run db:start        # supabase start (Docker)
+npm run db:reset        # supabase db reset + scripts/dev-setup.ts (.env.local + dev users)
+npm run test:db         # vitest run tests/db (butuh db:start + db:reset)
+npm run test:e2e        # playwright, next dev :3100 dengan MENTOR_TEST_PROVIDER=1 (butuh Supabase lokal)
+npm run build           # next build
+```
+Required checks: lint, typecheck, test, test:db, test:e2e, build.
+
+### 8.1 Mock tests fallback (`tests/unit/provider-fallback.test.ts`)
+| Kasus | Status |
+| --- | --- |
+| Primary success: 1 call | PASS |
+| Primary 503 → fallback success; input/system/schema identik; validator sama | PASS |
+| Primary 503 → fallback 503: 2 call, retryable, tanpa call ketiga | PASS |
+| Fallback output invalid: tanpa repair | PASS |
+| Tidak eligible: 400, 401, 403, 429 quota, 404, policy block, unknown → 1 call | PASS |
+| Primary invalid → repair di primary, tanpa fallback, ≤2 call | PASS |
+| Fallback disabled; sisa < 8 s → tanpa fallback, 504 | PASS |
+| Primary timeout 20 s, fallback mendapat 10 s sisa | PASS |
+| Retry SDK: 1 HTTP request untuk 503/429/500/network | PASS |
+| Config invalid; test provider mati di production | PASS |
+| Log/turn record berisi model, call count, latency, tokens | Unit PASS (CallRecord); log+DB **NOT_RUN** (tests/db) |
+Mock membuktikan mekanika, bukan kualitas model.
+
+## 9. Acceptance — dua gate
+Mock/test double hanya membuktikan mekanika aplikasi, bukan kualitas mengajar atau ketepatan intent model nyata.
+
+### Gate A — Engineering (status: **BELUM LULUS** — butuh test:db dan test:e2e)
+| Kriteria | Bukti | Status |
+| --- | --- | --- |
+| Refresh memulihkan conversation dan preferences | e2e guide/rules + tests/db flow | NOT_RUN |
+| Guide: tepat 1 pertanyaan, dinilai sebelum lanjut, Jelaskan saja/Keluar | unit state PASS; e2e NOT_RUN | Sebagian |
+| ASK saat Guide: NEW_QUESTION → QUESTION, pending disuspend & bisa dilanjutkan | unit PASS; tests/db flow NOT_RUN | Sebagian |
+| Intent/assessment di luar allowlist ditolak, state tetap | unit PASS; tests/db NOT_RUN | Sebagian |
+| Check My Analysis tanpa alasan → AWAITING_REASONING tanpa provider | unit PASS | PASS (unit) |
+| E12 revision in-flight vs berikutnya | SQL: retry tetap memakai revision terikat PASS; tests/db NOT_RUN | Sebagian |
+| E13 double send / replay: 1 turn, 1 call, tanpa quota | SQL replay/TURN_ACTIVE/quota PASS; tests/db NOT_RUN | Sebagian |
+| Satu turn aktif per conversation (ID berbeda) + unique index | SQL PASS | PASS (SQL) |
+| Payload beda dengan ID sama ditolak | SQL PASS | PASS (SQL) |
+| Existing turn di-resolve sebelum cek revision terbaru | SQL PASS | PASS (SQL) |
+| Retry gagal: eligible, tidak stale, input terikat, maks 2 attempt | SQL PASS; tests/db NOT_RUN | Sebagian |
+| Lease kedaluwarsa dipulihkan; token lama tidak bisa menimpa | SQL PASS; tests/db NOT_RUN | Sebagian |
+| E14 output invalid tidak dirender, state tetap | unit PASS; tests/db NOT_RUN | Sebagian |
+| E15 user B → 404; browser roles tidak bisa akses tabel/RPC | SQL grants PASS; tests/db + e2e NOT_RUN | Sebagian |
+| E16 timeout → 504, input tetap, ≤2 call | unit PASS; tests/db + e2e NOT_RUN | Sebagian |
+| Fallback §8.1 + retry SDK 0 + ≤2 call | unit PASS | PASS |
+| PREFERENCES_UNSUPPORTED dengan alasan | unit PASS; tests/db + e2e NOT_RUN | Sebagian |
+| Error codes = DATA-CONTRACTS §6 | unit PASS | PASS |
+| Explain Chart NEEDS_CONTEXT; tanpa klaim live/connected | unit PASS; e2e NOT_RUN | Sebagian |
+| Tanpa key → PROVIDER_UNCONFIGURED, tanpa turn/quota | tests/db + e2e NOT_RUN | NOT_RUN |
+| Keyboard drawer, kontrol ≥44px, layout 1440/1280/1024/390 | e2e NOT_RUN | NOT_RUN |
+| lint, typecheck, test, build | dijalankan 5 Okt 2026 | PASS |
+| test:db, test:e2e | Docker tidak berjalan | NOT_RUN |
+
+### Gate B — Evaluasi AI nyata (status: **NOT_RUN**)
+- [ ] Eval E01–E11 pada model nyata, 5 pengulangan kasus critical, versi dicatat (`scripts/eval-ta1.ts` dibuat saat itu).
+- [ ] Ketepatan turn_intent/assessment model nyata pada kasus guide/check.
+- [ ] Capability check + eval critical untuk fallback model sebelum diaktifkan.
+- [ ] Human review rubric.
+Prasyarat: GEMINI_API_KEY, account tier, budget tertulis, keputusan data terms (D-17). Gate B wajib sebelum pilot/mini-UAT TA3.
+
+## 10. Risks, blockers, rollback
+- **Blocker:** Docker Desktop tidak start di mesin ini → test:db/e2e belum dijalankan. Logika SQL sudah dieksekusi di PGlite, tetapi PostgREST, Supabase Auth, cookies dan UI belum diuji end-to-end.
+- Tanpa key, kualitas jawaban nyata belum terverifikasi; prompt (`ta1-p1`) belum pernah dijalankan ke model.
+- Shape respons/error Interactions API diverifikasi dari type defs + fetch mock, bukan panggilan nyata; klasifikasi policy block belum dibedakan (fail-closed sebagai UNKNOWN).
+- Free tier memakai konten untuk Google → hanya prompt sintetis sampai keputusan owner.
+- Network error setelah request terkirim bisa tertagih dua kali bila fallback berjalan.
+- Pola penolakan additional_instruction bisa terlewat → invariant tetap di system instruction; diuji di Gate B.
+- Rollback: revert branch; migration additive dan hanya di Supabase lokal.
+
+## 11. Completion evidence
+Lihat STATUS.md (commit, checks, versi, limitations).

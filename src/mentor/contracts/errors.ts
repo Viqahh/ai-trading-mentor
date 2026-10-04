@@ -1,0 +1,37 @@
+// Single source for the error contract (DATA-CONTRACTS §6).
+export const ERRORS = {
+  MALFORMED: { status: 400, retryable: false },
+  UNAUTHENTICATED: { status: 401, retryable: false },
+  FORBIDDEN: { status: 403, retryable: false },
+  NOT_FOUND: { status: 404, retryable: false },
+  INVALID_INPUT: { status: 422, retryable: false },
+  CONTEXT_UNAVAILABLE: { status: 422, retryable: false },
+  CONTEXT_CHANGED: { status: 409, retryable: true },
+  IMAGE_UNREADABLE: { status: 422, retryable: false },
+  PREFERENCES_CONFLICT: { status: 409, retryable: true },
+  PREFERENCES_UNSUPPORTED: { status: 422, retryable: false },
+  STATE_CONFLICT: { status: 409, retryable: true },
+  TURN_ACTIVE: { status: 409, retryable: true },
+  IDEMPOTENCY_CONFLICT: { status: 409, retryable: false },
+  FEATURE_UNAVAILABLE: { status: 422, retryable: false },
+  OUTPUT_INVALID: { status: 502, retryable: true },
+  PROVIDER_UNAVAILABLE: { status: 502, retryable: true },
+  PROVIDER_TIMEOUT: { status: 504, retryable: true },
+  PROVIDER_UNCONFIGURED: { status: 503, retryable: false },
+  RATE_LIMITED: { status: 429, retryable: true },
+  INTERNAL: { status: 500, retryable: false },
+} as const;
+
+export type ErrorCode = keyof typeof ERRORS;
+
+export type ApiError = { code: ErrorCode; message: string; retryable: boolean; request_id: string };
+
+export class MentorError extends Error {
+  constructor(
+    public code: ErrorCode,
+    message: string,
+    public retryable: boolean = ERRORS[code].retryable,
+  ) {
+    super(message);
+  }
+}

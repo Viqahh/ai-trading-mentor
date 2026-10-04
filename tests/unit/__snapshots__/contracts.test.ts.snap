@@ -1,0 +1,10 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`preferences > compiles deterministically and keeps uncertainty even with risk_focus off 1`] = `
+"Gaya: Seimbang: istilah trading boleh dipakai, dijelaskan singkat saat pertama muncul.
+Panjang target: sekitar 80–160 kata (panduan, bukan kewajiban).
+Susun penjelasan bertahap (bukan berarti menjadikan semua chat kuis).
+Tantang reasoning user secara spesifik; jangan menyetujui tanpa bukti.
+Tekankan risk management dan invalidation.
+Beri penekanan pada: market structure, support/resistance (bukan menolak topik trading lain)."
+`;

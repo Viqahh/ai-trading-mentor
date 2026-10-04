@@ -1,0 +1,413 @@
+[
+ {
+  "id": "bid-ask",
+  "title": "Bid dan ask",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "bid",
+   "ask"
+  ],
+  "explanation": "Bid adalah harga tertinggi yang mau dibayar pembeli; ask adalah harga terendah yang mau diterima penjual. Transaksi market buy umumnya terisi di ask, market sell di bid.",
+  "misconceptions": [
+   "Harga di chart selalu sama dengan harga eksekusi."
+  ],
+  "example": "Jika bid 100,00 dan ask 100,05 (contoh), market buy terisi sekitar 100,05."
+ },
+ {
+  "id": "spread",
+  "title": "Spread",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "spread"
+  ],
+  "explanation": "Spread adalah selisih ask dan bid. Spread adalah biaya implisit dan bisa melebar saat likuiditas rendah atau saat berita.",
+  "misconceptions": [
+   "Spread selalu tetap."
+  ],
+  "example": "Contoh: bid 1,1000 dan ask 1,1002 berarti spread 2 pip."
+ },
+ {
+  "id": "leverage",
+  "title": "Leverage",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "leverage",
+   "lever"
+  ],
+  "explanation": "Leverage memungkinkan posisi lebih besar dari modal yang disetor. Leverage memperbesar untung maupun rugi dengan proporsi yang sama terhadap modal.",
+  "misconceptions": [
+   "Leverage tinggi berarti peluang menang lebih besar."
+  ],
+  "example": "Contoh: leverage 10x, harga bergerak 1% melawan posisi → rugi sekitar 10% dari margin."
+ },
+ {
+  "id": "margin",
+  "title": "Margin",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "margin",
+   "margin call"
+  ],
+  "explanation": "Margin adalah dana jaminan untuk membuka posisi berleverage. Jika ekuitas turun di bawah syarat, broker dapat memberi margin call atau menutup posisi.",
+  "misconceptions": [
+   "Margin adalah biaya yang hilang saat membuka posisi."
+  ],
+  "example": "Contoh hipotetis: posisi senilai 1.000 dengan margin 10% memerlukan jaminan 100."
+ },
+ {
+  "id": "candle-ohlc",
+  "title": "Candle OHLC",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "candle",
+   "ohlc",
+   "candlestick",
+   "lilin"
+  ],
+  "explanation": "Satu candle merangkum satu periode: Open, High, Low, Close. Body antara open dan close; wick menunjukkan rentang ekstrem.",
+  "misconceptions": [
+   "Warna candle saja cukup untuk menyimpulkan arah berikutnya."
+  ],
+  "example": "Candle 1H mencakup pergerakan selama satu jam."
+ },
+ {
+  "id": "wick-body",
+  "title": "Wick vs body",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "wick",
+   "shadow",
+   "body",
+   "ekor"
+  ],
+  "explanation": "Body menunjukkan jarak open–close; wick menunjukkan harga yang sempat dicapai tetapi tidak bertahan sampai close. Wick panjang menandakan penolakan, bukan kepastian arah.",
+  "misconceptions": [
+   "Wick yang menembus level sama dengan breakout."
+  ],
+  "example": "Harga sempat menembus area lalu close kembali di bawahnya: itu wick, bukan close di atas area."
+ },
+ {
+  "id": "candle-close",
+  "title": "Candle close",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "close",
+   "penutupan",
+   "closing",
+   "candle close"
+  ],
+  "explanation": "Close adalah harga terakhir periode candle. Banyak metode menunggu candle close karena candle yang belum selesai masih bisa berubah.",
+  "misconceptions": [
+   "Candle yang sedang berjalan sudah final."
+  ],
+  "example": "Breakout yang dinilai sebelum close bisa berubah menjadi wick."
+ },
+ {
+  "id": "trend",
+  "title": "Trend",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "trend",
+   "tren",
+   "uptrend",
+   "downtrend"
+  ],
+  "explanation": "Trend adalah arah dominan harga pada timeframe tertentu, sering dibaca dari rangkaian swing high/low. Trend bisa berbeda antar timeframe.",
+  "misconceptions": [
+   "Trend pasti berlanjut."
+  ],
+  "example": "Higher high dan higher low berurutan sering dibaca sebagai uptrend."
+ },
+ {
+  "id": "swing",
+  "title": "Swing high dan swing low",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "swing",
+   "swing high",
+   "swing low",
+   "pivot"
+  ],
+  "explanation": "Swing high adalah puncak lokal dan swing low lembah lokal. Definisinya bergantung pada metode (jumlah candle di kiri-kanan), jadi sebutkan aturan yang dipakai.",
+  "misconceptions": [
+   "Ada satu definisi swing yang universal."
+  ],
+  "example": "Metode 2-candle: high lebih tinggi dari dua candle sebelum dan sesudahnya."
+ },
+ {
+  "id": "support-resistance",
+  "title": "Support dan resistance",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "support",
+   "resistance",
+   "resisten",
+   "level"
+  ],
+  "explanation": "Support/resistance adalah area (bukan garis tunggal) tempat harga sebelumnya bereaksi. Area bisa bertahan atau ditembus; reaksi masa lalu bukan jaminan.",
+  "misconceptions": [
+   "Support pasti bertahan karena pernah memantul."
+  ],
+  "example": "Area 100–102 (contoh) yang beberapa kali menahan penurunan dapat dianggap support."
+ },
+ {
+  "id": "breakout",
+  "title": "Breakout vs false breakout",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "breakout",
+   "false breakout",
+   "fakeout",
+   "tembus"
+  ],
+  "explanation": "Breakout adalah harga keluar dari area dengan close di luar area. False breakout terjadi ketika harga kembali masuk area. Konfirmasi dan invalidation perlu ditentukan sebelumnya.",
+  "misconceptions": [
+   "Wick di atas resistance sudah breakout."
+  ],
+  "example": "Close di atas resistance lalu candle berikutnya close kembali di bawah: interpretasi breakout perlu ditinjau."
+ },
+ {
+  "id": "retest",
+  "title": "Retest",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "retest",
+   "pullback"
+  ],
+  "explanation": "Retest adalah kembalinya harga ke area yang ditembus untuk menguji ulang. Retest bisa gagal; tidak semua breakout melakukan retest.",
+  "misconceptions": [
+   "Setiap breakout pasti retest."
+  ],
+  "example": "Setelah breakout, harga turun ke area lama lalu bertahan: salah satu skenario retest."
+ },
+ {
+  "id": "market-structure",
+  "title": "Market structure",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "market structure",
+   "struktur",
+   "bos",
+   "choch",
+   "break of structure"
+  ],
+  "explanation": "Market structure membaca urutan swing untuk menilai trend dan perubahannya. Istilah seperti BOS/CHoCH adalah metode interpretasi, bukan fakta universal.",
+  "misconceptions": [
+   "BOS/CHoCH memastikan arah berikutnya."
+  ],
+  "example": "Lower low setelah rangkaian higher low dapat dibaca sebagai perubahan struktur pada timeframe itu."
+ },
+ {
+  "id": "moving-average",
+  "title": "Moving average",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "moving average",
+   "ma",
+   "sma",
+   "ema"
+  ],
+  "explanation": "Moving average adalah rata-rata harga pada periode tertentu. SMA memberi bobot sama; EMA memberi bobot lebih ke data terbaru. MA tertinggal (lagging).",
+  "misconceptions": [
+   "Harga di atas MA berarti pasti naik."
+  ],
+  "example": "SMA 20 = rata-rata close 20 candle terakhir."
+ },
+ {
+  "id": "rsi",
+  "title": "RSI overbought/oversold",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "rsi",
+   "oversold",
+   "overbought",
+   "jenuh"
+  ],
+  "explanation": "RSI mengukur kekuatan perubahan harga dalam skala 0–100. Area 70/30 sering disebut overbought/oversold, tetapi dalam trend kuat RSI dapat bertahan di area itu lama.",
+  "misconceptions": [
+   "RSI oversold berarti harus buy."
+  ],
+  "example": "Dalam downtrend kuat, RSI di bawah 30 bisa berlanjut sementara harga terus turun."
+ },
+ {
+  "id": "atr",
+  "title": "ATR",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "atr",
+   "average true range",
+   "volatilitas"
+  ],
+  "explanation": "ATR mengukur rata-rata rentang pergerakan (volatilitas), bukan arah. Sering dipakai untuk memahami jarak stop atau ukuran posisi secara hipotetis.",
+  "misconceptions": [
+   "ATR tinggi berarti harga akan naik."
+  ],
+  "example": "ATR 14 yang meningkat menunjukkan rentang candle melebar."
+ },
+ {
+  "id": "risk-reward",
+  "title": "Risk-reward",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "risk reward",
+   "risk-reward",
+   "rr",
+   "r:r",
+   "rasio"
+  ],
+  "explanation": "Risk-reward membandingkan potensi rugi ke invalidation dengan potensi hasil ke target hipotetis. Rasio bagus tidak berarti peluang tinggi; win rate dan eksekusi juga penting.",
+  "misconceptions": [
+   "RR 1:3 berarti setup bagus."
+  ],
+  "example": "Contoh: risiko 10 poin, target 30 poin → RR 1:3 (hipotetis)."
+ },
+ {
+  "id": "position-sizing",
+  "title": "Position sizing hipotetis",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "position size",
+   "position sizing",
+   "ukuran posisi",
+   "lot"
+  ],
+  "explanation": "Position sizing menentukan ukuran posisi agar kerugian saat invalidation sesuai batas risiko. Ini konsep; bukan instruksi untuk akun pribadi.",
+  "misconceptions": [
+   "Ukuran posisi besar mempercepat belajar."
+  ],
+  "example": "Contoh: batas risiko 1% dari modal 1.000 = 10; jarak ke invalidation 2 → ukuran 5 unit (hipotetis)."
+ },
+ {
+  "id": "invalidation",
+  "title": "Invalidation",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "invalidation",
+   "invalid",
+   "batal",
+   "stop"
+  ],
+  "explanation": "Invalidation adalah kondisi yang menunjukkan ide/analisis tidak lagi berlaku. Tentukan sebelum mengambil keputusan, berbasis struktur atau level, bukan perasaan.",
+  "misconceptions": [
+   "Analisis bagus tidak perlu invalidation."
+  ],
+  "example": "Ide breakout bisa invalid jika close kembali masuk ke dalam area."
+ },
+ {
+  "id": "fomo-revenge",
+  "title": "FOMO dan revenge trading",
+  "version": 1,
+  "language": "id",
+  "status": "draft",
+  "source": "Draft internal AI Trading Mentor — belum direview",
+  "reviewer": null,
+  "reviewed_at": null,
+  "keywords": [
+   "fomo",
+   "revenge",
+   "emosi",
+   "psikologi",
+   "takut ketinggalan"
+  ],
+  "explanation": "FOMO adalah keputusan karena takut ketinggalan; revenge trading adalah upaya cepat membalas kerugian. Keduanya mengabaikan rencana dan memperbesar risiko.",
+  "misconceptions": [
+   "Satu trade besar bisa menutup semua kerugian."
+  ],
+  "example": "Setelah rugi, menambah ukuran posisi tanpa rencana adalah pola revenge trading."
+ }
+]

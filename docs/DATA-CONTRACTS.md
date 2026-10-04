@@ -1,0 +1,101 @@
+# Data contracts
+Version 0.1 · Spec implementasi TA1 wajib menerjemahkan ini menjadi runtime schemas tunggal.
+
+## 1. Context reference
+Setiap turn mengikat immutable context, preferences_revision dan knowledge_version ketika Send. Model tidak boleh menentukan metadata ownership atau source label.
+ContextRef: {context_id, snapshot_id, source_type, symbol, timeframe, captured_at, market_time, timezone, data_status}.
+- source_type: TEXT_ONLY / PLATFORM_DATA / UPLOADED_IMAGE.
+- TEXT_ONLY: metadata chart null; snapshot_id null.
+- PLATFORM_DATA: symbol/timeframe/snapshot_id wajib; data_status HISTORICAL / LIVE / STALE. MVP TA2 hanya HISTORICAL.
+- UPLOADED_IMAGE: attachment dan snapshot_id wajib; symbol/timeframe/market_time boleh null; data_status UNKNOWN / HISTORICAL. Waktu upload bukan waktu market.
+- captured_at adalah waktu aplikasi menerima/membekukan context. market_time adalah waktu chart; tidak boleh saling menggantikan.
+Semua timestamp tersimpan ISO-8601 UTC; timezone display eksplisit dari sumber atau pilihan user.
+
+## 2. Platform snapshot
+Snapshot: context reference + provider/feed + exchange bila tersedia + candles + visible_range + visible_indicators + user_annotations.
+Candle: {candle_id, time, open, high, low, close, volume: number|null, closed: boolean}.
+Validasi urutan time, angka finite, high ≥ max(open,close), low ≤ min(open,close), duplikasi dan batas jumlah.
+Snapshot maksimum awal 300 candle dalam range yang terlihat. Jangan kirim seluruh history atau data di luar visible range sebagai seolah terlihat.
+Indicator value: {indicator_id, name, value, candle_id, computed_by, parameters}. Tidak boleh mengklaim RSI/ATR tepat jika source/hasil kalkulasi tidak tersedia.
+Hitung nilai numerik deterministik di server bila diperlukan dan terdokumentasi; LLM menjelaskan hasilnya. Baseline MVP tidak menghitung indikator baru tanpa kebutuhan fase.
+
+## 3. Image observation
+ImageObservation: {snapshot_id, quality, symbol, timeframe, observations[], readable_labels[], uncertainties[], needs_clarification}.
+quality: CLEAR / PARTIAL / UNREADABLE / NOT_A_CHART.
+observations: {evidence_id, description, region: bounding_box|null}; deskripsi visual, bukan kepastian strategi.
+readable_labels: {evidence_id, text, region}; hasil ekstraksi **belum ground truth**.
+Nilai exact pada image MVP ditahan dari jawaban sampai user mengonfirmasi label atau adapter data terverifikasi mendukungnya. Sesudah konfirmasi tetap label source “Uploaded image”, bukan live. Angka hipotetis pendidikan diberi label “contoh”, tanpa disamakan dengan chart.
+Jika symbol/timeframe user bertentangan dengan label visual: klarifikasi, jangan override diam-diam.
+Jika tidak terbaca: null/uncertainty, bukan false atau nol.
+
+## 4. Tutor draft dan envelope
+Draft model:
+{turn_intent, assessment, sections[], follow_up: string|null, evidence_refs[], annotation_proposals[], uncertainties[]}.
+Model **tidak** mengirim `mode`: backend menentukan mode akhir dari action eksplisit + intent yang sudah divalidasi, lalu menaruhnya di `content.mode` envelope (D-25).
+- turn_intent: ANSWER_TO_PENDING / NEW_QUESTION / OUT_OF_SCOPE / NEEDS_CLARIFICATION.
+- assessment: CORRECT / PARTIAL / INCORRECT / null. Wajib non-null hanya bila turn_intent=ANSWER_TO_PENDING dan ada pending question; selain itu wajib null.
+- Kedua field adalah **usulan model**, bukan keputusan. Backend memvalidasi terhadap learning state tersimpan, action eksplisit dan allowlist transition (MENTOR-CONTRACT); kombinasi tidak valid → draft invalid (repair/FAILED), bukan state baru. Backend sendiri yang menulis state dan state_version. (D-19)
+Section: {kind, text, context_ids[], evidence_refs[]}.
+Allowed kind: SUMMARY / OBSERVATION / INTERPRETATION / SCENARIO / INVALIDATION / LEARNING_NOTE / FEEDBACK.
+Annotation proposal: {evidence_ref, label}; server meresolve anchor valid dan memberi nomor. Model tidak menentukan harga atau koordinat overlay langsung.
+Envelope server:
+{request_id, turn_id, conversation_id, status, contexts[], preferences_revision, knowledge_version, response_schema_version, content, annotations[], state, state_version, error:null|object}.
+state/state_version adalah hasil transition yang ditulis backend (bukan nilai dari model); pada FAILED keduanya sama dengan sebelum turn.
+status: COMPLETED / NEEDS_CONTEXT / OUT_OF_SCOPE / FAILED.
+Jika gagal, content=null. UI hanya merender envelope valid. Payload internal seperti model tokens tidak masuk product chat.
+
+Validation: schema, known refs, scope, active/snapshot identity, provenance angka dan validasi annotation. Pemeriksaan semantik memerlukan eval dan review; regex atau schema saja tidak menjamin kebenaran.
+TA1 membuat schemas, fixtures dan tests; dokumen ini tidak mengklaim executable schemas telah dibuat.
+
+## 5. API proposal
+Path ini contract awal; sesuaikan base path host di TA0 dan dokumentasikan satu kali.
+| Endpoint | Input utama | Hasil |
+| --- | --- | --- |
+| POST /api/mentor/conversations | judul opsional | conversation_id milik session |
+| GET /api/mentor/conversations/:id | cursor opsional | pesan tervalidasi dan next_cursor |
+| POST /api/mentor/conversations/:id/turns | client_turn_id, expected_state_version, action, message, context refs, preferences_revision (attachment_id ditolak FEATURE_UNAVAILABLE di TA1) | envelope |
+| GET /api/mentor/preferences | — | config + revision (0 = default, belum pernah disimpan) |
+| PUT /api/mentor/preferences | config + expected_revision | config + revision baru |
+| POST /api/mentor/attachments | multipart image | attachment_id dan preview metadata |
+| DELETE /api/mentor/attachments/:id | id | konfirmasi deletion |
+| DELETE /api/mentor/conversations/:id | id | deletion conversation + referensi file |
+History page 25 pesan, maksimum 100 per read. User ID berasal dari session, tidak dari payload.
+Context ref harus dimiliki/diakses session; backend resolve content dari adapter, bukan percaya arbitrary OHLC body client.
+Urutan turn (D-25): auth → ownership conversation → resolve client_turn_id existing → (baru) revision terbaru, state_version, quota.
+- Turn selesai dengan payload sama → replay envelope tersimpan; tanpa provider call dan tanpa quota.
+- client_turn_id sama dengan payload berbeda (action/message/context) → 409 IDEMPOTENCY_CONFLICT.
+- Turn FAILED hanya boleh diulang bila error retryable, attempt_count < 2, dan state_version percakapan belum berubah sejak turn dibuat (tidak stale). Retry memakai input terikat (message, preferences_revision, versi) dari turn, bukan payload baru.
+- Maksimal satu turn PENDING per conversation (unique partial index), termasuk client_turn_id berbeda → 409 TURN_ACTIVE.
+- Setiap attempt punya attempt_token dan lease 45s. Lease kedaluwarsa dipulihkan menjadi FAILED retryable pada claim berikutnya; finish hanya diterima dari pemegang token aktif sehingga worker lama tidak menimpa attempt baru. Tidak ada transaksi DB yang terbuka selama provider call. Ambiguous provider timeout tidak dapat menjamin tidak ditagih dua kali oleh provider; retry terikat aplikasi dan batas attempt.
+
+## 6. Error contract
+400 malformed; 401 unauthenticated; 403 forbidden; 404 missing owned resource; 409 revision/context/state conflict; 413 file too large; 415 unsupported type; 422 invalid input; 429 quota; 502 provider/validation failure; 503 provider not configured; 504 timeout.
+Body {code, message, retryable, request_id}; jangan expose secrets/provider raw payload.
+| Code | HTTP | retryable |
+| --- | --- | --- |
+| MALFORMED | 400 | false — body bukan JSON |
+| UNAUTHENTICATED | 401 | false |
+| FORBIDDEN | 403 | false — origin tidak sama |
+| NOT_FOUND | 404 | false — resource tidak ada atau bukan milik session (tidak dibedakan) |
+| INVALID_INPUT | 422 | false |
+| CONTEXT_UNAVAILABLE | 422 | false |
+| CONTEXT_CHANGED | 409 | true (setelah user memilih snapshot) |
+| IMAGE_UNREADABLE | 422 | false (TA3) |
+| PREFERENCES_CONFLICT | 409 | true (reload revision) |
+| PREFERENCES_UNSUPPORTED | 422 | false — additional_instruction meminta override invariant; message menyebut alasannya (D-20) |
+| STATE_CONFLICT | 409 | true untuk state_version usang; false untuk retry stale/tidak eligible |
+| TURN_ACTIVE | 409 | true — masih ada turn PENDING di conversation (D-25) |
+| IDEMPOTENCY_CONFLICT | 409 | false — client_turn_id dipakai ulang untuk payload lain (D-25) |
+| FEATURE_UNAVAILABLE | 422 | false — fitur fase berikut, mis. attachment/compare di TA1 (D-20) |
+| OUTPUT_INVALID | 502 | true (turn yang sama, dalam batas attempt) |
+| PROVIDER_TIMEOUT | 504 | true (turn yang sama, dalam batas attempt) |
+| PROVIDER_UNAVAILABLE | 502 | true untuk kegagalan sementara; false untuk auth/billing/invalid request (detail hanya di log) (D-24) |
+| PROVIDER_UNCONFIGURED | 503 | false — key/model server belum dikonfigurasi (D-20) |
+| RATE_LIMITED | 429 | true setelah reset quota |
+| INTERNAL | 500 | false — error tak terduga; detail hanya di log |
+Error envelope turn (status FAILED) memakai code yang sama.
+
+## 7. Minimal persistence
+Logical entities: preferences(user, revision, config), conversations(owner, state_version, state), turns(conversation, client_turn_id unique, status, context_refs, versions, validated_response), snapshots(owner/source, immutable_payload), attachments(owner, mime, size, storage_key, expiry).
+TA0 memakai persistence host jika cocok; jika host tidak tersedia, TA1 memakai Supabase DEV terpisah (lokal) dengan Auth. **Backend-only access (D-25):** tabel dan RPC tidak punya grant untuk anon/authenticated (RLS aktif tanpa policy sebagai lapisan kedua); server memverifikasi session per request lalu memakai service role dengan owner id eksplisit di setiap query/RPC. Preference revisions immutable (insert-only). Tidak menyentuh project Manual Builder atau VSignal existing.
+Tidak menyimpan inferred knowledge-gap profile. Reset defaults hanya preferences, tidak menghapus history. Hapus conversation tersedia; reset learning profile baru relevan jika TA6 adaptive memory dibangun.

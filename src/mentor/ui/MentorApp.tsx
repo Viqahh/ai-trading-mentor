@@ -1,0 +1,316 @@
+"use client";
+import { createBrowserClient } from "@supabase/ssr";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
+import type { Action, Envelope, LearningState } from "../contracts/turn";
+import RulesDrawer from "./RulesDrawer";
+
+type ApiErr = { code: string; message: string; retryable: boolean };
+type Turn = {
+  turn_id: string;
+  client_turn_id: string;
+  action: Action;
+  user_message: string;
+  status: "PENDING" | "COMPLETED" | "NEEDS_CONTEXT" | "OUT_OF_SCOPE" | "FAILED";
+  envelope: Envelope | null;
+  error: ApiErr | null;
+};
+type Conv = { conversation_id: string; state: LearningState; state_version: number; turns: Turn[] };
+type TurnReq = { client_turn_id: string; action: Action; message: string };
+
+const ACTION_LABEL: Record<Action, string> = {
+  ASK: "",
+  GUIDE_ME: "Guide Me",
+  CHECK_ANALYSIS: "Check My Analysis",
+  PRACTICE: "Practice",
+  EXPLAIN_CHART: "Explain Chart",
+  EXPLAIN_DIRECTLY: "Jelaskan saja",
+  EXIT_GUIDE: "Keluar dari panduan",
+  RESUME_GUIDE: "Lanjutkan panduan",
+};
+const ASSESSMENT = { CORRECT: "Tepat", PARTIAL: "Sebagian tepat", INCORRECT: "Belum tepat" };
+const ERROR_TEXT: Record<string, string> = {
+  PROVIDER_UNCONFIGURED: "Mentor AI belum dikonfigurasi di server (GEMINI_API_KEY kosong). Belum ada jawaban AI yang bisa dibuat.",
+  PROVIDER_TIMEOUT: "Mentor terlalu lama merespons. Pesanmu tetap tersimpan; coba lagi.",
+  PROVIDER_UNAVAILABLE: "Mentor sedang tidak tersedia.",
+  OUTPUT_INVALID: "Jawaban mentor tidak lolos pemeriksaan, jadi tidak ditampilkan.",
+  RATE_LIMITED: "Batas harian pesan mentor tercapai.",
+  TURN_ACTIVE: "Pesan sebelumnya masih diproses.",
+};
+const CONV_KEY = "mentor.conversation";
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
+  const body = await res.json().catch(() => ({ code: "INTERNAL", message: "Respons tidak valid", retryable: false }));
+  if (!res.ok) throw body as ApiErr;
+  return body as T;
+}
+const store = {
+  get: () => {
+    try {
+      return localStorage.getItem(CONV_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set: (v: string) => {
+    try {
+      localStorage.setItem(CONV_KEY, v);
+    } catch {}
+  },
+};
+
+export default function MentorApp({ testProvider }: { testProvider: boolean }) {
+  const [conv, setConv] = useState<Conv | null>(null);
+  const [prefs, setPrefs] = useState<{ config: Preferences; revision: number } | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState<TurnReq | null>(null);
+  const [failed, setFailed] = useState<{ req: TurnReq; err: ApiErr } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const loadConv = useCallback(async (id: string) => {
+    const c = await api<Conv>(`/api/mentor/conversations/${id}?limit=100`);
+    setConv(c);
+    return c;
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setPrefs(await api("/api/mentor/preferences"));
+        const id = store.get();
+        if (id) {
+          try {
+            await loadConv(id);
+            return;
+          } catch (e) {
+            if ((e as ApiErr).code !== "NOT_FOUND") throw e;
+          }
+        }
+        const c = await api<{ conversation_id: string }>("/api/mentor/conversations", { method: "POST", body: "{}" });
+        store.set(c.conversation_id);
+        await loadConv(c.conversation_id);
+      } catch (e) {
+        setNotice((e as ApiErr).message ?? "Gagal memuat mentor.");
+      }
+    })();
+  }, [loadConv]);
+
+  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [conv?.turns.length, busy]);
+
+  async function post(req: TurnReq) {
+    if (!conv || !prefs || busy) return;
+    setBusy(req);
+    setFailed(null);
+    setNotice(null);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    try {
+      await api(`/api/mentor/conversations/${conv.conversation_id}/turns`, {
+        method: "POST",
+        signal: ctrl.signal,
+        body: JSON.stringify({ ...req, contexts: [], expected_state_version: conv.state_version, preferences_revision: prefs.revision }),
+      });
+      if (req.message && req.message === draft.trim()) setDraft(""); // keep input until a validated response exists
+      await loadConv(conv.conversation_id);
+    } catch (e) {
+      if (ctrl.signal.aborted) {
+        setNotice("Berhenti menunggu. Server mungkin tetap menyelesaikan pesan ini (maks. 30 detik); muat ulang atau tekan Coba lagi untuk mengambil hasilnya.");
+        setFailed({ req, err: { code: "CANCELLED", message: "", retryable: true } });
+      } else {
+        const err = e as ApiErr;
+        if (err.code === "PREFERENCES_CONFLICT") setPrefs(await api("/api/mentor/preferences"));
+        setFailed({ req, err });
+        await loadConv(conv.conversation_id).catch(() => {});
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+  const send = (action: Action, message = "") => post({ client_turn_id: crypto.randomUUID(), action, message });
+
+  const s = conv?.state;
+  const awaiting = s?.pending && (s.learning_state === "AWAITING_ANSWER" || s.learning_state === "AWAITING_REASONING");
+  const rulesActive = prefs && JSON.stringify(prefs.config) !== JSON.stringify(DEFAULT_PREFERENCES);
+  const hasTurns = (conv?.turns.length ?? 0) > 0;
+
+  const actions = (
+    <>
+      <button type="button" onClick={() => send("EXPLAIN_CHART")} disabled={!!busy}>Explain Chart</button>
+      <button type="button" onClick={() => send("GUIDE_ME", draft.trim())} disabled={!!busy}>Guide Me</button>
+      <button type="button" onClick={() => send("CHECK_ANALYSIS", draft.trim())} disabled={!!busy}>Check My Analysis</button>
+      <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={!!busy}>Practice</button>
+    </>
+  );
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <strong>AI Trading Mentor</strong>
+        <span className="muted">Prototype lokal</span>
+        {testProvider && <span className="badge warn">TEST PROVIDER · bukan AI nyata</span>}
+        <button
+          type="button"
+          className="link"
+          onClick={async () => {
+            await createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!).auth.signOut();
+            window.location.replace("/login");
+          }}
+        >
+          Keluar akun
+        </button>
+      </header>
+      <main className="workspace">
+        <section className="chart" aria-labelledby="chart-title">
+          <div className="tabs" role="tablist" aria-label="Chart">
+            {["BTC/USDT · 1H", "ETH/USDT · 4H", "XAU/USD · 15m"].map((t) => (
+              <button key={t} role="tab" aria-selected="false" disabled aria-describedby="chart-reason">{t}</button>
+            ))}
+          </div>
+          <div className="chart-empty">
+            <h2 id="chart-title">Chart belum terhubung</h2>
+            <p id="chart-reason">Chart historis tersedia di tahap TA2; tab, pin dan compare di TA4. Prototype ini belum membaca data market apa pun.</p>
+          </div>
+        </section>
+
+        <aside className="panel" aria-label="AI Trading Mentor">
+          <div className="panel-head">
+            <div>
+              <h1>AI Trading Mentor</h1>
+              <p className="muted">Untuk belajar, bukan rekomendasi jual atau beli.</p>
+            </div>
+            <button type="button" onClick={() => setRulesOpen(true)} aria-haspopup="dialog">Custom Rules</button>
+          </div>
+          <div className="context">
+            <span className="chip">Belajar konsep · tanpa chart</span>
+            {rulesActive && <span className="chip gold">Custom rules active</span>}
+            <span className="muted small">
+              <button type="button" disabled aria-describedby="later">Pin chart</button>{" "}
+              <button type="button" disabled aria-describedby="later">Compare</button>
+              <span id="later" className="sr-only">Tersedia setelah chart terhubung (TA4).</span>
+            </span>
+          </div>
+
+          <div className="conversation" aria-live="polite">
+            {!hasTurns && (
+              <div className="welcome">
+                <p>Mau mulai dari mana? Aku bisa bantu kamu memahami konsep trading, langkah demi langkah.</p>
+                <div className="actions">{actions}</div>
+              </div>
+            )}
+            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post({ client_turn_id: t.client_turn_id, action: t.action, message: t.user_message })} busy={!!busy} />)}
+            {busy && (
+              <div className="msg ai" role="status">
+                Menyiapkan penjelasan…{" "}
+                <button type="button" onClick={() => abortRef.current?.abort()}>Batal menunggu</button>
+              </div>
+            )}
+            {failed && failed.err.code !== "CANCELLED" && !conv?.turns.some((t) => t.client_turn_id === failed.req.client_turn_id) && (
+              <div className="msg error" role="alert">
+                {ERROR_TEXT[failed.err.code] ?? failed.err.message}
+                {failed.err.retryable && <button type="button" onClick={() => post(failed.req)}>Coba lagi</button>}
+              </div>
+            )}
+            {failed?.err.code === "CANCELLED" && <button type="button" onClick={() => post(failed.req)}>Coba lagi</button>}
+            {notice && <p className="notice" role="status">{notice}</p>}
+            <div ref={endRef} />
+          </div>
+
+          {awaiting && (
+            <div className="guide" aria-label="Pertanyaan aktif">
+              <span className="step">Langkah {s!.pending!.step}</span>
+              <p>{s!.pending!.question}</p>
+              <div className="row">
+                <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={!!busy}>Jelaskan saja</button>
+                <button type="button" onClick={() => send("EXIT_GUIDE")} disabled={!!busy}>Keluar</button>
+              </div>
+            </div>
+          )}
+          {!awaiting && s?.suspended_pending && (
+            <div className="guide">
+              <button type="button" onClick={() => send("RESUME_GUIDE")} disabled={!!busy}>Lanjutkan panduan (langkah {s.suspended_pending.step})</button>
+            </div>
+          )}
+
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (draft.trim()) send("ASK", draft.trim());
+            }}
+          >
+            {hasTurns && (
+              <details className="modes">
+                <summary>Mode</summary>
+                <div className="actions">{actions}</div>
+              </details>
+            )}
+            <label htmlFor="composer" className="sr-only">Pesan</label>
+            <textarea
+              id="composer"
+              value={draft}
+              maxLength={4000}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={awaiting ? "Tulis jawabanmu…" : "Tanya tentang konsep trading…"}
+              rows={3}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            <div className="row">
+              <button type="button" disabled aria-describedby="upload-reason">Upload image</button>
+              <span id="upload-reason" className="muted small">Upload gambar tersedia di TA3.</span>
+              <button className="primary" disabled={!!busy || !draft.trim()}>Kirim</button>
+            </div>
+          </form>
+        </aside>
+      </main>
+      {prefs && (
+        <RulesDrawer
+          open={rulesOpen}
+          prefs={prefs}
+          onClose={() => setRulesOpen(false)}
+          onSaved={(p) => {
+            setPrefs(p);
+            setNotice("Preferensi tersimpan. Berlaku untuk pesan berikutnya.");
+          }}
+          save={(config, expected_revision) => api("/api/mentor/preferences", { method: "PUT", body: JSON.stringify({ config, expected_revision }) })}
+        />
+      )}
+    </div>
+  );
+}
+
+function TurnView({ t, onRetry, busy }: { t: Turn; onRetry: () => void; busy: boolean }) {
+  const c = t.envelope?.content;
+  return (
+    <>
+      <div className="msg user">{t.user_message || <em>{ACTION_LABEL[t.action]}</em>}</div>
+      {t.status === "PENDING" && <div className="msg ai muted">Sedang diproses…</div>}
+      {t.status === "FAILED" && t.error && (
+        <div className="msg error" role="alert">
+          {ERROR_TEXT[t.error.code] ?? t.error.message}{" "}
+          {t.error.retryable && <button type="button" onClick={onRetry} disabled={busy}>Coba lagi</button>}
+        </div>
+      )}
+      {c && (
+        <div className="msg ai">
+          <div className="meta">
+            <span className="chip small">{t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>
+            {c.assessment && <span className="chip small gold">{ASSESSMENT[c.assessment]}</span>}
+            {c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
+          </div>
+          {c.sections.map((sec, i) => <p key={i}>{sec.text}</p>)}
+          {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
+          {c.follow_up && <p className="follow">{c.follow_up}</p>}
+        </div>
+      )}
+    </>
+  );
+}

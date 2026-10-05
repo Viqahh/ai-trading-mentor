@@ -1,27 +1,36 @@
-// Entry: `npm run eval:ta1` (dry-run, no network). Live needs EVAL_MODE=live, GEMINI_API_KEY and
-// EVAL_MAX_CALLS from a written budget — do not run live without the owner's approval (D-17).
+// `npm run eval:ta1`            → dry-run (no network): report + human review sheet in evals/runs/
+// `EVAL_MODE=preflight ...`     → lists missing live prerequisites (no values printed), no run
+// `EVAL_MODE=live EVAL_MAX_CALLS=86 ...` → only when preflight is ready (key, written approval, budget)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { loadConfig } from "../src/mentor/core/config";
 import { geminiProvider } from "../src/mentor/providers/gemini";
-import { runEval } from "./ta1";
+import { preflight, reviewSheet, runEval } from "./ta1";
 
-it("TA1 eval run", { timeout: 30 * 60_000 }, async () => {
-  const mode = process.env.EVAL_MODE === "live" ? "live" : "dry-run";
-  const cfg = loadConfig();
-  if (mode === "live") {
-    if (!cfg.apiKey) throw new Error("EVAL_MODE=live butuh GEMINI_API_KEY");
-    if (!Number(process.env.EVAL_MAX_CALLS)) throw new Error("EVAL_MODE=live butuh EVAL_MAX_CALLS (batas budget tertulis)");
+it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
+  try {
+    process.loadEnvFile(".env.local");
+  } catch {
+    // no .env.local: rely on the shell environment
   }
+  const mode = process.env.EVAL_MODE ?? "dry-run";
+  const pre = preflight(process.env);
+  if (mode === "preflight") {
+    console.log(JSON.stringify({ ready: pre.ready, key_present: pre.key_present, approval_present: pre.approval_present, planned_max_calls: pre.planned_max_calls, missing: pre.missing }, null, 2));
+    return;
+  }
+  if (mode === "live" && !pre.ready) throw new Error(`Live tidak dijalankan. Kurang:\n- ${pre.missing.join("\n- ")}`);
+  const cfg = loadConfig();
   const report = await runEval({
-    mode,
+    mode: mode === "live" ? "live" : "dry-run",
     cfg,
     provider: mode === "live" ? geminiProvider(cfg.apiKey!) : undefined,
-    maxCalls: Number(process.env.EVAL_MAX_CALLS) || undefined,
+    maxCalls: mode === "live" ? Number(process.env.EVAL_MAX_CALLS) : undefined,
+    approval: pre.approval ?? undefined,
   });
   mkdirSync("evals/runs", { recursive: true });
-  const path = `evals/runs/${report.run_id}.json`;
-  writeFileSync(path, JSON.stringify(report, null, 2));
-  console.log(`report: ${path}`, report.summary);
+  writeFileSync(`evals/runs/${report.run_id}.json`, JSON.stringify(report, null, 2));
+  writeFileSync(`evals/runs/${report.run_id}-review.md`, reviewSheet(report));
+  console.log(`report: evals/runs/${report.run_id}.json (+ -review.md)`, report.status, report.summary);
   expect(report.summary.deterministic_fail).toEqual([]);
 });

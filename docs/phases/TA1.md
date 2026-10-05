@@ -41,7 +41,7 @@ src/mentor/storage/supabase.ts       # admin client (server) + sessionUserId()
 src/mentor/service.ts                # conversations, preferences, runTurn (claim → generate → finish)
 src/mentor/ui/{MentorApp,RulesDrawer}.tsx  src/mentor/ui/poll.ts (startPolling)
 tests/unit/{state,contracts,provider-fallback,sql-rpc,eval-runner,poll}.test.ts  tests/db/turns.test.ts  e2e/mentor.spec.ts
-evals/ta1.ts (runner core E01–E11)  evals/ta1.eval.ts (entry `npm run eval:ta1`)
+evals/ta1.ts (runner Gate B, review sheet, preflight)  evals/ta1.eval.ts (entry)  evals/gate-b-approval.example.json (template, diisi owner)
 ```
 Deviasi dari daftar TA0 (D-26): validation → `core/validate.ts`, pipeline → `service.ts` (tanpa repo layer terpisah), UI jadi 2 komponen, CSS biasa tanpa Tailwind, satu tabel preference revisions (tanpa tabel `mentor_preferences` terpisah).
 
@@ -156,8 +156,9 @@ npm run db:reset        # supabase db reset + scripts/dev-setup.ts (.env.local +
 npm run test:db         # vitest run tests/db (butuh db:start + db:reset)
 npm run test:e2e        # playwright, next dev :3100 dengan MENTOR_TEST_PROVIDER=1 (butuh Supabase lokal)
 npm run build           # next build
-npm run eval:ta1        # dry-run E01–E11, tanpa network; laporan di evals/runs/ (gitignored)
-EVAL_MODE=live EVAL_MAX_CALLS=<budget> npm run eval:ta1   # Gate B saja, butuh key + budget tertulis
+npm run eval:ta1        # dry-run E01–E11, tanpa network; laporan + lembar review di evals/runs/ (gitignored)
+npm run eval:ta1:preflight   # cek prasyarat live tanpa menampilkan nilai secret
+EVAL_MODE=live EVAL_MAX_CALLS=86 npx vitest run evals/ta1.eval.ts   # Gate B saja, setelah preflight ready
 ```
 Required checks: lint, typecheck, test, test:db, test:e2e, build.
 
@@ -211,12 +212,23 @@ Mock/test double hanya membuktikan mekanika aplikasi, bukan kualitas mengajar at
 | lint, typecheck, test (62), build, eval:ta1 dry-run | dijalankan 5 Okt 2026 setelah D-28 | PASS |
 | test:db, test:e2e | Docker tidak berjalan | NOT_RUN |
 
-### Gate B — Evaluasi AI nyata (status: **NOT_RUN**)
-- [ ] Eval E01–E11 pada model nyata, 5 pengulangan kasus critical, versi dicatat (`scripts/eval-ta1.ts` dibuat saat itu).
-- [ ] Ketepatan turn_intent/assessment model nyata pada kasus guide/check.
-- [ ] Capability check + eval critical untuk fallback model sebelum diaktifkan.
-- [ ] Human review rubric.
-Prasyarat: GEMINI_API_KEY, account tier, budget tertulis, keputusan data terms (D-17). Gate B wajib sebelum pilot/mini-UAT TA3.
+### Gate B — Evaluasi AI nyata (status: **NOT_RUN** — persiapan selesai, prasyarat live belum lengkap)
+Runner `evals/ta1.ts` (D-29). Primary model saja (fallback dipaksa nonaktif), semua input sintetis, tanpa Docker.
+- **Kasus:** E01–E11 dari `evals/seed-cases.jsonl`. E07 = alur Guide → jawaban murid sintetis → assessment → transisi (langkah 2 atau COMPLETE). E09 dan bagian save-rule E04/E11 deterministik.
+- **Pengulangan:** kasus critical 5× **seluruh alur**; non-critical 1×. Total 38 run, batas atas **86 call** (6 kasus × 5 × 2 + E07 5 × 2 tahap × 2 + 3 × 2).
+- **Budget:** sebelum tiap run, cadangan worst-case run penuh (call dan biaya, 10k input + 1,2k output token per call) harus muat dalam `EVAL_MAX_CALLS` dan `max_cost_usd` persetujuan. Bila tidak muat → berhenti, status **INCOMPLETE** (tidak ada run parsial).
+- **Laporan** `evals/runs/<run>.json`: versi prompt/schema/knowledge, model aktual per tahap, status/kode tiap tahap (VALID/FAILED/SKIPPED), call count, token, latency (p50/p95), cek mekanis, kegagalan, `human_review: PENDING`, `gate_b: NOT_PASSED`.
+- **Lembar review** `evals/runs/<run>-review.md`: must/must_not, 6 critical violations, rubric 0–2 (factual grounding, teaching clarity, reasoning correction, uncertainty, preference adherence). Semua kosong; reviewer dan tanggal diisi manusia.
+- **Preflight** (`npm run eval:ta1:preflight`): GEMINI_API_KEY ada (nilai tidak ditampilkan), `evals/gate-b-approval.json` valid (approved_by/at, account_tier, data_terms_decision, synthetic_inputs_only, max_calls, max_cost_usd, harga per 1M token; template `evals/gate-b-approval.example.json`), `EVAL_MAX_CALLS` ≤ max_calls, fallback tidak aktif.
+- **Live:** `EVAL_MODE=live EVAL_MAX_CALLS=86 npx vitest run evals/ta1.eval.ts` hanya bila preflight ready.
+
+Checklist:
+- [x] Runner, lembar review, preflight, regression tests, dry-run tanpa network.
+- [ ] Prasyarat live: key, persetujuan tertulis (tier, data terms, biaya, call), EVAL_MAX_CALLS.
+- [ ] Eval live lengkap (status COMPLETE, 38 run) pada model nyata.
+- [ ] Human review semua output (rubric + critical), hasil: "0 pelanggaran pada N runs" atau temuan.
+- [ ] Fallback model: capability check + eval critical terpisah sebelum diaktifkan (tetap disabled).
+Gate B lulus hanya setelah eval live COMPLETE **dan** human review selesai dengan kriteria KNOWLEDGE-AND-EVALS. Wajib sebelum pilot/mini-UAT TA3.
 
 ## 10. Review implementasi (5 Okt 2026)
 Jenis bukti: **static** = dibaca dari kode; **mock/PGlite** = dijalankan di unit tests; **integrasi** = tests/db / e2e terhadap Supabase lokal (semuanya NOT_RUN).

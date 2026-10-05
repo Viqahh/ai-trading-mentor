@@ -42,3 +42,4 @@ Prototype terisolasi; bukan website host dan tidak memakai data market. Lihat [T
 3. Opsional: isi `GEMINI_API_KEY` di `.env.local`. Tanpa key, mentor menampilkan PROVIDER_UNCONFIGURED (tidak ada jawaban palsu). Jangan memakai paid API tanpa budget tertulis.
 4. `npm run dev`, buka http://127.0.0.1:3000 dan masuk dengan `DEV_USER_A_EMAIL` / `DEV_USER_PASSWORD`.
 Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db`, `npm run test:e2e`, `npm run build`.
+Gate B (eval AI): `npm run eval:ta1` (dry-run), `npm run eval:ta1:preflight`; live hanya dengan persetujuan tertulis owner — lihat [TA1 §9](docs/phases/TA1.md).

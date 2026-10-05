@@ -1,0 +1,11 @@
+{
+  "approved_by": "viqah",
+  "approved_at": "2026-10-05",
+  "account_tier": "free",
+  "data_terms_decision": "Setuju memakai free tier untuk evaluasi dengan data sintetis saja; memahami konten dapat digunakan Google untuk pengembangan produk.",
+  "synthetic_inputs_only": true,
+  "max_calls": 86,
+  "max_cost_usd": 0,
+  "price_per_1m_input_usd": 0,
+  "price_per_1m_output_usd": 0
+}

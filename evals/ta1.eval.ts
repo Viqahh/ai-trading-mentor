@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { loadConfig } from "../src/mentor/core/config";
 import { geminiProvider } from "../src/mentor/providers/gemini";
-import { preflight, reviewSheet, runEval } from "./ta1";
+import { FREE_TIER_RPM, preflight, reviewSheet, runEval, stageGapMs } from "./ta1";
 
 it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
   try {
@@ -27,6 +27,8 @@ it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
     provider: mode === "live" ? geminiProvider(cfg.apiKey!) : undefined,
     maxCalls: mode === "live" ? Number(process.env.EVAL_MAX_CALLS) : undefined,
     approval: pre.approval ?? undefined,
+    // free tier: pace stage starts to stay under the RPM limit (pacing, not retry)
+    minStageGapMs: mode === "live" && (process.env.EVAL_RPM || pre.approval?.account_tier === "free") ? stageGapMs(Number(process.env.EVAL_RPM) || FREE_TIER_RPM) : 0,
   });
   mkdirSync("evals/runs", { recursive: true });
   writeFileSync(`evals/runs/${report.run_id}.json`, JSON.stringify(report, null, 2));

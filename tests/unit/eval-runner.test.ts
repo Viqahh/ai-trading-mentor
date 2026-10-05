@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { loadConfig } from "@/mentor/core/config";
 import type { Provider } from "@/mentor/providers/gemini";
 import { testDoubleProvider } from "@/mentor/providers/test-double";
-import { CASE_IDS, loadCases, plannedMaxCalls, preflight, reviewSheet, runEval } from "../../evals/ta1";
+import { CASE_IDS, loadCases, plannedMaxCalls, preflight, reviewSheet, runEval, stageGapMs } from "../../evals/ta1";
+import { ProviderError } from "@/mentor/providers/gemini";
 
 const cfg = loadConfig({});
 const only = (...ids: string[]) => loadCases().filter((c) => ids.includes(c.id));
@@ -87,6 +88,57 @@ describe("TA1 Gate B runner (no network)", () => {
     };
     await runEval({ mode: "live", cfg: { ...cfg, fallbackEnabled: true, fallbackModel: "other" }, provider: p, maxCalls: 86, cases: only("E02") });
     expect(new Set(models)).toEqual(new Set([cfg.primaryModel]));
+  });
+
+  it("provider errors (503/429) are coverage gaps → INCOMPLETE, never COMPLETE", async () => {
+    const p: Provider = async () => {
+      throw new ProviderError("TRANSIENT_RATE", "429 Rate limit exceeded (limit: 5 requests per minute on Free Tier)", 429);
+    };
+    const r = await runEval({ mode: "live", cfg, provider: p, maxCalls: 86, cases: only("E01", "E07") });
+    expect(r.status).toBe("INCOMPLETE");
+    expect(r.cases.map((c) => c.status)).toEqual(["INCOMPLETE", "INCOMPLETE"]);
+    expect(r.summary.coverage).toEqual({ provider_stages_planned: 15, observed: 0, missing: 15 });
+    expect(r.budget.calls_used).toBe(10); // one call per attempt: no hidden retry
+  });
+
+  it("invalid model output is an observation (not a gap)", async () => {
+    const p: Provider = async () => ({ text: "not json", inputTokens: 1, outputTokens: 1 });
+    const r = await runEval({ mode: "live", cfg, provider: p, maxCalls: 86, cases: only("E01") });
+    expect(r.summary.coverage).toEqual({ provider_stages_planned: 5, observed: 5, missing: 0 });
+    expect(r.status).toBe("COMPLETE");
+  });
+
+  it("pacing: stage starts are spaced by minStageGapMs (free tier 5 RPM → 24 s), no extra calls", async () => {
+    expect(stageGapMs(5)).toBe(24_000);
+    const waits: number[] = [];
+    let calls = 0;
+    const counting: Provider = async (req) => (calls++, testDoubleProvider(req));
+    await runEval({ mode: "live", cfg, provider: counting, maxCalls: 86, cases: only("E07"), minStageGapMs: 24_000, sleep: async (ms) => void waits.push(ms) });
+    expect(waits).toHaveLength(9); // 10 provider stages, first one starts immediately
+    expect(waits.every((w) => w > 23_000 && w <= 24_000)).toBe(true);
+    expect(calls).toBe(10);
+  });
+
+  it("free tier: zero cost/prices pass preflight; paid still needs positive values", () => {
+    const dir = mkdtempSync(join(tmpdir(), "gateb-free-"));
+    const base = { approved_by: "Owner", approved_at: "2026-10-05", data_terms_decision: "free tier, synthetic only", synthetic_inputs_only: true, max_calls: 86, max_cost_usd: 0, price_per_1m_input_usd: 0, price_per_1m_output_usd: 0 };
+    const free = join(dir, "free.json");
+    writeFileSync(free, JSON.stringify({ ...base, account_tier: "free" }));
+    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86" }, free)).toMatchObject({ ready: true, missing: [] });
+    const paid = join(dir, "paid.json");
+    writeFileSync(paid, JSON.stringify({ ...base, account_tier: "paid" }));
+    const r = preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86" }, paid);
+    expect(r.ready).toBe(false);
+    expect(r.missing[0]).toMatch(/max_cost_usd/);
+  });
+
+  it("zero cost budget with zero token prices does not stop the run", async () => {
+    const r = await runEval({
+      mode: "live", cfg, provider: testDoubleProvider, maxCalls: 86, cases: only("E01", "E07"),
+      approval: { max_cost_usd: 0, price_per_1m_input_usd: 0, price_per_1m_output_usd: 0 },
+    });
+    expect(r).toMatchObject({ status: "COMPLETE", budget: { stopped_by: null, est_cost_usd: 0 } });
+    expect(r.summary.repeats_run).toBe(10);
   });
 
   it("preflight lists exactly what is missing and never echoes the key", () => {

@@ -14,6 +14,12 @@ import type { Provider } from "../src/mentor/providers/gemini";
 export const CASE_IDS = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11"];
 export const REPEATS_CRITICAL = 5;
 export const APPROVAL_PATH = "evals/gate-b-approval.json";
+// Observed 2026-10-05: free tier gemini-3.8-flash returns 429 above 5 requests/minute. Override with EVAL_RPM.
+export const FREE_TIER_RPM = 5;
+/** Gap between provider stage starts so even a 2-call stage (primary + repair) stays under the RPM limit. */
+export const stageGapMs = (rpm: number) => Math.ceil((60_000 / rpm) * MAX_CALLS);
+// Provider errors mean "no observation" (coverage gap), unlike OUTPUT_INVALID which is a model result.
+const NO_OBSERVATION = new Set(["PROVIDER_UNAVAILABLE", "PROVIDER_TIMEOUT"]);
 // Worst case per call for cost reservation (TA1 caps: input target ≤10k tokens, output 1,200).
 const WORST_INPUT_TOKENS = 10_000;
 const WORST_OUTPUT_TOKENS = 1_200;
@@ -32,17 +38,30 @@ const Case = z.object({
 type Case = z.infer<typeof Case>;
 
 /** Written owner approval for live runs. Never filled by the agent. */
-export const Approval = z.object({
+const ApprovalBase = {
   approved_by: z.string().min(1),
   approved_at: z.string().min(1),
-  account_tier: z.enum(["paid", "free"]),
   data_terms_decision: z.string().min(1),
   synthetic_inputs_only: z.literal(true),
   max_calls: z.number().int().positive(),
-  max_cost_usd: z.number().positive(),
-  price_per_1m_input_usd: z.number().positive(),
-  price_per_1m_output_usd: z.number().positive(),
-});
+};
+// Free tier has no charge: cost cap and prices may be 0 (calls stay capped). Paid needs positive values.
+export const Approval = z.discriminatedUnion("account_tier", [
+  z.object({
+    ...ApprovalBase,
+    account_tier: z.literal("free"),
+    max_cost_usd: z.number().min(0),
+    price_per_1m_input_usd: z.number().min(0),
+    price_per_1m_output_usd: z.number().min(0),
+  }),
+  z.object({
+    ...ApprovalBase,
+    account_tier: z.literal("paid"),
+    max_cost_usd: z.number().positive(),
+    price_per_1m_input_usd: z.number().positive(),
+    price_per_1m_output_usd: z.number().positive(),
+  }),
+]);
 export type Approval = z.infer<typeof Approval>;
 
 type Stage = {
@@ -215,7 +234,12 @@ export async function runEval(opts: {
   maxCalls?: number;
   approval?: Pick<Approval, "max_cost_usd" | "price_per_1m_input_usd" | "price_per_1m_output_usd">;
   cases?: Case[];
+  /** Pacing (not retry): minimum ms between provider stage starts. */
+  minStageGapMs?: number;
+  sleep?: (ms: number) => Promise<void>;
 }) {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  let lastStageStart = -Infinity;
   if (opts.mode === "live" && (!opts.provider || !opts.maxCalls)) throw new Error("live butuh provider dan maxCalls");
   const cfg: ModelConfig = { ...opts.cfg, fallbackEnabled: false, fallbackModel: null }; // Gate B TA1: primary only
   const cases = opts.cases ?? loadCases();
@@ -259,6 +283,9 @@ export async function runEval(opts: {
           state = o.next;
           continue;
         }
+        const wait = lastStageStart + (opts.minStageGapMs ?? 0) - Date.now();
+        if (wait > 0) await sleep(wait);
+        lastStageStart = Date.now();
         const lessons = retrieve(`${s.message} ${state.pending?.question ?? ""}`);
         const prompt = buildPrompt({ state, action: s.action, message: s.message, prefs, lessons, history: [] });
         const ctx = { state, action: s.action, lessonIds: lessons.map((l) => l.id), contextIds: [TEXT_ONLY_CONTEXT.context_id] };
@@ -297,6 +324,7 @@ export async function runEval(opts: {
       repeats.push({ repeat: r + 1, stages });
     }
 
+    const gaps = repeats.flatMap((x) => x.stages).filter((st) => st.status === "SKIPPED" || NO_OBSERVATION.has(st.code ?? "")).length;
     const status =
       deterministic && !deterministic.pass
         ? "DETERMINISTIC_FAIL"
@@ -304,7 +332,7 @@ export async function runEval(opts: {
           ? "DRY_RUN_OK"
           : !nProvider
             ? "DETERMINISTIC_ONLY"
-            : repeats.length < repeatsWanted
+            : repeats.length < repeatsWanted || gaps > 0
               ? "INCOMPLETE"
               : "COLLECTED";
     results.push({
@@ -329,10 +357,13 @@ export async function runEval(opts: {
   const latencies = allStages.filter((s) => s.calls > 0).map((s) => s.latency_ms).sort((a, b) => a - b);
   const pct = (p: number) => (latencies.length ? latencies[Math.min(latencies.length - 1, Math.ceil((p / 100) * latencies.length) - 1)] : null);
   const incomplete = results.some((r) => r.status === "INCOMPLETE");
+  const plannedStages = results.reduce((n, r) => n + r.repeats_planned * r.stages_planned.filter((x) => x.uses_provider).length, 0);
+  const observed = allStages.filter((x) => x.status === "VALID" || (x.status === "FAILED" && !NO_OBSERVATION.has(x.code ?? ""))).length;
   return {
     run_id: `ta1-${new Date().toISOString().replace(/[:.]/g, "-")}-${opts.mode}`,
     created_at: new Date().toISOString(),
     mode: opts.mode,
+    // COMPLETE = every planned provider stage produced a model result; provider errors leave the run INCOMPLETE
     status: opts.mode === "dry-run" ? "DRY_RUN" : incomplete ? "INCOMPLETE" : "COMPLETE",
     gate_b: "NOT_PASSED — butuh evaluasi live lengkap + human review",
     note:
@@ -355,6 +386,8 @@ export async function runEval(opts: {
       incomplete: results.filter((r) => r.status === "INCOMPLETE").map((r) => r.id),
       repeats_planned: results.reduce((n, r) => n + r.repeats_planned, 0),
       repeats_run: results.reduce((n, r) => n + r.repeats.length, 0),
+      // observed = model produced a result (valid or invalid output); missing = provider error, skipped or not run
+      coverage: { provider_stages_planned: plannedStages, observed, missing: plannedStages - observed },
       stages_valid: allStages.filter((s) => s.status === "VALID").length,
       stages_failed: allStages.filter((s) => s.status === "FAILED").map((s) => s.code),
       stages_skipped: allStages.filter((s) => s.status === "SKIPPED").length,

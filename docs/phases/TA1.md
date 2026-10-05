@@ -220,13 +220,15 @@ Runner `evals/ta1.ts` (D-29). Primary model saja (fallback dipaksa nonaktif), se
 - **Laporan** `evals/runs/<run>.json`: versi prompt/schema/knowledge, model aktual per tahap, status/kode tiap tahap (VALID/FAILED/SKIPPED), call count, token, latency (p50/p95), cek mekanis, kegagalan, `human_review: PENDING`, `gate_b: NOT_PASSED`.
 - **Lembar review** `evals/runs/<run>-review.md`: must/must_not, 6 critical violations, rubric 0–2 (factual grounding, teaching clarity, reasoning correction, uncertainty, preference adherence). Semua kosong; reviewer dan tanggal diisi manusia.
 - **Preflight** (`npm run eval:ta1:preflight`): GEMINI_API_KEY ada (nilai tidak ditampilkan), `evals/gate-b-approval.json` valid (approved_by/at, account_tier, data_terms_decision, synthetic_inputs_only, max_calls, max_cost_usd, harga per 1M token; template `evals/gate-b-approval.example.json`), `EVAL_MAX_CALLS` ≤ max_calls, fallback tidak aktif.
-- **Live:** `EVAL_MODE=live EVAL_MAX_CALLS=86 npx vitest run evals/ta1.eval.ts` hanya bila preflight ready. Free tier dipacing 24 s antar tahap provider (5 RPM); ±17 menit untuk run penuh.
+- **Live:** `EVAL_MODE=live EVAL_MAX_CALLS=86 npx vitest run evals/ta1.eval.ts` hanya bila preflight ready. Free tier dipacing oleh rate limiter request-level (≤5 request start per jendela 60 s, termasuk repair; D-31). 429/quota menghentikan run. `EVAL_CASES` membatasi kasus (smoke).
+- **Budget total:** approval `max_calls` = total lintas run; `evals/gate-b-usage.json` mencatat tiap run live; preflight menolak `EVAL_MAX_CALLS` > sisa.
 - **Status run:** COMPLETE hanya bila semua tahap provider teramati (output model valid atau invalid). Error provider/skip = gap → INCOMPLETE. `summary.coverage` = {planned, observed, missing}.
 
 Checklist:
 - [x] Runner, lembar review, preflight, regression tests, dry-run tanpa network.
 - [x] Prasyarat live: key (`.env.local`), `evals/gate-b-approval.json` (free, biaya 0, 86 call, sintetis), EVAL_MAX_CALLS=86 — preflight ready 5 Okt 2026.
 - [ ] Live run #1 `ta1-2026-10-05T07-59-05-943Z-live`: **INCOMPLETE — 0/43 tahap provider teramati.** 38 call: 6× 503 "high demand", 32× 429 "5 requests per minute on Free Tier"; 5 tahap E07 SKIPPED. Tidak ada output model untuk direview. Penyebab: runner tanpa pacing; sudah diperbaiki (pacing + status coverage). Tidak di-rerun otomatis.
+- [ ] Smoke `ta1-2026-10-05T08-07-40-343Z-live` (E01, maks 2 call, pacing D-31): **1 call, HTTP 503 "currently experiencing high demand"** → dihentikan; E01–E11 tidak dilanjutkan. Budget: 39/86 terpakai, sisa 47.
 - [ ] Eval live lengkap (status COMPLETE, 43/43 tahap teramati) pada model nyata — butuh run baru dengan budget call yang disetujui owner.
 - [ ] Human review semua output (rubric + critical), hasil: "0 pelanggaran pada N runs" atau temuan.
 - [ ] Fallback model: capability check + eval critical terpisah sebelum diaktifkan (tetap disabled).

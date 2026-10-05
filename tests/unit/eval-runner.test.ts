@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { loadConfig } from "@/mentor/core/config";
 import type { Provider } from "@/mentor/providers/gemini";
 import { testDoubleProvider } from "@/mentor/providers/test-double";
-import { CASE_IDS, loadCases, plannedMaxCalls, preflight, reviewSheet, runEval, stageGapMs } from "../../evals/ta1";
+import { CASE_IDS, loadCases, plannedMaxCalls, preflight, rateLimiter, reviewSheet, runEval } from "../../evals/ta1";
 import { ProviderError } from "@/mentor/providers/gemini";
 
 const cfg = loadConfig({});
@@ -90,9 +90,9 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(new Set(models)).toEqual(new Set([cfg.primaryModel]));
   });
 
-  it("provider errors (503/429) are coverage gaps → INCOMPLETE, never COMPLETE", async () => {
+  it("provider errors (503) are coverage gaps → INCOMPLETE, never COMPLETE", async () => {
     const p: Provider = async () => {
-      throw new ProviderError("TRANSIENT_RATE", "429 Rate limit exceeded (limit: 5 requests per minute on Free Tier)", 429);
+      throw new ProviderError("TRANSIENT_UNAVAILABLE", "503 high demand", 503);
     };
     const r = await runEval({ mode: "live", cfg, provider: p, maxCalls: 86, cases: only("E01", "E07") });
     expect(r.status).toBe("INCOMPLETE");
@@ -108,15 +108,52 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r.status).toBe("COMPLETE");
   });
 
-  it("pacing: stage starts are spaced by minStageGapMs (free tier 5 RPM → 24 s), no extra calls", async () => {
-    expect(stageGapMs(5)).toBe(24_000);
-    const waits: number[] = [];
+  it("pacing (fake clock): every request incl. repair counted, ≤5 per any 60 s window, slow responses", async () => {
+    let t = 0;
+    const now = () => t;
+    const sleep = async (ms: number) => void (t += Math.max(ms, 0));
+    const starts: number[] = [];
+    // primary is slow (18 s) and invalid → repair (9 s) on the same model; both are HTTP requests
+    const p: Provider = async (req) => {
+      starts.push(t);
+      const repair = req.input.includes("OUTPUT SEBELUMNYA TIDAK VALID");
+      t += repair ? 9_000 : 18_000;
+      return repair ? testDoubleProvider(req) : { text: "not json", inputTokens: 1, outputTokens: 1 };
+    };
+    const r = await runEval({ mode: "live", cfg, provider: p, maxCalls: 86, cases: only("E01", "E07"), rpm: 5, now, sleep });
+    expect(starts).toHaveLength(30); // 15 stages × (primary + repair)
+    for (const s of starts) expect(starts.filter((x) => x >= s && x < s + 60_000).length).toBeLessThanOrEqual(5);
+    expect(r.summary).toMatchObject({ stages_valid: 15, stages_failed: [] }); // deadline kept: repair still fits
+    expect(r.budget.calls_used).toBe(30);
+  });
+
+  it("limiter wait inside an attempt is charged to the timeout; no request if it would exceed the deadline", async () => {
+    let t = 0;
+    const lim = rateLimiter(5, () => t, async (ms) => void (t += ms));
+    const inner = vi.fn<Provider>(async () => ({ text: "x", inputTokens: 0, outputTokens: 0 }));
+    const p = lim.wrap(inner);
+    const req = { model: "m", system: "s", input: "i", jsonSchema: {}, maxOutputTokens: 1, timeoutMs: 20_000 };
+    for (let i = 0; i < 5; i++) await p(req);
+    t = 50_000; // window frees at 60 s: 10 s wait charged to the timeout
+    await p(req);
+    expect(t).toBe(60_000);
+    expect(inner.mock.calls.at(-1)![0].timeoutMs).toBe(10_000);
+    for (let i = 0; i < 4; i++) await p(req); // 5 requests at t = 60 s
+    t = 115_000; // next slot at 120 s → 5 s wait, but only 3 s of deadline left
+    await expect(p({ ...req, timeoutMs: 3_000 })).rejects.toMatchObject({ cls: "PROVIDER_DEADLINE" });
+    expect(inner).toHaveBeenCalledTimes(10); // the rejected call never reached the provider
+  });
+
+  it("429/quota stops the whole run immediately (no further calls, INCOMPLETE)", async () => {
     let calls = 0;
-    const counting: Provider = async (req) => (calls++, testDoubleProvider(req));
-    await runEval({ mode: "live", cfg, provider: counting, maxCalls: 86, cases: only("E07"), minStageGapMs: 24_000, sleep: async (ms) => void waits.push(ms) });
-    expect(waits).toHaveLength(9); // 10 provider stages, first one starts immediately
-    expect(waits.every((w) => w > 23_000 && w <= 24_000)).toBe(true);
-    expect(calls).toBe(10);
+    const p: Provider = async () => {
+      calls++;
+      throw new ProviderError("TRANSIENT_RATE", "429 Rate limit exceeded (limit: 5 requests per minute on Free Tier)", 429);
+    };
+    const r = await runEval({ mode: "live", cfg, provider: p, maxCalls: 48, cases: only("E01", "E02", "E07") });
+    expect(calls).toBe(1);
+    expect(r).toMatchObject({ status: "INCOMPLETE", budget: { stopped_by: "RATE_LIMITED", calls_used: 1 } });
+    expect(r.cases.map((c) => c.repeats.length)).toEqual([1, 0, 0]);
   });
 
   it("free tier: zero cost/prices pass preflight; paid still needs positive values", () => {
@@ -124,10 +161,10 @@ describe("TA1 Gate B runner (no network)", () => {
     const base = { approved_by: "Owner", approved_at: "2026-10-05", data_terms_decision: "free tier, synthetic only", synthetic_inputs_only: true, max_calls: 86, max_cost_usd: 0, price_per_1m_input_usd: 0, price_per_1m_output_usd: 0 };
     const free = join(dir, "free.json");
     writeFileSync(free, JSON.stringify({ ...base, account_tier: "free" }));
-    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86" }, free)).toMatchObject({ ready: true, missing: [] });
+    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86" }, free, undefined, join(dir, "none.json"))).toMatchObject({ ready: true, missing: [] });
     const paid = join(dir, "paid.json");
     writeFileSync(paid, JSON.stringify({ ...base, account_tier: "paid" }));
-    const r = preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86" }, paid);
+    const r = preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86" }, paid, undefined, join(dir, "none.json"));
     expect(r.ready).toBe(false);
     expect(r.missing[0]).toMatch(/max_cost_usd/);
   });
@@ -143,15 +180,20 @@ describe("TA1 Gate B runner (no network)", () => {
 
   it("preflight lists exactly what is missing and never echoes the key", () => {
     const dir = mkdtempSync(join(tmpdir(), "gateb-"));
-    const none = preflight({}, join(dir, "missing.json"));
+    const none = preflight({}, join(dir, "missing.json"), undefined, join(dir, "none.json"));
     expect(none.ready).toBe(false);
     expect(none.missing.join("\n")).toMatch(/GEMINI_API_KEY[\s\S]*gate-b-approval|missing\.json[\s\S]*EVAL_MAX_CALLS/);
     const path = join(dir, "ok.json");
     writeFileSync(path, JSON.stringify({ approved_by: "Owner", approved_at: "2026-10-05", account_tier: "paid", data_terms_decision: "paid tier, synthetic only", synthetic_inputs_only: true, max_calls: 86, max_cost_usd: 1, price_per_1m_input_usd: 0.75, price_per_1m_output_usd: 3.75 }));
-    const ok = preflight({ GEMINI_API_KEY: "secret-value-123", EVAL_MAX_CALLS: "86" }, path);
+    const ok = preflight({ GEMINI_API_KEY: "secret-value-123", EVAL_MAX_CALLS: "86" }, path, undefined, join(dir, "none.json"));
     expect(ok).toMatchObject({ ready: true, key_present: true, planned_max_calls: 86 });
     expect(JSON.stringify(ok)).not.toContain("secret-value-123");
-    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "100" }, path).missing[0]).toMatch(/melebihi/);
-    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86", MENTOR_FALLBACK_ENABLED: "true" }, path).ready).toBe(false);
+    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "100" }, path, undefined, join(dir, "none.json")).missing[0]).toMatch(/melebihi/);
+    // approval is a total across runs: 38 already spent → at most 48 more
+    const ledger = join(dir, "usage.json");
+    writeFileSync(ledger, JSON.stringify({ runs: [{ run_id: "r1", calls: 38 }] }));
+    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "49" }, path, undefined, ledger).missing[0]).toMatch(/sisa budget 48/);
+    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "48" }, path, undefined, ledger)).toMatchObject({ ready: true, calls_remaining: 48 });
+    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86", MENTOR_FALLBACK_ENABLED: "true" }, path, undefined, join(dir, "none.json")).ready).toBe(false);
   });
 });

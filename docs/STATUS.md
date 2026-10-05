@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 5 Oktober 2026 · TA1 + D-27/D-28 + Gate B prep (D-29/D-30) · **Gate A belum lulus** (Docker) · **Gate B belum lulus** — live run #1 INCOMPLETE (0/43 teramati), human review PENDING
+Updated: 5 Oktober 2026 · TA1 + D-27–D-31 · **Gate A belum lulus** (Docker) · **Gate B belum lulus** — run #1 INCOMPLETE (0/43), smoke gagal HTTP 503; human review PENDING
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 belum dimulai.
@@ -7,22 +7,23 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 ## Repository, branch, commits
 - Repo private: https://github.com/Viqahh/ai-trading-mentor (dibuat 5 Okt 2026).
 - Branch `feat/ta1-text-mentor` sudah di-push tanpa force. Branch ini juga default branch karena satu-satunya branch.
-- Commits: `5613f7e` implementasi → `af5dc6e` status → `e810af3` review + eval runner → `a581eee` D-27 → `b629747` D-28 → `7b4ce8d` D-29 → commit D-30 live run #1 (lihat `git log -1`).
+- Commits: `5613f7e` implementasi → `af5dc6e` status → `e810af3` review + eval runner → `a581eee` D-27 → `b629747` D-28 → `7b4ce8d` D-29 → `1e1d92e` D-30 → commit D-31 limiter + smoke (lihat `git log -1`).
 - Tidak ada merge/deploy. `TA1-review.zip` lama tetap lokal dan gitignored.
 - Yang ter-track hanya `.env.example`; `.env*`, `node_modules`, `.next` dan `evals/runs` di-ignore.
 
-## Checks (5 Okt 2026, setelah D-30)
+## Checks (5 Okt 2026, setelah D-31)
 | Command | Hasil |
 | --- | --- |
 | `npm run lint` | PASS |
 | `npm run typecheck` | PASS |
-| `npm test` | PASS — 6 files, 70 tests (termasuk PGlite, polling, runner Gate B: approval free, biaya 0, coverage, pacing) |
+| `npm test` | PASS — 6 files, 72 tests (termasuk PGlite, polling, runner Gate B: approval free, coverage, rate limiter fake clock, stop 429, ledger) |
 | `npm run eval:ta1` (dry-run) | PASS — 11 kasus, 38 run terencana, batas 86 call, 0 network call; laporan + lembar review dibuat |
-| `npm run eval:ta1:preflight` (EVAL_MAX_CALLS=86) | READY |
+| `npm run eval:ta1:preflight` | EVAL_MAX_CALLS=2 READY (terpakai 38, sisa 48 sebelum smoke); EVAL_MAX_CALLS=49 ditolak |
 | `npm run build` | tidak diulang — kode aplikasi tidak berubah sejak PASS di `b629747` |
 | `npm run test:db` | **NOT_RUN** — Docker Desktop tidak berjalan (`docker info` exit 1) |
 | `npm run test:e2e` | **NOT_RUN** — butuh Supabase lokal |
-| Eval live E01–E11 (Gate B) | **INCOMPLETE** — run #1 `ta1-2026-10-05T07-59-05-943Z-live`: 38 call, 0/43 tahap teramati (503 high demand, 429 free tier 5 RPM) |
+| Eval live E01–E11 (Gate B) | **INCOMPLETE** — run #1 `ta1-2026-10-05T07-59-05-943Z-live`: 38 call, 0/43 teramati (503, 429 5 RPM) |
+| Smoke (E01, maks 2 call) | **FAILED** — `ta1-2026-10-05T08-07-40-343Z-live`: 1 call, HTTP 503 "currently experiencing high demand", latency 4.3 s; dihentikan, E01–E11 tidak dijalankan |
 
 ## Perbaikan D-27 dan buktinya
 | Perbaikan | Bukti dijalankan | Belum dijalankan |
@@ -55,8 +56,14 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
   - **Coverage: 0/43 tahap provider teramati.** 6× HTTP 503 "currently experiencing high demand" (awal run), 32× HTTP 429 "limit: 5 requests per minute on Free Tier", 5 tahap kedua E07 SKIPPED. Semua dicatat PROVIDER_UNAVAILABLE; tidak ada retry tersembunyi (1 call per attempt).
   - Tidak ada output model → human review tidak bisa dilakukan untuk run ini; lembar review tetap PENDING.
   - Laporan ditulis oleh logika lama dengan `status: COMPLETE`; itu salah (artinya hanya "semua repeat dicoba"). Status yang benar: **INCOMPLETE**. Logika diperbaiki: provider error = gap coverage.
-- Perbaikan runner (tanpa API): status/coverage jujur; pacing free tier 24 s antar tahap provider (5 RPM teramati, override `EVAL_RPM`); approval schema per tier (free menerima biaya/harga 0).
-- **Belum selesai:** semua 43 tahap provider (E01–E08, E10, E11; E09 deterministik PASS). Run baru butuh keputusan owner soal budget call: approval saat ini "maksimal 86 call"; 38 sudah terpakai bila batas itu total, sedangkan run penuh butuh hingga 86. Demand 503 bisa berulang.
+- D-31 (review 1e1d92e): pacing jarak tahap diganti rate limiter request-level.
+  - **Bukti fake clock:** E01 + E07, setiap tahap primary invalid lambat (18 s) → repair (9 s) = 30 request; setiap jendela [t, t+60 s) berisi ≤5 request; semua 15 tahap tetap valid dalam deadline.
+  - Tunggu di dalam attempt dipotong dari timeout; bila melewati deadline, request tidak dikirim (test).
+  - 429/quota menghentikan seluruh run, 1 call, kasus sisa INCOMPLETE (test).
+  - Ledger budget total: preflight menolak 49, menerima 48 setelah 38 terpakai (test).
+- **Smoke #1** `ta1-2026-10-05T08-07-40-343Z-live` (E01 satu input sintetis, maks 2 call, primary, fallback mati): 1 call → **HTTP 503** "gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary". Tidak ada repair/fallback/retry. Dihentikan sesuai instruksi; E01–E11 tidak dilanjutkan.
+- **Budget (ledger `evals/gate-b-usage.json`):** 39/86 call terpakai (run #1 38 + smoke 1), **sisa 47**. Biaya 0 (free tier).
+- **Belum selesai:** semua 43 tahap provider E01–E11 (0 output model). Human review PENDING (belum ada output).
 - Gate B **NOT_PASSED**: butuh run COMPLETE + human review.
 
 ## Versions
@@ -76,5 +83,5 @@ npm run db:reset          # kedua migration + .env.local + dev users A/B
 npm run test:db
 npm run test:e2e
 ```
-Gate B (terpisah dari Docker): owner menentukan budget call untuk run #2 (perbarui `evals/gate-b-approval.json` bila perlu) → `EVAL_MAX_CALLS=<n> npm run eval:ta1:preflight` → `EVAL_MODE=live EVAL_MAX_CALLS=<n> npx vitest run evals/ta1.eval.ts` (pacing 24 s, ±17 menit) → human review lembar `-review.md`.
+Gate B (terpisah dari Docker), saat demand provider normal: smoke `EVAL_MODE=live EVAL_CASES=E01 EVAL_MAX_CALLS=2 npx vitest run evals/ta1.eval.ts` → jika output valid, `EVAL_MODE=live EVAL_MAX_CALLS=<sisa ledger> npx vitest run evals/ta1.eval.ts` (limiter 5 RPM, stop saat 429) → human review lembar `-review.md`. Sisa 47 call tidak cukup untuk 43 tahap × worst case 2 call; run akan INCOMPLETE kecuali owner menambah approval.
 Perbaiki kegagalan; ulangi lint/typecheck/test/build hanya bila kode berubah; isi tabel Gate A di TA1.md §9; update STATUS; commit dan push branch yang sama (tanpa force). Gate A lulus hanya jika test:db dan test:e2e PASS. Jangan mulai TA2.

@@ -9,15 +9,50 @@ import { generate, MAX_CALLS, type ModelConfig } from "../src/mentor/core/genera
 import { deterministicOutcome, needsProvider, type Outcome } from "../src/mentor/core/state";
 import { checkDraft } from "../src/mentor/core/validate";
 import { KNOWLEDGE_VERSION, retrieve } from "../src/mentor/knowledge/retrieve";
-import type { Provider } from "../src/mentor/providers/gemini";
+import { ProviderError, type Provider } from "../src/mentor/providers/gemini";
 
 export const CASE_IDS = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11"];
 export const REPEATS_CRITICAL = 5;
 export const APPROVAL_PATH = "evals/gate-b-approval.json";
 // Observed 2026-10-05: free tier gemini-3.8-flash returns 429 above 5 requests/minute. Override with EVAL_RPM.
 export const FREE_TIER_RPM = 5;
-/** Gap between provider stage starts so even a 2-call stage (primary + repair) stays under the RPM limit. */
-export const stageGapMs = (rpm: number) => Math.ceil((60_000 / rpm) * MAX_CALLS);
+export const USAGE_PATH = "evals/gate-b-usage.json";
+const WINDOW_MS = 60_000;
+
+/**
+ * Sliding-window limiter over request starts: at most `rpm` HTTP requests in any [t, t+60 s).
+ * Counts every request (primary, repair). Pacing only — never retries.
+ */
+export function rateLimiter(rpm: number, now: () => number, sleep: (ms: number) => Promise<void>) {
+  const starts: number[] = [];
+  const free = () => {
+    while (starts.length && starts[0] <= now() - WINDOW_MS) starts.shift();
+    return rpm - starts.length;
+  };
+  /** Wait until `n` requests can start back-to-back (called before a stage, outside the attempt deadline). */
+  async function waitForSlots(n: number) {
+    while (free() < n) await sleep(starts[0] + WINDOW_MS - now());
+  }
+  const wrap =
+    (p: Provider): Provider =>
+    async (req) => {
+      const t0 = now();
+      await waitForSlots(1);
+      // Any wait counts against this call's timeout so the attempt deadline holds.
+      const timeoutMs = req.timeoutMs - (now() - t0);
+      if (timeoutMs <= 0) throw new ProviderError("PROVIDER_DEADLINE", "rate-limit wait melewati deadline; request tidak dikirim");
+      starts.push(now());
+      return p({ ...req, timeoutMs });
+    };
+  return { waitForSlots, wrap };
+}
+
+/** Calls already spent against the owner approval (all runs combined). */
+export function usedCalls(path = USAGE_PATH): number {
+  if (!existsSync(path)) return 0;
+  return (JSON.parse(readFileSync(path, "utf8")).runs as { calls: number }[]).reduce((n, r) => n + r.calls, 0);
+}
+const STOP_CLASSES = new Set(["TRANSIENT_RATE", "QUOTA_OR_BILLING"]);
 // Provider errors mean "no observation" (coverage gap), unlike OUTPUT_INVALID which is a model result.
 const NO_OBSERVATION = new Set(["PROVIDER_UNAVAILABLE", "PROVIDER_TIMEOUT"]);
 // Worst case per call for cost reservation (TA1 caps: input target ≤10k tokens, output 1,200).
@@ -183,7 +218,7 @@ export function plannedMaxCalls(cases: Case[]): number {
 }
 
 /** Live prerequisites. Reports what is missing; never returns secret values. */
-export function preflight(env: Record<string, string | undefined>, approvalPath = APPROVAL_PATH, cases = loadCases()) {
+export function preflight(env: Record<string, string | undefined>, approvalPath = APPROVAL_PATH, cases = loadCases(), usagePath = USAGE_PATH) {
   const missing: string[] = [];
   if (!env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY tidak ada di environment server lokal");
   let approval: Approval | null = null;
@@ -196,7 +231,11 @@ export function preflight(env: Record<string, string | undefined>, approvalPath 
   const requested = Number(env.EVAL_MAX_CALLS) || 0;
   const needed = plannedMaxCalls(cases);
   if (!requested) missing.push(`EVAL_MAX_CALLS belum diset (usulan penuh: ${needed})`);
-  if (approval && requested > approval.max_calls) missing.push(`EVAL_MAX_CALLS ${requested} melebihi max_calls disetujui ${approval.max_calls}`);
+  const used = usedCalls(usagePath);
+  const remaining = approval ? approval.max_calls - used : 0;
+  // The approval is a total across all runs: remaining = max_calls − calls already spent (ledger).
+  if (approval && requested > remaining)
+    missing.push(`EVAL_MAX_CALLS ${requested} melebihi sisa budget ${remaining} (disetujui ${approval.max_calls} total, terpakai ${used})`);
   if (env.MENTOR_FALLBACK_ENABLED === "true") missing.push("MENTOR_FALLBACK_ENABLED harus false untuk Gate B TA1 (primary saja)");
   return {
     ready: missing.length === 0,
@@ -204,6 +243,8 @@ export function preflight(env: Record<string, string | undefined>, approvalPath 
     key_present: Boolean(env.GEMINI_API_KEY),
     approval_present: approval !== null,
     planned_max_calls: needed,
+    calls_used_before: used,
+    calls_remaining: remaining,
     approval,
   };
 }
@@ -234,12 +275,14 @@ export async function runEval(opts: {
   maxCalls?: number;
   approval?: Pick<Approval, "max_cost_usd" | "price_per_1m_input_usd" | "price_per_1m_output_usd">;
   cases?: Case[];
-  /** Pacing (not retry): minimum ms between provider stage starts. */
-  minStageGapMs?: number;
+  /** Request-level pacing (not retry). Omit for no limit. */
+  rpm?: number;
+  now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }) {
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  let lastStageStart = -Infinity;
+  const now = opts.now ?? Date.now;
+  const limiter = opts.rpm ? rateLimiter(opts.rpm, now, opts.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)))) : null;
+  const provider = opts.provider && limiter ? limiter.wrap(opts.provider) : opts.provider;
   if (opts.mode === "live" && (!opts.provider || !opts.maxCalls)) throw new Error("live butuh provider dan maxCalls");
   const cfg: ModelConfig = { ...opts.cfg, fallbackEnabled: false, fallbackModel: null }; // Gate B TA1: primary only
   const cases = opts.cases ?? loadCases();
@@ -259,6 +302,7 @@ export async function runEval(opts: {
     const repeats: { repeat: number; stages: StageResult[] }[] = [];
 
     for (let r = 0; r < repeatsWanted; r++) {
+      if (budgetStop === "RATE_LIMITED") break;
       // Reserve the worst case of a whole repeat (all stages, MAX_CALLS each) before starting it.
       const reserveCalls = nProvider * MAX_CALLS;
       const reserveCost = cost(reserveCalls * WORST_INPUT_TOKENS, reserveCalls * WORST_OUTPUT_TOKENS);
@@ -283,13 +327,17 @@ export async function runEval(opts: {
           state = o.next;
           continue;
         }
-        const wait = lastStageStart + (opts.minStageGapMs ?? 0) - Date.now();
-        if (wait > 0) await sleep(wait);
-        lastStageStart = Date.now();
+        if (budgetStop === "RATE_LIMITED") {
+          broken = true;
+          stages.push({ ...base, status: "SKIPPED", code: null, error: "run dihentikan: 429/quota", outcome_status: null, content: null, next_state: null, auto_checks: [] });
+          continue;
+        }
+        await limiter?.waitForSlots(MAX_CALLS); // room for primary + repair before the deadline starts
         const lessons = retrieve(`${s.message} ${state.pending?.question ?? ""}`);
         const prompt = buildPrompt({ state, action: s.action, message: s.message, prefs, lessons, history: [] });
         const ctx = { state, action: s.action, lessonIds: lessons.map((l) => l.id), contextIds: [TEXT_ONLY_CONTEXT.context_id] };
-        const g = await generate(opts.provider!, cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (t) => checkDraft(t, ctx));
+        const g = await generate(provider!, cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (t) => checkDraft(t, ctx), now);
+        if (g.calls.some((x) => STOP_CLASSES.has(x.error_class ?? ""))) budgetStop = "RATE_LIMITED"; // stop the run, no retry
         const inTok = g.calls.reduce((n, x) => n + (x.input_tokens ?? 0), 0);
         const outTok = g.calls.reduce((n, x) => n + (x.output_tokens ?? 0), 0);
         callsUsed += g.calls.length;

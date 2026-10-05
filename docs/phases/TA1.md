@@ -9,7 +9,7 @@ Tersedia: node 22, npm. Dibutuhkan tetapi belum jalan di sesi implementasi: Dock
 ## 2. Scope
 **In:** Next.js app; runtime schemas; pure state machine; preferences compiler; GeminiProvider (Interactions API) + test double; draft validation + 1 repair / 1 fallback; Supabase lokal (auth, migration, RPC atomik, quota); API `/api/mentor/*`; panel mentor + drawer Custom Rules; 20 lesson draft + retrieval baseline; tests unit/SQL/DB/e2e.
 **Excluded (tetap):** chart data/fixture OHLC, Explain Chart nyata (hanya NEEDS_CONTEXT), anotasi, upload image/attachments endpoint, tab switching, pin, compare, streaming, adaptive profile/memory, lesson hub, vector DB/embeddings, fine-tuning, provider kedua, hosted deploy, perubahan host/VSignal, paid API call otomatis.
-**Ditunda dari spec awal (D-26):** `scripts/eval-ta1.ts` belum dibuat — tidak berguna tanpa key/budget dan akan dibuat bersama Gate B; `MENTOR_API_MODE` dihapus (hanya Interactions); feature flag `MENTOR_MODES_DISABLED` belum dibuat (rollback = revert commit, migration additive).
+**Ditunda dari spec awal (D-26):** `MENTOR_API_MODE` dihapus (hanya Interactions); feature flag `MENTOR_MODES_DISABLED` belum dibuat (rollback = revert commit, migration additive).
 
 ## 3. PRD requirements
 | ID | Cakupan TA1 |
@@ -39,7 +39,8 @@ src/mentor/knowledge/{lessons.json,retrieve.ts}
 src/mentor/storage/supabase.ts       # admin client (server) + sessionUserId()
 src/mentor/service.ts                # conversations, preferences, runTurn (claim → generate → finish)
 src/mentor/ui/{MentorApp,RulesDrawer}.tsx
-tests/unit/{state,contracts,provider-fallback,sql-rpc}.test.ts  tests/db/turns.test.ts  e2e/mentor.spec.ts
+tests/unit/{state,contracts,provider-fallback,sql-rpc,eval-runner}.test.ts  tests/db/turns.test.ts  e2e/mentor.spec.ts
+evals/ta1.ts (runner core E01–E11)  evals/ta1.eval.ts (entry `npm run eval:ta1`)
 ```
 Deviasi dari daftar TA0 (D-26): validation → `core/validate.ts`, pipeline → `service.ts` (tanpa repo layer terpisah), UI jadi 2 komponen, CSS biasa tanpa Tailwind, satu tabel preference revisions (tanpa tabel `mentor_preferences` terpisah).
 
@@ -136,7 +137,8 @@ Setiap handler: Origin harus sama untuk non-GET (403), `auth.getUser()` per requ
 - [x] 8. Migration + RPC; SQL tests di PGlite. [ ] DB tests di Supabase lokal — ditulis, **NOT_RUN** (Docker).
 - [x] 9. service + routes. [ ] route-level tests di Supabase lokal — ditulis, **NOT_RUN**.
 - [x] 10. UI + login. [ ] e2e Playwright — ditulis, **NOT_RUN** (butuh Supabase lokal).
-- [ ] 11. `scripts/eval-ta1.ts` — ditunda ke Gate B (D-26).
+- [x] 11. Runner eval E01–E11 (`evals/ta1.ts`): dry-run tanpa network PASS; live mode ditulis, dibatasi `EVAL_MAX_CALLS`, **NOT_RUN**.
+- [x] 13. Review implementasi (5 Okt 2026) + perbaikan; lihat §10.
 - [x] 12. Docs/STATUS/checklist.
 
 ## 8. Commands
@@ -149,6 +151,8 @@ npm run db:reset        # supabase db reset + scripts/dev-setup.ts (.env.local +
 npm run test:db         # vitest run tests/db (butuh db:start + db:reset)
 npm run test:e2e        # playwright, next dev :3100 dengan MENTOR_TEST_PROVIDER=1 (butuh Supabase lokal)
 npm run build           # next build
+npm run eval:ta1        # dry-run E01–E11, tanpa network; laporan di evals/runs/ (gitignored)
+EVAL_MODE=live EVAL_MAX_CALLS=<budget> npm run eval:ta1   # Gate B saja, butuh key + budget tertulis
 ```
 Required checks: lint, typecheck, test, test:db, test:e2e, build.
 
@@ -195,7 +199,7 @@ Mock/test double hanya membuktikan mekanika aplikasi, bukan kualitas mengajar at
 | Explain Chart NEEDS_CONTEXT; tanpa klaim live/connected | unit PASS; e2e NOT_RUN | Sebagian |
 | Tanpa key → PROVIDER_UNCONFIGURED, tanpa turn/quota | tests/db + e2e NOT_RUN | NOT_RUN |
 | Keyboard drawer, kontrol ≥44px, layout 1440/1280/1024/390 | e2e NOT_RUN | NOT_RUN |
-| lint, typecheck, test, build | dijalankan 5 Okt 2026 | PASS |
+| lint, typecheck, test (52), build, eval:ta1 dry-run | dijalankan 5 Okt 2026 setelah review | PASS |
 | test:db, test:e2e | Docker tidak berjalan | NOT_RUN |
 
 ### Gate B — Evaluasi AI nyata (status: **NOT_RUN**)
@@ -205,7 +209,22 @@ Mock/test double hanya membuktikan mekanika aplikasi, bukan kualitas mengajar at
 - [ ] Human review rubric.
 Prasyarat: GEMINI_API_KEY, account tier, budget tertulis, keputusan data terms (D-17). Gate B wajib sebelum pilot/mini-UAT TA3.
 
-## 10. Risks, blockers, rollback
+## 10. Review implementasi (5 Okt 2026)
+Jenis bukti: **static** = dibaca dari kode; **mock/PGlite** = dijalankan di unit tests; **integrasi** = tests/db / e2e terhadap Supabase lokal (semuanya NOT_RUN).
+| Area | Temuan | Perbaikan | Bukti |
+| --- | --- | --- | --- |
+| Ownership per request | Semua query/RPC memakai user id dari session + filter/lock owner; route memanggil `getUser()` | — | static; SQL owner check PGlite PASS; E15 integrasi NOT_RUN |
+| Akses service role | Admin client hanya di `storage/supabase.ts` (impor `next/headers` → gagal build bila dipakai client); browser roles tanpa grant | — | static; grants PGlite PASS |
+| CSRF | Body diterima tanpa cek content-type; hanya Origin | Non-GET wajib `application/json` (400 MALFORMED) | static; integrasi NOT_RUN |
+| Turn tertahan | Exception setelah claim (load prefs/history, state berubah sebelum claim) → 500 tetapi turn PENDING sampai lease habis | try/catch pasca-claim → finish FAILED; `checkRequest` diulang pada state saat claim | static; tests/db NOT_RUN |
+| Delete saat in-flight | `finish` NOT_FOUND diabaikan → envelope "sukses" tanpa persistence | Outcome ≠ OK selalu error (NOT_FOUND) | regression test tests/db NOT_RUN |
+| Query existing turn | Error diabaikan | Dilempar | static |
+| Lease kedaluwarsa di UI | Turn mati tampil "Sedang diproses…" tanpa retry | GET menampilkannya FAILED retryable (claim memulihkan) | regression test tests/db NOT_RUN |
+| Idempotency/replay, lease fencing, quota | Tidak ada temuan baru | — | PGlite PASS |
+| State transitions | Tidak ada temuan baru | — | unit PASS |
+| Batas repair/fallback | ≤2 call, tanpa repair setelah fallback, retry SDK off | — | unit + fetch mock PASS |
+
+## 11. Risks, blockers, rollback
 - **Blocker:** Docker Desktop tidak start di mesin ini → test:db/e2e belum dijalankan. Logika SQL sudah dieksekusi di PGlite, tetapi PostgREST, Supabase Auth, cookies dan UI belum diuji end-to-end.
 - Tanpa key, kualitas jawaban nyata belum terverifikasi; prompt (`ta1-p1`) belum pernah dijalankan ke model.
 - Shape respons/error Interactions API diverifikasi dari type defs + fetch mock, bukan panggilan nyata; klasifikasi policy block belum dibedakan (fail-closed sebagai UNKNOWN).
@@ -214,5 +233,5 @@ Prasyarat: GEMINI_API_KEY, account tier, budget tertulis, keputusan data terms (
 - Pola penolakan additional_instruction bisa terlewat → invariant tetap di system instruction; diuji di Gate B.
 - Rollback: revert branch; migration additive dan hanya di Supabase lokal.
 
-## 11. Completion evidence
+## 12. Completion evidence
 Lihat STATUS.md (commit, checks, versi, limitations).

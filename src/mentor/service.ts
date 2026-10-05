@@ -66,7 +66,7 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
   const conv = await ownedConversation(db, userId, id);
   let q = db
     .from("mentor_turns")
-    .select("id, client_turn_id, action, user_message, status, envelope, error, attempt_count, created_at")
+    .select("id, client_turn_id, action, user_message, status, envelope, error, attempt_count, lease_expires_at, created_at")
     .eq("conversation_id", id)
     .eq("owner_id", userId)
     .order("created_at", { ascending: false })
@@ -79,18 +79,21 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
     conversation_id: conv.id,
     state: conv.state,
     state_version: conv.state_version,
-    turns: rows.reverse().map((t) => ({
-      turn_id: t.id,
-      client_turn_id: t.client_turn_id,
-      action: t.action,
-      user_message: t.user_message,
-      status: t.status,
-      envelope: t.envelope, // only ever written after validation
-      error: t.error
-        ? { code: t.error.code, message: t.error.message, retryable: Boolean(t.error.retryable) && t.attempt_count < 2 }
-        : null,
-      created_at: t.created_at,
-    })),
+    turns: rows.reverse().map((t) => {
+      // A PENDING turn whose lease expired is dead; the next claim recovers it, so offer retry.
+      const expired = t.status === "PENDING" && new Date(t.lease_expires_at).getTime() < Date.now();
+      const error = expired ? { code: "PROVIDER_TIMEOUT", message: "Attempt kedaluwarsa.", retryable: true } : t.error;
+      return {
+        turn_id: t.id,
+        client_turn_id: t.client_turn_id,
+        action: t.action,
+        user_message: t.user_message,
+        status: expired ? "FAILED" : t.status,
+        envelope: t.envelope, // only ever written after validation
+        error: error ? { code: error.code, message: error.message, retryable: Boolean(error.retryable) && t.attempt_count < 2 } : null,
+        created_at: t.created_at,
+      };
+    }),
     next_cursor: rows.length === limit ? rows[0].created_at : null,
   };
 }
@@ -168,13 +171,14 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
 
   // 1. ownership, 2. resolve existing turn before revision/state checks.
   const conv = await ownedConversation(db, userId, conversationId);
-  const { data: existing } = await db
+  const { data: existing, error: existingErr } = await db
     .from("mentor_turns")
     .select("status")
     .eq("conversation_id", conversationId)
     .eq("owner_id", userId)
     .eq("client_turn_id", req.client_turn_id)
     .maybeSingle();
+  if (existingErr) throw new Error(existingErr.message);
   if (!existing) checkRequest(conv.state, req.action, req.message);
   if ((!existing || existing.status === "FAILED") && needsProvider(req.action, req.message) && !deps.provider)
     throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI belum dikonfigurasi di server (GEMINI_API_KEY kosong).");
@@ -213,19 +217,27 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   let fallbackReason: string | null = null;
   let failure: MentorError | null = null;
 
-  if (!needsProvider(action, message)) {
-    outcome = deterministicOutcome(state, action);
-  } else {
-    const prefs = await preferencesAt(db, userId, turn.preferences_revision);
-    const lessons = retrieve(`${message} ${state.pending?.question ?? ""}`);
-    const prompt = buildPrompt({ state, action, message, prefs, lessons, history: await history(db, userId, conversationId) });
-    const ctx = { state, action, lessonIds: lessons.map((l) => l.id), contextIds: [TEXT_ONLY_CONTEXT.context_id] };
-    const r = await generate(deps.provider!, deps.cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (text) => checkDraft(text, ctx));
-    calls = r.calls;
-    modelUsed = r.modelUsed;
-    fallbackReason = r.fallbackReason;
-    if (r.ok) outcome = r.outcome;
-    else failure = new MentorError(r.code, r.code === "OUTPUT_INVALID" ? "Jawaban mentor tidak lolos validasi." : "Mentor sedang tidak tersedia.", r.retryable);
+  try {
+    if (turn.attempt_count === 1) checkRequest(state, action, message); // state may have moved since the pre-read
+    if (!needsProvider(action, message)) {
+      outcome = deterministicOutcome(state, action);
+    } else {
+      const prefs = await preferencesAt(db, userId, turn.preferences_revision);
+      const lessons = retrieve(`${message} ${state.pending?.question ?? ""}`);
+      const prompt = buildPrompt({ state, action, message, prefs, lessons, history: await history(db, userId, conversationId) });
+      const ctx = { state, action, lessonIds: lessons.map((l) => l.id), contextIds: [TEXT_ONLY_CONTEXT.context_id] };
+      const r = await generate(deps.provider!, deps.cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (text) => checkDraft(text, ctx));
+      calls = r.calls;
+      modelUsed = r.modelUsed;
+      fallbackReason = r.fallbackReason;
+      if (r.ok) outcome = r.outcome;
+      else failure = new MentorError(r.code, r.code === "OUTPUT_INVALID" ? "Jawaban mentor tidak lolos validasi." : "Mentor sedang tidak tersedia.", r.retryable);
+    }
+  } catch (e) {
+    // Any post-claim error must release the turn (FAILED), not leave it PENDING until the lease expires.
+    outcome = null;
+    failure = e instanceof MentorError ? e : new MentorError("INTERNAL", "Terjadi kesalahan server.");
+    if (!(e instanceof MentorError)) console.error(JSON.stringify({ event: "mentor_error", request_id: deps.requestId, message: String(e) }));
   }
 
   const envelope: Envelope | null = outcome && {
@@ -280,6 +292,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
 
   if (fin.outcome === "STALE_ATTEMPT") throw new MentorError("TURN_ACTIVE", "Attempt ini sudah digantikan; muat ulang percakapan.");
   if (fin.outcome === "STATE_CONFLICT") throw new MentorError("STATE_CONFLICT", "Percakapan berubah selama diproses.", false);
+  if (fin.outcome === "NOT_FOUND") throw new MentorError("NOT_FOUND", "Percakapan tidak ditemukan.");
+  if (fin.outcome !== "OK") throw new Error(`mentor_finish_turn: ${fin.outcome}`);
   if (failure) throw failure;
   return { ...envelope!, state_version: fin.state_version! };
 }

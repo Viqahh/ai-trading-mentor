@@ -289,6 +289,29 @@ describe("failures, retry and recovery", () => {
     expect((await convRow(conv.conversation_id))!.state_version).toBe(1);
   });
 
+  it("conversation deleted mid-flight → NOT_FOUND, never a success envelope", async () => {
+    const conv = await createConversation(db, A);
+    const g = gate();
+    const run = runTurn(db, A, conv.conversation_id, body(conv), deps(counting(g.wait(good())).p));
+    await new Promise((r) => setTimeout(r, 300));
+    await deleteConversation(db, A, conv.conversation_id);
+    g.open();
+    expect(await code(run)).toBe("NOT_FOUND");
+  });
+
+  it("PENDING with an expired lease is shown as a retryable failure", async () => {
+    const conv = await createConversation(db, A);
+    const g = gate();
+    const b = body(conv);
+    const run = runTurn(db, A, conv.conversation_id, b, deps(counting(g.wait(good())).p));
+    await new Promise((r) => setTimeout(r, 300));
+    await db.from("mentor_turns").update({ lease_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("client_turn_id", b.client_turn_id);
+    const t = (await getConversation(db, A, conv.conversation_id, null)).turns[0];
+    expect(t).toMatchObject({ status: "FAILED", error: { code: "PROVIDER_TIMEOUT", retryable: true } });
+    g.open();
+    await run;
+  });
+
   it("no provider configured → PROVIDER_UNCONFIGURED without creating a turn or using quota", async () => {
     const conv = await createConversation(db, A);
     expect(await code(runTurn(db, A, conv.conversation_id, body(conv), deps(null)))).toBe("PROVIDER_UNCONFIGURED");

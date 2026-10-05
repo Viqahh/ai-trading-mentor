@@ -15,7 +15,7 @@
     "db:reset": "supabase db reset && node scripts/dev-setup.ts",
     "test:db": "vitest run tests/db",
     "test:e2e": "playwright test",
-    "eval:ta1": "node scripts/eval-ta1.ts"
+    "eval:ta1": "vitest run evals/ta1.eval.ts"
   },
   "dependencies": {
     "@google/genai": "2.27.0",

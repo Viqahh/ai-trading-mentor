@@ -19,6 +19,9 @@ export function route(fn: (ctx: Ctx) => Promise<unknown>) {
       if (!userId) throw new MentorError("UNAUTHENTICATED", "Silakan masuk terlebih dahulu.");
       let body: unknown = undefined;
       if (req.method === "POST" || req.method === "PUT") {
+        // JSON only: a cross-site form cannot send application/json without a CORS preflight.
+        if (!req.headers.get("content-type")?.startsWith("application/json"))
+          throw new MentorError("MALFORMED", "Content-Type harus application/json.");
         try {
           body = await req.json();
         } catch {

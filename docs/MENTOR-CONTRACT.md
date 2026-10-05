@@ -47,8 +47,8 @@ Learning state: READY, NEEDS_CONTEXT, AWAITING_REASONING, AWAITING_ANSWER, FEEDB
 | Event | State berikut / behavior |
 | --- | --- |
 | Guide Me, context cukup | AWAITING_ANSWER, satu pertanyaan |
-| Guide Me, context tidak cukup | NEEDS_CONTEXT, satu klarifikasi |
-| Jawaban pada pertanyaan aktif | FEEDBACK lalu pertanyaan berikut jika diperlukan |
+| Guide Me / Practice / Check, context tidak cukup | NEEDS_CONTEXT dengan satu klarifikasi (pending `kind: CLARIFICATION`, step 0). Balasan user melanjutkan mode yang diminta dan tidak dinilai sebagai jawaban latihan; untuk Check, balasan adalah reasoning yang dinilai. Klarifikasi tidak pernah disuspend (D-27) |
+| Jawaban pada pertanyaan aktif | FEEDBACK lalu pertanyaan berikut jika diperlukan; follow_up non-null harus tepat satu pertanyaan untuk menjadi langkah berikutnya (D-27) |
 | Check My Analysis tanpa alasan | AWAITING_REASONING |
 | Check My Analysis + alasan | FEEDBACK berbasis bukti |
 | Practice | AWAITING_ANSWER dengan satu soal |

@@ -1,6 +1,6 @@
 // Executes the real migration on PGlite (in-process Postgres) with a stubbed auth schema.
 // Covers SQL logic without Docker; tests/db covers the full Supabase stack (PostgREST, Auth).
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -17,8 +17,8 @@ async function one<T = Record<string, unknown>>(sql: string, params: unknown[] =
 const claim = async (o: Record<string, unknown>) =>
   (
     await one<{ r: Rec }>(
-      `select public.mentor_claim_turn($1,$2,$3,$4,'ASK','m','[]'::jsonb,$5,$6,'k','p',1,$7,$8,45) as r`,
-      [o.owner ?? A, o.conv, o.id, o.hash ?? "h", o.sv ?? 0, o.rev ?? 0, o.needs ?? true, o.limit ?? 100],
+      `select public.mentor_claim_turn($1,$2,$3,$4,'ASK','m','[]'::jsonb,$5,$6,$9,$10,$11,$7,$8,45) as r`,
+      [o.owner ?? A, o.conv, o.id, o.hash ?? "h", o.sv ?? 0, o.rev ?? 0, o.needs ?? true, o.limit ?? 100, o.kv ?? "k", o.pv ?? "p", o.sch ?? 1],
     )
   ).r;
 const finish = async (o: Record<string, unknown>) =>
@@ -41,7 +41,7 @@ beforeAll(async () => {
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   `);
-  await pg.exec(readFileSync("supabase/migrations/20261004000001_mentor_ta1.sql", "utf8"));
+  for (const f of readdirSync("supabase/migrations").sort()) await pg.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
 });
 
 describe("migration SQL (PGlite)", () => {
@@ -124,6 +124,21 @@ describe("migration SQL (PGlite)", () => {
     const t5 = await claim({ conv, id: uuid() });
     await finish({ turn: t5.turn.id, token: t5.turn.attempt_token });
     expect((await claim({ conv, id: s, sv: 1 })).outcome).toBe("STALE");
+  });
+
+  it("retry with changed prompt/knowledge/schema version is rejected before re-claim", async () => {
+    const conv = await newConv();
+    for (const changed of [{ pv: "p2" }, { kv: "k2" }, { sch: 2 }]) {
+      const id = uuid();
+      const t = await claim({ conv, id });
+      await finish({ turn: t.turn.id, token: t.turn.attempt_token, status: "FAILED", error: { code: "X", retryable: true } });
+      expect((await claim({ conv, id, ...changed })).outcome).toBe("VERSION_CHANGED");
+      const row = await one<{ status: string; attempt_count: number }>("select status, attempt_count from mentor_turns where id=$1", [t.turn.id]);
+      expect(row).toEqual({ status: "FAILED", attempt_count: 1 });
+      expect((await claim({ conv, id })).outcome).toBe("CLAIMED"); // same versions still retry
+      const again = await one<{ attempt_token: string }>("select attempt_token from mentor_turns where id=$1", [t.turn.id]);
+      await finish({ turn: t.turn.id, token: again.attempt_token, status: "FAILED", error: { code: "X", retryable: false } });
+    }
   });
 
   it("revision/state checks for new turns, atomic quota, deterministic turns skip quota", async () => {

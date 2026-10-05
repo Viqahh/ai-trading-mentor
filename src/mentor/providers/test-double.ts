@@ -27,7 +27,10 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
   if (msg.includes("[invalid]") || (msg.includes("[invalid-once]") && !isRepair)) return out(draft("NEW_QUESTION", "x", "satu? dua?"));
   if (/resep|masak/i.test(msg)) return out(draft("OUT_OF_SCOPE", "Itu di luar topik belajar trading. Mau belajar konsep apa?"));
 
-  switch (DATA.action) {
+  if (msg.includes("[clarify]")) return out(draft("NEEDS_CLARIFICATION", "Aku perlu tahu dulu topiknya.", "Topik apa yang ingin kamu pelajari?"));
+  // A reply to a clarification continues the requested mode.
+  const action = DATA.pending_kind === "CLARIFICATION" ? { GUIDE: "GUIDE_ME", PRACTICE: "PRACTICE", CHECK_ANALYSIS: "CHECK_ANALYSIS" }[DATA.pending_mode as string] : DATA.action;
+  switch (action) {
     case "GUIDE_ME":
       return out(draft("NEW_QUESTION", "Kita mulai panduan tentang candle close.", "Menurutmu, apa bedanya wick dan close?"));
     case "PRACTICE":

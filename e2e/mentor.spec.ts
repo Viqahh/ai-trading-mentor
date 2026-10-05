@@ -97,15 +97,25 @@ test("provider timeout: controlled error, input kept, retry offered", async ({ p
   await expect(page.getByRole("button", { name: "Coba lagi" }).first()).toBeVisible();
 });
 
-test("cancel only stops waiting; the server result appears after refresh", async ({ page }) => {
+test("cancel only stops waiting; bounded polling shows the server result without reload", async ({ page }) => {
   await login(page);
   await page.getByLabel("Pesan").fill("[slow] apa itu margin?");
   await page.getByRole("button", { name: "Kirim" }).click();
   await page.getByRole("button", { name: "Batal menunggu" }).click();
   await expect(page.getByText(/Berhenti menunggu/)).toBeVisible();
-  await page.waitForTimeout(2500);
-  await page.reload();
-  await expect(page.getByText(/Penjelasan konsep untuk: \[slow\] apa itu margin/)).toBeVisible();
+  await expect(page.getByText("Sedang diproses…")).toBeVisible();
+  await expect(page.getByText(/Penjelasan konsep untuk: \[slow\] apa itu margin/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Sedang diproses…")).toHaveCount(0);
+});
+
+test("clarification before Guide Me keeps the guide purpose", async ({ page }) => {
+  await login(page);
+  await page.getByLabel("Pesan").fill("[clarify]");
+  await panel(page).getByRole("button", { name: "Guide Me" }).click();
+  await expect(page.getByLabel("Pertanyaan aktif")).toContainText("Klarifikasi sebelum Guide Me");
+  await page.getByLabel("Pesan").fill("candle close");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByLabel("Pertanyaan aktif").getByText("Langkah 1")).toBeVisible();
 });
 
 test("PROVIDER_UNCONFIGURED is shown honestly", async ({ page }) => {

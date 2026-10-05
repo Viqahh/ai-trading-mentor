@@ -5,6 +5,16 @@ import { MentorError } from "../contracts/errors";
 
 export type Outcome = { status: Exclude<TurnStatus, "FAILED">; content: Content; next: LearningState };
 
+/** Clarification questions are never suspended or resumed; only real lesson questions are. */
+const suspendable = (s: LearningState) => (s.pending && s.pending.kind !== "CLARIFICATION" ? s.pending : s.suspended_pending);
+
+/** A reply to a clarification continues the mode that asked for it (Guide/Practice/Check). */
+export function effectiveAction(state: LearningState, action: Action): Action {
+  const p = state.pending;
+  if (action !== "ASK" || p?.kind !== "CLARIFICATION") return action;
+  return p.mode === "GUIDE" ? "GUIDE_ME" : p.mode === "PRACTICE" ? "PRACTICE" : "CHECK_ANALYSIS";
+}
+
 const isAwaiting = (s: LearningState) =>
   s.pending !== null && (s.learning_state === "AWAITING_ANSWER" || s.learning_state === "AWAITING_REASONING");
 
@@ -65,7 +75,7 @@ export function deterministicOutcome(state: LearningState, action: Action): Outc
           mode: "EXPLAIN_CHART",
           learning_state: "NEEDS_CONTEXT",
           pending: null,
-          suspended_pending: state.pending ?? state.suspended_pending,
+          suspended_pending: suspendable(state),
         },
       };
     case "CHECK_ANALYSIS": {
@@ -77,7 +87,7 @@ export function deterministicOutcome(state: LearningState, action: Action): Outc
           mode: "CHECK_ANALYSIS",
           learning_state: "AWAITING_REASONING",
           pending: p,
-          suspended_pending: state.pending ?? state.suspended_pending,
+          suspended_pending: suspendable(state),
         },
       };
     }
@@ -87,7 +97,8 @@ export function deterministicOutcome(state: LearningState, action: Action): Outc
 }
 
 /** Intents the backend accepts for this action in this state. */
-export function allowedIntents(state: LearningState, action: Action): TurnIntent[] {
+export function allowedIntents(state: LearningState, rawAction: Action): TurnIntent[] {
+  const action = effectiveAction(state, rawAction);
   const base: TurnIntent[] = ["OUT_OF_SCOPE", "NEEDS_CLARIFICATION"];
   if (action === "ASK") return isAwaiting(state) ? ["ANSWER_TO_PENDING", "NEW_QUESTION", ...base] : ["NEW_QUESTION", ...base];
   if (action === "CHECK_ANALYSIS") return ["ANSWER_TO_PENDING", ...base];
@@ -102,9 +113,10 @@ const countQuestions = (s: string | null) => (s ? (s.match(/\?/g) ?? []).length 
  */
 export function applyDraft(
   state: LearningState,
-  action: Action,
+  rawAction: Action,
   d: TutorDraft,
 ): { ok: true; outcome: Outcome } | { ok: false; errors: string[] } {
+  const action = effectiveAction(state, rawAction);
   const errors: string[] = [];
   const allowed = allowedIntents(state, action);
   if (!allowed.includes(d.turn_intent))
@@ -114,7 +126,7 @@ export function applyDraft(
   if (countQuestions(d.follow_up) > 1) errors.push("follow_up maksimal satu pertanyaan");
   if (errors.length) return { ok: false, errors };
 
-  const keepSuspended = state.pending ?? state.suspended_pending;
+  const keepSuspended = suspendable(state);
   const content = (mode: Mode): Content => ({
     mode,
     assessment: d.assessment,
@@ -139,7 +151,13 @@ export function applyDraft(
     if (bad) return bad;
     if (startMode || action === "CHECK_ANALYSIS") {
       const mode = startMode ?? "CHECK_ANALYSIS";
-      return done("COMPLETED", mode, { mode, learning_state: "NEEDS_CONTEXT", pending: null, suspended_pending: keepSuspended });
+      // Keep the purpose: the reply to this clarification continues `mode` (see effectiveAction).
+      return done("COMPLETED", mode, {
+        mode,
+        learning_state: "NEEDS_CONTEXT",
+        pending: { mode: mode === "GUIDE" ? "GUIDE" : mode === "PRACTICE" ? "PRACTICE" : "CHECK_ANALYSIS", question: d.follow_up!, step: 0, kind: "CLARIFICATION" },
+        suspended_pending: keepSuspended,
+      });
     }
     return done("COMPLETED", state.mode, state); // clarification keeps any pending question
   }
@@ -199,7 +217,9 @@ export function applyDraft(
       suspended_pending: state.suspended_pending,
     });
   }
-  // GUIDE: next step if the model asks one, else complete.
+  // GUIDE: next step only for exactly one question, else complete.
+  if (d.follow_up !== null && countQuestions(d.follow_up) !== 1)
+    return { ok: false, errors: ["Guide: follow_up langkah berikutnya wajib tepat satu pertanyaan, atau null untuk selesai"] };
   return done(
     "COMPLETED",
     "GUIDE",

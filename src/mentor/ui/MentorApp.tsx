@@ -3,6 +3,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
 import type { Action, Envelope, LearningState } from "../contracts/turn";
+import { POLL_MS, shouldPoll } from "./poll";
 import RulesDrawer from "./RulesDrawer";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
@@ -101,6 +102,26 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
 
   useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [conv?.turns.length, busy]);
 
+  // Refresh while a turn is PENDING (e.g. after Cancel or a reload mid-turn); stops at terminal state,
+  // after MAX_POLLS, or on unmount.
+  const polls = useRef(0);
+  useEffect(() => {
+    if (!conv || busy) return;
+    if (!conv.turns.some((t) => t.status === "PENDING")) {
+      polls.current = 0;
+      return;
+    }
+    if (!shouldPoll(conv.turns, polls.current)) {
+      setNotice("Status pesan belum berubah. Muat ulang halaman nanti untuk melihat hasilnya.");
+      return;
+    }
+    const id = setTimeout(() => {
+      polls.current++;
+      loadConv(conv.conversation_id).catch(() => {});
+    }, POLL_MS);
+    return () => clearTimeout(id);
+  }, [conv, busy, loadConv]);
+
   async function post(req: TurnReq) {
     if (!conv || !prefs || busy) return;
     setBusy(req);
@@ -120,6 +141,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
       if (ctrl.signal.aborted) {
         setNotice("Berhenti menunggu. Server mungkin tetap menyelesaikan pesan ini (maks. 30 detik); muat ulang atau tekan Coba lagi untuk mengambil hasilnya.");
         setFailed({ req, err: { code: "CANCELLED", message: "", retryable: true } });
+        await loadConv(conv.conversation_id).catch(() => {}); // shows the PENDING turn; polling picks up the result
       } else {
         const err = e as ApiErr;
         if (err.code === "PREFERENCES_CONFLICT") setPrefs(await api("/api/mentor/preferences"));
@@ -134,6 +156,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
 
   const s = conv?.state;
   const awaiting = s?.pending && (s.learning_state === "AWAITING_ANSWER" || s.learning_state === "AWAITING_REASONING");
+  const clarifying = s?.pending?.kind === "CLARIFICATION";
   const rulesActive = prefs && JSON.stringify(prefs.config) !== JSON.stringify(DEFAULT_PREFERENCES);
   const hasTurns = (conv?.turns.length ?? 0) > 0;
 
@@ -219,12 +242,12 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             <div ref={endRef} />
           </div>
 
-          {awaiting && (
+          {(awaiting || clarifying) && (
             <div className="guide" aria-label="Pertanyaan aktif">
-              <span className="step">Langkah {s!.pending!.step}</span>
+              <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode]}` : `Langkah ${s!.pending!.step}`}</span>
               <p>{s!.pending!.question}</p>
               <div className="row">
-                <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={!!busy}>Jelaskan saja</button>
+                {!clarifying && <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={!!busy}>Jelaskan saja</button>}
                 <button type="button" onClick={() => send("EXIT_GUIDE")} disabled={!!busy}>Keluar</button>
               </div>
             </div>

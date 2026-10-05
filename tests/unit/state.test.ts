@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { INITIAL_STATE, type LearningState, type TutorDraft } from "@/mentor/contracts/turn";
-import { applyDraft, checkRequest, deterministicOutcome, needsProvider } from "@/mentor/core/state";
+import { buildPrompt } from "@/mentor/core/compile";
+import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
+import { allowedIntents, applyDraft, checkRequest, deterministicOutcome, needsProvider } from "@/mentor/core/state";
+import { MAX_POLLS, shouldPoll } from "@/mentor/ui/poll";
 
 const draft = (o: Partial<TutorDraft>): TutorDraft => ({
   turn_intent: "NEW_QUESTION",
@@ -87,6 +90,48 @@ describe("state machine (backend-owned)", () => {
     const o = deterministicOutcome(INITIAL_STATE, "EXPLAIN_CHART");
     expect(o.status).toBe("NEEDS_CONTEXT");
     expect(JSON.stringify(o.content)).not.toMatch(/live|connected|terhubung ke chart/i);
+  });
+
+  it("guide continuation: non-null follow_up must be exactly one question to become the next step", () => {
+    const ans = (follow_up: string | null) => applyDraft(guiding, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "PARTIAL", follow_up }));
+    expect(ans("Lanjut ke materi berikutnya.").ok).toBe(false); // statement, not a question
+    expect(ans("Apa itu close? Dan wick?").ok).toBe(false);
+    expect(ok(ans("Kapan breakout perlu ditinjau ulang?")).next.pending).toMatchObject({ step: 2 });
+    expect(ok(ans(null)).next.learning_state).toBe("COMPLETE");
+  });
+
+  it("clarification keeps the requested mode; the reply starts it and is never graded", () => {
+    for (const [action, mode, start] of [["GUIDE_ME", "GUIDE", "GUIDE_ME"], ["PRACTICE", "PRACTICE", "PRACTICE"]] as const) {
+      const c = ok(applyDraft(guiding, action, draft({ turn_intent: "NEEDS_CLARIFICATION", follow_up: "Topik apa?" })));
+      expect(c.next).toMatchObject({ mode, learning_state: "NEEDS_CONTEXT", pending: { mode, kind: "CLARIFICATION", step: 0 } });
+      expect(c.next.suspended_pending).toEqual(guiding.pending); // real lesson question suspended, clarification is not
+      expect(allowedIntents(c.next, "ASK")).not.toContain("ANSWER_TO_PENDING");
+      expect(applyDraft(c.next, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "CORRECT" })).ok).toBe(false);
+      const started = ok(applyDraft(c.next, "ASK", draft({ follow_up: "Apa bedanya wick dan close?" })));
+      expect(started.content).toMatchObject({ mode, assessment: null });
+      expect(started.next).toMatchObject({ mode, learning_state: "AWAITING_ANSWER", pending: { step: 1 } });
+      expect(started.next.pending!.kind).not.toBe("CLARIFICATION");
+      expect(started.next.suspended_pending).toEqual(guiding.pending);
+      expect(buildPrompt({ state: c.next, action: "ASK", message: "candle", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system).toContain(`MODE SAAT INI (${start})`);
+    }
+  });
+
+  it("check clarification: the reply is the reasoning and is assessed (Check purpose)", () => {
+    const c = ok(applyDraft(INITIAL_STATE, "CHECK_ANALYSIS", draft({ turn_intent: "NEEDS_CLARIFICATION", follow_up: "Timeframe apa?" })));
+    expect(c.next.pending).toMatchObject({ mode: "CHECK_ANALYSIS", kind: "CLARIFICATION" });
+    const f = ok(applyDraft(c.next, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "PARTIAL" })));
+    expect(f.next).toMatchObject({ mode: "CHECK_ANALYSIS", learning_state: "FEEDBACK", pending: null, suspended_pending: null });
+  });
+
+  it("clarifications are never suspended by Explain Chart", () => {
+    const c = ok(applyDraft(INITIAL_STATE, "GUIDE_ME", draft({ turn_intent: "NEEDS_CLARIFICATION", follow_up: "Topik apa?" })));
+    expect(deterministicOutcome(c.next, "EXPLAIN_CHART").next.suspended_pending).toBeNull();
+  });
+
+  it("bounded polling while PENDING", () => {
+    expect(shouldPoll([{ status: "PENDING" }], 0)).toBe(true);
+    expect(shouldPoll([{ status: "COMPLETED" }, { status: "FAILED" }], 0)).toBe(false);
+    expect(shouldPoll([{ status: "PENDING" }], MAX_POLLS)).toBe(false);
   });
 
   it("request rules", () => {

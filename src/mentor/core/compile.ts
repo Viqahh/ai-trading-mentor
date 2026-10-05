@@ -1,7 +1,7 @@
 import type { Preferences } from "../contracts/preferences";
 import type { Action, LearningState } from "../contracts/turn";
 import type { Lesson } from "../knowledge/retrieve";
-import { allowedIntents } from "./state";
+import { allowedIntents, effectiveAction } from "./state";
 
 export const PROMPT_VERSION = "ta1-p1";
 
@@ -88,12 +88,14 @@ export function buildPrompt(a: {
   lessons: Lesson[];
   history: HistoryItem[];
 }): { system: string; input: string } {
-  const system = `${POLICY}\n\nMODE SAAT INI (${a.action}):\n${MODE_RULES[a.action]}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
+  const mode = effectiveAction(a.state, a.action);
+  const system = `${POLICY}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const input = JSON.stringify({
     DATA: {
       action: a.action,
       user_message: a.message,
       pending_question: a.state.pending?.question ?? null,
+      pending_kind: a.state.pending?.kind ?? (a.state.pending ? "QUESTION" : null),
       pending_mode: a.state.pending?.mode ?? null,
       allowed_turn_intents: allowedIntents(a.state, a.action),
       additional_instruction_untrusted: a.prefs.additional_instruction,

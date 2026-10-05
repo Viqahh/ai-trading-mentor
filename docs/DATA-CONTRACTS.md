@@ -64,7 +64,7 @@ Context ref harus dimiliki/diakses session; backend resolve content dari adapter
 Urutan turn (D-25): auth → ownership conversation → resolve client_turn_id existing → (baru) revision terbaru, state_version, quota.
 - Turn selesai dengan payload sama → replay envelope tersimpan; tanpa provider call dan tanpa quota.
 - client_turn_id sama dengan payload berbeda (action/message/context) → 409 IDEMPOTENCY_CONFLICT.
-- Turn FAILED hanya boleh diulang bila error retryable, attempt_count < 2, dan state_version percakapan belum berubah sejak turn dibuat (tidak stale). Retry memakai input terikat (message, preferences_revision, versi) dari turn, bukan payload baru.
+- Turn FAILED hanya boleh diulang bila error retryable, attempt_count < 2, dan state_version percakapan belum berubah sejak turn dibuat (tidak stale). Retry memakai input terikat (message, preferences_revision, versi) dari turn, bukan payload baru. Jika prompt/knowledge/schema version server sudah berbeda dari versi terikat, retry ditolak sebelum provider dipanggil (409 STATE_CONFLICT, retryable=false, pesan menyebut versi berubah) — tidak memakai versi baru diam-diam (D-27).
 - Maksimal satu turn PENDING per conversation (unique partial index), termasuk client_turn_id berbeda → 409 TURN_ACTIVE.
 - Setiap attempt punya attempt_token dan lease 45s. Lease kedaluwarsa dipulihkan menjadi FAILED retryable pada claim berikutnya; finish hanya diterima dari pemegang token aktif sehingga worker lama tidak menimpa attempt baru. Tidak ada transaksi DB yang terbuka selama provider call. Ambiguous provider timeout tidak dapat menjamin tidak ditagih dua kali oleh provider; retry terikat aplikasi dan batas attempt.
 

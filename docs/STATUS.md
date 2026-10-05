@@ -1,66 +1,65 @@
 # Status and handoff
-Updated: 5 Oktober 2026 · TA1 kode + review selesai · **Gate A belum lulus** (Docker) · **Gate B NOT_RUN**
+Updated: 5 Oktober 2026 · TA1 kode + review + perbaikan D-27 · **Gate A belum lulus** (Docker) · **Gate B NOT_RUN**
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 belum dimulai.
 
-## Branch and commit
-Branch `feat/ta1-text-mentor` (repo lokal). Commits: `5613f7e` (implementasi), `af5dc6e` (status), lalu commit review + eval runner (lihat `git log -1`). Paket review: `TA1-review.zip` (gitignored). Tidak ada push/merge/deploy.
+## Repository, branch, commits
+- Repo private: https://github.com/Viqahh/ai-trading-mentor (dibuat 5 Okt 2026).
+- Branch `feat/ta1-text-mentor` sudah di-push tanpa force. Branch ini juga default branch karena satu-satunya branch.
+- Commits: `5613f7e` implementasi → `af5dc6e` status → `e810af3` review + eval runner → commit D-27 (lihat `git log -1`).
+- Tidak ada merge/deploy. `TA1-review.zip` lama tetap lokal dan gitignored.
+- Yang ter-track hanya `.env.example`; `.env*`, `node_modules`, `.next` dan `evals/runs` di-ignore.
 
-## Checks (5 Okt 2026, setelah review)
+## Checks (5 Okt 2026, setelah D-27)
 | Command | Hasil |
 | --- | --- |
-| `npm run lint` | PASS (exit 0) |
-| `npm run typecheck` | PASS (exit 0) |
-| `npm test` | PASS — 5 files, 52 tests (state, contracts/prefs/validation/knowledge, fallback + SDK HTTP count, SQL migration di PGlite, eval runner) |
-| `npm run eval:ta1` (dry-run) | PASS — 11 kasus, 0 network call, 3 deterministic check lulus (E04, E09, E11), 10 kasus provider siap; laporan `evals/runs/*.json` |
-| `npm run build` | PASS (exit 0) |
+| `npm run lint` | PASS |
+| `npm run typecheck` | PASS |
+| `npm test` | PASS — 5 files, 58 tests (termasuk 2 migration di PGlite) |
+| `npm run eval:ta1` (dry-run) | PASS — 11 kasus, 0 network call |
+| `npm run build` | PASS |
 | `npm run test:db` | **NOT_RUN** — Docker Desktop tidak berjalan (`docker info` exit 1) |
 | `npm run test:e2e` | **NOT_RUN** — butuh Supabase lokal |
 | Eval live E01–E11 (Gate B) | **NOT_RUN** — tanpa key/budget; tidak ada API call |
 
+## Perbaikan D-27 dan buktinya
+| Perbaikan | Bukti dijalankan | Belum dijalankan |
+| --- | --- | --- |
+| Guide follow_up non-null wajib tepat satu pertanyaan | unit (pernyataan tanpa "?" dan dua pertanyaan ditolak) | — |
+| Klarifikasi mempertahankan mode Guide/Practice/Check; balasan tidak dinilai (kecuali Check = reasoning); klarifikasi tidak disuspend; prompt memakai mode efektif | unit | tests/db (test double), e2e |
+| Refresh PENDING terbatas (2 s × 30), berhenti saat terminal/unmount | unit `shouldPoll` | e2e (Cancel → hasil muncul tanpa reload) |
+| Retry dengan versi prompt/knowledge/schema berbeda ditolak sebelum provider | PGlite (3 variasi versi; versi sama tetap bisa retry) | tests/db (0 provider call) |
+
 ## Evidence by type
 - **Mock/PGlite (dijalankan):**
-  - state transitions dan allowlist intent;
-  - validasi draft;
-  - repair/fallback ≤2 call, timeout primary, retry SDK = 1 HTTP request;
-  - migration + RPC di PGlite: grants, satu turn aktif, replay, payload mismatch, lease + token fencing, retry eligibility/stale, quota, revisions;
-  - format laporan eval.
+  - state, klarifikasi, validasi;
+  - fallback/timeout/retry SDK;
+  - SQL RPC (grants, satu turn aktif, replay, mismatch, lease/token, retry eligibility/stale/versi, quota, revisions);
+  - eval runner.
 - **Static review saja:**
   - ownership per request dan isolasi service role;
   - JSON-only mutasi;
   - finish setelah exception pasca-claim;
-  - penanganan error query existing.
+  - unmount cleanup polling.
 - **Integrasi (ditulis, NOT_RUN):**
-  - tests/db: Supabase Auth/PostgREST, E12–E16, ownership, log, delete in-flight, expired-lease view;
-  - e2e: UI, keyboard, layout, refresh, cancel, PROVIDER_UNCONFIGURED, user B 404.
-  - UI belum pernah dirender di browser.
-
-## Review fixes (TA1.md §10)
-- Non-GET wajib `application/json`.
-- Error setelah claim selalu menutup turn sebagai FAILED; tidak ada lagi PENDING yang tertahan.
-- `checkRequest` diulang terhadap state saat claim.
-- Hasil finish NOT_FOUND (conversation dihapus saat in-flight) menjadi error, bukan envelope palsu.
-- Error query existing-turn dilempar.
-- PENDING dengan lease kedaluwarsa tampil FAILED retryable.
+  - tests/db dan e2e. UI belum pernah dirender di browser.
 
 ## Versions
-Primary `gemini-3.8-flash` (belum pernah dipanggil), fallback disabled. `@google/genai` 2.27.0. Prompt `ta1-p1`, schema 1, knowledge `lessons-0.1-draft` (20 draft, 0 approved). Migration `20261004000001_mentor_ta1`.
-
-## Decisions
-D-25, D-26 (+ amend: eval runner via vitest entry). Kontrak selaras: DATA-CONTRACTS §4–§7, MENTOR-CONTRACT, ARCHITECTURE.
+Primary `gemini-3.8-flash` (belum pernah dipanggil), fallback disabled. `@google/genai` 2.27.0. Prompt `ta1-p1`, schema 1, knowledge `lessons-0.1-draft` (20 draft). Migrations `20261004000001_mentor_ta1`, `20261005000001_retry_version_check`.
 
 ## Blockers
-1. Docker Desktop tidak start → Gate A tidak bisa ditutup.
+1. Docker Desktop tidak start → test:db/e2e → Gate A.
 2. GEMINI_API_KEY + tier + budget tertulis + keputusan data terms → Gate B.
 3. Reviewer materi → status approved.
 
 ## Resume setelah Docker pulih
 ```
+git pull --ff-only origin feat/ta1-text-mentor
 npm install
 npm run db:start
-npm run db:reset          # migration + .env.local + dev users A/B
+npm run db:reset          # kedua migration + .env.local + dev users A/B
 npm run test:db
 npm run test:e2e
 ```
-Lalu perbaiki kegagalan, jalankan ulang lint/typecheck/test/build hanya bila kode berubah, isi tabel Gate A di TA1.md §9 dengan hasil nyata, update STATUS, commit. Gate A lulus hanya jika test:db dan test:e2e PASS. TA1 tetap fase aktif; jangan mulai TA2.
+Perbaiki kegagalan; ulangi lint/typecheck/test/build hanya bila kode berubah; isi tabel Gate A di TA1.md §9; update STATUS; commit dan push branch yang sama (tanpa force). Gate A lulus hanya jika test:db dan test:e2e PASS. Jangan mulai TA2.

@@ -153,6 +153,7 @@ const CLAIM_ERRORS: Record<string, [ErrorCode, string, boolean?]> = {
   TURN_ACTIVE: ["TURN_ACTIVE", "Masih ada pesan yang sedang diproses di percakapan ini."],
   NOT_RETRYABLE: ["STATE_CONFLICT", "Pesan ini tidak bisa diulang lagi. Kirim sebagai pesan baru.", false],
   STALE: ["STATE_CONFLICT", "Percakapan sudah berubah sejak pesan ini gagal. Kirim sebagai pesan baru.", false],
+  VERSION_CHANGED: ["STATE_CONFLICT", "Versi prompt/materi/schema mentor sudah berubah sejak pesan ini dibuat. Pesan lama tidak diulang dengan versi baru; kirim sebagai pesan baru.", false],
   PREFERENCES_CONFLICT: ["PREFERENCES_CONFLICT", "Preferensi sudah berubah. Muat ulang preferensi lalu kirim lagi."],
   STATE_CONFLICT: ["STATE_CONFLICT", "Percakapan berubah di tab lain. Muat ulang percakapan."],
   RATE_LIMITED: ["RATE_LIMITED", "Batas harian pesan mentor tercapai."],

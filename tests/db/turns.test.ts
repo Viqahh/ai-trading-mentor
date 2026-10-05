@@ -360,6 +360,26 @@ describe("learning flow with the test double", () => {
     expect(h.turns.every((t) => t.envelope.content)).toBe(true);
   });
 
+  it("clarification before Guide: the reply starts the guide and is not graded", async () => {
+    const conv = await createConversation(db, A);
+    const run = async (o: Record<string, unknown>) =>
+      runTurn(db, A, conv.conversation_id, body(await getConversation(db, A, conv.conversation_id, null), o), deps(testDoubleProvider));
+    expect((await run({ action: "GUIDE_ME", message: "[clarify]" })).state).toMatchObject({ learning_state: "NEEDS_CONTEXT", pending: { kind: "CLARIFICATION", mode: "GUIDE" } });
+    const started = await run({ message: "candle close" });
+    expect(started.content).toMatchObject({ mode: "GUIDE", assessment: null });
+    expect(started.state).toMatchObject({ learning_state: "AWAITING_ANSWER", pending: { step: 1 } });
+  });
+
+  it("retry after a prompt/knowledge/schema version change is rejected before any provider call", async () => {
+    const conv = await createConversation(db, A);
+    const b = body(conv);
+    expect(await code(runTurn(db, A, conv.conversation_id, b, deps(counting(new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503)).p)))).toBe("PROVIDER_UNAVAILABLE");
+    await db.from("mentor_turns").update({ prompt_version: "ta1-p0" }).eq("client_turn_id", b.client_turn_id);
+    const { p, seen } = counting(good());
+    expect(await code(runTurn(db, A, conv.conversation_id, b, deps(p)))).toBe("STATE_CONFLICT");
+    expect(seen).toHaveLength(0);
+  });
+
   it("logs model, call count, latency and tokens without message content", async () => {
     const conv = await createConversation(db, A);
     await runTurn(db, A, conv.conversation_id, body(conv, { message: "rahasia-unik-123" }), deps(counting(good()).p));

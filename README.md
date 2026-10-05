@@ -32,6 +32,9 @@ PRD menentukan apa yang dibangun. Spec fase menentukan pekerjaan saat ini. Kontr
 
 Perubahan nama model, scope, penyimpanan, atau sumber chart dicatat di DECISIONS.md. Setelah fase, update STATUS.md dengan commit, pemeriksaan dan keterbatasan aktual. Jangan membuat Model Card atau mengklaim model telah dilatih: model prediktif sendiri belum ada.
 
+## Repository
+Private: https://github.com/Viqahh/ai-trading-mentor · branch kerja `feat/ta1-text-mentor` (juga default branch karena satu-satunya branch). Belum ada merge/deploy. Status gate: [STATUS](docs/STATUS.md).
+
 ## Menjalankan prototype TA1 (lokal)
 Prototype terisolasi; bukan website host dan tidak memakai data market. Lihat [TA1 spec](docs/phases/TA1.md) dan [STATUS](docs/STATUS.md) untuk status gate.
 1. `npm install`

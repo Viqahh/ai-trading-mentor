@@ -30,7 +30,9 @@ const Pending = z
   .object({
     mode: z.enum(["GUIDE", "PRACTICE", "CHECK_ANALYSIS"]),
     question: z.string().min(1),
-    step: z.number().int().min(1),
+    step: z.number().int().min(0), // 0 = clarification before step 1
+    // CLARIFICATION: a question about what the user wants before the requested mode starts; never graded.
+    kind: z.enum(["QUESTION", "CLARIFICATION"]).optional(),
   })
   .strict();
 export type Pending = z.infer<typeof Pending>;

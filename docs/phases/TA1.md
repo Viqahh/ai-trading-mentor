@@ -39,8 +39,8 @@ src/mentor/providers/{gemini,test-double}.ts
 src/mentor/knowledge/{lessons.json,retrieve.ts}
 src/mentor/storage/supabase.ts       # admin client (server) + sessionUserId()
 src/mentor/service.ts                # conversations, preferences, runTurn (claim → generate → finish)
-src/mentor/ui/{MentorApp,RulesDrawer}.tsx  src/mentor/ui/poll.ts
-tests/unit/{state,contracts,provider-fallback,sql-rpc,eval-runner}.test.ts  tests/db/turns.test.ts  e2e/mentor.spec.ts
+src/mentor/ui/{MentorApp,RulesDrawer}.tsx  src/mentor/ui/poll.ts (startPolling)
+tests/unit/{state,contracts,provider-fallback,sql-rpc,eval-runner,poll}.test.ts  tests/db/turns.test.ts  e2e/mentor.spec.ts
 evals/ta1.ts (runner core E01–E11)  evals/ta1.eval.ts (entry `npm run eval:ta1`)
 ```
 Deviasi dari daftar TA0 (D-26): validation → `core/validate.ts`, pipeline → `service.ts` (tanpa repo layer terpisah), UI jadi 2 komponen, CSS biasa tanpa Tailwind, satu tabel preference revisions (tanpa tabel `mentor_preferences` terpisah).
@@ -123,7 +123,7 @@ Setiap handler: Origin harus sama untuk non-GET (403), `auth.getUser()` per requ
 - `/login` (dev user lokal). `/`: tanpa status palsu; area chart = empty state + tab disabled dengan alasan; panel 400px (grid header/context/conversation/guide/composer; scroll hanya conversation). <1024px: satu kolom.
 - Welcome 4 actions; setelah chat aktif → menu "Mode". Chip "Belajar konsep · tanpa chart"; Pin/Compare/Upload disabled dengan alasan.
 - Guided: label langkah, pertanyaan, "Jelaskan saja", "Keluar"; "Lanjutkan panduan" bila ada suspended.
-- **Refresh status terbatas (D-27):** selama ada turn PENDING (setelah Cancel atau reload di tengah turn), UI memuat ulang conversation tiap 2 detik, maksimal 30 kali (> lease 45 detik; lease kedaluwarsa tampil FAILED retryable). Berhenti saat semua turn terminal, saat batas tercapai (notice muat ulang manual), atau saat unmount.
+- **Refresh status terbatas (D-27):** selama ada turn PENDING (setelah Cancel atau reload di tengah turn), UI memuat ulang conversation tiap 2 detik, maksimal 30 kali (> lease 45 detik; lease kedaluwarsa tampil FAILED retryable). Fetch gagal sementara tetap dilanjutkan dalam batas yang sama (D-28). Berhenti saat semua turn terminal atau saat unmount (termasuk load yang sedang berjalan). Jika batas habis: alert "Gagal memperbarui status pesan" / "Status pesan belum berubah" dengan tombol **Muat ulang status** — tidak berhenti diam-diam.
 - Klarifikasi tampil sebagai "Klarifikasi sebelum <mode>" dengan tombol Keluar (tanpa Jelaskan saja).
 - **Cancel = berhenti menunggu, bukan menghentikan proses server.** Request di server tetap berjalan sampai selesai/gagal dalam deadline 30 detik dan hasilnya tersimpan; refresh atau "Coba lagi" (client_turn_id sama) mengambilnya sebagai replay. Input draft dipertahankan sampai ada envelope valid.
 - Error per code; "Coba lagi" hanya untuk error retryable. PROVIDER_UNCONFIGURED tanpa retry.
@@ -206,8 +206,9 @@ Mock/test double hanya membuktikan mekanika aplikasi, bukan kualitas mengajar at
 | Keyboard drawer, kontrol ≥44px, layout 1440/1280/1024/390 | e2e NOT_RUN | NOT_RUN |
 | Guide follow-up tepat 1 pertanyaan; klarifikasi mempertahankan mode | unit PASS; tests/db + e2e NOT_RUN | Sebagian |
 | Retry ditolak bila versi berubah | PGlite PASS; tests/db NOT_RUN | Sebagian |
-| Refresh PENDING terbatas | unit PASS; e2e NOT_RUN | Sebagian |
-| lint, typecheck, test (58), build, eval:ta1 dry-run | dijalankan 5 Okt 2026 setelah D-27 | PASS |
+| Refresh PENDING terbatas, lanjut saat fetch gagal, kontrol muat ulang | unit flow PASS; e2e NOT_RUN | Sebagian |
+| Retry turn `ta1-p1` ditolak di bawah `ta1-p2` sebelum provider | PGlite PASS; tests/db NOT_RUN | Sebagian |
+| lint, typecheck, test (62), build, eval:ta1 dry-run | dijalankan 5 Okt 2026 setelah D-28 | PASS |
 | test:db, test:e2e | Docker tidak berjalan | NOT_RUN |
 
 ### Gate B — Evaluasi AI nyata (status: **NOT_RUN**)
@@ -233,12 +234,14 @@ Jenis bukti: **static** = dibaca dari kode; **mock/PGlite** = dijalankan di unit
 | Klarifikasi (review e810af3) | Klarifikasi Guide/Practice/Check → NEEDS_CONTEXT tanpa pending; balasan menjadi QUESTION, tujuan hilang | Pending CLARIFICATION + effectiveAction | unit PASS; tests/db + e2e NOT_RUN |
 | PENDING di UI (review e810af3) | Tidak ada refresh setelah Cancel/reload → status basi | Polling terbatas 2 s × 30, stop saat terminal/unmount | unit (`shouldPoll`) PASS; e2e NOT_RUN |
 | Versi retry (review e810af3) | Retry turn lama memakai prompt/knowledge/schema baru diam-diam | VERSION_CHANGED sebelum re-claim | PGlite PASS; tests/db NOT_RUN |
+| Polling saat fetch gagal (review a581eee) | `loadConv(...).catch(() => {})` tidak mengubah state → effect tidak jalan lagi → polling berhenti diam-diam | `startPolling`: error dihitung dalam batas 30, give-up tampil dengan tombol Muat ulang status, stop saat unmount | unit flow test (fake timers) PASS; e2e NOT_RUN |
+| Prompt version (review a581eee) | Compiler prompt berubah di D-27 tanpa bump versi | `PROMPT_VERSION = ta1-p2`; retry turn ta1-p1 → VERSION_CHANGED | unit/PGlite PASS; tests/db NOT_RUN |
 | State transitions | Tidak ada temuan baru | — | unit PASS |
 | Batas repair/fallback | ≤2 call, tanpa repair setelah fallback, retry SDK off | — | unit + fetch mock PASS |
 
 ## 11. Risks, blockers, rollback
 - **Blocker:** Docker Desktop tidak start di mesin ini → test:db/e2e belum dijalankan. Logika SQL sudah dieksekusi di PGlite, tetapi PostgREST, Supabase Auth, cookies dan UI belum diuji end-to-end.
-- Tanpa key, kualitas jawaban nyata belum terverifikasi; prompt (`ta1-p1`) belum pernah dijalankan ke model.
+- Tanpa key, kualitas jawaban nyata belum terverifikasi; prompt (`ta1-p2`) belum pernah dijalankan ke model.
 - Shape respons/error Interactions API diverifikasi dari type defs + fetch mock, bukan panggilan nyata; klasifikasi policy block belum dibedakan (fail-closed sebagai UNKNOWN).
 - Free tier memakai konten untuk Google → hanya prompt sintetis sampai keputusan owner.
 - Network error setelah request terkirim bisa tertagih dua kali bila fallback berjalan.

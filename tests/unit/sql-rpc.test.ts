@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { PROMPT_VERSION } from "@/mentor/core/compile";
 
 const pg = new PGlite();
 const A = "00000000-0000-0000-0000-00000000000a";
@@ -139,6 +140,17 @@ describe("migration SQL (PGlite)", () => {
       const again = await one<{ attempt_token: string }>("select attempt_token from mentor_turns where id=$1", [t.turn.id]);
       await finish({ turn: t.turn.id, token: again.attempt_token, status: "FAILED", error: { code: "X", retryable: false } });
     }
+  });
+
+  it("a failed ta1-p1 turn is rejected under the current prompt version (ta1-p2) before re-claim", async () => {
+    expect(PROMPT_VERSION).toBe("ta1-p2");
+    const conv = await newConv();
+    const id = uuid();
+    const t = await claim({ conv, id, pv: "ta1-p1" });
+    await finish({ turn: t.turn.id, token: t.turn.attempt_token, status: "FAILED", error: { code: "PROVIDER_TIMEOUT", retryable: true } });
+    // service.runTurn passes PROMPT_VERSION and only calls the provider after outcome CLAIMED
+    expect((await claim({ conv, id, pv: PROMPT_VERSION })).outcome).toBe("VERSION_CHANGED");
+    expect(await one("select status, attempt_count, attempt_token from mentor_turns where id=$1", [t.turn.id])).toEqual({ status: "FAILED", attempt_count: 1, attempt_token: null });
   });
 
   it("revision/state checks for new turns, atomic quota, deterministic turns skip quota", async () => {

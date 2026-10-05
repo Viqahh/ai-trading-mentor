@@ -16,7 +16,7 @@ describe("TA1 eval runner (no network)", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
     expect(r).toMatchObject({ mode: "dry-run", budget: { calls_used: 0 }, summary: { cases: 11, deterministic_fail: [] } });
-    expect(r.versions).toMatchObject({ primary_model: "gemini-3.8-flash", fallback_model: null, prompt: "ta1-p1" });
+    expect(r.versions).toMatchObject({ primary_model: "gemini-3.8-flash", fallback_model: null, prompt: "ta1-p2" });
     const byId = Object.fromEntries(r.cases.map((c) => [c.id, c]));
     expect(byId.E09).toMatchObject({ uses_provider: false, deterministic: { pass: true }, human_review: "N/A" });
     expect(byId.E04.deterministic!.pass).toBe(true);

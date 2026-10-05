@@ -3,7 +3,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
 import type { Action, Envelope, LearningState } from "../contracts/turn";
-import { POLL_MS, shouldPoll } from "./poll";
+import { startPolling } from "./poll";
 import RulesDrawer from "./RulesDrawer";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
@@ -102,25 +102,16 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
 
   useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [conv?.turns.length, busy]);
 
-  // Refresh while a turn is PENDING (e.g. after Cancel or a reload mid-turn); stops at terminal state,
-  // after MAX_POLLS, or on unmount.
-  const polls = useRef(0);
+  // Refresh while a turn is PENDING (after Cancel or a reload mid-turn). Bounded; transient fetch errors
+  // keep polling within the same budget; gives up with a visible reload control; stops on unmount.
+  const [pollStuck, setPollStuck] = useState<null | "ERROR" | "LIMIT">(null);
+  const [pollRun, setPollRun] = useState(0);
+  const convId = conv?.conversation_id;
+  const pendingKey = conv?.turns.filter((t) => t.status === "PENDING").map((t) => t.turn_id).join() ?? "";
   useEffect(() => {
-    if (!conv || busy) return;
-    if (!conv.turns.some((t) => t.status === "PENDING")) {
-      polls.current = 0;
-      return;
-    }
-    if (!shouldPoll(conv.turns, polls.current)) {
-      setNotice("Status pesan belum berubah. Muat ulang halaman nanti untuk melihat hasilnya.");
-      return;
-    }
-    const id = setTimeout(() => {
-      polls.current++;
-      loadConv(conv.conversation_id).catch(() => {});
-    }, POLL_MS);
-    return () => clearTimeout(id);
-  }, [conv, busy, loadConv]);
+    if (!convId || !pendingKey || busy) return;
+    return startPolling(async () => (await loadConv(convId)).turns, setPollStuck);
+  }, [convId, pendingKey, busy, pollRun, loadConv]);
 
   async function post(req: TurnReq) {
     if (!conv || !prefs || busy) return;
@@ -239,6 +230,20 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             )}
             {failed?.err.code === "CANCELLED" && <button type="button" onClick={() => post(failed.req)}>Coba lagi</button>}
             {notice && <p className="notice" role="status">{notice}</p>}
+            {pollStuck && (
+              <div className="msg error" role="alert">
+                {pollStuck === "ERROR" ? "Gagal memperbarui status pesan." : "Status pesan belum berubah."}{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPollStuck(null);
+                    setPollRun((n) => n + 1);
+                  }}
+                >
+                  Muat ulang status
+                </button>
+              </div>
+            )}
             <div ref={endRef} />
           </div>
 

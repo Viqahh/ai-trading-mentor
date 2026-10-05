@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 5 Oktober 2026 · TA1 kode + review + perbaikan D-27 · **Gate A belum lulus** (Docker) · **Gate B NOT_RUN**
+Updated: 5 Oktober 2026 · TA1 kode + review + perbaikan D-27/D-28 · **Gate A belum lulus** (Docker) · **Gate B NOT_RUN**
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 belum dimulai.
@@ -7,16 +7,16 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 ## Repository, branch, commits
 - Repo private: https://github.com/Viqahh/ai-trading-mentor (dibuat 5 Okt 2026).
 - Branch `feat/ta1-text-mentor` sudah di-push tanpa force. Branch ini juga default branch karena satu-satunya branch.
-- Commits: `5613f7e` implementasi → `af5dc6e` status → `e810af3` review + eval runner → commit D-27 (lihat `git log -1`).
+- Commits: `5613f7e` implementasi → `af5dc6e` status → `e810af3` review + eval runner → `a581eee` D-27 → commit D-28 (lihat `git log -1`).
 - Tidak ada merge/deploy. `TA1-review.zip` lama tetap lokal dan gitignored.
 - Yang ter-track hanya `.env.example`; `.env*`, `node_modules`, `.next` dan `evals/runs` di-ignore.
 
-## Checks (5 Okt 2026, setelah D-27)
+## Checks (5 Okt 2026, setelah D-28)
 | Command | Hasil |
 | --- | --- |
 | `npm run lint` | PASS |
 | `npm run typecheck` | PASS |
-| `npm test` | PASS — 5 files, 58 tests (termasuk 2 migration di PGlite) |
+| `npm test` | PASS — 6 files, 62 tests (termasuk 2 migration di PGlite dan alur polling dengan fake timers) |
 | `npm run eval:ta1` (dry-run) | PASS — 11 kasus, 0 network call |
 | `npm run build` | PASS |
 | `npm run test:db` | **NOT_RUN** — Docker Desktop tidak berjalan (`docker info` exit 1) |
@@ -30,6 +30,8 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 | Klarifikasi mempertahankan mode Guide/Practice/Check; balasan tidak dinilai (kecuali Check = reasoning); klarifikasi tidak disuspend; prompt memakai mode efektif | unit | tests/db (test double), e2e |
 | Refresh PENDING terbatas (2 s × 30), berhenti saat terminal/unmount | unit `shouldPoll` | e2e (Cancel → hasil muncul tanpa reload) |
 | Retry dengan versi prompt/knowledge/schema berbeda ditolak sebelum provider | PGlite (3 variasi versi; versi sama tetap bisa retry) | tests/db (0 provider call) |
+| D-28: polling lanjut saat fetch gagal dalam batas 30; give-up tampil dengan tombol Muat ulang status; stop saat unmount (termasuk load in-flight) | unit flow test `startPolling` (fake timers: 2 gagal → lanjut → selesai; selalu gagal → 30 load + ERROR; LIMIT; stop) | e2e |
+| D-28: `PROMPT_VERSION` = `ta1-p2`; turn gagal `ta1-p1` → VERSION_CHANGED, tetap FAILED, attempt_count 1, tanpa token baru | PGlite + assertion eval runner | tests/db (0 provider call dengan prompt_version ta1-p1) |
 
 ## Evidence by type
 - **Mock/PGlite (dijalankan):**
@@ -41,12 +43,12 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
   - ownership per request dan isolasi service role;
   - JSON-only mutasi;
   - finish setelah exception pasca-claim;
-  - unmount cleanup polling.
+  - wiring `startPolling` ke React effect (pendingKey/pollRun) dan render alert muat ulang.
 - **Integrasi (ditulis, NOT_RUN):**
   - tests/db dan e2e. UI belum pernah dirender di browser.
 
 ## Versions
-Primary `gemini-3.8-flash` (belum pernah dipanggil), fallback disabled. `@google/genai` 2.27.0. Prompt `ta1-p1`, schema 1, knowledge `lessons-0.1-draft` (20 draft). Migrations `20261004000001_mentor_ta1`, `20261005000001_retry_version_check`.
+Primary `gemini-3.8-flash` (belum pernah dipanggil), fallback disabled. `@google/genai` 2.27.0. Prompt `ta1-p2`, schema 1, knowledge `lessons-0.1-draft` (20 draft). Migrations `20261004000001_mentor_ta1`, `20261005000001_retry_version_check`.
 
 ## Blockers
 1. Docker Desktop tidak start → test:db/e2e → Gate A.

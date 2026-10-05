@@ -374,7 +374,7 @@ describe("learning flow with the test double", () => {
     const conv = await createConversation(db, A);
     const b = body(conv);
     expect(await code(runTurn(db, A, conv.conversation_id, b, deps(counting(new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503)).p)))).toBe("PROVIDER_UNAVAILABLE");
-    await db.from("mentor_turns").update({ prompt_version: "ta1-p0" }).eq("client_turn_id", b.client_turn_id);
+    await db.from("mentor_turns").update({ prompt_version: "ta1-p1" }).eq("client_turn_id", b.client_turn_id);
     const { p, seen } = counting(good());
     expect(await code(runTurn(db, A, conv.conversation_id, b, deps(p)))).toBe("STATE_CONFLICT");
     expect(seen).toHaveLength(0);

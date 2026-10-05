@@ -3,7 +3,6 @@ import { INITIAL_STATE, type LearningState, type TutorDraft } from "@/mentor/con
 import { buildPrompt } from "@/mentor/core/compile";
 import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
 import { allowedIntents, applyDraft, checkRequest, deterministicOutcome, needsProvider } from "@/mentor/core/state";
-import { MAX_POLLS, shouldPoll } from "@/mentor/ui/poll";
 
 const draft = (o: Partial<TutorDraft>): TutorDraft => ({
   turn_intent: "NEW_QUESTION",
@@ -126,12 +125,6 @@ describe("state machine (backend-owned)", () => {
   it("clarifications are never suspended by Explain Chart", () => {
     const c = ok(applyDraft(INITIAL_STATE, "GUIDE_ME", draft({ turn_intent: "NEEDS_CLARIFICATION", follow_up: "Topik apa?" })));
     expect(deterministicOutcome(c.next, "EXPLAIN_CHART").next.suspended_pending).toBeNull();
-  });
-
-  it("bounded polling while PENDING", () => {
-    expect(shouldPoll([{ status: "PENDING" }], 0)).toBe(true);
-    expect(shouldPoll([{ status: "COMPLETED" }, { status: "FAILED" }], 0)).toBe(false);
-    expect(shouldPoll([{ status: "PENDING" }], MAX_POLLS)).toBe(false);
   });
 
   it("request rules", () => {

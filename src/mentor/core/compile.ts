@@ -3,7 +3,7 @@ import type { Action, LearningState } from "../contracts/turn";
 import type { Lesson } from "../knowledge/retrieve";
 import { allowedIntents, effectiveAction } from "./state";
 
-export const PROMPT_VERSION = "ta1-p1";
+export const PROMPT_VERSION = "ta1-p2"; // p2: effective mode + pending_kind for clarifications (D-27)
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",

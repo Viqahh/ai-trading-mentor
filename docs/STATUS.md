@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-37 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS
+Updated: 6 Oktober 2026 · TA1 + D-27–D-38 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). Kode TA2 belum dimulai; spec persiapan tersedia di [TA2](phases/TA2.md). Urutan kerja berikutnya: [WORK-NEXT](WORK-NEXT.md); browser UAT terarah: [TA1-UAT](TA1-UAT.md).
@@ -138,6 +138,12 @@ Default primary `gemini-3.8-flash` (pernah dipanggil; percobaan tercatat gagal 5
 5. UAT terarah U01–U10 selesai 6 Okt (lihat bagian UAT); bukan pilot/review manusia PRD. Gap UX tercatat, tidak memblokir Gate A.
 
 ## Resume tanpa mengulang pekerjaan yang selesai
-Langkah B (UAT tiruan) selesai 6 Okt; langkah berikutnya C (review spec TA2, tanpa kode). Ikuti [WORK-NEXT](WORK-NEXT.md) berurutan: UAT tiruan di Mac → perbaiki hanya bug terbukti → review spec TA2 → subset eval sesudah quota → human review → keputusan coverage/budget berikutnya.
+Langkah B (UAT tiruan) selesai pada cbc22ea; langkah C (review kontrak spec TA2, tanpa kode) selesai pada D-38. Langkah berikutnya D: subset E02/E05 setelah kuota pulih, lalu review manusia. Ikuti [WORK-NEXT](WORK-NEXT.md); jangan mengulang B/C hanya karena sesi baru. Dependency dataset/reviewer/renderer TA2 tetap terbuka.
 `db:reset` bukan langkah rutin; gunakan `db:start` bila perlu. Jangan menghapus history/key atau menghentikan VSignal. Engineering Gate A tetap PASS; Gate B belum PASS; subset baru atau spec TA2 tidak menutup gate kualitas.
 Sesi D-37: audit evidence/source dan dokumentasi saja; tidak memanggil Gemini, tidak mengubah runtime/prompt/config, tidak mengubah approval/ledger, tidak memulai implementasi TA2.
+
+## Review Codex D-38 (6 Oktober 2026)
+- Basis commit cbc22eab5fa0251c982da6fda91717fe96fec91c: review diff UI/StrictMode/polling/focus dan regression e2e; tidak ditemukan blocker baru pada perubahan ini.
+- Typecheck dan 90 unit tests dijalankan ulang independen: PASS. E2e 17/17 dan U09/U10 berasal dari run Claude di Mac; Codex tidak mengulang browser/Supabase di sesi ini.
+- Review kontrak TA2 selesai: satu window fixture tetap, snapshot yang tampil diikat pada Send, marker fixture reviewed saja, jenis ref yang boleh menjadi price anchor, EXIT/RESUME saat mismatch, identitas konteks/snapshot dan gate regresi prompt diperjelas. Seluruh acceptance implementasi tetap NOT_RUN.
+- WORK-NEXT diperbarui karena handoff lama masih meminta langkah B. Tidak ada perubahan kode, panggilan Gemini, dependency, approval atau ledger. Gate A PASS; Gate B tetap INCOMPLETE, budget 64/86 (sisa 22).

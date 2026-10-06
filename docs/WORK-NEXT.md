@@ -1,5 +1,5 @@
 # Urutan kerja — TA1 menuju TA2
-Updated: 6 Oktober 2026 · D-37 · basis audit: fc5b4f763dcb067be081ef7f21c2a19b3c1f6f36
+Updated: 6 Oktober 2026 · D-38 · basis kode: cbc22eab5fa0251c982da6fda91717fe96fec91c
 
 Dokumen ini adalah handoff singkat. PRD, kontrak, dan spec fase tetap menjadi otoritas. Jangan mengulang setup atau checks hanya karena sesi baru dimulai.
 
@@ -12,22 +12,23 @@ Dokumen ini adalah handoff singkat. PRD, kontrak, dan spec fase tetap menjadi ot
 | Bukti lama | ta1-p2: 19/43 tahap dari run penuh menghasilkan output; review manusia PENDING |
 | Budget pemilik | Total 86 call, terpakai 64, sisa 22; reset provider tidak menambah budget ini |
 | Materi | 20 draft, tidak approved; tidak boleh disebut kurikulum terkurasi |
-| TA2 | Spec persiapan saja; belum ada kode atau fixture historis yang direview |
+| UAT TA1 | U01–U10 selesai oleh Claude agent; bug terbukti sudah diperbaiki, e2e 17/17 pada Mac |
+| TA2 | Review kontrak spec selesai (D-38); dataset reviewed/renderer belum tersedia, implementasi belum dimulai |
 
 Model/cap di atas adalah kandidat eval; default aplikasi tetap gemini-3.8-flash dan cap 1.200. Jangan mengubah default atau mengaktifkan fallback berdasarkan subset eval.
 
 ## 2. Kerjakan dalam urutan ini
 | Urutan | Pekerjaan | Hasil yang wajib ada | Syarat berhenti |
 | --- | --- | --- | --- |
-| A — sekarang | Audit dan selaraskan status/dokumen | Status terbaru + bukti lama dibedakan dari hasil baru | Selesai dalam D-37; tidak perlu ulang lint/build untuk dokumen |
-| B — sekarang, pada Mac | UAT terarah memakai provider tiruan, mengikuti TA1-UAT | Hasil per langkah, viewport, reviewer/tanggal, bug konkret jika ada | Berhenti saat daftar gap selesai; fix hanya bug terbukti |
-| C — sekarang | Review spec persiapan TA2 | Kontrak, fixture yang dibutuhkan, tugas berurutan dan acceptance criteria | Spec tersedia; jangan implementasi TA2 otomatis |
+| A — DONE | Audit dan selaraskan status/dokumen | Status terbaru + bukti lama dibedakan dari hasil baru | Selesai dalam D-37; tidak perlu ulang lint/build untuk dokumen |
+| B — DONE, pada Mac | UAT terarah memakai provider tiruan, mengikuti TA1-UAT | Hasil per langkah, viewport, reviewer/tanggal, bug konkret jika ada | Selesai pada cbc22ea; tidak mengulang seluruh UAT tanpa perubahan yang memerlukannya |
+| C — DONE | Review spec persiapan TA2 | Kontrak, fixture yang dibutuhkan, tugas berurutan dan acceptance criteria | Review selesai D-38; dependency tetap terbuka, jangan implementasi TA2 otomatis |
 | D — setelah kuota pulih | Eval E02 + E05 pada konfigurasi beku | Maksimal 12 call; laporan dan lembar review | 429/503 mengikuti stop runner; tidak ada rerun otomatis |
 | E — setelah D | Review manusia output RSI/leverage | Temuan isi jawaban dan rubric, bukan hanya schema VALID | Bila ada masalah, perbaiki akar masalah sebelum call berikut |
 | F — sesudah review | Rencanakan sisa coverage/budget | Ledger aktual + daftar kasus p3 yang belum tercakup | Tidak menambah approval, menyatukan run, atau menutup Gate B diam-diam |
 | G — saat implementasi TA2 diminta | Jalankan spec TA2 sesuai dependency | Engineering chart terikat snapshot, lalu eval chart tersendiri | Tidak ada image/host/multi-chart dalam TA2 |
 
-B dan C dapat selesai tanpa Gemini. UAT baru harus dijalankan di lingkungan app + Supabase lokal yang benar-benar tersedia; audit dokumen bukan browser UAT.
+B dan C sudah selesai tanpa Gemini. UAT baru harus dijalankan di lingkungan app + Supabase lokal yang benar-benar tersedia; audit dokumen bukan browser UAT.
 
 ## 3. Cara menjalankan UAT tanpa Gemini
 Pada Mac, dari repo ini:
@@ -58,4 +59,8 @@ MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLB
 Satu invocation saja. Jangan menghapus EVAL_CASES lalu menjalankan seluruh suite dengan sisa 22 call. Subset COMPLETE tetap bukan kelulusan seluruh Gate B. Review hasil sebelum memutuskan pemakaian call tersisa; jangan mengisi reviewer manusia dengan nama agent.
 
 ## 5. Cara melanjutkan Claude
-Baca WORK-NEXT dan STATUS, lalu kerjakan **langkah B saja** dari TA1-UAT. Perbaiki hanya bug yang berhasil direproduksi, catat bukti dan jalankan checks sesuai perubahan. Jangan memanggil Gemini, mengubah prompt/model/cap, approval atau ledger, memulai kode TA2, atau menyentuh VSignal. Commit/push hasil yang nyata ke branch kerja yang sama; jangan merge/deploy.
+Langkah B dan C selesai. Setelah compact, baca STATUS dan dokumen ini; jangan mengulang UAT atau menjalankan START-HERE. Pull fast-forward hanya bila working tree bersih. Preview TA1 boleh dijalankan dengan provider tiruan memakai §3; ini tidak perlu Gemini dan bukan uji kualitas AI.
+
+Langkah berikutnya D: hanya setelah kuota pulih, jalankan subset E02/E05 sesuai §4, satu kali dengan maksimum 12 call, lalu berhenti untuk review output. Jangan mengubah approval/ledger secara manual, model default atau fallback. Tanpa kuota, belum ada run live yang perlu dijalankan. Pilihan fixture/reviewer/renderer yang terbuka tercatat di TA2; jangan membuat data atau reviewer fiktif atau memulai kode TA2 tanpa fase itu diminta.
+
+Jika ditemukan bug baru yang bisa direproduksi ketika preview, perbaiki secara terarah dan catat buktinya. Commit/push hasil nyata ke branch kerja yang sama; jangan merge/deploy atau menyentuh VSignal.

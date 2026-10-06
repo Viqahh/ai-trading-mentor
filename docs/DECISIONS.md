@@ -98,6 +98,8 @@ Diskusi sebelumnya bukan authority model/API. Hindari klaim endpoint embedding t
 
 | D-37 | Handoff TA1 dibekukan pada ta1-p3; coverage konfigurasi baru 0/43, baseline ta1-p2 19/43 dipertahankan sebagai sejarah. Pekerjaan sekarang: audit bukti + gap UAT provider tiruan dan draft spec TA2; runtime/API/approval/ledger tidak diubah. Setelah quota pulih, subset E02/E05 maksimum 12 call dalam budget sisa, lalu human review; subset tidak menutup Gate B. Implementasi TA2 tidak dimulai otomatis. | Owner meminta pekerjaan konkret yang bisa berjalan sekarang dengan urutan jelas; status lama masih menyebut Docker mati, budget 44, dan primary belum dipanggil. |
 
+| D-38 | Review cbc22ea dan kontrak spec TA2: UAT B selesai; C review spec selesai, dependency dataset/reviewer/renderer tetap terbuka. Baseline satu window fixture immutable tanpa pan/zoom perubahan range atau drawing editor; overlay hanya anchor OHLC harga/level reviewed. EXIT tetap tersedia saat mismatch, RESUME kembali ke snapshot terikat; context_id logis dipisahkan dari snapshot UUID. Prompt TA2 memerlukan regresi text yang terdampak. | Handoff masih meminta B; beberapa aturan snapshot/annotation belum cukup spesifik untuk implementasi. Tidak ada runtime/API/budget change. |
+
 ### Dependencies belum tersedia (status per 4 Okt 2026)
 Tabel berikut adalah audit historis TA0; dependency terkini di STATUS/WORK-NEXT. Git, key/free-tier approval dan Supabase lokal sudah tersedia; source host/reviewer materi masih belum tersedia.
 | Dependency | Blok fase | Default sementara |
@@ -130,6 +132,8 @@ Tabel berikut adalah audit historis TA0; dependency terkini di STATUS/WORK-NEXT.
 2026-10-06 | D-36 | Review output eval #1 | Prompt ta1-p3 (RSI, leverage, fokus definisi), cap terkonfigurasi + kandidat 2.400, reservasi budget memakai cap | compile.ts, config.ts, evals/ta1.ts, .env.example, phases/TA1.md §5.6/§11, STATUS | Claude (TA1) |
 
 2026-10-06 | D-37 | Audit basis fc5b4f7 dan instruksi owner untuk pekerjaan offline berurutan | Selaraskan current vs historical evidence, WORK-NEXT, TA1-UAT, draft spec TA2; subset E02/E05 max 12 setelah quota; tanpa kode/API/budget change | STATUS, phases/TA1, phases/TA2, ARCHITECTURE, WORK-NEXT, TA1-UAT, README | Codex |
+
+2026-10-06 | D-38 | Review commit cbc22ea (typecheck + unit90 PASS independen; e2e17 dari Mac) dan kontrak TA2 | Tutup B/C pada WORK-NEXT; perjelas snapshot window, marker, anchor, binding exit/resume dan version regression | WORK-NEXT, phases/TA2, STATUS, DECISIONS | Codex |
 
 ## Change log format
 Tanggal | decision ID | fakta/benchmark baru | perubahan | affected docs/tests | owner.

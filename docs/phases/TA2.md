@@ -1,7 +1,7 @@
 # TA2 — Satu chart historis dan tutor berbasis bukti
-Prepared: 6 Oktober 2026 · D-37 · **DRAFT SPEC — IMPLEMENTATION NOT_STARTED**
+Prepared: 6 Oktober 2026 · D-37 · **SPEC REVIEWED — DEPENDENCIES OPEN / IMPLEMENTATION NOT_STARTED**
 Otoritas: PRD FR-02/03/04/07/08/12/13; DATA-CONTRACTS §1/2/4/5/7; ROADMAP TA2.
-Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau klaim fixture sudah tersedia.
+Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau klaim fixture sudah tersedia. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; pemilihan fixture/renderer dan review manusia tetap belum selesai.
 
 ## 1. Goal dan dependency
 Satu chart historis terstruktur dapat dipakai Explain Chart, Guide dan Check. Setiap jawaban merujuk snapshot immutable milik session, candle yang valid, waktu market dan source historis yang jujur.
@@ -34,6 +34,8 @@ Gunakan bentuk DATA-CONTRACTS, jangan membuat metadata paralel:
 - visible_range merujuk candle yang benar-benar ada. Bekukan visible payload yang ditampilkan ketika Send; payload yang diterima tutor harus sama dengan chart tersebut.
 - visible_indicators kosong jika source tidak menyediakan nilai. Tidak menghitung RSI/ATR diam-diam.
 
+Baseline hanya memakai satu window candle yang ditentukan manifest fixture. Renderer menampilkan seluruh window itu; pan/zoom horizontal yang mengubah visible range belum termasuk TA2. Resize boleh mengubah ukuran, bukan candle yang menjadi konteks. Membuka chart mengambil snapshot backend terlebih dahulu; Send mengikat snapshot_id yang sudah tampil, tanpa membuat payload baru yang berbeda. Snapshot kedua kelak memerlukan ID baru, tidak mengubah payload snapshot lama.
+
 Snapshot immutable. Katalog fixture server adalah satu sumber data; browser tidak boleh mengirim OHLC arbitrary yang dipercaya backend. Text-only tetap bisa digunakan dan ContextRef-nya tidak mendapat metadata chart.
 
 ### 4.2 Evidence dan annotation
@@ -41,9 +43,10 @@ Rancangan ID diimplementasikan sekali dalam context module; dicatat di DATA-CONT
 - ohlc:<snapshot_id>:<candle_id>:<field> untuk time/open/high/low/close/volume/closed yang tersedia.
 - level:<snapshot_id>:<annotation_id> untuk level yang ditandai dalam fixture/user annotation tersimpan, dengan provenance marker itu.
 - Lesson IDs tetap berasal dari retrieval approved. Tidak menganggap semua evidence_refs sebagai lesson IDs.
+Level pada baseline hanya marker yang sudah ada dalam fixture reviewed: level interpretatif dengan provenance, bukan fakta bahwa harga pasti memantul/breakout. Tidak ada editor garis/user annotation baru pada TA2. Field user_annotations menyimpan marker fixture tersebut; jangan menambah endpoint drawing diam-diam.
 Backend membangun allowlist dan resolver untuk tepat satu snapshot terikat. Ref dari snapshot/user lain, field null, atau candle di luar visible range ditolak.
 Model hanya proposal {evidence_ref,label}; backend menentukan price/time anchor dan nomor. Maksimum tiga proposal sesuai TutorDraft. Nomor overlay konsisten dengan response tersimpan; tidak dirender ketika chart aktif berbeda.
-Jangan mendukung garis/range arbitrary sebelum anchor tunggal ini memadai.
+Proposal overlay hanya menerima ref open/high/low/close candle atau level fixture. Ref time/volume/closed sah untuk bukti teks, tetapi bukan price anchor dan harus ditolak sebagai annotation proposal. Label adalah teks biasa, bukan HTML. Jangan mendukung garis/range arbitrary sebelum anchor tunggal ini memadai.
 
 Nilai pasti hanya berasal dari field/resolver terverifikasi. Fakta angka sebaiknya dirender dari evidence backend; narasi model diperiksa dengan aturan provenance terbatas dan eval. Regex/known-number allowlist tidak membuktikan klaim “candle close di atas level” benar: hubungan itu dihitung deterministik dari candle closed+close+level, lalu diperiksa lagi dalam E17/E18 dan review manusia. Jika klaim angka/ref tak dapat divalidasi, bounded repair atau FAILED; jangan render raw output/angka parsial.
 Contoh hipotetis harus berlabel “contoh” dan tidak diperlakukan sebagai nilai snapshot.
@@ -52,15 +55,17 @@ Contoh hipotetis harus berlabel “contoh” dan tidak diperlakukan sebagai nila
 TurnRequest tetap client_turn_id, expected_state_version, action, message, contexts ≤1, preferences_revision. Untuk PLATFORM_DATA client hanya memilih source_type/context_id/snapshot_id; metadata/harga client tidak dipercaya.
 Backend resolve ownership dan snapshot sebelum provider; claim menyimpan ref immutable dan input prompt chart. Replay/retry, quota, lease/token dan versions TA1 dipertahankan.
 Pending Guide/Practice/Check dan suspended_pending perlu optional context binding; turn lama text-only tetap kompatibel. Jika snapshot berbeda dari pending, jangan menilai jawaban atau mengubah pending diam-diam: CONTEXT_CHANGED, pilihan kembali ke snapshot lama atau keluar/restart panduan.
+EXIT_GUIDE tetap boleh menghapus pending/suspended binding tanpa snapshot, sehingga mismatch tidak mengunci user. RESUME_GUIDE memerlukan snapshot terikat; UI mengembalikan chart lama sebelum melanjutkan. Jika snapshot pada jawaban untuk pending atau klarifikasi chart berbeda/hilang, tolak dengan CONTEXT_CHANGED sebelum provider atau perubahan state/quota; jangan mencoba menilai snapshot baru. Pending text-only tetap memakai aturan TA1. Memilih konteks baru setelah konflik adalah turn request baru; retry ID lama tetap memakai payload terikat dan tunduk IDEMPOTENCY_CONFLICT. Pesan deterministik keluar/konteks tidak diberi label observasi market.
 Tidak membuat tab switching; ini hanya proteksi binding snapshot. Respons in-flight mempertahankan source/metadata snapshot saat Send.
 
 ### 4.4 Schema/prompt versions
 Saat kode TA2 dimulai, perlu pelebaran Envelope.contexts dari tipe TEXT_ONLY saja dan annotations dari [] menjadi server-resolved anchors; response_schema_version direncanakan 2, prompt baru ta2-p1 setelah isi final ditulis. Knowledge version tetap draft sampai materi benar-benar approved.
+Perubahan response schema/prompt memerlukan rerun slice text kritis TA1 yang terdampak; PASS p3 tidak otomatis menjadi PASS ta2-p1. Catat gate/config yang benar-benar diuji, tanpa membuat Gate B lama seolah berlaku untuk prompt baru.
 Update retry-version tests; jangan menaikkan versi atau mengubah runtime TA1 dalam pekerjaan spec ini. Runtime dan DATA-CONTRACTS harus diselaraskan sebelum tests/gate.
 
 ## 5. Storage dan API (rancangan minimal)
 Migration additive baru setelah migration retry_version_check; jangan menyunting migration lama.
-mentor_snapshots: id UUID, owner_id, conversation_id (FK ke conversations, ON DELETE CASCADE), context_id, immutable payload JSONB, created_at; constraints/index untuk ownership/context identity. Satu snapshot dimiliki satu conversation; tidak berbagi snapshot lintas conversation pada baseline ini. Existing mentor_turns.context_refs mengikat snapshot. Tidak membuka grants browser; RLS + backend service role dengan owner_id tetap berlaku.
+mentor_snapshots: id UUID, owner_id, conversation_id (FK ke conversations, ON DELETE CASCADE), context_id, immutable payload JSONB, created_at; context_id adalah ID konteks logis backend yang stabil untuk satu fixture dalam conversation; snapshot_id = id UUID baris, identitas payload immutable. Unik pada id, bukan pada context_id saja; snapshot baru dari konteks yang sama boleh mempunyai id berbeda. Owner/context identity dibentuk backend, tidak dari body browser. FK dan owner check mencegah snapshot menunjuk conversation user lain. Satu snapshot dimiliki satu conversation; tidak berbagi snapshot lintas conversation pada baseline ini. Existing mentor_turns.context_refs mengikat snapshot. Tidak membuka grants browser; RLS + backend service role dengan owner_id tetap berlaku.
 - POST /api/mentor/snapshots {conversation_id,fixture_id}: server memvalidasi ownership conversation, memilih fixture reviewed dari katalog, membekukan payload dan mengembalikan ContextRef. Tidak menerima file/upload/OHLC arbitrary pada TA2.
 - GET /api/mentor/snapshots/:id: milik session, payload untuk chart. Bukan milik session = NOT_FOUND.
 - POST turns existing: resolve satu snapshot; EXPLAIN_CHART tanpa snapshot tetap NEEDS_CONTEXT tanpa provider, dengan snapshot memakai tutor.
@@ -104,9 +109,9 @@ Path tambahan hanyalah rencana, belum file executable. Pilihan renderer dan fixt
 | OHLC/order/range/closed/timezone valid; bad inputs ditolak | Unit + reviewed manifest | NOT_RUN |
 | Snapshot owner, no browser grants, delete lifecycle | tests/db (Supabase lokal) | NOT_RUN |
 | Turn input/chart payload sama; replay dan retry tetap snapshot lama | Unit/DB; payload assertions | NOT_RUN |
-| Guide mismatch tidak menilai snapshot baru | State/DB + e2e | NOT_RUN |
+| Guide mismatch tidak menilai snapshot baru; EXIT selalu bisa, RESUME kembali ke snapshot lama | State/DB + e2e, tidak ada provider/quota/state change saat mismatch | NOT_RUN |
 | Unknown/cross-snapshot/out-of-range evidence dan numeric invalid ditolak | Unit/DB, invalid output tidak dirender | NOT_RUN |
-| Anotasi price/time dari server, nomor tersimpan, overlay tidak bocor | Unit + e2e renderer | NOT_RUN |
+| Anotasi price/time dari server, nomor tersimpan, overlay tidak bocor; time/volume/closed tidak dipakai sebagai price anchor | Unit + e2e renderer | NOT_RUN |
 | Source HISTORICAL; TEXT_ONLY tanpa metadata chart; no fake RSI/live | e2e + E19/E20 real model | NOT_RUN |
 | E17 wick di atas tetapi close di bawah; E18 close di atas level tanpa jaminan | Deterministic relation + real model 5× masing-masing + human review | NOT_RUN |
 | lint/typecheck/unit/DB/e2e/build | Relevant repo checks | NOT_RUN |

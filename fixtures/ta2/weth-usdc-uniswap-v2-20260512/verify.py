@@ -146,16 +146,19 @@ def main():
     require(candles[10]["open"] < level < candles[10]["high"] and candles[10]["close"] < level, 'invalid fixture')
     require(candles[11]["open"] < level < candles[11]["close"] <= candles[11]["high"], 'invalid fixture')
     review = manifest["human_review"]
-    if review["status"] == "PENDING":
-        require(review["reviewed_by"] is None and review["reviewed_at"] is None, 'invalid fixture')
-    else:
-        require(review["status"] in ("APPROVED", "REJECTED", "NEEDS_CHANGES"), 'invalid fixture')
-        require(review["reviewed_by"] and review["reviewed_at"], "review identity/date missing")
+    require(review == {"status": "NOT_REQUIRED_FOR_DEVELOPMENT", "reviewed_by": None, "reviewed_at": None}, "development human-review declaration mismatch")
+    agent = manifest["agent_review"]
+    require(manifest["status"] == "REVIEWED_FOR_DEVELOPMENT" and agent["status"] == "APPROVED_FOR_DEVELOPMENT", "development review status mismatch")
+    require(agent["reviewer_type"] == "AGENT" and agent["reviewed_by"] == "Codex (agent)" and agent["human_approval"] is False, "reviewer attribution mismatch")
+    require(agent["approved_commit"] == "8c4c49ccd86c5a6ebe6cb2c5f31d278711c53c87", "approved fixture basis mismatch")
+    require(agent["reviewed_at"].endswith("Z"), "review timestamp must be UTC")
+    datetime.strptime(agent["reviewed_at"], "%Y-%m-%dT%H:%M:%SZ")
+    require(agent["scope"] == "TA2 local historical fixture and engineering tests; excludes pilot release and real-model chart evaluation", "review scope mismatch")
     require(manifest["runtime_enabled"] is False, 'invalid fixture')
     print(json.dumps({"status": "PASS", "events": len(rows), "candles": len(candles),
                       "checks": ["hashes/bytes including license", "source identity/units", "manifest window/cutoff", "event identity/order", "UTC window", "simple swap flows",
                                  "16 occupied hours", "OHLC/volume reproduction", "field provenance", "E17/E18 inequalities"],
-                      "human_review": review["status"], "chain_completeness": "NOT_VERIFIED"}, indent=2))
+                      "fixture_review": agent["status"], "reviewer_type": agent["reviewer_type"], "human_review": review["status"], "chain_completeness": "NOT_VERIFIED"}, indent=2))
 
 
 if __name__ == "__main__":

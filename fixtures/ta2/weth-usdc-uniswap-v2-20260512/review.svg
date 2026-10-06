@@ -632,11 +632,11 @@ L 630.9214 189.304721
     <text style="font-size: 9px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #ffffff" x="676.304444" y="116.396419" transform="rotate(-0 676.304444 116.396419)">E18: close ABOVE</text>
    </g>
    <g id="text_27">
-    <text style="font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="455.185" y="20.88" transform="rotate(-0 455.185 20.88)">DRAFT · WETH/USDC · Uniswap V2 Ethereum · 1h · 16 candles / 502 swaps</text>
+    <text style="font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="455.185" y="20.88" transform="rotate(-0 455.185 20.88)">DEV FIXTURE · WETH/USDC · Uniswap V2 Ethereum · 1h · 16 candles / 502 swaps</text>
    </g>
   </g>
   <g id="text_28">
-   <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #bbc5d0" x="432" y="361.296" transform="rotate(-0 432 361.296)">Chainticks DEX Swaps · CC BY 4.0 · Aggregated &amp; rounded | Human review PENDING; chain completeness NOT_VERIFIED</text>
+   <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #bbc5d0" x="432" y="361.296" transform="rotate(-0 432 361.296)">Chainticks DEX Swaps · CC BY 4.0 · Aggregated &amp; rounded | Agent review APPROVED_FOR_DEVELOPMENT; chain completeness NOT_VERIFIED</text>
   </g>
   <g id="text_29">
    <text style="font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #bbc5d0" x="432" y="370.656" transform="rotate(-0 432 370.656)">https://huggingface.co/datasets/Chainticks/dex-swaps · https://creativecommons.org/licenses/by/4.0/</text>

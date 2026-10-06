@@ -1,21 +1,21 @@
 # TA2 — Satu chart historis dan tutor berbasis bukti
 Prepared: 6 Oktober 2026 · D-37 · **SPEC REVIEWED — DEPENDENCIES OPEN / IMPLEMENTATION NOT_STARTED**
 Otoritas: PRD FR-02/03/04/07/08/12/13; DATA-CONTRACTS §1/2/4/5/7; ROADMAP TA2.
-Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau memakai kandidat fixture yang belum reviewed dalam runtime. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; renderer dipilih pada D-40; kandidat fixture nyata dibuat D-41 dan diaudit/dikoreksi D-42, review manusia tetap PENDING.
+Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau memakai kandidat fixture yang belum reviewed dalam runtime. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; renderer dipilih pada D-40; fixture nyata dibuat D-41, diaudit/dikoreksi D-42 dan disetujui untuk pengembangan melalui review eksternal Codex pada D-43. Review manusia tidak lagi menjadi blocker fixture development, sesuai instruksi owner.
 
 ## 1. Goal dan dependency
 Satu chart historis terstruktur dapat dipakai Explain Chart, Guide dan Check. Setiap jawaban merujuk snapshot immutable milik session, candle yang valid, waktu market dan source historis yang jujur.
-TA1 Gate A PASS. Gate B ta1-p3 masih 0/43; ini tidak menghalangi menulis spec. Implementasi TA2 baru berjalan ketika fase tersebut diminta eksplisit, bug kritis TA1 yang ditemukan sudah ditangani, dan dependency dataset/renderer di bawah terselesaikan. Semua gate kualitas tetap wajib sebelum pilot, tanpa waiver.
+TA1 Gate A PASS. Gate B ta1-p3 masih 0/43; ini tidak menghalangi menulis spec. Implementasi TA2 baru berjalan ketika fase tersebut diminta eksplisit, bug kritis TA1 yang ditemukan sudah ditangani, dan dependency dataset/renderer di bawah terselesaikan. D-43 menyelesaikan dependency review fixture untuk development; renderer sudah dipilih, verifikasi runtime/browser tetap tugas implementasi. Semua gate kualitas tetap wajib sebelum pilot, tanpa waiver.
 
 ## 2. Scope dan pengecualian
 In: satu chart aktif, fixture OHLC historis reviewed, context adapter kecil, snapshot ownership, sumber/waktu/range, evidence validator, annotation anchors server, prompt chart dan UI absent/mismatch.
 Out: live feed, host A/URUM connector, open tabs, pin/compare, upload/image observer, vendor data service baru, indikator baru yang tidak tersedia, vector retrieval, fine-tuning, perubahan VSignal, deploy/paid call otomatis.
 Synthetic candles hanya untuk tests validator. Jangan melabeli angka sintetis sebagai harga market historis atau PLATFORM_DATA yang authoritative dalam UI/model eval.
 
-## 3. Dependency yang benar-benar belum ada
+## 3. Dependency dan status terkini
 | Dependency | Yang dibutuhkan | Status |
 | --- | --- | --- |
-| OHLC reviewed | File, symbol/timeframe, sumber/izin, periode/timezone, reviewed_by/at dan expected facts | D-42: kandidat WETH/USDC 1h + review agent/perbaikan verifier PASS; HUMAN_REVIEW PENDING / runtime disabled |
+| OHLC reviewed | File, metadata/sumber/izin, periode/timezone, reviewer type/by/at + scope dan expected facts | D-43: WETH/USDC 1h APPROVED_FOR_DEVELOPMENT oleh Codex (agent); dependency fixture selesai; runtime belum dibuat |
 | Chart renderer | lightweight-charts 5.2.1 dipilih dari docs/release resmi; API, native price markers dan atribusi di §3.1 | SELECTED_FOR_TA2; belum install/benchmark/browser |
 | Eval chart | E17–E20 + fixture manifest reviewed; budget/data terms untuk request chart yang benar-benar akan dikirim | NOT_RUN / NOT_APPROVED |
 | Materi kurasi | Approval subset trading lessons oleh manusia | 20 draft; tidak boleh dikutip sebagai curated |
@@ -37,17 +37,17 @@ Dokumen resmi: [release v5.2.1](https://github.com/tradingview/lightweight-chart
 - Jalur utama: CSV/JSON OHLC dari perusahaan/host/provider yang mempunyai hak penggunaan untuk tujuan proyek. Export MT5/screenshot saja tidak membuktikan hak redistribution/data-to-provider.
 - Jika owner memilih prototype non-komersial dengan ketentuan Binance yang sesuai, baru periksa keputusan penggunaan dan atribusi, pilih arsip historis spesifik, simpan checksum + normalizer version + sumber/terms/izin di manifest; tidak ada arsip/periode/harga yang sudah diverifikasi pada D-40.
 - Unit waktu eksplisit dari sumber: Binance menyatakan Spot mulai 1 Januari 2025 memakai microseconds; jangan menganggap semua arsip milliseconds. Normalisasi open time menjadi ISO UTC sebelum chart memakai seconds. Timestamp close asli diperiksa terhadap cutoff fixture, bukan Date.now(). Arsip final mempunyai candle lengkap: cutoff harus setelah close terakhir pada window; exclude bar yang belum selesai pada cutoff, jangan memberi closed=false pada OHLC final seolah snapshot intrabar tanpa sumber intrabar.
-- Reviewer manusia tetap harus memeriksa expected facts E17/E18 (wick vs close, level) sebelum fixture disebut reviewed. Identitas reviewer tidak diisi agent.
+- Requirement D-40 tentang reviewer manusia untuk fixture **superseded D-43**: owner menerima review eksternal Codex untuk development. Expected facts E17/E18 telah direview agent; metadata reviewer menyebut AGENT secara eksplisit. Ini tidak mengganti human review jawaban AI/pilot.
 Sumber primer: [Binance Public Data](https://github.com/binance/binance-public-data) dan [dataset terms](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md). Ini hasil pemeriksaan sumber; kesesuaian penggunaan proyek belum merupakan keputusan owner.
 
 ### 3.2 Kandidat fixture yang benar-benar tersedia (D-41)
-Path: `fixtures/ta2/weth-usdc-uniswap-v2-20260512/`. File data, manifest, verifier, preview dan lembar review sudah ada; ini menggantikan status NOT_AVAILABLE pada D-40, bukan memenuhi human-review gate.
+Path: `fixtures/ta2/weth-usdc-uniswap-v2-20260512/`. File data, manifest, verifier, preview dan lembar review sudah ada; status NOT_AVAILABLE D-40 digantikan D-41 dan gate fixture development diselesaikan D-43 lewat review eksternal Codex.
 - Sumber publisher Chainticks DEX Swaps: [dataset](https://huggingface.co/datasets/Chainticks/dex-swaps), revision `13acfacfa1646555da3a492ed625fcae2f77d39f`; source/LICENSE CC BY 4.0 + atribusi/perubahan dicatat. Partisi asli 4.719 event; hanya satu pool V2 dan window dipilih, tanpa mencampur V3.
 - Window 12 Mei 2026 00:00–16:00 UTC, 502 event → 16 candle 1h. Market time 15:00 UTC; cutoff tetap 16:00 UTC, semua buckets closed. Maksimum 300 tetap invariant. Tidak ada candle intrabar buatan.
 - Pair harus ditampilkan **WETH/USDC**, exchange Uniswap V2 Ethereum, harga effective swap execution ratio, volume WETH. Bukan BTCUSDT/Binance, USD atau mid price; tidak mengubah harga/mengganti label untuk meniru mockup.
 - E17 candle 10:00: high 2295.24480536 > reference 2292.45439017, close 2281.48455224 < reference. E18 candle 11:00: open 2281.46052692 < reference, close 2293.04606753 > reference. Reference terbaru berasal dari open candle 08:00, hanya level pembanding pendidikan, bukan support/resistance approved. Reference D-41 sebesar 2290 dari low 07:00 diganti pada D-42 karena berasal dari dust swap. Proposal marker runtime baru dibentuk setelah review/implementasi.
 - D-42: hitung ulang dari original Parquet memakai metode rasional independen cocok untuk 502 event, 80 OHLC/volume dan 64 anchor. Verifier normal/optimized PASS; 17 skenario korupsi ditolak. Audit menemukan dua dust swap di dalam window; semuanya tetap disimpan. Manifest/preview/expected facts memakai anchor nondust terbaru. Laporan AGENT-REVIEW.md dan review_checks.py tersedia. Harga dua arah swap memuat efek fee/slippage; batasi contoh ke pembacaan candle/evidence, bukan klaim breakout spot. Struktur/order/hash/normalisasi/anchor/facts PASS offline. Independent chain completeness NOT_VERIFIED: source dapat mempunyai log yang hilang; occupied hours tidak membuktikan completeness. Public RPC/block explorer tidak tersedia untuk receipt check.
-- Status manifest DRAFT_MACHINE_VALIDATED, reviewer/date null, runtime_enabled=false. Review manusia di REVIEW.md dan keputusan kesesuaian sumber wajib sebelum katalog runtime authoritative; jangan mengisi nama agent sebagai reviewer manusia.
+- Status manifest REVIEWED_FOR_DEVELOPMENT; agent_review APPROVED_FOR_DEVELOPMENT, reviewer_type AGENT, Codex (agent), reviewed_at/scope/approved_commit terisi. human_review NOT_REQUIRED_FOR_DEVELOPMENT, identitas null. Owner menerima review agent pada D-43; ini cukup untuk katalog **lokal development** TA2. runtime_enabled=false berarti runtime belum dibuat, bukan menunggu review manusia. Jangan menyebut data curated manusia atau memakai approval ini untuk pilot/live chart eval.
 - CC BY 4.0 memberi hak share/adapt termasuk komersial dengan atribusi sesuai terms. Ini pemeriksaan published source license, bukan jaminan semua hak pihak lain atau kualitas datanya. Data terms/budget model chart tetap terpisah dari approval TA1 sintetis; tidak ada call Gemini pada D-41.
 - Research lain: Bitstamp docs mengharuskan commercial Data License Agreement; label CC pada mirror bukan bukti perjanjian itu. Open Price CC BY 4.0 tersedia secara publikasi tetapi download dari lingkungan audit gagal 403; tidak disebut sebagai fixture yang sudah tersedia. Tidak perlu mengulang research ini kecuali terms/sumber berubah.
 
@@ -118,8 +118,8 @@ Reuse existing service/state/validator/UI/provider; jangan membuat layer repo ke
 Path tambahan hanyalah rencana, belum file executable. Pilihan renderer dan fixture dicatat dahulu.
 
 ## 8. Langkah implementasi berurutan
-1. Baca PRD/kontrak; selesaikan dataset berizin + reviewer. Renderer sudah dipilih D-40; cocokkan versi 5.2.1 dan typings saat install, jangan mengganti atau mengulang pilihan tanpa temuan konkret.
-2. Buat manifest/expected facts E17–E20; selesaikan review data sebelum menyebutnya fixture authoritative.
+1. Baca PRD/kontrak; gunakan fixture WETH/USDC yang sudah APPROVED_FOR_DEVELOPMENT (D-43), beserta scope/limitations dan reviewer AGENT. Jangan meminta owner mengulang checklist fixture yang sudah diterima. Renderer sudah dipilih D-40; cocokkan versi 5.2.1 dan typings saat install, jangan mengganti atau mengulang pilihan tanpa temuan konkret.
+2. Reuse manifest/expected facts E17/E18 yang sudah reviewed agent; lengkapi harness E19/E20 (indikator unavailable/source historical). Jangan membuat ulang sumber/angka/reviewer. Sebut fixture historis development dengan basis execution ratio; keputusan ini tidak membuat dataset live atau materi curated.
 3. Runtime schemas + invalid OHLC/ref tests, maksimum 300 visible candles.
 4. Migration snapshots, backend-only grants, owner filter dan API resolve; tests/db lintas user.
 5. Bekukan context dalam claim/input; replay/retry versi/ref lama tetap; tests races/duplicate.

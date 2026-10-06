@@ -107,6 +107,8 @@ Diskusi sebelumnya bukan authority model/API. Hindari klaim endpoint embedding t
 
 | D-42 | Review independen kandidat D-41: semua 502 event/80 nilai/64 anchor cocok; reference 2290 berasal dari dust 0.000229 USDC. Ganti reference ke open 08:00 = 2292.45439017 (source_row 3571), tanpa mengubah CSV/OHLC. Perbaiki verifier assert/-O dan binding metadata/hash license; 17 skenario korupsi ditolak. Harga tetap execution ratio dua arah, untuk contoh pembacaan candle/evidence, bukan spot breakout/support-resistance. Review agent selesai; human PENDING, runtime false. | Owner meminta review fixture. Empat celah benar-benar direproduksi (decimals, cutoff, license, duplicate optimized); anchor semula numerik valid tetapi buruk secara kualitas contoh. D-42 supersedes pilihan reference D-41; source/window/agregasi tetap. Tidak mengaktifkan fixture atau memberi izin API/TA2 runtime. |
 
+| D-43 | Owner menerima review eksternal Codex sebagai gate fixture development. D-42 setelah fixes dinyatakan APPROVED_FOR_DEVELOPMENT, reviewer AGENT dengan waktu/scope/approved_commit. Requirement human fixture review D-40–D-42 superseded untuk pengembangan lokal; human_review NOT_REQUIRED_FOR_DEVELOPMENT/null, tanpa persetujuan manusia fiktif. Fixture dependency selesai; runtime belum dibuat. | Owner meminta agent yang memutuskan kelayakan setelah review, bukan mengembalikan checklist kepadanya. Keputusan terbatas pada fixture lokal/engineering TA2; tidak mengubah gate kualitas jawaban AI, materi/pilot atau izin/budget chart API. Data/normalisasi tetap; 19 skenario korupsi ditolak termasuk reviewer attribution/scope. |
+
 ### Dependencies belum tersedia (status per 4 Okt 2026)
 Tabel berikut adalah audit historis TA0; dependency terkini di STATUS/WORK-NEXT. Git, key/free-tier approval dan Supabase lokal sudah tersedia; source host/reviewer materi masih belum tersedia.
 | Dependency | Blok fase | Default sementara |
@@ -149,6 +151,8 @@ Tabel berikut adalah audit historis TA0; dependency terkini di STATUS/WORK-NEXT.
 2026-10-06 | D-41 | Pinned source/license + partisi Parquet 4.719 event, subset 502 event, normalisasi dan 6 kasus korupsi ditolak | Fixture draft 16 candle, preview/review sheet, provenance, verifier offline; E17/E18 numeric PASS, review manusia/chain completeness masih terbuka | fixtures/ta2/, phases/TA2, STATUS, WORK-NEXT, DECISIONS | Codex |
 
 2026-10-06 | D-42 | Audit sumber/arithmetic independen + dust reference + verifier fail-open direproduksi | Anchor reference nondust, checks eksplisit/metadata/license, review_checks + AGENT-REVIEW + preview; reviewer manusia tetap null, runtime false | fixtures/ta2/, phases/TA2, STATUS, WORK-NEXT, DECISIONS | Codex (agent) |
+
+2026-10-06 | D-43 | Instruksi owner menerima external agent review untuk fixture | APPROVED_FOR_DEVELOPMENT + metadata reviewer AGENT/scope, verifier/tests dan handoff selaras; reviewer manusia bukan blocker fixture lokal | fixtures/ta2/, phases/TA2, STATUS, WORK-NEXT, DECISIONS | Codex (agent) |
 
 ## Change log format
 Tanggal | decision ID | fakta/benchmark baru | perubahan | affected docs/tests | owner.

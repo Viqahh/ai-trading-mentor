@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-42 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS · D-39 layout PASS di Chromium (Safari belum diuji)
+Updated: 6 Oktober 2026 · TA1 + D-27–D-43 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS · D-39 layout PASS di Chromium (Safari belum diuji)
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). Kode TA2 belum dimulai; spec persiapan tersedia di [TA2](phases/TA2.md). Urutan kerja berikutnya: [WORK-NEXT](WORK-NEXT.md); browser UAT terarah: [TA1-UAT](TA1-UAT.md).
@@ -134,11 +134,11 @@ Default primary `gemini-3.8-flash` (pernah dipanggil; percobaan tercatat gagal 5
 1. Gate B ta1-p3: 0/43 teramati; quota provider perlu pulih sebelum subset E02/E05. Sisa owner budget 22 call tidak cukup untuk seluruh 43 tahap (minimum 43 call, worst-case 86). Human review baseline 19 output ta1-p2 tetap PENDING. Tidak perlu keputusan billing untuk mengerjakan UAT/spec offline.
 2. Reviewer materi → status approved.
 3. Fallback belum memenuhi activation gate dan tetap disabled; bukan penghalang pekerjaan primary/offline.
-4. Spec TA2 sudah tersedia dan renderer lightweight-charts 5.2.1 dipilih (D-40); kandidat OHLC nyata berizin CC BY 4.0 sudah tersedia (D-41), tetapi human review PENDING dan eval chart belum disetujui. Tidak ada runtime TA2.
+4. Spec TA2 sudah tersedia dan renderer lightweight-charts 5.2.1 dipilih (D-40); OHLC WETH/USDC berizin CC BY 4.0 sudah APPROVED_FOR_DEVELOPMENT melalui review eksternal Codex (D-43); reviewer bukan blocker fixture. Eval chart belum disetujui. Tidak ada runtime TA2.
 5. UAT terarah U01–U10 selesai 6 Okt (lihat bagian UAT); bukan pilot/review manusia PRD. Gap UX tercatat, tidak memblokir Gate A.
 
 ## Resume tanpa mengulang pekerjaan yang selesai
-Langkah B (UAT tiruan) selesai pada cbc22ea; langkah C (review kontrak spec TA2, tanpa kode) selesai pada D-38. Langkah berikutnya D: subset E02/E05 setelah kuota pulih, lalu review manusia. Ikuti [WORK-NEXT](WORK-NEXT.md); jangan mengulang B/C hanya karena sesi baru. Renderer sudah dipilih; kandidat dataset D-41 sudah tersedia, reviewer manusia dan eval chart tetap terbuka.
+Langkah B (UAT tiruan) selesai pada cbc22ea; langkah C (review kontrak spec TA2, tanpa kode) selesai pada D-38. Langkah berikutnya D: subset E02/E05 setelah kuota pulih, lalu review manusia. Ikuti [WORK-NEXT](WORK-NEXT.md); jangan mengulang B/C hanya karena sesi baru. Renderer sudah dipilih; fixture D-41/D-42 sudah diterima untuk development D-43; eval chart tetap belum disetujui.
 `db:reset` bukan langkah rutin; gunakan `db:start` bila perlu. Jangan menghapus history/key atau menghentikan VSignal. Engineering Gate A tetap PASS; Gate B belum PASS; subset baru atau spec TA2 tidak menutup gate kualitas.
 Sesi D-37: audit evidence/source dan dokumentasi saja; tidak memanggil Gemini, tidak mengubah runtime/prompt/config, tidak mengubah approval/ledger, tidak memulai implementasi TA2.
 
@@ -221,3 +221,11 @@ Pada 390 px halaman berada di scrollY 368 karena auto-scroll aksi Playwright. Co
 - Checks: verify PASS normal dan -O; review_checks PASS normal dan -O (3 methods, 80 pembandingan rasional, 17 skenario korupsi ditolak). Preview terbaru diperiksa visual. App lint/build/DB/e2e tidak diulang karena aplikasi/DB tidak berubah.
 - Mixed-direction execution ratio memuat fee/slippage/rounding; wick bukan bukti spot breakout. Completeness/receipt blockchain independen tetap NOT_VERIFIED. Published CC BY 4.0/source interface diperiksa lewat sumber primer, tanpa mengklaim semua rights/kualitas dijamin.
 - Tidak ada call Gemini, perubahan approval/ledger/default model/prompt/cap/fallback atau VSignal. Budget 64/86, sisa 22. Tidak ada runtime TA2, merge/deploy. Kebutuhan berikut: reviewer nyata menilai REVIEW.md terbaru; eval text sesuai WORK-NEXT setelah quota, chart eval perlu terms/budget tersendiri.
+
+## D-43 — Review eksternal diterima untuk fixture development (6 Oktober 2026)
+- Instruksi owner: Codex menjalankan review eksternal dan menetapkan verdict bila sudah layak. Requirement reviewer manusia fixture untuk development pada D-40–D-42 superseded; tidak meminta owner mengulang checklist.
+- Verdict **APPROVED_FOR_DEVELOPMENT**, Codex (agent), berdasarkan audit/koreksi D-42 pada commit 8c4c49c. Manifest REVIEWED_FOR_DEVELOPMENT menyimpan reviewer_type AGENT, waktu UTC, approved_commit dan scope. human_review NOT_REQUIRED_FOR_DEVELOPMENT dengan identitas null; tidak mengarang persetujuan manusia.
+- Cakupan: baseline fixture historis lokal + engineering tests TA2. Level 2292.45439017/expected facts tetap; data CSV, candle, lisensi dan normalisasi tidak berubah. Completeness NOT_VERIFIED/fee-rounding limitations tetap dicatat.
+- REVIEW.md/checklist, preview, verifier, tests, README dan spec/handoff selaras. Fixture bukan lagi blocker implementasi. runtime_enabled=false karena runtime TA2 belum dibuat, bukan menunggu reviewer. TA2 baru dimulai bila owner meminta fase tersebut.
+- Checks relevan: verifier dan review_checks normal/-O PASS; 3 test methods termasuk **19 skenario korupsi** (6 raw + 13 file/manifest), tambahan penolakan reviewer_type HUMAN palsu dan scope pilot. Tidak mengulang checks aplikasi karena kode aplikasi/DB tidak berubah.
+- Gate B TA1, review jawaban AI/materi dan pilot tetap mengikuti PRD; persetujuan fixture ini tidak memberi izin chart ke Gemini atau memindahkan budget sintetis. API calls 0, ledger 64/86/sisa 22 tidak berubah. Tidak ada merge/deploy atau perubahan VSignal.

@@ -42,8 +42,11 @@ class FixtureReviewChecks(unittest.TestCase):
         anchor = manifest["candle_provenance"][8]["anchors"]["open"]
         row = next(row for row in rows if row["source_row"] == anchor["source_row"])
         self.assertGreater(Fraction(int(row["amount0Out"]), 10**6), 1)
-        self.assertEqual(manifest["human_review"], {"status": "PENDING", "reviewed_by": None, "reviewed_at": None})
+        self.assertEqual(manifest["human_review"], {"status": "NOT_REQUIRED_FOR_DEVELOPMENT", "reviewed_by": None, "reviewed_at": None})
         self.assertFalse(manifest["runtime_enabled"])
+        self.assertEqual(manifest["agent_review"]["status"], "APPROVED_FOR_DEVELOPMENT")
+        self.assertEqual(manifest["agent_review"]["reviewer_type"], "AGENT")
+        self.assertFalse(manifest["agent_review"]["human_approval"])
 
     def test_raw_corruption_rejected(self):
         with (ROOT / "source-swaps.csv").open(newline="") as handle:
@@ -69,6 +72,8 @@ class FixtureReviewChecks(unittest.TestCase):
             "license_id": lambda m: m["license"].update(id="MIT"),
             "price_basis": lambda m: m["normalization"].update(price_basis="pool spot price"),
             "reference_field": lambda m: m["candidate_level"].update(derived_from_field="low"),
+            "fake_human_reviewer_type": lambda m: m["agent_review"].update(reviewer_type="HUMAN"),
+            "expanded_review_scope": lambda m: m["agent_review"].update(scope="pilot release"),
             "unearned_human_review": lambda m: m["human_review"].update(reviewed_by="invented reviewer"),
             "runtime_enabled": lambda m: m.update(runtime_enabled=True),
             "license_bytes": None,

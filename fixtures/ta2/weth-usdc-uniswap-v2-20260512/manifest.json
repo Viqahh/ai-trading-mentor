@@ -1,10 +1,10 @@
 {
   "manifest_version": 1,
   "fixture_id": "weth-usdc-uniswap-v2-20260512-1h",
-  "status": "DRAFT_MACHINE_VALIDATED",
+  "status": "REVIEWED_FOR_DEVELOPMENT",
   "runtime_enabled": false,
   "human_review": {
-    "status": "PENDING",
+    "status": "NOT_REQUIRED_FOR_DEVELOPMENT",
     "reviewed_by": null,
     "reviewed_at": null
   },
@@ -674,11 +674,16 @@
     }
   ],
   "agent_review": {
-    "status": "SUITABLE_FOR_BOUNDED_DEVELOPMENT",
+    "status": "APPROVED_FOR_DEVELOPMENT",
     "reviewed_by": "Codex (agent)",
     "reviewed_date": "2026-10-06",
     "reviewed_commit": "26d3ff0a49336c1471c28f0098ff88b1093b9c31",
     "report": "AGENT-REVIEW.md",
-    "human_approval": false
+    "human_approval": false,
+    "reviewer_type": "AGENT",
+    "reviewed_at": "2026-10-06T14:10:36Z",
+    "approved_commit": "8c4c49ccd86c5a6ebe6cb2c5f31d278711c53c87",
+    "approval_basis": "D-43: owner explicitly accepts Codex external agent review for this development fixture",
+    "scope": "TA2 local historical fixture and engineering tests; excludes pilot release and real-model chart evaluation"
   }
 }

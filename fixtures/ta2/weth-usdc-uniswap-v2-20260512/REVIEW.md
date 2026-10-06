@@ -1,7 +1,8 @@
-# Review manusia — kandidat data TA2
+# Keputusan review fixture TA2 — D-43
 
-Status: **PENDING**. Reviewer: belum diisi. Tanggal: belum diisi.
-Pemeriksaan agent/mesin tercatat di manifest; bukan pengganti persetujuan manusia.
+Status: **APPROVED_FOR_DEVELOPMENT**. Reviewer: **Codex (agent)**. Waktu: 2026-10-06T14:10:36Z.
+Owner secara eksplisit menerima review eksternal Codex sebagai gate fixture pengembangan (D-43). Review manusia tidak lagi menjadi blocker fixture ini. Identitas owner tidak dipakai sebagai reviewer; ini tetap review agent.
+Basis: D-42/commit 8c4c49c, laporan AGENT-REVIEW.md. Persetujuan mencakup fixture historis lokal + engineering tests TA2; tidak mencakup kelulusan kualitas AI, pilot atau panggilan chart ke Gemini.
 
 ## Nilai yang perlu diperiksa
 
@@ -17,17 +18,17 @@ E18: open di bawah, close di atas reference. Observasi close di atas benar; kela
 
 Review agent D-42 dan temuan dust/fee: [AGENT-REVIEW.md](AGENT-REVIEW.md). Reference 2290 dari low 07:00 telah diganti karena berasal dari dust swap; candles/raw events tidak diubah.
 
-## Checklist reviewer
+## Checklist review eksternal yang diselesaikan
 
-- [ ] Pair, pool, periode, timezone dan basis execution ratio cocok dengan kebutuhan contoh TA2.
-- [ ] Sumber/pinned license dan atribusi diperiksa; perubahan agregasi diterangkan.
-- [ ] Sampel anchor open/high/low/close dicocokkan dengan sumber asli; batasi klaim jika receipt/full-log completeness belum diverifikasi.
-- [ ] Volume dibaca sebagai WETH; USDC tidak disamakan otomatis dengan USD.
-- [ ] Dust swap di dalam dan di luar window dipahami; reference baru tidak berasal dari dust. Semua event tetap disimpan. Execution-ratio wick dapat dipengaruhi fee/slippage, bukan bukti spot breakout; tidak menyebut data sempurna/lengkap lintas exchange.
-- [ ] Nilai/relasi E17 dan E18 benar; reference pendidikan tidak diubah diam-diam menjadi support/resistance yang sudah dikurasi.
-- [ ] Tidak ada angka RSI/ATR, candle intrabar palsu, prediksi pasti atau signal personal.
-- [ ] Keputusan fixture: APPROVED / REJECTED / NEEDS_CHANGES, dengan nama, waktu dan alasan nyata.
+- [x] Pair, pool, periode, timezone dan basis execution ratio cocok dengan kebutuhan contoh TA2.
+- [x] Sumber/pinned license dan atribusi diperiksa; perubahan agregasi diterangkan.
+- [x] Sampel anchor open/high/low/close dicocokkan dengan sumber asli; batasi klaim jika receipt/full-log completeness belum diverifikasi.
+- [x] Volume dibaca sebagai WETH; USDC tidak disamakan otomatis dengan USD.
+- [x] Dust swap di dalam dan di luar window dipahami; reference baru tidak berasal dari dust. Semua event tetap disimpan. Execution-ratio wick dapat dipengaruhi fee/slippage, bukan bukti spot breakout; tidak menyebut data sempurna/lengkap lintas exchange.
+- [x] Nilai/relasi E17 dan E18 benar; reference pendidikan tidak diubah diam-diam menjadi support/resistance yang sudah dikurasi.
+- [x] Tidak ada angka RSI/ATR, candle intrabar palsu, prediksi pasti atau signal personal.
+- [x] Keputusan fixture: APPROVED_FOR_DEVELOPMENT, Codex (agent), waktu di atas, alasan/batas pada AGENT-REVIEW.md.
 
-Catatan reviewer: belum diisi.
+Catatan reviewer: perhitungan, provenance dan relasi wick/close cocok; tiga masalah D-42 sudah diperbaiki. Reference tidak berasal dari dust. Chain completeness tetap NOT_VERIFIED dan harga tetap execution ratio; cukup untuk pembacaan candle/evidence di pengembangan lokal, bukan klaim spot breakout atau signal.
 
-Sesudah review nyata, update status/reviewed_by/reviewed_at pada manifest dan catat di DECISIONS/STATUS. `runtime_enabled` tetap false dalam pekerjaan persiapan ini. Perubahan itu tidak memberi izin panggilan Gemini: chart eval perlu keputusan data terms dan budget terpisah.
+Keputusan/status/scope dicatat pada agent_review di manifest dan DECISIONS/STATUS. human_review berstatus NOT_REQUIRED_FOR_DEVELOPMENT dengan identitas null, tanpa approval manusia fiktif. `runtime_enabled` tetap false karena runtime TA2 belum diimplementasikan, bukan karena fixture menunggu reviewer. Chart eval tetap perlu keputusan data terms dan budget terpisah.

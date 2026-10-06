@@ -1,7 +1,7 @@
 # Kandidat fixture TA2 — WETH/USDC, Uniswap V2, 12 Mei 2026
 
-**DRAFT_MACHINE_VALIDATED · HUMAN_REVIEW PENDING · runtime_enabled=false.**
-Review agent D-42 selesai: [AGENT-REVIEW.md](AGENT-REVIEW.md); perhitungan dan verifier diperiksa ulang serta diperbaiki. Data sudah ada dan perhitungan bisa direproduksi. Fixture belum boleh masuk katalog runtime, disebut reviewed/curated, atau dikirim ke Gemini berdasarkan approval TA1 sintetis.
+**REVIEWED_FOR_DEVELOPMENT · APPROVED_BY_CODEX_AGENT · runtime_enabled=false (runtime belum dibuat).**
+Review agent D-42 selesai: [AGENT-REVIEW.md](AGENT-REVIEW.md); perhitungan dan verifier diperiksa ulang serta diperbaiki. Data sudah ada dan perhitungan bisa direproduksi. D-43 menerima review eksternal Codex untuk fixture pengembangan TA2. Fixture boleh dipakai sebagai baseline katalog lokal ketika TA2 diimplementasikan; sebut reviewed oleh agent, bukan curated oleh manusia. Approval TA1 sintetis tidak mengizinkan pengiriman chart ke Gemini.
 
 ## Isi dan sumber
 
@@ -32,6 +32,6 @@ Full day punya dust swap pada 22:56:59 UTC: raw USDC output 1 unit (=0,000001 US
 
 Review D-42 menemukan dua swap quote <0,01 USDC di dalam window, termasuk event 07:03:11 yang membentuk low 2290. Semua tetap ada. Reference contoh telah diganti ke open 08:00 **2292.45439017**, dari swap 7360.845450 USDC / 3.210901591573819129 WETH. Candles tidak difilter. Fee/slippage dari dua arah swap dapat membentuk wick; contoh ini untuk membaca nilai candle, bukan mengklaim breakout spot atau level market terkurasi.
 
-Hash dan occupied hours bukan bukti bahwa publisher menangkap seluruh log blockchain. Cross-check receipt independen belum berhasil: public RPC menolak akses dan block explorer tidak tersedia di lingkungan audit. Statusnya **NOT_VERIFIED**, bukan PASS. Review manusia masih wajib; checklist dan nilai pembanding ada di [REVIEW.md](REVIEW.md), preview di [review.svg](review.svg). Tidak ada indikator tambahan atau klaim support/resistance otomatis.
+Hash dan occupied hours bukan bukti bahwa publisher menangkap seluruh log blockchain. Cross-check receipt independen belum berhasil: public RPC menolak akses dan block explorer tidak tersedia di lingkungan audit. Statusnya **NOT_VERIFIED**, bukan PASS. Review eksternal agent diterima owner untuk pengembangan; keputusan dan nilai pembanding ada di [REVIEW.md](REVIEW.md), preview di [review.svg](review.svg). Tidak ada indikator tambahan atau klaim support/resistance otomatis.
 
-Ini persiapan data D-41. Belum ada chart/runtime snapshot TA2, keputusan izin/budget eval chart, atau perubahan primary/fallback/prompt/budget TA1.
+Data disiapkan D-41, diaudit/dikoreksi D-42, dan disetujui untuk pengembangan lewat review eksternal agent D-43. Belum ada chart/runtime snapshot TA2, keputusan izin/budget eval chart, atau perubahan primary/fallback/prompt/budget TA1.

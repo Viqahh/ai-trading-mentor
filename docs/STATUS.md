@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-38 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS
+Updated: 6 Oktober 2026 · TA1 + D-27–D-39 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). Kode TA2 belum dimulai; spec persiapan tersedia di [TA2](phases/TA2.md). Urutan kerja berikutnya: [WORK-NEXT](WORK-NEXT.md); browser UAT terarah: [TA1-UAT](TA1-UAT.md).
@@ -147,3 +147,11 @@ Sesi D-37: audit evidence/source dan dokumentasi saja; tidak memanggil Gemini, t
 - Typecheck dan 90 unit tests dijalankan ulang independen: PASS. E2e 17/17 dan U09/U10 berasal dari run Claude di Mac; Codex tidak mengulang browser/Supabase di sesi ini.
 - Review kontrak TA2 selesai: satu window fixture tetap, snapshot yang tampil diikat pada Send, marker fixture reviewed saja, jenis ref yang boleh menjadi price anchor, EXIT/RESUME saat mismatch, identitas konteks/snapshot dan gate regresi prompt diperjelas. Seluruh acceptance implementasi tetap NOT_RUN.
 - WORK-NEXT diperbarui karena handoff lama masih meminta langkah B. Tidak ada perubahan kode, panggilan Gemini, dependency, approval atau ledger. Gate A PASS; Gate B tetap INCOMPLETE, budget 64/86 (sisa 22).
+
+## D-39 — Screenshot owner: area chat menyusut (6 Oktober 2026)
+- Gejala screenshot Safari: pertanyaan Check/Guide aktif mengambil baris fixed antara history dan composer; header/context + guide + input menghabiskan sebagian besar tinggi panel. Ini masalah layout baru, bukan quota Gemini.
+- Kode: guide/resume dipindah ke dalam conversation scroll; grid panel empat baris; direct chat children tidak flex-shrink; textarea default dua baris, max resize 160px; alasan upload TA3 tetap title/aria-describedby tanpa teks yang membuat baris Kirim terpisah.
+- Regression baru di e2e/mentor.spec.ts: kondisi Check + error RATE_LIMITED pada 1024×768; pane minimal 40% panel, tinggi tidak menyusut akibat guide, kontrol tetap dalam viewport. Error dimock tanpa menghabiskan quota user.
+- Lint/typecheck/unit 90 PASS pada Codex. Browser/e2e layout baru NOT_RUN: lingkungan Codex tidak memiliki Chromium maupun Supabase lokal. Build PASS setelah direktori dependency lokal untuk review diperbaiki (tanpa perubahan config repo). Gate A baseline cbc22ea PASS; 17 e2e lama tidak membuktikan layout D-39. Verifikasi D-39 di Mac sebelum menyatakan browser PASS.
+- Pesan 'Batas harian pesan mentor tercapai' pada screenshot muncul bersama banner TEST PROVIDER: itu batas aplikasi/dev user, terpisah dari Gemini. Untuk preview tiruan saja gunakan MENTOR_DAILY_TURN_LIMIT=10000 sebagai override proses bersama GEMINI_API_KEY kosong; jangan mengubah default limit/env permanen. Tidak ada call Gemini atau perubahan approval/ledger (64/86, sisa 22).
+- Resume prioritas: pull fast-forward bila bersih; hentikan hanya dev server mentor bila port/.next sedang dipakai; jalankan npm run test:e2e pada Mac (termasuk regression D-39 dan U08 lama), cek Safari pada ukuran screenshot. Perbaiki hanya kegagalan yang nyata, catat hasil lalu commit/push. Tidak mengulang Gate B atau memulai TA2 untuk fix ini.

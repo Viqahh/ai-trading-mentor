@@ -40,12 +40,14 @@ button.link { border: 0; background: none; text-decoration: underline; margin-le
 .chart-empty { display: grid; place-content: center; text-align: center; padding: 24px; color: var(--muted); }
 .chart-empty h2 { color: var(--text); }
 
-.panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; background: var(--panel); min-height: 0; min-width: 0; }
+.panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; background: var(--panel); min-height: 0; min-width: 0; }
 .panel-head { display: flex; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .panel-head h1 { font-size: 18px; margin: 0; }
 .panel-head p { margin: 0; }
 .context { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--border); }
 .conversation { overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+/* Keep long messages/active questions at their natural height inside the scroll pane. */
+.conversation > * { flex-shrink: 0; }
 .welcome .actions, .modes .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .msg { padding: 10px 12px; border-radius: 10px; max-width: 100%; overflow-wrap: anywhere; }
 .msg p { margin: 4px 0; }
@@ -59,7 +61,7 @@ button.link { border: 0; background: none; text-decoration: underline; margin-le
 .guide p { margin: 4px 0 8px; }
 .step { color: var(--gold); font-size: 13px; }
 .composer { padding: 8px 16px 12px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
-.composer textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; resize: vertical; }
+.composer textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; resize: vertical; max-height: 160px; }
 .composer .row .primary { margin-left: auto; }
 .modes summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 

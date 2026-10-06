@@ -272,23 +272,22 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
                 </button>
               </div>
             )}
-          </div>
-
-          {(awaiting || clarifying) && (
-            <div className="guide" aria-label="Pertanyaan aktif">
-              <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode]}` : `Langkah ${s!.pending!.step}`}</span>
-              <p>{s!.pending!.question}</p>
-              <div className="row">
-                {!clarifying && <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={blocked}>Jelaskan saja</button>}
-                <button type="button" onClick={() => send("EXIT_GUIDE")} disabled={blocked}>Keluar</button>
+            {(awaiting || clarifying) && (
+              <div className="guide" aria-label="Pertanyaan aktif">
+                <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode]}` : `Langkah ${s!.pending!.step}`}</span>
+                <p>{s!.pending!.question}</p>
+                <div className="row">
+                  {!clarifying && <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={blocked}>Jelaskan saja</button>}
+                  <button type="button" onClick={() => send("EXIT_GUIDE")} disabled={blocked}>Keluar</button>
+                </div>
               </div>
-            </div>
-          )}
-          {!awaiting && s?.suspended_pending && (
-            <div className="guide">
-              <button type="button" onClick={() => send("RESUME_GUIDE")} disabled={blocked}>Lanjutkan panduan (langkah {s.suspended_pending.step})</button>
-            </div>
-          )}
+            )}
+            {!awaiting && s?.suspended_pending && (
+              <div className="guide">
+                <button type="button" onClick={() => send("RESUME_GUIDE")} disabled={blocked}>Lanjutkan panduan (langkah {s.suspended_pending.step})</button>
+              </div>
+            )}
+          </div>
 
           <form
             className="composer"
@@ -310,7 +309,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
               maxLength={4000}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={awaiting ? "Tulis jawabanmu…" : "Tanya tentang konsep trading…"}
-              rows={3}
+              rows={2}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -319,8 +318,8 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
               }}
             />
             <div className="row">
-              <button type="button" disabled aria-describedby="upload-reason">Upload image</button>
-              <span id="upload-reason" className="muted small">Upload gambar tersedia di TA3.</span>
+              <button type="button" disabled aria-describedby="upload-reason" title="Upload gambar tersedia di TA3.">Upload image</button>
+              <span id="upload-reason" className="sr-only">Upload gambar tersedia di TA3.</span>
               <button className="primary" disabled={blocked || !draft.trim()}>Kirim</button>
             </div>
           </form>

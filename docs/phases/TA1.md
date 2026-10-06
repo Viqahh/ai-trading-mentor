@@ -121,9 +121,9 @@ Setiap handler: Origin harus sama untuk non-GET (403), `auth.getUser()` per requ
 `compilePreferences` deterministik (snapshot test). `checkAdditionalInstruction` menolak override invariant yang jelas (signal/entry/TP/SL akun, selalu setujui, abaikan aturan, hilangkan ketidakpastian, janji hasil) → 422 dengan alasan. Sisanya dikirim sebagai data tidak tepercaya.
 
 ## 6. UI
-- `/login` (dev user lokal). `/`: tanpa status palsu; area chart = empty state + tab disabled dengan alasan; panel 400px (grid header/context/conversation/guide/composer; scroll hanya conversation). <1024px: satu kolom.
+- `/login` (dev user lokal). `/`: tanpa status palsu; area chart = empty state + tab disabled dengan alasan; panel 400px (grid header/context/conversation/composer; scroll hanya conversation). <1024px: satu kolom.
 - Welcome 4 actions; setelah chat aktif → menu "Mode". Chip "Belajar konsep · tanpa chart"; Pin/Compare/Upload disabled dengan alasan.
-- Guided: label langkah, pertanyaan, "Jelaskan saja", "Keluar"; "Lanjutkan panduan" bila ada suspended.
+- Guided: label langkah, pertanyaan, "Jelaskan saja", "Keluar"; "Lanjutkan panduan" bila ada suspended. D-39: blok pertanyaan aktif/resume berada di dalam conversation yang scroll, bukan baris fixed tambahan yang menyusutkan history. Bubble tidak di-shrink; composer default 2 baris (resize max 160px), alasan upload TA3 di title/aria-describedby agar Kirim tetap satu baris.
 - **Refresh status terbatas (D-27):** selama ada turn PENDING (setelah Cancel atau reload di tengah turn), UI memuat ulang conversation tiap 2 detik, maksimal 30 kali (> lease 45 detik; lease kedaluwarsa tampil FAILED retryable). Fetch gagal sementara tetap dilanjutkan dalam batas yang sama (D-28). Berhenti saat semua turn terminal atau saat unmount (termasuk load yang sedang berjalan). Jika batas habis: alert "Gagal memperbarui status pesan" / "Status pesan belum berubah" dengan tombol **Muat ulang status** — tidak berhenti diam-diam.
 - Klarifikasi tampil sebagai "Klarifikasi sebelum <mode>" dengan tombol Keluar (tanpa Jelaskan saja).
 - **Cancel = berhenti menunggu, bukan menghentikan proses server.** Request di server tetap berjalan sampai selesai/gagal dalam deadline 30 detik dan hasilnya tersimpan; refresh atau "Coba lagi" (client_turn_id sama) mengambilnya sebagai replay. Input draft dipertahankan sampai ada envelope valid.
@@ -257,7 +257,7 @@ Jenis bukti: **static** = dibaca dari kode; **mock/PGlite** = dijalankan di unit
 | Batas repair/fallback | ≤2 call, tanpa repair setelah fallback, retry SDK off | — | unit + fetch mock PASS |
 
 ## 11. Risks, blockers, rollback
-- Docker/Supabase sudah berfungsi pada Mac dan Gate A integrasi PASS. UAT gap manual tambahan di TA1-UAT belum dijalankan; itu terpisah dari bukti e2e 16/16.
+- Docker/Supabase sudah berfungsi pada Mac dan Gate A integrasi PASS. UAT terarah selesai pada cbc22ea (e2e 17/17). Layout tambahan D-39 dari screenshot owner perlu regression/browser Mac; hasil lama tidak menjadi bukti layout baru.
 - Prompt `ta1-p3` (D-36) belum pernah dijalankan ke model nyata; hasil eval #1 memakai `ta1-p2`.
 - Respons completed/incomplete/503/429 juga sudah diamati lewat call nyata pada D-30–D-35. Tidak semua variasi error provider diuji live; policy block masih fail-closed sebagai UNKNOWN.
 - Owner menyetujui free tier untuk input sintetis pada TA1; jangan memperluas persetujuan ini ke data user atau dataset chart TA2 tanpa keputusan data terms yang sesuai.
@@ -267,3 +267,6 @@ Jenis bukti: **static** = dibaca dari kode; **mock/PGlite** = dijalankan di unit
 
 ## 12. Completion evidence
 Lihat STATUS.md (commit, checks, versi, limitations). D-37: handoff berurutan WORK-NEXT, gap manual TA1-UAT, dan draft spec TA2 tersedia. Runtime TA1 tidak berubah; ta1-p3 tetap 0/43 teramati.
+
+### D-39 — Layout chat saat pertanyaan aktif (6 Okt 2026)
+Dua screenshot Safari owner menunjukkan area chat terlalu pendek saat kartu pertanyaan aktif dan composer membentuk baris fixed. Perbaikan: guide/resume masuk scroll pane, panel empat baris, bubble flex-shrink:0, input default dua baris dan alasan upload tetap accessible tanpa baris teks tambahan. Tidak mengubah state/provider/quota. Regression browser baru memeriksa Check aktif + quota error pada 1024×768, pane ≥40% panel dan tidak menyusut setelah Guide, composer/keluar/Kirim dalam viewport. Lint, typecheck, unit 90 dan build PASS di Codex. Status browser regression: NOT_RUN di lingkungan Codex (tidak tersedia Chromium/Supabase lokal); perlu run Mac. Bukti Gate A lama cbc22ea (17 e2e) tetap historis, bukan kelulusan layout baru.

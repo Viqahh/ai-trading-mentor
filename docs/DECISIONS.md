@@ -100,6 +100,8 @@ Diskusi sebelumnya bukan authority model/API. Hindari klaim endpoint embedding t
 
 | D-38 | Review cbc22ea dan kontrak spec TA2: UAT B selesai; C review spec selesai, dependency dataset/reviewer/renderer tetap terbuka. Baseline satu window fixture immutable tanpa pan/zoom perubahan range atau drawing editor; overlay hanya anchor OHLC harga/level reviewed. EXIT tetap tersedia saat mismatch, RESUME kembali ke snapshot terikat; context_id logis dipisahkan dari snapshot UUID. Prompt TA2 memerlukan regresi text yang terdampak. | Handoff masih meminta B; beberapa aturan snapshot/annotation belum cukup spesifik untuk implementasi. Tidak ada runtime/API/budget change. |
 
+| D-39 | Pertanyaan Guide/Check/resume berada di area conversation yang scroll, bukan baris fixed panel; panel empat baris, bubble tidak flex-shrink, composer dua baris dengan resize max 160px, bantuan upload via title/aria-describedby. Tidak mengubah state/quota/provider. Regression layout mencakup active Check + quota error pada 1024×768. | Screenshot owner memperlihatkan chat menyusut meskipun UAT sebelumnya lulus. Verifikasi browser baru tetap diperlukan; e2e lama bukan bukti visual layout baru. |
+
 ### Dependencies belum tersedia (status per 4 Okt 2026)
 Tabel berikut adalah audit historis TA0; dependency terkini di STATUS/WORK-NEXT. Git, key/free-tier approval dan Supabase lokal sudah tersedia; source host/reviewer materi masih belum tersedia.
 | Dependency | Blok fase | Default sementara |
@@ -134,6 +136,8 @@ Tabel berikut adalah audit historis TA0; dependency terkini di STATUS/WORK-NEXT.
 2026-10-06 | D-37 | Audit basis fc5b4f7 dan instruksi owner untuk pekerjaan offline berurutan | Selaraskan current vs historical evidence, WORK-NEXT, TA1-UAT, draft spec TA2; subset E02/E05 max 12 setelah quota; tanpa kode/API/budget change | STATUS, phases/TA1, phases/TA2, ARCHITECTURE, WORK-NEXT, TA1-UAT, README | Codex |
 
 2026-10-06 | D-38 | Review commit cbc22ea (typecheck + unit90 PASS independen; e2e17 dari Mac) dan kontrak TA2 | Tutup B/C pada WORK-NEXT; perjelas snapshot window, marker, anchor, binding exit/resume dan version regression | WORK-NEXT, phases/TA2, STATUS, DECISIONS | Codex |
+
+2026-10-06 | D-39 | Dua screenshot Safari owner: chat terkompresi saat Check/Guide aktif | Pindahkan guide ke scroll pane, ringkas composer, tambah regression layout; browser baru NOT_RUN di Codex | MentorApp, globals.css, e2e/mentor.spec, phases/TA1, STATUS | Codex |
 
 ## Change log format
 Tanggal | decision ID | fakta/benchmark baru | perubahan | affected docs/tests | owner.

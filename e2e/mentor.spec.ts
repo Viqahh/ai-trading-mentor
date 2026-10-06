@@ -211,3 +211,35 @@ test("U08 regression 390x844: long history, reload while PENDING, long polled an
   expect(pane).toEqual({ atBottom: true, scrollable: true });
   await expect(end).toBeInViewport();
 });
+
+test("active guide and quota error: chat retains space at 1024x768", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await login(page);
+  await page.getByLabel("Pesan").fill("Apa itu support?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("Penjelasan konsep untuk: Apa itu support?")).toBeVisible();
+  const before = await page.locator(".conversation").boundingBox();
+  await panel(page).locator("summary").click();
+  await panel(page).getByRole("button", { name: "Check My Analysis" }).click();
+  await panel(page).locator("summary").click(); // collapse Mode before measuring the resting layout
+  const guide = page.getByLabel("Pertanyaan aktif");
+  await expect(guide).toBeVisible();
+
+  // Show the same app quota error as the screenshot, without exhausting a user's daily quota.
+  await page.route("**/turns", (r) => r.fulfill({
+    status: 429, contentType: "application/json",
+    body: JSON.stringify({ code: "RATE_LIMITED", message: "Batas harian pesan mentor tercapai.", retryable: true, request_id: "layout-test" }),
+  }));
+  await page.getByLabel("Pesan").fill("Saya melihat wick melewati level.");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(panel(page).getByRole("alert")).toContainText("Batas harian pesan mentor tercapai.");
+  const pane = await page.locator(".conversation").boundingBox();
+  const bounds = await panel(page).boundingBox();
+  expect(pane!.height).toBeGreaterThanOrEqual(bounds!.height * 0.4);
+  expect(Math.abs(pane!.height - before!.height)).toBeLessThanOrEqual(2);
+  await expect(page.locator(".conversation").getByLabel("Pertanyaan aktif")).toHaveCount(1);
+  await expect(guide.getByRole("button", { name: "Keluar", exact: true })).toBeInViewport();
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});

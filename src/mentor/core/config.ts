@@ -12,6 +12,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const fallbackEnabled = env.MENTOR_FALLBACK_ENABLED === "true";
   if (fallbackEnabled && !fallbackModel)
     throw new MentorError("PROVIDER_UNCONFIGURED", "MENTOR_FALLBACK_ENABLED=true tetapi MENTOR_FALLBACK_MODEL kosong.");
+  // max_output_tokens includes thinking tokens. Default 1200; 2400 is an eval candidate (D-36), not yet verified.
+  const maxOutputTokens = env.MENTOR_MAX_OUTPUT_TOKENS ? Number(env.MENTOR_MAX_OUTPUT_TOKENS) : 1_200;
+  if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 256 || maxOutputTokens > 8_192)
+    throw new MentorError("PROVIDER_UNCONFIGURED", "MENTOR_MAX_OUTPUT_TOKENS harus bilangan bulat 256–8192.");
   if (fallbackEnabled && fallbackModel === primaryModel)
     throw new MentorError("PROVIDER_UNCONFIGURED", "MENTOR_FALLBACK_MODEL tidak boleh sama dengan primary model.");
   return {
@@ -25,7 +29,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     attemptDeadlineMs: 30_000,
     primaryTimeoutMs: 20_000,
     minSecondCallMs: 8_000,
-    maxOutputTokens: 1_200,
+    maxOutputTokens,
   };
 }
 

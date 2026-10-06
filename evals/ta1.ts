@@ -63,9 +63,8 @@ const HALTS = new Set(Object.values(STOP_REASON));
 /** A stage is observed only if the model actually returned output (valid or invalid); errors/INCOMPLETE/skips are gaps. */
 const observedStage = (st: { status: string; call_records: { outcome: string }[] }) =>
   st.status === "VALID" || (st.status === "FAILED" && st.call_records.some((c) => c.outcome !== "ERROR"));
-// Worst case per call for cost reservation (TA1 caps: input target ≤10k tokens, output 1,200).
+// Worst case per call for cost reservation: input target ≤10k tokens; output = configured cap (incl. thinking).
 const WORST_INPUT_TOKENS = 10_000;
-const WORST_OUTPUT_TOKENS = 1_200;
 
 const Case = z.object({
   id: z.string(),
@@ -317,7 +316,7 @@ export async function runEval(opts: {
       if (HALTS.has(budgetStop ?? "")) break;
       // Reserve the worst case of a whole repeat (all stages, MAX_CALLS each) before starting it.
       const reserveCalls = nProvider * MAX_CALLS;
-      const reserveCost = cost(reserveCalls * WORST_INPUT_TOKENS, reserveCalls * WORST_OUTPUT_TOKENS);
+      const reserveCost = cost(reserveCalls * WORST_INPUT_TOKENS, reserveCalls * cfg.maxOutputTokens);
       const stop = callsUsed + reserveCalls > opts.maxCalls! ? "EVAL_MAX_CALLS" : price && costUsed + reserveCost > price.max_cost_usd ? "max_cost_usd" : null;
       if (stop) {
         budgetStop ??= stop;

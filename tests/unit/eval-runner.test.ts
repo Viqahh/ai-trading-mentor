@@ -27,7 +27,7 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r).toMatchObject({ mode: "dry-run", status: "DRY_RUN", human_review: { status: "PENDING", reviewer: null, reviewed_at: null } });
     expect(r.gate_b).toMatch(/NOT_PASSED/);
     expect(r.model).toEqual({ primary: "gemini-3.8-flash", fallback: "disabled (Gate B TA1)" });
-    expect(r.versions).toMatchObject({ prompt: "ta1-p2", schema: 1 });
+    expect(r.versions).toMatchObject({ prompt: "ta1-p3", schema: 1 });
     expect(r.summary).toMatchObject({ cases: 11, deterministic_fail: [], repeats_planned: 38, repeats_run: 0 });
     const e07 = r.cases.find((c) => c.id === "E07")!;
     expect(e07.stages_planned.map((s) => s.action)).toEqual(["GUIDE_ME", "ASK"]);
@@ -78,6 +78,18 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(money).toMatchObject({ status: "INCOMPLETE", budget: { stopped_by: "max_cost_usd" } });
     expect(money.budget.est_cost_usd!).toBeLessThanOrEqual(0.03);
     expect(money.cases[0].repeats).toHaveLength(3); // 0.0033 + 0.0224 > 0.025 stops the 4th
+  });
+
+  it("budget reservation uses the configured cap (2400 vs 1200), and the report records it", async () => {
+    // fixed usage per call: 1,000 in + 100 out = $0.0011. Reserve per repeat = 2 × (10,000 + cap) / 1e6.
+    const fixed: Provider = async (req) => ({ ...(await testDoubleProvider(req)), inputTokens: 1000, outputTokens: 100 });
+    const approval = { max_cost_usd: 0.0275, price_per_1m_input_usd: 1, price_per_1m_output_usd: 1 };
+    const at = (cap: number) => runEval({ mode: "live", cfg: { ...cfg, maxOutputTokens: cap }, provider: fixed, maxCalls: 86, cases: only("E01"), approval });
+    const big = await at(2400); // reserve 0.0248 → repeats while 0.0011k + 0.0248 ≤ 0.0275 → 3
+    expect(big.cases[0].repeats).toHaveLength(3);
+    expect(big).toMatchObject({ status: "INCOMPLETE", budget: { stopped_by: "max_cost_usd" }, provider_config: { max_output_tokens: 2400, thinking_level: "low" } });
+    const small = await at(1200); // reserve 0.0224 → all 5 fit
+    expect(small.cases[0].repeats).toHaveLength(5);
   });
 
   it("primary only: fallback forced off even if enabled in config", async () => {

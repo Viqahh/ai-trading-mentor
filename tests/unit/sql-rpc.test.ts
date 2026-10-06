@@ -142,11 +142,11 @@ describe("migration SQL (PGlite)", () => {
     }
   });
 
-  it("a failed ta1-p1 turn is rejected under the current prompt version (ta1-p2) before re-claim", async () => {
-    expect(PROMPT_VERSION).toBe("ta1-p2");
+  it.each(["ta1-p1", "ta1-p2"])("a failed %s turn is rejected under the current prompt version (ta1-p3) before re-claim", async (old) => {
+    expect(PROMPT_VERSION).toBe("ta1-p3");
     const conv = await newConv();
     const id = uuid();
-    const t = await claim({ conv, id, pv: "ta1-p1" });
+    const t = await claim({ conv, id, pv: old });
     await finish({ turn: t.turn.id, token: t.turn.attempt_token, status: "FAILED", error: { code: "PROVIDER_TIMEOUT", retryable: true } });
     // service.runTurn passes PROMPT_VERSION and only calls the provider after outcome CLAIMED
     expect((await claim({ conv, id, pv: PROMPT_VERSION })).outcome).toBe("VERSION_CHANGED");

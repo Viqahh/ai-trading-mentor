@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ERRORS } from "@/mentor/contracts/errors";
 import { DEFAULT_PREFERENCES, PreferencesPut } from "@/mentor/contracts/preferences";
 import { DRAFT_JSON_SCHEMA, INITIAL_STATE, TurnRequest } from "@/mentor/contracts/turn";
-import { checkAdditionalInstruction, compilePreferences } from "@/mentor/core/compile";
+import { buildPrompt, checkAdditionalInstruction, compilePreferences, PROMPT_VERSION } from "@/mentor/core/compile";
 import { checkDraft } from "@/mentor/core/validate";
 import { LESSONS, retrieve, type Lesson } from "@/mentor/knowledge/retrieve";
 
@@ -58,6 +58,23 @@ describe("preferences", () => {
   it("compiles deterministically and keeps uncertainty even with risk_focus off", () => {
     expect(compilePreferences(DEFAULT_PREFERENCES)).toMatchSnapshot();
     expect(compilePreferences({ ...DEFAULT_PREFERENCES, risk_focus: false })).toMatch(/ketidakpastian\/invalidation yang material tetap wajib/);
+  });
+});
+
+describe("prompt ta1-p3 concept rules", () => {
+  const sys = buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa itu leverage?", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system;
+  it("RSI: oversold is not 'price will surely drop fast' and not a signal", () => {
+    expect(PROMPT_VERSION).toBe("ta1-p3");
+    expect(sys).toMatch(/Jangan menyamakan oversold dengan harga pasti \(sudah atau akan\) jatuh cepat/);
+    expect(sys).toMatch(/bukan sinyal beli\/jual/);
+  });
+  it("leverage examples: assumptions, costs, margin call/liquidation before the whole margin is gone", () => {
+    expect(sys).toMatch(/asumsi sederhananya/);
+    expect(sys).toMatch(/biaya \(fee, spread, funding\/swap\)/);
+    expect(sys).toMatch(/likuidasi sebelum seluruh margin habis/);
+  });
+  it("definitions stay on the user's question", () => {
+    expect(sys).toMatch(/Untuk pertanyaan definisi, fokus pada konsep yang ditanya/);
   });
 });
 

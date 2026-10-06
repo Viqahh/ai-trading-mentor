@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-35 · **Gate A PASS** · **Gate B INCOMPLETE** — eval penuh 19/43 tahap teramati (berhenti 429 kuota harian free tier); human review PENDING
+Updated: 6 Oktober 2026 · TA1 + D-27–D-36 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 belum dimulai.
@@ -7,7 +7,7 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 ## Repository, branch, commits
 - Repo private: https://github.com/Viqahh/ai-trading-mentor (dibuat 5 Okt 2026).
 - Branch `feat/ta1-text-mentor` sudah di-push tanpa force. Branch ini juga default branch karena satu-satunya branch.
-- Commits: `5613f7e` → … → `faa79cd` D-34 Gate A → commit D-35 eval penuh (lihat `git log -1`).
+- Commits: `5613f7e` → … → `f6ba17f` D-35 eval #1 → commit D-36 prompt ta1-p3 + cap (lihat `git log -1`).
 - Tidak ada merge/deploy. `TA1-review.zip` lama tetap lokal dan gitignored.
 - Yang ter-track hanya `.env.example`; `.env*`, `node_modules`, `.next` dan `evals/runs` di-ignore.
 
@@ -22,6 +22,7 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 | `npm run test:db` | **PASS — 25/25** (Supabase lokal) |
 | `npm run test:e2e` | **PASS — 16/16** (Playwright Chromium 1.63.0, test provider) |
 | `npm run build` | PASS |
+| D-36 (6 Okt, offline) | lint PASS, typecheck PASS, unit **90** PASS, test:db **25/25** PASS (Supabase lokal), build PASS, dry-run PASS (prompt ta1-p3, cap 2.400, thinking low). e2e tidak diulang: D-36 hanya mengubah teks prompt ke provider, konfigurasi cap dan runner eval (test provider e2e tidak terpengaruh) |
 | D-35 (6 Okt, setelah eval) | lint PASS, typecheck PASS, unit 82 PASS, build PASS, dry-run PASS. test:db/e2e tidak diulang: D-35 hanya mengubah runner eval dan klasifikasi 429 (dicakup unit) |
 | `npm run eval:ta1` (dry-run) | PASS (5–6 Okt; runner tidak berubah di D-34) |
 | Verifikasi browser manual (pane bawaan, test provider) | PASS — login A; Guide Me → Langkah 1; chat; Cancel 400 ms → "Sedang diproses…" → hasil tanpa reload; `[timeout]` → Coba lagi → 504 → tombol hilang (DB attempt_count 2); reload memulihkan percakapan; logout → login B → GET/POST/DELETE conversation A = 404 tanpa kebocoran, data A utuh (4 turn) |
@@ -60,6 +61,14 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
   - wiring `startPolling` ke React effect (pendingKey/pollRun) dan render alert muat ulang.
 - **Integrasi (dijalankan 6 Okt 2026):** tests/db 25/25, e2e 16/16, verifikasi browser manual (lihat Checks).
 
+## Persiapan eval berikutnya (D-36, offline — belum ada panggilan API)
+- Prompt **ta1-p3**: aturan ketepatan konsep (definisi fokus pada pertanyaan; RSI oversold ≠ harga pasti jatuh cepat, bukan sinyal; contoh leverage wajib asumsi, biaya, dan margin call/likuidasi sebelum seluruh margin habis). Bukti: unit test isi prompt. Kualitas jawaban nyata **belum** diverifikasi.
+- Retry turn `ta1-p1`/`ta1-p2` ditolak (VERSION_CHANGED) sebelum provider — PGlite + tests/db.
+- Kandidat cap **2.400** (thinking low) via `MENTOR_MAX_OUTPUT_TOKENS=2400` hanya untuk proses eval; default tetap 1.200. Request terkirim `max_output_tokens: 2400, thinking_level: "low"` (fetch-mock). Belum terverifikasi model nyata; output 19 jawaban eval #1 memakai ta1-p2 dan cap 1.200.
+- Reservasi budget eval memakai cap konfigurasi (test: cap 2.400 → 3 repeat, cap 1.200 → 5 repeat pada budget biaya yang sama).
+- Hasil eval #1 (`ta1-p2`) tidak lagi sebanding langsung dengan ta1-p3; eval berikutnya perlu mencakup ulang kasus yang terpengaruh.
+- **Budget:** ledger 64/86, sisa **22** call — tidak cukup untuk run penuh (≤86). Kuota harian free tier gemini-3.5-flash 20/hari. Keputusan owner diperlukan (tambah approval, tier, atau subset kasus) sebelum run berikutnya; perintah: `env -u EVAL_CASES MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 EVAL_MODE=live EVAL_MAX_CALLS=<≤sisa> EVAL_RPM=5 npx vitest run evals/ta1.eval.ts` setelah preflight.
+
 ## Gate B — eval penuh #1 (D-35), 6 Okt 2026
 - **Run** `ta1-2026-10-06T07-32-35-051Z-live` (sekali, tanpa rerun): `MENTOR_PRIMARY_MODEL=gemini-3.5-flash` hanya untuk proses itu (default `.env.local` tetap gemini-3.8-flash, fallback false); thinking low, cap 1.200, store=false, SDK retry off, repair ≤1, RPM limiter 5, `EVAL_MAX_CALLS=44` = sisa ledger; `EVAL_CASES` tidak diset (E01–E11).
 - **Hasil:** status **INCOMPLETE**. Coverage **19/43** tahap provider teramati (19 VALID, 0 output invalid tervalidasi), 24 hilang. 22 call; 13.925 input / 7.248 output / 6.984 thought token (1 call tanpa usage: 429); latency per tahap p50 4,97 s / p95 8,18 s; biaya 0 (free). Cek mekanis: 0 kegagalan (E03 OUT_OF_SCOPE ×5 lulus).
@@ -95,7 +104,7 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 - Gate B **NOT_PASSED**: butuh run COMPLETE + human review.
 
 ## Versions
-Primary `gemini-3.8-flash` (belum pernah dipanggil), fallback disabled. `@google/genai` 2.27.0. Prompt `ta1-p2`, schema 1, knowledge `lessons-0.1-draft` (20 draft). Migrations `20261004000001_mentor_ta1`, `20261005000001_retry_version_check`.
+Primary `gemini-3.8-flash` (belum pernah dipanggil), fallback disabled. `@google/genai` 2.27.0. Prompt `ta1-p3` (D-36; eval #1 memakai ta1-p2), schema 1, knowledge `lessons-0.1-draft` (20 draft). Migrations `20261004000001_mentor_ta1`, `20261005000001_retry_version_check`.
 
 ## Blockers
 1. Gate B: 24/43 tahap belum tercakup; sisa budget 22 call (ledger); kuota harian free tier gemini-3.5-flash 20/hari; cap 1.200 kadang memicu `incomplete`. Butuh keputusan owner (budget/tier/cap) sebelum run berikutnya. Human review PENDING untuk 19 output.

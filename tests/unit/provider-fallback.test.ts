@@ -133,6 +133,18 @@ describe("fallback mechanics (mock; proves mechanics, not model quality)", () =>
     expect(loadConfig({ MENTOR_TEST_PROVIDER: "1", NODE_ENV: "production" }).useTestProvider).toBe(false);
   });
 
+  it("output cap: default 1200, MENTOR_MAX_OUTPUT_TOKENS candidate 2400, invalid values rejected", () => {
+    expect(loadConfig({}).maxOutputTokens).toBe(1200);
+    expect(loadConfig({ MENTOR_MAX_OUTPUT_TOKENS: "2400" }).maxOutputTokens).toBe(2400);
+    for (const bad of ["abc", "100", "9000", "1200.5"]) expect(() => loadConfig({ MENTOR_MAX_OUTPUT_TOKENS: bad })).toThrow(/MENTOR_MAX_OUTPUT_TOKENS/);
+  });
+
+  it("configured cap reaches every provider call", async () => {
+    const { p, seen } = scripted("junk", VALID);
+    await generate(p, { ...cfg, maxOutputTokens: 2400 }, req, check);
+    expect(seen.map((s) => s.maxOutputTokens)).toEqual([2400, 2400]); // primary + repair
+  });
+
   it("classification is fail-closed for ambiguous 429", () => {
     expect(classifyHttp(429, "Resource has been exhausted (e.g. check quota).")).toBe("QUOTA_OR_BILLING");
     expect(classifyHttp(429, "Too many requests")).toBe("QUOTA_OR_BILLING");
@@ -209,6 +221,13 @@ describe("GeminiProvider: SDK retries disabled (HTTP request count)", () => {
       response_format: { mime_type: "application/json", schema: { type: "object" } },
       generation_config: { max_output_tokens: 1200, thinking_level: "low" },
     });
+  });
+
+  it("candidate cap 2400 is sent as max_output_tokens with thinking_level low", async () => {
+    const f = reply(interaction({ model: "gemini-3.5-flash" }));
+    vi.stubGlobal("fetch", f);
+    await geminiProvider("k")({ model: "gemini-3.5-flash", system: "s", input: "i", jsonSchema: {}, maxOutputTokens: 2400, timeoutMs: 5000 });
+    expect((await sentBody(f)).generation_config).toEqual({ max_output_tokens: 2400, thinking_level: "low" });
   });
 
   it.each(["gemini-3.5-flash", "gemini-3.8-flash"])("%s gets thinking_level=low; other models keep provider default", async (model) => {

@@ -110,7 +110,7 @@ Setiap handler: Origin harus sama untuk non-GET (403), `auth.getUser()` per requ
 7. `mentor_finish_turn`; log satu baris JSON. STALE_ATTEMPT → 409 TURN_ACTIVE; konflik state → 409 STATE_CONFLICT non-retryable.
 
 ### 5.6 Provider, timeout dan fallback (D-24, D-25)
-- `geminiProvider(apiKey)` (D-33): `client.interactions.create({model, system_instruction, input, response_format:{type:'text', mime_type:'application/json', schema}, store:false, generation_config:{max_output_tokens:1200, thinking_level:'low'}}, {retries:{strategy:'none'}, timeout_ms, fetch_options:{signal}})`, bertipe SDK 2.27.0. `thinking_level=low` hanya untuk gemini-3.5-flash dan gemini-3.8-flash; `max_output_tokens` mencakup thinking. Teks dari `steps[model_output].content[text]` (SDK `output_text`). **Fetch mock: tepat 1 HTTP request per call** untuk 503/429/500/network error.
+- `geminiProvider(apiKey)` (D-33): `client.interactions.create({model, system_instruction, input, response_format:{type:'text', mime_type:'application/json', schema}, store:false, generation_config:{max_output_tokens:1200, thinking_level:'low'}}, {retries:{strategy:'none'}, timeout_ms, fetch_options:{signal}})`, bertipe SDK 2.27.0. `thinking_level=low` hanya untuk gemini-3.5-flash dan gemini-3.8-flash; `max_output_tokens` mencakup thinking. Cap dari `MENTOR_MAX_OUTPUT_TOKENS` (default 1.200; kandidat eval 2.400, D-36, belum terverifikasi model nyata); reservasi budget eval memakai cap ini. Teks dari `steps[model_output].content[text]` (SDK `output_text`). **Fetch mock: tepat 1 HTTP request per call** untuk 503/429/500/network error.
 - Status interaction: `completed` + teks → sukses; `incomplete`/`budget_exceeded` → `INCOMPLETE` (bukan 503; OUTPUT_INVALID non-retryable; tanpa repair, fallback, continuation, atau output parsial); lainnya → UNKNOWN. Diagnostik per call (model, status, http_status, error_codes, input/output/thought tokens, output_present, continuation_token_present; null = tidak dilaporkan) tersimpan di call record, log dan laporan eval.
 - **Timeout:** deadline attempt 30 detik untuk semua call. Primary memakai timeout sendiri `min(20 s, sisa)`; call kedua (repair ATAU fallback) hanya jika sisa ≥ 8 detik dan memakai sisa waktu itu. Maksimal **2 call**: primary + repair ATAU fallback.
 - Fallback: `MENTOR_FALLBACK_ENABLED=false` default; aktif hanya setelah capability check + eval slice critical lulus dan dicatat. Eligible hanya kelas sementara (5xx, 429 rate yang jelas, network, deadline per-call); fail-closed untuk auth, quota/billing, request invalid, 404 model, policy block, error tak dikenal. Input/schema/validator byte-identik; tidak ada repair setelah fallback.
@@ -257,7 +257,7 @@ Jenis bukti: **static** = dibaca dari kode; **mock/PGlite** = dijalankan di unit
 
 ## 11. Risks, blockers, rollback
 - **Blocker:** Docker Desktop tidak start di mesin ini → test:db/e2e belum dijalankan. Logika SQL sudah dieksekusi di PGlite, tetapi PostgREST, Supabase Auth, cookies dan UI belum diuji end-to-end.
-- Tanpa key, kualitas jawaban nyata belum terverifikasi; prompt (`ta1-p2`) belum pernah dijalankan ke model.
+- Prompt `ta1-p3` (D-36) belum pernah dijalankan ke model nyata; hasil eval #1 memakai `ta1-p2`.
 - Shape respons/error Interactions API diverifikasi dari type defs + fetch mock, bukan panggilan nyata; klasifikasi policy block belum dibedakan (fail-closed sebagai UNKNOWN).
 - Free tier memakai konten untuk Google → hanya prompt sintetis sampai keputusan owner.
 - Network error setelah request terkirim bisa tertagih dua kali bila fallback berjalan.

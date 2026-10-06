@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-39 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS
+Updated: 6 Oktober 2026 · TA1 + D-27–D-39 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS · D-39 layout PASS di Chromium (Safari belum diuji)
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). Kode TA2 belum dimulai; spec persiapan tersedia di [TA2](phases/TA2.md). Urutan kerja berikutnya: [WORK-NEXT](WORK-NEXT.md); browser UAT terarah: [TA1-UAT](TA1-UAT.md).
@@ -155,3 +155,42 @@ Sesi D-37: audit evidence/source dan dokumentasi saja; tidak memanggil Gemini, t
 - Lint/typecheck/unit 90 PASS pada Codex. Browser/e2e layout baru NOT_RUN: lingkungan Codex tidak memiliki Chromium maupun Supabase lokal. Build PASS setelah direktori dependency lokal untuk review diperbaiki (tanpa perubahan config repo). Gate A baseline cbc22ea PASS; 17 e2e lama tidak membuktikan layout D-39. Verifikasi D-39 di Mac sebelum menyatakan browser PASS.
 - Pesan 'Batas harian pesan mentor tercapai' pada screenshot muncul bersama banner TEST PROVIDER: itu batas aplikasi/dev user, terpisah dari Gemini. Untuk preview tiruan saja gunakan MENTOR_DAILY_TURN_LIMIT=10000 sebagai override proses bersama GEMINI_API_KEY kosong; jangan mengubah default limit/env permanen. Tidak ada call Gemini atau perubahan approval/ledger (64/86, sisa 22).
 - Resume prioritas: pull fast-forward bila bersih; hentikan hanya dev server mentor bila port/.next sedang dipakai; jalankan npm run test:e2e pada Mac (termasuk regression D-39 dan U08 lama), cek Safari pada ukuran screenshot. Perbaiki hanya kegagalan yang nyata, catat hasil lalu commit/push. Tidak mengulang Gate B atau memulai TA2 untuk fix ini.
+
+### Verifikasi D-39 di Mac (6 Okt 2026, basis bea8f99)
+Pelaksana Claude (agent); provider tiruan (`MENTOR_TEST_PROVIDER=1`, `GEMINI_API_KEY` kosong, `MENTOR_DAILY_TURN_LIMIT=10000` hanya untuk proses dev), Supabase lokal yang sudah berjalan (tanpa db:reset/test:db), tanpa Gemini.
+
+**Browser yang benar-benar dipakai:** Chromium 153.0.8010.12 headless via Playwright 1.63.0. Safari/WebKit **tidak** diuji, sehingga gejala pada screenshot Safari owner belum diverifikasi di Safari.
+
+Dev server mentor milik owner (PID 18849/18850, cwd ai-trading-mentor, port 3000) mengunci `.next` sehingga webServer e2e gagal start. Server itu dihentikan dan tidak dijalankan ulang. VSignal tidak disentuh.
+
+**Checks**
+| Check | Hasil |
+| --- | --- |
+| `npm test` | 90/90 PASS |
+| `npm run test:e2e` | 18/18 PASS, termasuk "active guide and quota error" (1024×768) dan U08 regression (390×844) |
+| Ulang 2 regression itu 3× | 6/6 PASS |
+
+Tidak ada perubahan kode, jadi lint/typecheck/build tidak diulang.
+
+**Cek layout:** skrip Playwright di 1440×900, 1024×768 dan 390×844. Untuk tiap ukuran, 5 turn history + jawaban `[long]` ±360 kata, lalu Guide Me atau Check My Analysis aktif dengan Mode dilipat. Screenshot ada di `docs/uat/d39/` (6 PNG).
+
+| Viewport | Panel | Conversation | Hasil |
+| --- | --- | --- | --- |
+| 1440×900 | 839 px | 448 px (53%) | PASS |
+| 1024×768 | 707 px | 316 px (45%; sebelum D-39 240 px) | PASS |
+| 390×844, panel di viewport | 844 px | 453 px (54%) | PASS |
+
+PASS di setiap viewport berarti, untuk Guide maupun Check:
+- akhir jawaban panjang terlihat di dasar pane setelah jawaban tiba;
+- kartu "Pertanyaan aktif" berada di dalam scroll pane dan terlihat utuh;
+- textarea dan Kirim berada di viewport;
+- tidak ada overflow horizontal.
+
+Pada 390 px halaman berada di scrollY 368 karena auto-scroll aksi Playwright. Composer di bawah fold saat scrollY 0 tetap tercatat sebagai gap layout bertumpuk.
+
+**Hasil D-39:** tidak ada bug yang terreproduksi dan tidak ada perubahan kode.
+
+**Catatan kosmetik (tidak diperbaiki):**
+- Pertanyaan aktif tampil dua kali: di bubble follow-up dan di kartu Langkah.
+- Indikator dev Next.js ("N") menutupi sebagian tombol Upload image di 390 px. Indikator ini hanya muncul di dev.
+- "Custom rules active" berasal dari preferensi dev A sisa UAT, bukan bug.

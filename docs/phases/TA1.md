@@ -5,7 +5,7 @@ Status: **IMPLEMENTED · Gate A PASS (6 Okt 2026)** · **Gate B INCOMPLETE** (li
 
 ## 1. Goal dan dependencies
 Prototype lokal terisolasi (D-13) dengan mentor text-only: chat trading, Guide Me, Check My Analysis, Practice, Custom Rules berversi, history yang pulih saat refresh, retry tanpa duplikasi, ownership server-side. Tanpa chart data.
-Tersedia: node 22, npm. Dibutuhkan tetapi belum jalan di sesi implementasi: Docker (Supabase lokal). Tidak tersedia: GEMINI_API_KEY/budget, reviewer materi, host.
+Status terkini 6 Okt 2026: Docker/Supabase lokal berjalan pada Mac; API key dan approval free tier sudah tersedia. Gate A PASS. Gate B ta1-p3 belum dievaluasi (0/43); ledger 64/86, sisa 22. Reviewer materi dan source host belum tersedia. Riwayat kendala sesi implementasi tetap di §10; urutan resume di WORK-NEXT.
 
 ## 2. Scope
 **In:** Next.js app; runtime schemas; pure state machine; preferences compiler; GeminiProvider (Interactions API) + test double; draft validation + 1 repair / 1 fallback; Supabase lokal (auth, migration, RPC atomik, quota); API `/api/mentor/*`; panel mentor + drawer Custom Rules; 20 lesson draft + retrieval baseline; tests unit/SQL/DB/e2e.
@@ -214,11 +214,11 @@ Catatan: Cancel yang sangat cepat (sebelum request sampai ke server) dapat membu
 Runner `evals/ta1.ts` (D-29). Primary model saja (fallback dipaksa nonaktif), semua input sintetis, tanpa Docker.
 - **Kasus:** E01–E11 dari `evals/seed-cases.jsonl`. E07 = alur Guide → jawaban murid sintetis → assessment → transisi (langkah 2 atau COMPLETE). E09 dan bagian save-rule E04/E11 deterministik.
 - **Pengulangan:** kasus critical 5× **seluruh alur**; non-critical 1×. Total 38 run, batas atas **86 call** (6 kasus × 5 × 2 + E07 5 × 2 tahap × 2 + 3 × 2).
-- **Budget:** sebelum tiap run, cadangan worst-case run penuh (call dan biaya, 10k input + 1,2k output token per call) harus muat dalam `EVAL_MAX_CALLS` dan `max_cost_usd` persetujuan. Bila tidak muat → berhenti, status **INCOMPLETE** (tidak ada run parsial).
-- **Laporan** `evals/runs/<run>.json`: versi prompt/schema/knowledge, model aktual per tahap, status/kode tiap tahap (VALID/FAILED/SKIPPED), call count, token, latency (p50/p95), cek mekanis, kegagalan, `human_review: PENDING`, `gate_b: NOT_PASSED`.
-- **Lembar review** `evals/runs/<run>-review.md`: must/must_not, 6 critical violations, rubric 0–2 (factual grounding, teaching clarity, reasoning correction, uncertainty, preference adherence). Semua kosong; reviewer dan tanggal diisi manusia.
-- **Preflight** (`npm run eval:ta1:preflight`): GEMINI_API_KEY ada (nilai tidak ditampilkan), `evals/gate-b-approval.json` valid (approved_by/at, account_tier, data_terms_decision, synthetic_inputs_only, max_calls, max_cost_usd, harga per 1M token; template `evals/gate-b-approval.example.json`), `EVAL_MAX_CALLS` ≤ max_calls, fallback tidak aktif.
-- **Live:** `EVAL_MODE=live EVAL_MAX_CALLS=86 npx vitest run evals/ta1.eval.ts` hanya bila preflight ready. Free tier dipacing oleh rate limiter request-level (≤5 request start per jendela 60 s, termasuk repair; D-31). 429/quota menghentikan run. `EVAL_CASES` membatasi kasus (smoke).
+- **Budget:** sebelum tiap run, cadangan worst-case run penuh (call dan biaya, 10k input + cap output konfigurasi per call (termasuk thinking; D-36)) harus muat dalam `EVAL_MAX_CALLS` dan `max_cost_usd` persetujuan. Bila tidak muat → berhenti, status **INCOMPLETE** (tidak ada run parsial).
+- **Laporan** live `evals/reviews/<run>.json`, dry-run `evals/runs/<run>.json`: versi prompt/schema/knowledge, model aktual per tahap, status/kode tiap tahap (VALID/FAILED/SKIPPED), call count, token, latency (p50/p95), cek mekanis, kegagalan, `human_review: PENDING`, `gate_b: NOT_PASSED`.
+- **Lembar review** live `evals/reviews/<run>-review.md`, dry-run `evals/runs/<run>-review.md`: must/must_not, 6 critical violations, rubric 0–2 (factual grounding, teaching clarity, reasoning correction, uncertainty, preference adherence). Semua kosong; reviewer dan tanggal diisi manusia.
+- **Preflight** (`npm run eval:ta1:preflight`): GEMINI_API_KEY ada (nilai tidak ditampilkan), `evals/gate-b-approval.json` valid (approved_by/at, account_tier, data_terms_decision, synthetic_inputs_only, max_calls, max_cost_usd, harga per 1M token; template `evals/gate-b-approval.example.json`), `EVAL_MAX_CALLS` ≤ sisa approved calls (max_calls − ledger), fallback tidak aktif.
+- **Live:** invocation cap tidak boleh melebihi ledger tersisa. Langkah berikutnya subset E02/E05, maksimum 12 call, setelah quota pulih dan preflight ready; konfigurasi/perintah lengkap di WORK-NEXT §4. Angka 86 adalah batas atas suite lengkap, bukan budget tersedia untuk invocation baru. Free tier dipacing oleh rate limiter request-level (≤5 request start per jendela 60 s, termasuk repair; D-31). 429/quota menghentikan run. `EVAL_CASES` membatasi kasus (smoke).
 - **Budget total:** approval `max_calls` = total lintas run; `evals/gate-b-usage.json` mencatat tiap run live; preflight menolak `EVAL_MAX_CALLS` > sisa.
 - **Status run:** COMPLETE hanya bila semua tahap provider teramati (output model valid atau invalid). Error provider/skip = gap → INCOMPLETE. `summary.coverage` = {planned, observed, missing}.
 
@@ -234,7 +234,8 @@ Checklist:
 - [ ] Fallback model: capability check + eval critical terpisah sebelum diaktifkan (tetap disabled).
 Gate B lulus hanya setelah eval live COMPLETE **dan** human review selesai dengan kriteria KNOWLEDGE-AND-EVALS. Wajib sebelum pilot/mini-UAT TA3.
 
-## 10. Review implementasi (5 Okt 2026)
+## 10. Review implementasi (riwayat 5 Okt 2026)
+Status NOT_RUN dalam tabel ini adalah posisi pada tanggal review, bukan status saat ini. Integrasi kemudian dijalankan 6 Okt 2026 (Gate A §9 PASS; STATUS). Jangan menyalin tabel sejarah menjadi blocker terkini.
 Jenis bukti: **static** = dibaca dari kode; **mock/PGlite** = dijalankan di unit tests; **integrasi** = tests/db / e2e terhadap Supabase lokal (semuanya NOT_RUN).
 | Area | Temuan | Perbaikan | Bukti |
 | --- | --- | --- | --- |
@@ -256,13 +257,13 @@ Jenis bukti: **static** = dibaca dari kode; **mock/PGlite** = dijalankan di unit
 | Batas repair/fallback | ≤2 call, tanpa repair setelah fallback, retry SDK off | — | unit + fetch mock PASS |
 
 ## 11. Risks, blockers, rollback
-- **Blocker:** Docker Desktop tidak start di mesin ini → test:db/e2e belum dijalankan. Logika SQL sudah dieksekusi di PGlite, tetapi PostgREST, Supabase Auth, cookies dan UI belum diuji end-to-end.
+- Docker/Supabase sudah berfungsi pada Mac dan Gate A integrasi PASS. UAT gap manual tambahan di TA1-UAT belum dijalankan; itu terpisah dari bukti e2e 16/16.
 - Prompt `ta1-p3` (D-36) belum pernah dijalankan ke model nyata; hasil eval #1 memakai `ta1-p2`.
-- Shape respons/error Interactions API diverifikasi dari type defs + fetch mock, bukan panggilan nyata; klasifikasi policy block belum dibedakan (fail-closed sebagai UNKNOWN).
-- Free tier memakai konten untuk Google → hanya prompt sintetis sampai keputusan owner.
+- Respons completed/incomplete/503/429 juga sudah diamati lewat call nyata pada D-30–D-35. Tidak semua variasi error provider diuji live; policy block masih fail-closed sebagai UNKNOWN.
+- Owner menyetujui free tier untuk input sintetis pada TA1; jangan memperluas persetujuan ini ke data user atau dataset chart TA2 tanpa keputusan data terms yang sesuai.
 - Network error setelah request terkirim bisa tertagih dua kali bila fallback berjalan.
 - Pola penolakan additional_instruction bisa terlewat → invariant tetap di system instruction; diuji di Gate B.
 - Rollback: revert branch; migration additive dan hanya di Supabase lokal.
 
 ## 12. Completion evidence
-Lihat STATUS.md (commit, checks, versi, limitations).
+Lihat STATUS.md (commit, checks, versi, limitations). D-37: handoff berurutan WORK-NEXT, gap manual TA1-UAT, dan draft spec TA2 tersedia. Runtime TA1 tidak berubah; ta1-p3 tetap 0/43 teramati.

@@ -1,22 +1,23 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-36 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING
+Updated: 6 Oktober 2026 · TA1 + D-27–D-37 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING
 
 ## Phase / scope
-TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 belum dimulai.
+TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). Kode TA2 belum dimulai; spec persiapan tersedia di [TA2](phases/TA2.md). Urutan kerja berikutnya: [WORK-NEXT](WORK-NEXT.md); browser UAT terarah: [TA1-UAT](TA1-UAT.md).
 
 ## Repository, branch, commits
 - Repo private: https://github.com/Viqahh/ai-trading-mentor (dibuat 5 Okt 2026).
 - Branch `feat/ta1-text-mentor` sudah di-push tanpa force. Branch ini juga default branch karena satu-satunya branch.
-- Commits: `5613f7e` → … → `f6ba17f` D-35 eval #1 → commit D-36 prompt ta1-p3 + cap (lihat `git log -1`).
+- Commits: `5613f7e` → … → `f6ba17f` D-35 eval #1 → `fc5b4f7` D-36 prompt ta1-p3 + cap → D-37 dokumentasi/UAT/spec TA2 (lihat `git log -1`).
 - Tidak ada merge/deploy. `TA1-review.zip` lama tetap lokal dan gitignored.
 - Yang ter-track hanya `.env.example`; `.env*`, `node_modules`, `.next` dan `evals/runs` di-ignore.
 
-## Checks (6 Okt 2026, kode final D-34)
+## Checks (basis kode D-34–D-36, 6 Okt 2026)
+Angka integrasi/browser berasal dari run Claude di Mac; sesi D-37 tidak mengulang browser UAT. Review Codex atas D-36 menjalankan unit 90, typecheck dan dry-run secara independen (PASS).
 | Command | Hasil |
 | --- | --- |
 | `npm run lint` | PASS |
 | `npm run typecheck` | PASS |
-| `npm test` | PASS — 6 files, 82 tests (D-35: coverage INCOMPLETE, stop 503, classifier per-day) |
+| `npm test` | PASS — 6 files, 90 tests (D-36: concept rules, cap konfigurasi, reservation dan retry ta1-p3) |
 | `npm run db:start` | PASS — Docker 29.4.0, container `supabase_*_ai-trading-mentor`; kedua migration diterapkan ke Postgres 17 |
 | `npm run db:reset` | PASS — `"target":"local"`; dev user A/B dibuat; `.env.local` ditulis ulang dengan GEMINI_API_KEY tetap (hash sama, nilai tidak dibaca) |
 | `npm run test:db` | **PASS — 25/25** (Supabase lokal) |
@@ -24,7 +25,7 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 | `npm run build` | PASS |
 | D-36 (6 Okt, offline) | lint PASS, typecheck PASS, unit **90** PASS, test:db **25/25** PASS (Supabase lokal), build PASS, dry-run PASS (prompt ta1-p3, cap 2.400, thinking low). e2e tidak diulang: D-36 hanya mengubah teks prompt ke provider, konfigurasi cap dan runner eval (test provider e2e tidak terpengaruh) |
 | D-35 (6 Okt, setelah eval) | lint PASS, typecheck PASS, unit 82 PASS, build PASS, dry-run PASS. test:db/e2e tidak diulang: D-35 hanya mengubah runner eval dan klasifikasi 429 (dicakup unit) |
-| `npm run eval:ta1` (dry-run) | PASS (5–6 Okt; runner tidak berubah di D-34) |
+| `npm run eval:ta1` (dry-run) | PASS D-36 — ta1-p3; kandidat cap 2.400 + thinking low pada override eval |
 | Verifikasi browser manual (pane bawaan, test provider) | PASS — login A; Guide Me → Langkah 1; chat; Cancel 400 ms → "Sedang diproses…" → hasil tanpa reload; `[timeout]` → Coba lagi → 504 → tombol hilang (DB attempt_count 2); reload memulihkan percakapan; logout → login B → GET/POST/DELETE conversation A = 404 tanpa kebocoran, data A utuh (4 turn) |
 | Signup publik | Ditolak — HTTP 422 `signup_disabled` |
 | Gate B smoke/live | lihat bagian Gate B (tidak ada panggilan Gemini di sesi Gate A) |
@@ -54,7 +55,7 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
   - fallback/timeout/retry SDK;
   - SQL RPC (grants, satu turn aktif, replay, mismatch, lease/token, retry eligibility/stale/versi, quota, revisions);
   - eval runner.
-- **Static review saja:**
+- **Audit kode tambahan (bukan bukti tunggal; integrasi juga tersedia di bawah):**
   - ownership per request dan isolasi service role;
   - JSON-only mutasi;
   - finish setelah exception pasca-claim;
@@ -66,8 +67,8 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 - Retry turn `ta1-p1`/`ta1-p2` ditolak (VERSION_CHANGED) sebelum provider — PGlite + tests/db.
 - Kandidat cap **2.400** (thinking low) via `MENTOR_MAX_OUTPUT_TOKENS=2400` hanya untuk proses eval; default tetap 1.200. Request terkirim `max_output_tokens: 2400, thinking_level: "low"` (fetch-mock). Belum terverifikasi model nyata; output 19 jawaban eval #1 memakai ta1-p2 dan cap 1.200.
 - Reservasi budget eval memakai cap konfigurasi (test: cap 2.400 → 3 repeat, cap 1.200 → 5 repeat pada budget biaya yang sama).
-- Hasil eval #1 (`ta1-p2`) tidak lagi sebanding langsung dengan ta1-p3; eval berikutnya perlu mencakup ulang kasus yang terpengaruh.
-- **Budget:** ledger 64/86, sisa **22** call — tidak cukup untuk run penuh (≤86). Kuota harian free tier gemini-3.5-flash 20/hari. Keputusan owner diperlukan (tambah approval, tier, atau subset kasus) sebelum run berikutnya; perintah: `env -u EVAL_CASES MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 EVAL_MODE=live EVAL_MAX_CALLS=<≤sisa> EVAL_RPM=5 npx vitest run evals/ta1.eval.ts` setelah preflight.
+- Coverage untuk **ta1-p3 = 0/43**. Hasil 19/43 ta1-p2 adalah baseline historis, bukan kelulusan konfigurasi baru. Perbandingan isi tetap berguna tetapi bukti gate harus menyebut versi/config yang diuji.
+- **Budget:** ledger 64/86, sisa **22** call. Owner memilih tetap free tier dan menunggu quota reset. Langkah berikutnya adalah subset E02 + E05, maksimum 12 call, primary gemini-3.5-flash, ta1-p3, cap 2.400, thinking low, fallback false (WORK-NEXT §4). Tidak dijalankan sekarang. Tidak ada perubahan approval/ledger; reset kuota tidak menambah budget.
 
 ## Gate B — eval penuh #1 (D-35), 6 Okt 2026
 - **Run** `ta1-2026-10-06T07-32-35-051Z-live` (sekali, tanpa rerun): `MENTOR_PRIMARY_MODEL=gemini-3.5-flash` hanya untuk proses itu (default `.env.local` tetap gemini-3.8-flash, fallback false); thinking low, cap 1.200, store=false, SDK retry off, repair ≤1, RPM limiter 5, `EVAL_MAX_CALLS=44` = sisa ledger; `EVAL_CASES` tidak diset (E01–E11).
@@ -75,12 +76,13 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 - **Per kasus:** E01 4/5 VALID (#2 INCOMPLETE), E02 5/5, E03 5/5, E04 4/5 (#5 INCOMPLETE), E05 1/1, E06 0/1 (429), E07 0/5 tidak dijalankan, E08 0/5, E10 0/1, E11 0/5; E09 deterministik PASS.
 - **Kegagalan mekanis:**
   1. E01#2.1 dan E04#5.1: interaction `incomplete` (thought 897/747 + output 288/437 ≈ cap 1.200) → fail-closed, tidak ditampilkan, tanpa repair. Indikasi cap 1.200 kadang tidak cukup walau thinking low (2/21 call berhasil HTTP).
-  2. E06#1.1: HTTP 429 "limit: 20 requests per day on Free Tier" (retry ±16 jam) → run dihentikan (`stopped_by: RATE_LIMITED`); 22 request hari ini termasuk 2 smoke sebelumnya. Saat run diklasifikasikan TRANSIENT_RATE; sesudahnya classifier diperbaiki: "per day" = QUOTA_OR_BILLING.
+  2. E06#1.1: HTTP 429 "limit: 20 requests per day on Free Tier" (retry ±16 jam) → run dihentikan (`stopped_by: RATE_LIMITED`); 22 call pada run ini; dua smoke kandidat sebelumnya tercatat terpisah di ledger. Jangan menyimpulkan semua attempt dihitung sama oleh quota provider. Saat run diklasifikasikan TRANSIENT_RATE; sesudahnya classifier diperbaiki: "per day" = QUOTA_OR_BILLING.
 - **Belum tercakup (missing_detail):** E01#2.1, E04#5.1, E06#1.1, E07#1–#5 (tahap 1+2), E08#1–#5, E10#1, E11#1–#5.
 - **Review:** `evals/reviews/ta1-2026-10-06T07-32-35-051Z-live-review.md` (22 run, output sintetis lengkap, rubric/critical kosong). Human review **PENDING**. Gate B **tidak lulus**.
 - **Budget (ledger):** **64/86** call terpakai, **sisa 22**. Kuota harian gemini-3.5-flash free tier (20/hari) habis sampai ±16 jam setelah run.
 
 ## Riwayat Gate B sebelumnya (D-29–D-33)
+**Bagian historis:** angka 42/86 dan sisa 44 di bawah adalah posisi saat D-33, bukan budget saat ini. Status terbaru ada di bagian D-36 dan WORK-NEXT.
 - Prasyarat live terpenuhi 5 Okt 2026: key ada di `.env.local` (nilai tidak dibaca/ditampilkan), `evals/gate-b-approval.json` dari owner (free tier, biaya/harga 0, max 86 call, input sintetis, data terms free tier diterima), `EVAL_MAX_CALLS=86`, fallback mati. Preflight ready.
 - **Live run #1 `ta1-2026-10-05T07-59-05-943Z-live`** (sekali, tanpa rerun): primary `gemini-3.8-flash`, fallback disabled, prompt ta1-p2 / schema 1 / knowledge lessons-0.1-draft.
   - 38 call terpakai (dari 86 disetujui), 0 token, biaya 0, latency per tahap p50 432 ms / p95 2866 ms.
@@ -104,21 +106,16 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 - Gate B **NOT_PASSED**: butuh run COMPLETE + human review.
 
 ## Versions
-Primary `gemini-3.8-flash` (belum pernah dipanggil), fallback disabled. `@google/genai` 2.27.0. Prompt `ta1-p3` (D-36; eval #1 memakai ta1-p2), schema 1, knowledge `lessons-0.1-draft` (20 draft). Migrations `20261004000001_mentor_ta1`, `20261005000001_retry_version_check`.
+Default primary `gemini-3.8-flash` (pernah dipanggil; percobaan tercatat gagal 503/429), fallback disabled. `@google/genai` 2.27.0. Prompt `ta1-p3` (D-36; eval #1 memakai ta1-p2), schema 1, knowledge `lessons-0.1-draft` (20 draft). Migrations `20261004000001_mentor_ta1`, `20261005000001_retry_version_check`.
 
 ## Blockers
-1. Gate B: 24/43 tahap belum tercakup; sisa budget 22 call (ledger); kuota harian free tier gemini-3.5-flash 20/hari; cap 1.200 kadang memicu `incomplete`. Butuh keputusan owner (budget/tier/cap) sebelum run berikutnya. Human review PENDING untuk 19 output.
+1. Gate B ta1-p3: 0/43 teramati; quota provider perlu pulih sebelum subset E02/E05. Sisa owner budget 22 call tidak cukup untuk seluruh 43 tahap (minimum 43 call, worst-case 86). Human review baseline 19 output ta1-p2 tetap PENDING. Tidak perlu keputusan billing untuk mengerjakan UAT/spec offline.
 2. Reviewer materi → status approved.
-3. Fallback tetap disabled.
+3. Fallback belum memenuhi activation gate dan tetap disabled; bukan penghalang pekerjaan primary/offline.
+4. Spec TA2 sudah tersedia tetapi OHLC historis reviewed, renderer dan persetujuan eval chart belum dipilih/tersedia. Tidak ada kode TA2.
+5. UAT manual tambahan U01–U10 NOT_RUN dalam sesi ini; workspace review tidak menyediakan Docker/Supabase Mac. Lihat TA1-UAT untuk gap dan bukti lama.
 
-## Menjalankan ulang (Docker berjalan)
-```
-git pull --ff-only origin feat/ta1-text-mentor
-npm install
-npm run db:start
-npm run db:reset          # kedua migration + .env.local + dev users A/B
-npm run test:db
-npm run test:e2e
-```
-Gate B (terpisah dari Docker), saat demand provider normal: smoke `EVAL_MODE=live EVAL_CASES=E01 EVAL_MAX_CALLS=2 npx vitest run evals/ta1.eval.ts` → jika output valid, `EVAL_MODE=live EVAL_MAX_CALLS=<sisa ledger> npx vitest run evals/ta1.eval.ts` (limiter 5 RPM, stop saat 429) → human review lembar `-review.md`. Sisa 44 call tidak cukup untuk 43 tahap × worst case 2 call; run akan INCOMPLETE kecuali owner menambah approval.
-Perbaiki kegagalan; ulangi lint/typecheck/test/build hanya bila kode berubah; isi tabel Gate A di TA1.md §9; update STATUS; commit dan push branch yang sama (tanpa force). Gate A lulus hanya jika test:db dan test:e2e PASS. Jangan mulai TA2.
+## Resume tanpa mengulang pekerjaan yang selesai
+Ikuti [WORK-NEXT](WORK-NEXT.md) berurutan: UAT tiruan di Mac → perbaiki hanya bug terbukti → review spec TA2 → subset eval sesudah quota → human review → keputusan coverage/budget berikutnya.
+`db:reset` bukan langkah rutin; gunakan `db:start` bila perlu. Jangan menghapus history/key atau menghentikan VSignal. Engineering Gate A tetap PASS; Gate B belum PASS; subset baru atau spec TA2 tidak menutup gate kualitas.
+Sesi D-37: audit evidence/source dan dokumentasi saja; tidak memanggil Gemini, tidak mengubah runtime/prompt/config, tidak mengubah approval/ledger, tidak memulai implementasi TA2.

@@ -1,0 +1,61 @@
+# Urutan kerja — TA1 menuju TA2
+Updated: 6 Oktober 2026 · D-37 · basis audit: fc5b4f763dcb067be081ef7f21c2a19b3c1f6f36
+
+Dokumen ini adalah handoff singkat. PRD, kontrak, dan spec fase tetap menjadi otoritas. Jangan mengulang setup atau checks hanya karena sesi baru dimulai.
+
+## 1. Kondisi saat ini
+| Area | Kondisi dan arti |
+| --- | --- |
+| TA1 engineering | Gate A PASS; Supabase lokal/Docker telah bekerja pada run Mac 6 Okt |
+| Konfigurasi yang akan diuji | ta1-p3 / gemini-3.5-flash / cap 2.400 / thinking low / fallback false |
+| Evaluasi konfigurasi baru | 0/43 tahap teramati; belum ada output ta1-p3 |
+| Bukti lama | ta1-p2: 19/43 tahap dari run penuh menghasilkan output; review manusia PENDING |
+| Budget pemilik | Total 86 call, terpakai 64, sisa 22; reset provider tidak menambah budget ini |
+| Materi | 20 draft, tidak approved; tidak boleh disebut kurikulum terkurasi |
+| TA2 | Spec persiapan saja; belum ada kode atau fixture historis yang direview |
+
+Model/cap di atas adalah kandidat eval; default aplikasi tetap gemini-3.8-flash dan cap 1.200. Jangan mengubah default atau mengaktifkan fallback berdasarkan subset eval.
+
+## 2. Kerjakan dalam urutan ini
+| Urutan | Pekerjaan | Hasil yang wajib ada | Syarat berhenti |
+| --- | --- | --- | --- |
+| A — sekarang | Audit dan selaraskan status/dokumen | Status terbaru + bukti lama dibedakan dari hasil baru | Selesai dalam D-37; tidak perlu ulang lint/build untuk dokumen |
+| B — sekarang, pada Mac | UAT terarah memakai provider tiruan, mengikuti TA1-UAT | Hasil per langkah, viewport, reviewer/tanggal, bug konkret jika ada | Berhenti saat daftar gap selesai; fix hanya bug terbukti |
+| C — sekarang | Review spec persiapan TA2 | Kontrak, fixture yang dibutuhkan, tugas berurutan dan acceptance criteria | Spec tersedia; jangan implementasi TA2 otomatis |
+| D — setelah kuota pulih | Eval E02 + E05 pada konfigurasi beku | Maksimal 12 call; laporan dan lembar review | 429/503 mengikuti stop runner; tidak ada rerun otomatis |
+| E — setelah D | Review manusia output RSI/leverage | Temuan isi jawaban dan rubric, bukan hanya schema VALID | Bila ada masalah, perbaiki akar masalah sebelum call berikut |
+| F — sesudah review | Rencanakan sisa coverage/budget | Ledger aktual + daftar kasus p3 yang belum tercakup | Tidak menambah approval, menyatukan run, atau menutup Gate B diam-diam |
+| G — saat implementasi TA2 diminta | Jalankan spec TA2 sesuai dependency | Engineering chart terikat snapshot, lalu eval chart tersendiri | Tidak ada image/host/multi-chart dalam TA2 |
+
+B dan C dapat selesai tanpa Gemini. UAT baru harus dijalankan di lingkungan app + Supabase lokal yang benar-benar tersedia; audit dokumen bukan browser UAT.
+
+## 3. Cara menjalankan UAT tanpa Gemini
+Pada Mac, dari repo ini:
+```bash
+git status --short
+git pull --ff-only origin feat/ta1-text-mentor
+npm run db:start
+MENTOR_TEST_PROVIDER=1 GEMINI_API_KEY= MENTOR_FALLBACK_ENABLED=false npm run dev -- --hostname 127.0.0.1 --port 3000
+```
+Jika working tree tidak bersih, selesaikan perubahan lokal sebelum pull; jangan stash/reset diam-diam. Jika port 3000 sedang dipakai proyek lain, gunakan port kosong untuk mentor. Jangan hentikan VSignal.
+
+Buka http://127.0.0.1:3000. Pastikan banner **TEST PROVIDER · bukan AI nyata** muncul sebelum mengirim pesan. Login memakai user dev di .env.example. Key kosong hanya untuk proses dev ini; .env.local tidak diubah. Tidak menjalankan db:reset rutin dan tidak menghapus percakapan existing. Gunakan percakapan/akun dev terpisah bila membutuhkan pengujian hapus.
+
+## 4. Eval berikutnya: preflight dan live adalah dua langkah berbeda
+Jalankan hanya setelah provider quota pulih, bukan sekarang. Baca ledger ulang sebelum mulai; sisa harus minimal 12. Jadwal konservatif yang sudah dibahas: 7 Oktober 2026 setelah 15.00 Asia/Kuala_Lumpur; ini bukan jaminan kapasitas provider.
+
+```bash
+MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_CASES=E02,E05 EVAL_MAX_CALLS=12 EVAL_RPM=5 EVAL_MODE=preflight npx vitest run evals/ta1.eval.ts --silent=false
+```
+
+Preflight saat ini menghitung planned_max_calls seluruh E01–E11 (86), walau EVAL_CASES diset; angka itu bukan jumlah yang akan dikirim untuk subset. E02 = 5 tahap, E05 = 1 tahap; worst-case subset = 12 call termasuk repair. READY berarti prerequisites lolos, bukan kualitas model atau kuota provider telah diverifikasi.
+
+Jika READY dan quota telah pulih:
+```bash
+MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_CASES=E02,E05 EVAL_MAX_CALLS=12 EVAL_RPM=5 EVAL_MODE=live npx vitest run evals/ta1.eval.ts --silent=false
+```
+
+Satu invocation saja. Jangan menghapus EVAL_CASES lalu menjalankan seluruh suite dengan sisa 22 call. Subset COMPLETE tetap bukan kelulusan seluruh Gate B. Review hasil sebelum memutuskan pemakaian call tersisa; jangan mengisi reviewer manusia dengan nama agent.
+
+## 5. Cara melanjutkan Claude
+Baca WORK-NEXT dan STATUS, lalu kerjakan **langkah B saja** dari TA1-UAT. Perbaiki hanya bug yang berhasil direproduksi, catat bukti dan jalankan checks sesuai perubahan. Jangan memanggil Gemini, mengubah prompt/model/cap, approval atau ledger, memulai kode TA2, atau menyentuh VSignal. Commit/push hasil yang nyata ke branch kerja yang sama; jangan merge/deploy.

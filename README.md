@@ -35,6 +35,9 @@ Perubahan nama model, scope, penyimpanan, atau sumber chart dicatat di DECISIONS
 ## Repository
 Private: https://github.com/Viqahh/ai-trading-mentor · branch kerja `feat/ta1-text-mentor` (juga default branch karena satu-satunya branch). Belum ada merge/deploy. Status gate: [STATUS](docs/STATUS.md).
 
+## Urutan kerja saat ini
+Lihat [WORK-NEXT](docs/WORK-NEXT.md): UAT tiruan TA1 → review spec TA2 → subset eval setelah quota → human review. Bukti dan gap UAT ada di [TA1-UAT](docs/TA1-UAT.md); [spec TA2](docs/phases/TA2.md) adalah persiapan saja, belum implementasi.
+
 ## Menjalankan prototype TA1 (lokal)
 Prototype terisolasi; bukan website host dan tidak memakai data market. Lihat [TA1 spec](docs/phases/TA1.md) dan [STATUS](docs/STATUS.md) untuk status gate.
 1. `npm install`

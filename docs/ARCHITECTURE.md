@@ -31,7 +31,7 @@ Tidak menjalankan tools untuk broker, web search, arbitrary URL atau code execut
 
 ## Model/API decision
 Official models directory yang dibuka 3 Oktober 2026 mencantumkan stable **gemini-3.8-flash**. Jadikan kandidat pertama text dan vision; belum merupakan hasil benchmark project.
-Konfigurasi server: GEMINI_API_KEY, MENTOR_PRIMARY_MODEL, MENTOR_FALLBACK_MODEL, MENTOR_FALLBACK_ENABLED (default false), MENTOR_API_MODE. Jangan memakai alias latest atau menanam model ID dalam banyak file.
+Konfigurasi server: GEMINI_API_KEY, MENTOR_PRIMARY_MODEL, MENTOR_FALLBACK_MODEL, MENTOR_FALLBACK_ENABLED (default false), MENTOR_MAX_OUTPUT_TOKENS (default 1.200; kandidat eval 2.400, D-36). MENTOR_API_MODE tidak diimplementasikan: hanya Interactions (D-26). Jangan memakai alias latest atau menanam model ID dalam banyak file.
 Interactions API tercantum di dokumentasi resmi; TA0 memeriksa versi SDK, fitur schema/image, retention dan hasil smoke test sebelum memilih endpoint. Tidak mengandalkan klaim tanggal GA dalam diskusi sebelumnya.
 GeminiProvider mengembalikan draft domain; vendor response tidak bocor ke UI. Jangan implementasi provider kedua dulu. Config model yang tak tersedia menghasilkan error jelas, bukan silent substitution.
 
@@ -46,7 +46,7 @@ Structured JSON memastikan bentuk output, bukan kebenaran fakta. Image understan
 Sumber: [models](https://ai.google.dev/gemini-api/docs/models), [structured output](https://ai.google.dev/gemini-api/docs/structured-output), [image understanding](https://ai.google.dev/gemini-api/docs/image-understanding), [Interactions](https://ai.google.dev/gemini-api/docs/interactions-overview).
 
 ## Knowledge tanpa overengineering
-TA1: 20 materi pendek berstatus approved, lexical/topic retrieval deterministik top 3, content refs nyata. Ini retrieval baseline, belum vector RAG.
+TA1: 20 materi pendek masih draft (belum approved); retrieval deterministik top 3 hanya menerima approved docs. Saat ini jawaban umum memakai evidence_refs kosong dan label bukan materi terkurasi (status TA1/D-36). Ini retrieval baseline, belum vector RAG.
 TA2–TA3 tetap baseline ini selama memadai. Tambah embedding/vector hanya jika benchmark menunjukkan retrieval gagal. Cosine similarity bukan ukuran kebenaran artikel.
 Endpoint embedding diverifikasi saat fase tersebut; diskusi sebelumnya menyebut gemini-embedding-2, sedangkan models directory saat pengecekan mencantumkan gemini-embedding-2-preview. Jangan menyalin nama lama tanpa verifikasi.
 Materi generated belum approved; non-approved content tidak dipakai untuk klaim kurikulum terkurasi.
@@ -58,7 +58,7 @@ Materi generated belum approved; non-approved content tidak dipakai untuk klaim 
 - Error berulang: hentikan; tampilkan error terkontrol. Tidak ada loop agent/retry tanpa batas.
 - Input text ≤4.000 karakter; context history ≤8 turn terakhir + pending learning state; ringkasan lama opsional setelah ada kebutuhan.
 - Knowledge maksimal 3.000 token. Total provider input text target ≤10.000 token, image ≤14.000 text-equivalent di luar perhitungan image vendor. Ukur biaya image nyata.
-- Output provider: cap awal 1.200 token text, observer 1.500 dan tutor 1.200 pada image; adjust karena truncation/schema failure melalui benchmark.
+- Output provider text: MENTOR_MAX_OUTPUT_TOKENS, default 1.200 termasuk thinking; kandidat eval 2.400 + thinking low belum diverifikasi pada ta1-p3 (D-36). Image masih rencana TA3: observer 1.500/tutor 1.200; jangan menyebutnya hasil ukur.
 - Deadline keseluruhan 30s text/60s image termasuk extra call; gunakan AbortSignal/deadline remaining. Text: primary timeout 20s, call kedua hanya bila sisa ≥8s (D-25).
 - Catat actual tokens/calls/latency; jangan menyebut free tier cukup atau quote harga tanpa account/pricing check.
 - Pilot dev default 30 turn per user per hari, maksimal 10 image; configurable dan atomic. TA0 menetapkan hard project spend budget bersama owner sebelum paid usage.

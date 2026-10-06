@@ -50,7 +50,7 @@ describe("TA1 Gate B runner (no network)", () => {
       expect(rep.stages.every((s) => s.auto_checks.every((a) => a.pass) && s.model_used === cfg.primaryModel && s.calls === 1)).toBe(true);
     }
     expect(r.budget.calls_used).toBe(10);
-    expect(r.summary.input_tokens).toBeGreaterThan(0);
+    expect(r.summary.input_tokens_reported).toBeGreaterThan(0);
     expect(r.summary.latency_ms_p95).not.toBeNull();
     expect(reviewSheet(r)).toContain("Tahap 2 · ASK");
   });

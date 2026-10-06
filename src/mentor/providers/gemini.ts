@@ -9,6 +9,7 @@ export type ErrorClass =
   | "AUTH"
   | "INVALID_REQUEST"
   | "POLICY_BLOCK"
+  | "INCOMPLETE" // interaction ended without a full answer (e.g. max_output_tokens incl. thinking); never repaired/continued
   | "UNKNOWN";
 
 export const FALLBACK_ELIGIBLE: ReadonlySet<ErrorClass> = new Set([
@@ -18,11 +19,39 @@ export const FALLBACK_ELIGIBLE: ReadonlySet<ErrorClass> = new Set([
   "PROVIDER_DEADLINE",
 ]);
 
+/**
+ * Diagnostics kept for success and failure. null = not reported by the provider (never assumed 0).
+ * Never contains prompt, key, headers, thought content/signatures or the continuation token value.
+ */
+export type ProviderDiag = {
+  model: string | null;
+  interaction_status: string | null;
+  http_status: number | null;
+  error_codes: string[] | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  thought_tokens: number | null;
+  output_present: boolean | null;
+  continuation_token_present: boolean | null;
+};
+const UNKNOWN_DIAG: ProviderDiag = {
+  model: null,
+  interaction_status: null,
+  http_status: null,
+  error_codes: null,
+  input_tokens: null,
+  output_tokens: null,
+  thought_tokens: null,
+  output_present: null,
+  continuation_token_present: null,
+};
+
 export class ProviderError extends Error {
   constructor(
     public cls: ErrorClass,
     message: string,
     public httpStatus: number | null = null,
+    public diag: ProviderDiag = { ...UNKNOWN_DIAG, http_status: httpStatus },
   ) {
     super(message);
   }
@@ -36,8 +65,18 @@ export type ProviderRequest = {
   maxOutputTokens: number;
   timeoutMs: number;
 };
-export type ProviderResult = { text: string; inputTokens: number | null; outputTokens: number | null };
+export type ProviderResult = {
+  text: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  thoughtTokens?: number | null;
+  diag?: ProviderDiag;
+};
 export type Provider = (req: ProviderRequest) => Promise<ProviderResult>;
+
+// Explicit thinking level per model (default would be "medium"); max_output_tokens covers thinking + answer.
+const THINKING_LEVEL: Record<string, "low"> = { "gemini-3.5-flash": "low", "gemini-3.8-flash": "low" };
+export const thinkingLevelFor = (model: string) => THINKING_LEVEL[model] ?? null;
 
 /** Fail-closed: anything not clearly transient is not eligible for fallback. */
 export function classifyHttp(status: number, message: string): ErrorClass {
@@ -66,42 +105,59 @@ function toProviderError(e: unknown, timedOut: boolean): ProviderError {
   return new ProviderError("UNKNOWN", msg);
 }
 
+// Non-streaming interaction (the overload union also contains a Stream type without `status`).
+type Interaction = Extract<Awaited<ReturnType<GoogleGenAI["interactions"]["create"]>>, { status: unknown }>;
+type CreateOptions = NonNullable<Parameters<GoogleGenAI["interactions"]["create"]>[1]>;
+
+const num = (v: unknown) => (typeof v === "number" ? v : null);
+
+export function diagnose(it: Interaction): ProviderDiag {
+  const i = it as Interaction & { errors?: { code?: string }[]; continuation_token?: string; output_text?: string };
+  const u = i.usage;
+  return {
+    model: typeof i.model === "string" ? i.model : null,
+    interaction_status: typeof i.status === "string" ? i.status : null,
+    http_status: 200,
+    error_codes: Array.isArray(i.errors) ? i.errors.map((x) => String(x.code ?? "unknown")) : null,
+    input_tokens: num(u?.total_input_tokens),
+    output_tokens: num(u?.total_output_tokens),
+    thought_tokens: num(u?.total_thought_tokens),
+    output_present: typeof i.output_text === "string" && i.output_text.length > 0,
+    continuation_token_present: typeof i.continuation_token === "string" ? true : i.continuation_token === undefined ? false : null,
+  };
+}
+
 export function geminiProvider(apiKey: string): Provider {
-  // SDK retries are on by default (retryOptions.attempts defaults to 5); one call must be one HTTP request.
-  const client = new GoogleGenAI({ apiKey, httpOptions: { retryOptions: { attempts: 1 } } });
+  const client = new GoogleGenAI({ apiKey });
   return async ({ model, system, input, jsonSchema, maxOutputTokens, timeoutMs }) => {
     const signal = AbortSignal.timeout(timeoutMs);
+    const thinking = thinkingLevelFor(model);
+    // One call = one HTTP request: SDK retries off; timeout + abort signal bound the call.
+    const options: CreateOptions = { retries: { strategy: "none" }, timeout_ms: timeoutMs, fetch_options: { signal } };
+    let it: Interaction;
     try {
-      const it = await client.interactions.create(
+      it = await client.interactions.create(
         {
           model,
           system_instruction: system,
           input,
-          response_format: { type: "text", mime_type: "application/json", schema: jsonSchema },
+          response_format: { type: "text", mime_type: "application/json", schema: jsonSchema as Record<string, unknown> },
           store: false,
-          generation_config: { max_output_tokens: maxOutputTokens },
-        } as never,
-        {
-          maxRetries: 0,
-          retries: { strategy: "none" },
-          retryOptions: { attempts: 1 },
-          timeout: timeoutMs,
-          timeout_ms: timeoutMs,
-          fetch_options: { signal },
-        } as never,
+          generation_config: { max_output_tokens: maxOutputTokens, ...(thinking ? { thinking_level: thinking } : {}) },
+        },
+        options,
       );
-      const res = it as { status?: string; output_text?: string; usage?: { total_input_tokens?: number; total_output_tokens?: number } };
-      if (res.status === "budget_exceeded") throw new ProviderError("QUOTA_OR_BILLING", "budget_exceeded");
-      if (res.status !== "completed" || !res.output_text)
-        // ponytail: blocked/incomplete responses are not distinguished yet; fail-closed (no fallback).
-        throw new ProviderError("UNKNOWN", `interaction status ${res.status}`);
-      return {
-        text: res.output_text,
-        inputTokens: res.usage?.total_input_tokens ?? null,
-        outputTokens: res.usage?.total_output_tokens ?? null,
-      };
     } catch (e) {
       throw toProviderError(e, signal.aborted);
     }
+    const diag = diagnose(it);
+    const text = (it as { output_text?: string }).output_text;
+    if (diag.interaction_status === "completed" && text) {
+      return { text, inputTokens: diag.input_tokens, outputTokens: diag.output_tokens, thoughtTokens: diag.thought_tokens, diag };
+    }
+    // Fail-closed: no partial output, no continuation, no repair/fallback for incomplete.
+    const cls: ErrorClass =
+      diag.interaction_status === "incomplete" || diag.interaction_status === "budget_exceeded" ? "INCOMPLETE" : "UNKNOWN";
+    throw new ProviderError(cls, `interaction status ${diag.interaction_status ?? "unknown"}${text ? "" : ", tanpa output"}`, 200, diag);
   };
 }

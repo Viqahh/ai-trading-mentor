@@ -1,5 +1,5 @@
 import type { ErrorCode } from "../contracts/errors";
-import { FALLBACK_ELIGIBLE, ProviderError, type ErrorClass, type Provider } from "../providers/gemini";
+import { FALLBACK_ELIGIBLE, ProviderError, type ErrorClass, type Provider, type ProviderDiag } from "../providers/gemini";
 
 export type ModelConfig = {
   primaryModel: string;
@@ -17,8 +17,10 @@ export type CallRecord = {
   outcome: "OK" | "INVALID" | "ERROR";
   error_class: ErrorClass | null;
   latency_ms: number;
-  input_tokens: number | null;
+  input_tokens: number | null; // null = unknown, never assumed 0
   output_tokens: number | null;
+  thought_tokens: number | null;
+  diag: ProviderDiag | null;
 };
 
 type Check<T> = (text: string) => { ok: true; outcome: T } | { ok: false; errors: string[] };
@@ -32,7 +34,7 @@ export const MAX_CALLS = 2;
 function errorFor(cls: ErrorClass): { code: ErrorCode; retryable: boolean } {
   if (cls === "PROVIDER_DEADLINE") return { code: "PROVIDER_TIMEOUT", retryable: true };
   if (FALLBACK_ELIGIBLE.has(cls)) return { code: "PROVIDER_UNAVAILABLE", retryable: true };
-  if (cls === "POLICY_BLOCK") return { code: "OUTPUT_INVALID", retryable: false };
+  if (cls === "POLICY_BLOCK" || cls === "INCOMPLETE") return { code: "OUTPUT_INVALID", retryable: false };
   return { code: "PROVIDER_UNAVAILABLE", retryable: false }; // AUTH, QUOTA_OR_BILLING, INVALID_REQUEST, UNKNOWN
 }
 
@@ -55,12 +57,34 @@ export async function generate<T>(
     const t0 = now();
     try {
       const r = await provider({ model, system: req.system, input, jsonSchema: req.jsonSchema, maxOutputTokens: cfg.maxOutputTokens, timeoutMs });
-      const rec: CallRecord = { purpose, model, outcome: "OK", error_class: null, latency_ms: now() - t0, input_tokens: r.inputTokens, output_tokens: r.outputTokens };
+      const rec: CallRecord = {
+        purpose,
+        model,
+        outcome: "OK",
+        error_class: null,
+        latency_ms: now() - t0,
+        input_tokens: r.inputTokens,
+        output_tokens: r.outputTokens,
+        thought_tokens: r.thoughtTokens ?? r.diag?.thought_tokens ?? null,
+        diag: r.diag ?? null,
+      };
       calls.push(rec);
       return { ok: true as const, text: r.text, rec };
     } catch (e) {
       const cls = e instanceof ProviderError ? e.cls : "UNKNOWN";
-      calls.push({ purpose, model, outcome: "ERROR", error_class: cls, latency_ms: now() - t0, input_tokens: null, output_tokens: null });
+      const diag = e instanceof ProviderError ? e.diag : null;
+      // usage on failure is kept when the provider reported it (e.g. incomplete), else unknown (null)
+      calls.push({
+        purpose,
+        model,
+        outcome: "ERROR",
+        error_class: cls,
+        latency_ms: now() - t0,
+        input_tokens: diag?.input_tokens ?? null,
+        output_tokens: diag?.output_tokens ?? null,
+        thought_tokens: diag?.thought_tokens ?? null,
+        diag,
+      });
       return { ok: false as const, cls, message: e instanceof Error ? e.message : String(e) };
     }
   };

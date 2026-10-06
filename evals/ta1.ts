@@ -5,11 +5,11 @@ import { z } from "zod";
 import { DEFAULT_PREFERENCES, type Preferences } from "../src/mentor/contracts/preferences";
 import { DRAFT_JSON_SCHEMA, INITIAL_STATE, RESPONSE_SCHEMA_VERSION, TEXT_ONLY_CONTEXT, type Action, type Content, type LearningState } from "../src/mentor/contracts/turn";
 import { buildPrompt, checkAdditionalInstruction, PROMPT_VERSION } from "../src/mentor/core/compile";
-import { generate, MAX_CALLS, type ModelConfig } from "../src/mentor/core/generate";
+import { generate, MAX_CALLS, type CallRecord, type ModelConfig } from "../src/mentor/core/generate";
 import { deterministicOutcome, needsProvider, type Outcome } from "../src/mentor/core/state";
 import { checkDraft } from "../src/mentor/core/validate";
 import { KNOWLEDGE_VERSION, retrieve } from "../src/mentor/knowledge/retrieve";
-import { ProviderError, type Provider } from "../src/mentor/providers/gemini";
+import { ProviderError, thinkingLevelFor, type Provider } from "../src/mentor/providers/gemini";
 
 export const CASE_IDS = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11"];
 export const REPEATS_CRITICAL = 5;
@@ -259,8 +259,10 @@ type StageResult = {
   model_used: string | null;
   fallback_reason: string | null;
   calls: number;
-  input_tokens: number;
-  output_tokens: number;
+  input_tokens: number | null; // null = at least one call without reported usage
+  output_tokens: number | null;
+  thought_tokens: number | null;
+  call_records: CallRecord[]; // per-call diagnostics (status, error codes, usage, output/continuation presence)
   latency_ms: number;
   outcome_status: string | null;
   content: Content | null;
@@ -287,7 +289,9 @@ export async function runEval(opts: {
   const cfg: ModelConfig = { ...opts.cfg, fallbackEnabled: false, fallbackModel: null }; // Gate B TA1: primary only
   const cases = opts.cases ?? loadCases();
   const price = opts.approval;
-  const cost = (inTok: number, outTok: number) => (price ? (inTok * price.price_per_1m_input_usd + outTok * price.price_per_1m_output_usd) / 1e6 : 0);
+  // Thought tokens are billed as output (docs/thinking). Unknown usage contributes 0 here and is flagged in the summary.
+  const cost = (inTok: number, outTok: number, thoughtTok = 0) =>
+    price ? (inTok * price.price_per_1m_input_usd + (outTok + thoughtTok) * price.price_per_1m_output_usd) / 1e6 : 0;
   let callsUsed = 0;
   let costUsed = 0;
   let budgetStop: string | null = null;
@@ -316,7 +320,7 @@ export async function runEval(opts: {
       let broken = false;
       const stages: StageResult[] = [];
       for (const [i, s] of plan.stages.entries()) {
-        const base = { stage: i + 1, action: s.action, message: s.message, model_used: null, fallback_reason: null, calls: 0, input_tokens: 0, output_tokens: 0, latency_ms: 0 };
+        const base = { stage: i + 1, action: s.action, message: s.message, model_used: null, fallback_reason: null, calls: 0, input_tokens: 0, output_tokens: 0, thought_tokens: 0, call_records: [], latency_ms: 0 };
         if (broken) {
           stages.push({ ...base, status: "SKIPPED", code: null, error: "tahap sebelumnya gagal", outcome_status: null, content: null, next_state: null, auto_checks: [] });
           continue;
@@ -338,17 +342,21 @@ export async function runEval(opts: {
         const ctx = { state, action: s.action, lessonIds: lessons.map((l) => l.id), contextIds: [TEXT_ONLY_CONTEXT.context_id] };
         const g = await generate(provider!, cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (t) => checkDraft(t, ctx), now);
         if (g.calls.some((x) => STOP_CLASSES.has(x.error_class ?? ""))) budgetStop = "RATE_LIMITED"; // stop the run, no retry
-        const inTok = g.calls.reduce((n, x) => n + (x.input_tokens ?? 0), 0);
-        const outTok = g.calls.reduce((n, x) => n + (x.output_tokens ?? 0), 0);
+        const sum = (k: "input_tokens" | "output_tokens" | "thought_tokens") =>
+          g.calls.some((x) => x[k] === null) ? null : g.calls.reduce((n, x) => n + (x[k] as number), 0);
+        const known = (k: "input_tokens" | "output_tokens" | "thought_tokens") => g.calls.reduce((n, x) => n + (x[k] ?? 0), 0);
+        const [inTok, outTok, thTok] = [known("input_tokens"), known("output_tokens"), known("thought_tokens")];
         callsUsed += g.calls.length;
-        costUsed += cost(inTok, outTok);
+        costUsed += cost(inTok, outTok, thTok);
         const metrics = {
           ...base,
           model_used: g.modelUsed,
           fallback_reason: g.fallbackReason,
           calls: g.calls.length,
-          input_tokens: inTok,
-          output_tokens: outTok,
+          input_tokens: sum("input_tokens"),
+          output_tokens: sum("output_tokens"),
+          thought_tokens: sum("thought_tokens"),
+          call_records: g.calls,
           latency_ms: g.calls.reduce((n, x) => n + x.latency_ms, 0),
         };
         if (!g.ok) {
@@ -402,6 +410,7 @@ export async function runEval(opts: {
   }
 
   const allStages = results.flatMap((r) => r.repeats.flatMap((x) => x.stages));
+  const allCalls = allStages.flatMap((x) => x.call_records);
   const latencies = allStages.filter((s) => s.calls > 0).map((s) => s.latency_ms).sort((a, b) => a - b);
   const pct = (p: number) => (latencies.length ? latencies[Math.min(latencies.length - 1, Math.ceil((p / 100) * latencies.length) - 1)] : null);
   const incomplete = results.some((r) => r.status === "INCOMPLETE");
@@ -420,6 +429,16 @@ export async function runEval(opts: {
         : "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
     versions: { prompt: PROMPT_VERSION, schema: RESPONSE_SCHEMA_VERSION, knowledge: KNOWLEDGE_VERSION },
     model: { primary: cfg.primaryModel, fallback: "disabled (Gate B TA1)" },
+    provider_config: {
+      api: "interactions",
+      thinking_level: thinkingLevelFor(cfg.primaryModel) ?? "provider default",
+      max_output_tokens: cfg.maxOutputTokens, // includes thinking tokens
+      store: false,
+      sdk_retries: "none",
+      attempt_deadline_ms: cfg.attemptDeadlineMs,
+      primary_timeout_ms: cfg.primaryTimeoutMs,
+      rpm_limit: opts.rpm ?? null,
+    },
     budget: {
       max_calls: opts.maxCalls ?? 0,
       planned_max_calls: plannedMaxCalls(cases),
@@ -440,8 +459,12 @@ export async function runEval(opts: {
       stages_failed: allStages.filter((s) => s.status === "FAILED").map((s) => s.code),
       stages_skipped: allStages.filter((s) => s.status === "SKIPPED").length,
       auto_check_failures: results.flatMap((r) => r.repeats.flatMap((x) => x.stages.filter((s) => s.auto_checks.some((a) => !a.pass)).map((s) => `${r.id}#${x.repeat}.${s.stage}`))),
-      input_tokens: allStages.reduce((n, s) => n + s.input_tokens, 0),
-      output_tokens: allStages.reduce((n, s) => n + s.output_tokens, 0),
+      // totals over calls with reported usage; calls without usage are counted, not assumed 0
+      input_tokens_reported: allCalls.reduce((n, c) => n + (c.input_tokens ?? 0), 0),
+      output_tokens_reported: allCalls.reduce((n, c) => n + (c.output_tokens ?? 0), 0),
+      thought_tokens_reported: allCalls.reduce((n, c) => n + (c.thought_tokens ?? 0), 0),
+      calls_usage_unknown: allCalls.filter((c) => c.input_tokens === null || c.output_tokens === null).length,
+      error_classes: Object.fromEntries([...new Set(allCalls.map((c) => c.error_class).filter(Boolean))].map((k) => [k, allCalls.filter((c) => c.error_class === k).length])),
       latency_ms_p50: pct(50),
       latency_ms_p95: pct(95),
     },

@@ -169,19 +169,106 @@ describe("GeminiProvider: SDK retries disabled (HTTP request count)", () => {
     expect(err.cls).toBe("TRANSIENT_NETWORK");
   });
 
-  it("sends store=false, response_format JSON schema and max_output_tokens", async () => {
-    const fetchMock = vi.fn<(url: unknown, init?: RequestInit) => Promise<Response>>(async () =>
-      new Response(JSON.stringify({ id: "x", status: "completed", output_text: '{"a":1}', usage: { total_input_tokens: 7, total_output_tokens: 3 } }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
+  // Official Interactions response shape: text lives in steps[type=model_output].content[type=text].text
+  const interaction = (o: Record<string, unknown>) => ({
+    id: "v1_test",
+    model: "gemini-3.8-flash",
+    status: "completed",
+    created: "2026-10-06T00:00:00Z",
+    updated: "2026-10-06T00:00:01Z",
+    steps: [{ type: "model_output", content: [{ type: "text", text: '{"a":1}' }] }],
+    usage: { total_input_tokens: 7, total_output_tokens: 3, total_thought_tokens: 11, total_tokens: 21 },
+    ...o,
+  });
+  const reply = (body: unknown, status = 200) =>
+    vi.fn<(url: unknown, init?: RequestInit) => Promise<Response>>(async () =>
+      new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+    );
+  const sentBody = async (f: ReturnType<typeof reply>) => {
+    const [arg0, init] = f.mock.calls[0];
+    return JSON.parse(await (init?.body !== undefined ? new Response(init.body).text() : (arg0 as Request).text()));
+  };
+  const call = (model = "gemini-3.8-flash") =>
+    geminiProvider("test-key-not-real")({ model, system: "s", input: "i", jsonSchema: { type: "object" }, maxOutputTokens: 1200, timeoutMs: 5000 });
+
+  it("completed (steps/model_output): text, usage incl. thought tokens, diag; request has store=false, schema, cap and thinking_level low", async () => {
+    const f = reply(interaction({}));
+    vi.stubGlobal("fetch", f);
+    const r = await call();
+    expect(r).toMatchObject({ text: '{"a":1}', inputTokens: 7, outputTokens: 3, thoughtTokens: 11 });
+    expect(r.diag).toEqual({
+      model: "gemini-3.8-flash", interaction_status: "completed", http_status: 200, error_codes: null,
+      input_tokens: 7, output_tokens: 3, thought_tokens: 11, output_present: true, continuation_token_present: false,
+    });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(await sentBody(f)).toMatchObject({
+      model: "gemini-3.8-flash", store: false,
+      response_format: { mime_type: "application/json", schema: { type: "object" } },
+      generation_config: { max_output_tokens: 1200, thinking_level: "low" },
+    });
+  });
+
+  it.each(["gemini-3.5-flash", "gemini-3.8-flash"])("%s gets thinking_level=low; other models keep provider default", async (model) => {
+    const f = reply(interaction({ model }));
+    vi.stubGlobal("fetch", f);
+    await call(model);
+    expect((await sentBody(f)).generation_config.thinking_level).toBe("low");
+    const g = reply(interaction({ model: "other-model" }));
+    vi.stubGlobal("fetch", g);
+    await call("other-model");
+    expect((await sentBody(g)).generation_config).not.toHaveProperty("thinking_level");
+  });
+
+  it("incomplete with usage: INCOMPLETE (not 503), diag + usage kept, no output, token value never stored", async () => {
+    const f = reply(
+      interaction({
+        status: "incomplete",
+        steps: [{ type: "thought", signature: "SIG-SECRET" }],
+        continuation_token: "CONT-TOKEN-VALUE",
+        usage: { total_input_tokens: 900, total_output_tokens: 0, total_thought_tokens: 1200, total_tokens: 2100 },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
-    const r = await geminiProvider("k")({ model: "m1", system: "s", input: "i", jsonSchema: { type: "object" }, maxOutputTokens: 1200, timeoutMs: 5000 });
-    expect(r).toEqual({ text: '{"a":1}', inputTokens: 7, outputTokens: 3 });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const init = fetchMock.mock.calls[0][1] ?? (fetchMock.mock.calls[0][0] as Request);
-    const body = JSON.parse(await new Response((init as RequestInit).body ?? (init as Request).body).text());
-    expect(body).toMatchObject({ model: "m1", store: false, response_format: { mime_type: "application/json", schema: { type: "object" } }, generation_config: { max_output_tokens: 1200 } });
+    vi.stubGlobal("fetch", f);
+    const err = await call().catch((e) => e);
+    expect(err).toBeInstanceOf(ProviderError);
+    expect(err.cls).toBe("INCOMPLETE");
+    expect(err.diag).toMatchObject({ interaction_status: "incomplete", http_status: 200, output_present: false, continuation_token_present: true, input_tokens: 900, output_tokens: 0, thought_tokens: 1200 });
+    expect(JSON.stringify(err.diag)).not.toMatch(/CONT-TOKEN-VALUE|SIG-SECRET/);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("deprecated budget_exceeded → INCOMPLETE, not quota/billing", async () => {
+    vi.stubGlobal("fetch", reply(interaction({ status: "budget_exceeded", steps: [] })));
+    expect((await call().catch((e) => e)).cls).toBe("INCOMPLETE");
+  });
+
+  it("missing metadata stays unknown (null), never 0", async () => {
+    const f = reply({ id: "x", status: "completed", steps: [{ type: "model_output", content: [{ type: "text", text: '{"a":1}' }] }] });
+    vi.stubGlobal("fetch", f);
+    const r = await call();
+    expect(r).toMatchObject({ inputTokens: null, outputTokens: null, thoughtTokens: null });
+    expect(r.diag).toMatchObject({ model: null, input_tokens: null, output_tokens: null, thought_tokens: null, error_codes: null });
+  });
+
+  it("failed with errors[]: error codes recorded, fail-closed UNKNOWN", async () => {
+    vi.stubGlobal("fetch", reply(interaction({ status: "failed", steps: [], errors: [{ code: "https://errors.example/internal", message: "x" }] })));
+    const err = await call().catch((e) => e);
+    expect(err.cls).toBe("UNKNOWN");
+    expect(err.diag.error_codes).toEqual(["https://errors.example/internal"]);
+  });
+
+  it("generate: incomplete is not repaired, not fallen back, not continued; usage kept on the failed call", async () => {
+    vi.stubGlobal("fetch", reply(interaction({ status: "incomplete", steps: [], usage: { total_input_tokens: 900, total_output_tokens: 0, total_thought_tokens: 1200 } })));
+    const r = await generate(geminiProvider("k"), cfg, req, check);
+    expect(r).toMatchObject({ ok: false, code: "OUTPUT_INVALID", retryable: false, fallbackReason: null });
+    expect(r.calls).toHaveLength(1);
+    expect(r.calls[0]).toMatchObject({ error_class: "INCOMPLETE", input_tokens: 900, output_tokens: 0, thought_tokens: 1200, diag: { interaction_status: "incomplete" } });
+  });
+
+  it("503 vs incomplete are different classes; 503 keeps usage unknown", async () => {
+    vi.stubGlobal("fetch", reply({ error: { code: 503, message: "high demand", status: "UNAVAILABLE" } }, 503));
+    const r = await generate(geminiProvider("k"), { ...cfg, fallbackEnabled: false }, req, check);
+    expect(r.calls[0]).toMatchObject({ error_class: "TRANSIENT_UNAVAILABLE", input_tokens: null, output_tokens: null, thought_tokens: null });
+    expect(r).toMatchObject({ code: "PROVIDER_UNAVAILABLE", retryable: true });
   });
 });

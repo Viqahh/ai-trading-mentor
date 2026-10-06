@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-31 · **Gate A belum lulus** (test:db + test:e2e belum dijalankan, Docker) · **Gate B INCOMPLETE** — run #1 0/43, smoke #1/#2 (3.8-flash) HTTP 503, smoke kandidat 3.5-flash `incomplete`, output model 0; human review PENDING
+Updated: 6 Oktober 2026 · TA1 + D-27–D-33 · **Gate A belum lulus** (test:db + test:e2e belum dijalankan, Docker) · **Gate B INCOMPLETE** — run #1 0/43, smoke 3.8-flash ×2 HTTP 503, smoke 3.5-flash `incomplete` lalu VALID setelah D-33 (1 output, smoke saja); human review PENDING
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 belum dimulai.
@@ -16,8 +16,8 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 | --- | --- |
 | `npm run lint` | PASS |
 | `npm run typecheck` | PASS |
-| `npm test` | PASS — 6 files, 72 tests (termasuk PGlite, polling, runner Gate B: approval free, coverage, rate limiter fake clock, stop 429, ledger) |
-| `npm run eval:ta1` (dry-run) | PASS — 11 kasus, 38 run terencana, batas 86 call, 0 network call; laporan + lembar review dibuat |
+| `npm test` | PASS — 6 files, 80 tests (D-33 fetch-mock bentuk resmi); (termasuk PGlite, polling, runner Gate B: approval free, coverage, rate limiter fake clock, stop 429, ledger) |
+| `npm run eval:ta1` (dry-run, D-33) | PASS — provider_config tercatat (thinking low, cap 1.200, store false, retries none); 11 kasus, 38 run terencana, batas 86 call, 0 network call; laporan + lembar review dibuat |
 | `npm run eval:ta1:preflight` | EVAL_MAX_CALLS=2 READY (terpakai 38, sisa 48 sebelum smoke); EVAL_MAX_CALLS=49 ditolak |
 | `npm run build` | tidak diulang — kode aplikasi tidak berubah sejak PASS di `b629747` |
 | `npm run test:db` | **NOT_RUN** — Docker Desktop tidak berjalan (`docker info` exit 1) |
@@ -26,6 +26,7 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 | Smoke #1 (E01, maks 2 call) | **FAILED** — `ta1-2026-10-05T08-07-40-343Z-live`: 1 call, HTTP 503 "currently experiencing high demand", latency 4.3 s; dihentikan, E01–E11 tidak dijalankan |
 | Smoke #2 (E01, maks 2 call) | **FAILED** — `ta1-2026-10-05T08-24-00-105Z-live`: 1 call, HTTP 503 "currently experiencing high demand", latency 3.2 s; tanpa repair/fallback/retry; dihentikan |
 | Smoke kandidat `gemini-3.5-flash` (E01, maks 2 call) | **FAILED** — `ta1-2026-10-06T05-55-36-166Z-live`: 1 call, HTTP OK tetapi Interaction `status: incomplete` tanpa output_text, latency 6.6 s; tanpa repair/fallback/retry; dihentikan |
+| Smoke kandidat `gemini-3.5-flash` setelah D-33 (E01, maks 2 call) | **VALID** — `ta1-2026-10-06T06-05-12-863Z-live`: 1 call, status completed, thinking low, cap 1.200, 657 input / 370 output / 186 thought tokens, 5,3 s; tanpa repair/fallback; dihentikan setelah smoke |
 
 ## Perbaikan D-27 dan buktinya
 | Perbaikan | Bukti dijalankan | Belum dijalankan |
@@ -66,9 +67,12 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 - **Smoke #1** `ta1-2026-10-05T08-07-40-343Z-live` (E01 satu input sintetis, maks 2 call, primary, fallback mati): 1 call → **HTTP 503** "gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary". Tidak ada repair/fallback/retry. Dihentikan sesuai instruksi; E01–E11 tidak dilanjutkan.
 - **Smoke #2** `ta1-2026-10-05T08-24-00-105Z-live` (sama, runner tanpa perubahan, preflight READY dengan sisa 47): 1 call → **HTTP 503** high demand. Tanpa repair (error provider, bukan output invalid), fallback mati, tanpa retry/rerun. Dihentikan; evaluasi penuh tidak dijalankan.
 - **Smoke kandidat cadangan** `ta1-2026-10-06T05-55-36-166Z-live` (D-32): `MENTOR_PRIMARY_MODEL=gemini-3.5-flash` hanya untuk proses itu (`.env.local` tetap `gemini-3.8-flash`, fallback tetap false). 1 call: HTTP berhasil, Interaction `status: incomplete`, tanpa output_text → FAILED (PROVIDER_UNAVAILABLE, non-retryable), tanpa repair. Hipotesis belum terverifikasi: `max_output_tokens` 1.200 habis (mis. thinking). Kandidat tidak diaktifkan; fallback tetap disabled.
-- **Budget (ledger `evals/gate-b-usage.json`, approval tetap 86 total):** **41/86** call terpakai (run #1 38 + smoke #1 1 + smoke #2 1 + kandidat 1), **sisa 45**. Biaya 0 (free tier).
-- **Output model: 0.** Gate B **INCOMPLETE**; human review **PENDING**.
-- **Belum selesai:** semua 43 tahap provider E01–E11 (0 output model). Human review PENDING (belum ada output).
+- **D-33 (integrasi Gemini, docs resmi thinking + Interactions):** `thinking_level=low` eksplisit untuk 3.5/3.8-flash (cap tetap 1.200, mencakup thinking); `incomplete`/`budget_exceeded` → kelas INCOMPLETE, fail-closed, dibedakan dari 503; diagnostik + usage (termasuk thought tokens, null bila tidak dilaporkan) disimpan sukses/gagal; biaya menghitung thought tokens sebagai output; request bertipe SDK tanpa `as never`, retry SDK `strategy: none`. Bukti: fetch-mock bentuk resmi `steps/model_output` (completed, incomplete dengan usage, metadata hilang, failed/errors, budget_exceeded, 503/429/500 = 1 HTTP request), 80 unit tests.
+- **Smoke kandidat setelah D-33** `ta1-2026-10-06T06-05-12-863Z-live` (`MENTOR_PRIMARY_MODEL=gemini-3.5-flash` hanya untuk proses itu): **VALID**, 1 call, status completed, output_present true, continuation false, 657/370/186 token, 5,3 s. Jawaban E01 ("Apa itu support?") untuk direview: support dijelaskan sebagai area/zona permintaan; INVALIDATION: support bisa ditembus dan berubah fungsi menjadi resistance; follow-up satu pertanyaan; uncertainty disebut; tanpa harga chart/signal; evidence_refs kosong (lesson masih draft). Belum dinilai manusia.
+- Smoke VALID **bukan** kelulusan Gate B dan tidak mengaktifkan fallback (§5.6 butuh capability check + eval critical). Default primary tetap `gemini-3.8-flash`; `MENTOR_FALLBACK_ENABLED=false`.
+- **Budget (ledger `evals/gate-b-usage.json`, approval tetap 86 total):** **42/86** call terpakai (run #1 38 + smoke 3.8 ×2 + kandidat 3.5 ×2), **sisa 44**. Biaya 0 (free tier).
+- **Output model: 1 (smoke E01, 3.5-flash).** Evaluasi E01–E11 belum dijalankan: Gate B **INCOMPLETE**; human review **PENDING**.
+- **Belum selesai:** evaluasi E01–E11 (43 tahap provider) pada model nyata; satu-satunya output adalah smoke. Human review PENDING.
 - Gate B **NOT_PASSED**: butuh run COMPLETE + human review.
 
 ## Versions
@@ -88,5 +92,5 @@ npm run db:reset          # kedua migration + .env.local + dev users A/B
 npm run test:db
 npm run test:e2e
 ```
-Gate B (terpisah dari Docker), saat demand provider normal: smoke `EVAL_MODE=live EVAL_CASES=E01 EVAL_MAX_CALLS=2 npx vitest run evals/ta1.eval.ts` → jika output valid, `EVAL_MODE=live EVAL_MAX_CALLS=<sisa ledger> npx vitest run evals/ta1.eval.ts` (limiter 5 RPM, stop saat 429) → human review lembar `-review.md`. Sisa 45 call tidak cukup untuk 43 tahap × worst case 2 call; run akan INCOMPLETE kecuali owner menambah approval.
+Gate B (terpisah dari Docker), saat demand provider normal: smoke `EVAL_MODE=live EVAL_CASES=E01 EVAL_MAX_CALLS=2 npx vitest run evals/ta1.eval.ts` → jika output valid, `EVAL_MODE=live EVAL_MAX_CALLS=<sisa ledger> npx vitest run evals/ta1.eval.ts` (limiter 5 RPM, stop saat 429) → human review lembar `-review.md`. Sisa 44 call tidak cukup untuk 43 tahap × worst case 2 call; run akan INCOMPLETE kecuali owner menambah approval.
 Perbaiki kegagalan; ulangi lint/typecheck/test/build hanya bila kode berubah; isi tabel Gate A di TA1.md §9; update STATUS; commit dan push branch yang sama (tanpa force). Gate A lulus hanya jika test:db dan test:e2e PASS. Jangan mulai TA2.

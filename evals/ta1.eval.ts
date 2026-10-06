@@ -35,14 +35,16 @@ it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
     // request-level pacing on free tier (5 RPM observed); EVAL_RPM overrides
     rpm: mode === "live" && (process.env.EVAL_RPM || pre.approval?.account_tier === "free") ? Number(process.env.EVAL_RPM) || FREE_TIER_RPM : undefined,
   });
-  mkdirSync("evals/runs", { recursive: true });
-  writeFileSync(`evals/runs/${report.run_id}.json`, JSON.stringify(report, null, 2));
-  writeFileSync(`evals/runs/${report.run_id}-review.md`, reviewSheet(report));
+  // live reports are committed for human review (evals/reviews/); dry-runs stay local (evals/runs/, gitignored)
+  const dir = mode === "live" ? "evals/reviews" : "evals/runs";
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/${report.run_id}.json`, JSON.stringify(report, null, 2));
+  writeFileSync(`${dir}/${report.run_id}-review.md`, reviewSheet(report));
   if (mode === "live") {
     const ledger = existsSync(USAGE_PATH) ? JSON.parse(readFileSync(USAGE_PATH, "utf8")) : { runs: [] };
     ledger.runs.push({ run_id: report.run_id, at: report.created_at, cases: cases.map((c) => c.id), calls: report.budget.calls_used, status: report.status, stopped_by: report.budget.stopped_by });
     writeFileSync(USAGE_PATH, JSON.stringify(ledger, null, 2) + "\n");
   }
-  console.log(`report: evals/runs/${report.run_id}.json (+ -review.md)`, report.status, report.budget, report.summary);
+  console.log(`report: ${dir}/${report.run_id}.json (+ -review.md)`, report.status, report.budget, report.summary);
   expect(report.summary.deterministic_fail).toEqual([]);
 });

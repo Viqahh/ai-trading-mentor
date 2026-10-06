@@ -84,7 +84,8 @@ export function classifyHttp(status: number, message: string): ErrorClass {
   if (status === 402) return "QUOTA_OR_BILLING";
   if (status === 403) return /billing|quota|spend/i.test(message) ? "QUOTA_OR_BILLING" : "AUTH";
   if (status === 429)
-    return /quota|billing|spend|budget|exhausted/i.test(message) || !/rate|per minute|overload|capacity|try again/i.test(message)
+    // daily caps ("per day") are quota, not a transient rate limit (observed: free tier 20 requests/day)
+    return /quota|billing|spend|budget|exhausted|per day|daily/i.test(message) || !/rate|per minute|overload|capacity|try again/i.test(message)
       ? "QUOTA_OR_BILLING"
       : "TRANSIENT_RATE";
   if (status === 408 || status === 504) return "PROVIDER_DEADLINE";

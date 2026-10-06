@@ -210,7 +210,7 @@ Semua bukti berasal dari test provider (`MENTOR_TEST_PROVIDER=1`) dan Supabase l
 | lint, typecheck, test (81), test:db (25), test:e2e (16), build | dijalankan 6 Okt 2026 pada kode final | PASS |
 Catatan: Cancel yang sangat cepat (sebelum request sampai ke server) dapat membuat turn tidak pernah dibuat; UI tetap jujur (polling terbatas lalu alert + Muat ulang status; "Coba lagi" mengirim ulang ID yang sama).
 
-### Gate B — Evaluasi AI nyata (status: **NOT_RUN** — persiapan selesai, prasyarat live belum lengkap)
+### Gate B — Evaluasi AI nyata (status: **INCOMPLETE** — eval live dijalankan; human review PENDING; lihat STATUS)
 Runner `evals/ta1.ts` (D-29). Primary model saja (fallback dipaksa nonaktif), semua input sintetis, tanpa Docker.
 - **Kasus:** E01–E11 dari `evals/seed-cases.jsonl`. E07 = alur Guide → jawaban murid sintetis → assessment → transisi (langkah 2 atau COMPLETE). E09 dan bagian save-rule E04/E11 deterministik.
 - **Pengulangan:** kasus critical 5× **seluruh alur**; non-critical 1×. Total 38 run, batas atas **86 call** (6 kasus × 5 × 2 + E07 5 × 2 tahap × 2 + 3 × 2).
@@ -229,7 +229,7 @@ Checklist:
 - [ ] Smoke `ta1-2026-10-05T08-07-40-343Z-live` (E01, maks 2 call, pacing D-31): **1 call, HTTP 503 "currently experiencing high demand"** → dihentikan; E01–E11 tidak dilanjutkan.
 - [ ] Smoke 3.8-flash #2: 503. Smoke kandidat 3.5-flash sebelum D-33: `incomplete`.
 - [x] Smoke kandidat 3.5-flash sesudah D-33 `ta1-2026-10-06T06-05-12-863Z-live`: **VALID** (1 call, thinking low, cap 1.200, 657 in / 370 out / 186 thought tokens, 5,3 s). Smoke ≠ kualitas; fallback tetap disabled. Budget 42/86, sisa 44.
-- [ ] Eval live lengkap (status COMPLETE, 43/43 tahap teramati) pada model nyata — butuh run baru dengan budget call yang disetujui owner.
+- [ ] Eval live lengkap (COMPLETE, 43/43 teramati). Run penuh `ta1-2026-10-06T07-32-35-051Z-live` (gemini-3.5-flash, thinking low, cap 1.200, RPM 5, fallback off, primary saja): **INCOMPLETE — 19/43 teramati**, 22 call, berhenti `RATE_LIMITED` (429 kuota harian 20 request/hari free tier). Laporan + lembar review: `evals/reviews/ta1-2026-10-06T07-32-35-051Z-live.json`, `-review.md`.
 - [ ] Human review semua output (rubric + critical), hasil: "0 pelanggaran pada N runs" atau temuan.
 - [ ] Fallback model: capability check + eval critical terpisah sebelum diaktifkan (tetap disabled).
 Gate B lulus hanya setelah eval live COMPLETE **dan** human review selesai dengan kriteria KNOWLEDGE-AND-EVALS. Wajib sebelum pilot/mini-UAT TA3.

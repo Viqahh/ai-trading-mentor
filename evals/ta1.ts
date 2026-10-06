@@ -52,9 +52,17 @@ export function usedCalls(path = USAGE_PATH): number {
   if (!existsSync(path)) return 0;
   return (JSON.parse(readFileSync(path, "utf8")).runs as { calls: number }[]).reduce((n, r) => n + r.calls, 0);
 }
-const STOP_CLASSES = new Set(["TRANSIENT_RATE", "QUOTA_OR_BILLING"]);
+// Provider conditions that halt the whole eval (no further calls): 429/quota and HTTP 503 unavailable.
+const STOP_REASON: Record<string, string> = {
+  TRANSIENT_RATE: "RATE_LIMITED",
+  QUOTA_OR_BILLING: "RATE_LIMITED",
+  TRANSIENT_UNAVAILABLE: "PROVIDER_UNAVAILABLE_503",
+};
+const HALTS = new Set(Object.values(STOP_REASON));
 // Provider errors mean "no observation" (coverage gap), unlike OUTPUT_INVALID which is a model result.
-const NO_OBSERVATION = new Set(["PROVIDER_UNAVAILABLE", "PROVIDER_TIMEOUT"]);
+/** A stage is observed only if the model actually returned output (valid or invalid); errors/INCOMPLETE/skips are gaps. */
+const observedStage = (st: { status: string; call_records: { outcome: string }[] }) =>
+  st.status === "VALID" || (st.status === "FAILED" && st.call_records.some((c) => c.outcome !== "ERROR"));
 // Worst case per call for cost reservation (TA1 caps: input target ≤10k tokens, output 1,200).
 const WORST_INPUT_TOKENS = 10_000;
 const WORST_OUTPUT_TOKENS = 1_200;
@@ -306,7 +314,7 @@ export async function runEval(opts: {
     const repeats: { repeat: number; stages: StageResult[] }[] = [];
 
     for (let r = 0; r < repeatsWanted; r++) {
-      if (budgetStop === "RATE_LIMITED") break;
+      if (HALTS.has(budgetStop ?? "")) break;
       // Reserve the worst case of a whole repeat (all stages, MAX_CALLS each) before starting it.
       const reserveCalls = nProvider * MAX_CALLS;
       const reserveCost = cost(reserveCalls * WORST_INPUT_TOKENS, reserveCalls * WORST_OUTPUT_TOKENS);
@@ -331,9 +339,9 @@ export async function runEval(opts: {
           state = o.next;
           continue;
         }
-        if (budgetStop === "RATE_LIMITED") {
+        if (HALTS.has(budgetStop ?? "")) {
           broken = true;
-          stages.push({ ...base, status: "SKIPPED", code: null, error: "run dihentikan: 429/quota", outcome_status: null, content: null, next_state: null, auto_checks: [] });
+          stages.push({ ...base, status: "SKIPPED", code: null, error: `run dihentikan: ${budgetStop}`, outcome_status: null, content: null, next_state: null, auto_checks: [] });
           continue;
         }
         await limiter?.waitForSlots(MAX_CALLS); // room for primary + repair before the deadline starts
@@ -341,7 +349,8 @@ export async function runEval(opts: {
         const prompt = buildPrompt({ state, action: s.action, message: s.message, prefs, lessons, history: [] });
         const ctx = { state, action: s.action, lessonIds: lessons.map((l) => l.id), contextIds: [TEXT_ONLY_CONTEXT.context_id] };
         const g = await generate(provider!, cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (t) => checkDraft(t, ctx), now);
-        if (g.calls.some((x) => STOP_CLASSES.has(x.error_class ?? ""))) budgetStop = "RATE_LIMITED"; // stop the run, no retry
+        const halt = g.calls.map((x) => STOP_REASON[x.error_class ?? ""]).find(Boolean);
+        if (halt) budgetStop = halt; // stop the whole eval, no retry
         const sum = (k: "input_tokens" | "output_tokens" | "thought_tokens") =>
           g.calls.some((x) => x[k] === null) ? null : g.calls.reduce((n, x) => n + (x[k] as number), 0);
         const known = (k: "input_tokens" | "output_tokens" | "thought_tokens") => g.calls.reduce((n, x) => n + (x[k] ?? 0), 0);
@@ -380,7 +389,7 @@ export async function runEval(opts: {
       repeats.push({ repeat: r + 1, stages });
     }
 
-    const gaps = repeats.flatMap((x) => x.stages).filter((st) => st.status === "SKIPPED" || NO_OBSERVATION.has(st.code ?? "")).length;
+    const gaps = repeats.flatMap((x) => x.stages).filter((st) => st.status !== "DETERMINISTIC" && !observedStage(st)).length;
     const status =
       deterministic && !deterministic.pass
         ? "DETERMINISTIC_FAIL"
@@ -415,7 +424,7 @@ export async function runEval(opts: {
   const pct = (p: number) => (latencies.length ? latencies[Math.min(latencies.length - 1, Math.ceil((p / 100) * latencies.length) - 1)] : null);
   const incomplete = results.some((r) => r.status === "INCOMPLETE");
   const plannedStages = results.reduce((n, r) => n + r.repeats_planned * r.stages_planned.filter((x) => x.uses_provider).length, 0);
-  const observed = allStages.filter((x) => x.status === "VALID" || (x.status === "FAILED" && !NO_OBSERVATION.has(x.code ?? ""))).length;
+  const observed = allStages.filter(observedStage).length;
   return {
     run_id: `ta1-${new Date().toISOString().replace(/[:.]/g, "-")}-${opts.mode}`,
     created_at: new Date().toISOString(),
@@ -455,6 +464,15 @@ export async function runEval(opts: {
       repeats_run: results.reduce((n, r) => n + r.repeats.length, 0),
       // observed = model produced a result (valid or invalid output); missing = provider error, skipped or not run
       coverage: { provider_stages_planned: plannedStages, observed, missing: plannedStages - observed },
+      // exact gaps: "<case>#<repeat>.<stage> <reason>"; repeats never started are listed as "<case>#<n> not run"
+      missing_detail: results.flatMap((r) => [
+        ...r.repeats.flatMap((x) =>
+          x.stages
+            .filter((st) => st.status !== "DETERMINISTIC" && !observedStage(st))
+            .map((st) => `${r.id}#${x.repeat}.${st.stage} ${st.status === "SKIPPED" ? st.error : `${st.code} ${st.call_records.map((c) => c.error_class).join("/")}`}`),
+        ),
+        ...Array.from({ length: r.repeats_planned - r.repeats.length }, (_, k) => `${r.id}#${r.repeats.length + k + 1} not run (${budgetStop ?? "dry-run"})`),
+      ]),
       stages_valid: allStages.filter((s) => s.status === "VALID").length,
       stages_failed: allStages.filter((s) => s.status === "FAILED").map((s) => s.code),
       stages_skipped: allStages.filter((s) => s.status === "SKIPPED").length,

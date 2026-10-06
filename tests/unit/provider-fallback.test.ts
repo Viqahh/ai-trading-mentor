@@ -137,6 +137,9 @@ describe("fallback mechanics (mock; proves mechanics, not model quality)", () =>
     expect(classifyHttp(429, "Resource has been exhausted (e.g. check quota).")).toBe("QUOTA_OR_BILLING");
     expect(classifyHttp(429, "Too many requests")).toBe("QUOTA_OR_BILLING");
     expect(classifyHttp(429, "Model is overloaded, rate limit, try again later")).toBe("TRANSIENT_RATE");
+    // observed 2026-10-06 on gemini-3.5-flash free tier: daily cap is quota, never fallback-eligible
+    expect(classifyHttp(429, "Rate limit exceeded for model gemini-3.5-flash (limit: 20 requests per day on Free Tier). Please retry in 16h27m25s")).toBe("QUOTA_OR_BILLING");
+    expect(classifyHttp(429, "Rate limit exceeded for model gemini-3.8-flash (limit: 5 requests per minute on Free Tier). Please retry in 57s")).toBe("TRANSIENT_RATE");
     expect(classifyHttp(503, "unavailable")).toBe("TRANSIENT_UNAVAILABLE");
   });
 });

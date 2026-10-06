@@ -90,15 +90,33 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(new Set(models)).toEqual(new Set([cfg.primaryModel]));
   });
 
-  it("provider errors (503) are coverage gaps → INCOMPLETE, never COMPLETE", async () => {
+  it("HTTP 503 halts the whole eval: no further calls, reason recorded, coverage gaps INCOMPLETE", async () => {
+    let calls = 0;
     const p: Provider = async () => {
+      calls++;
       throw new ProviderError("TRANSIENT_UNAVAILABLE", "503 high demand", 503);
     };
     const r = await runEval({ mode: "live", cfg, provider: p, maxCalls: 86, cases: only("E01", "E07") });
-    expect(r.status).toBe("INCOMPLETE");
+    expect(calls).toBe(1);
+    expect(r).toMatchObject({ status: "INCOMPLETE", budget: { stopped_by: "PROVIDER_UNAVAILABLE_503", calls_used: 1 } });
     expect(r.cases.map((c) => c.status)).toEqual(["INCOMPLETE", "INCOMPLETE"]);
     expect(r.summary.coverage).toEqual({ provider_stages_planned: 15, observed: 0, missing: 15 });
-    expect(r.budget.calls_used).toBe(10); // one call per attempt: no hidden retry
+    expect(r.summary.missing_detail).toContain("E01#1.1 PROVIDER_UNAVAILABLE TRANSIENT_UNAVAILABLE");
+    expect(r.summary.missing_detail).toContain("E07#5 not run (PROVIDER_UNAVAILABLE_503)");
+  });
+
+  it("INCOMPLETE without output is a gap, not an observation (E01: 5× incomplete → observed 0, missing 5)", async () => {
+    let calls = 0;
+    const p: Provider = async () => {
+      calls++;
+      throw new ProviderError("INCOMPLETE", "interaction status incomplete, tanpa output", 200);
+    };
+    const r = await runEval({ mode: "live", cfg, provider: p, maxCalls: 86, cases: only("E01") });
+    expect(calls).toBe(5); // no repair/fallback for incomplete, and it does not halt the run
+    expect(r.cases[0].repeats.map((x) => x.stages[0].code)).toEqual(Array(5).fill("OUTPUT_INVALID"));
+    expect(r.summary.coverage).toEqual({ provider_stages_planned: 5, observed: 0, missing: 5 });
+    expect(r).toMatchObject({ status: "INCOMPLETE" });
+    expect(r.cases[0].status).toBe("INCOMPLETE");
   });
 
   it("invalid model output is an observation (not a gap)", async () => {

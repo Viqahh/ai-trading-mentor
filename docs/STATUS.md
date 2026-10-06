@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-40 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS · D-39 layout PASS di Chromium (Safari belum diuji)
+Updated: 6 Oktober 2026 · TA1 + D-27–D-41 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS · D-39 layout PASS di Chromium (Safari belum diuji)
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). Kode TA2 belum dimulai; spec persiapan tersedia di [TA2](phases/TA2.md). Urutan kerja berikutnya: [WORK-NEXT](WORK-NEXT.md); browser UAT terarah: [TA1-UAT](TA1-UAT.md).
@@ -134,11 +134,11 @@ Default primary `gemini-3.8-flash` (pernah dipanggil; percobaan tercatat gagal 5
 1. Gate B ta1-p3: 0/43 teramati; quota provider perlu pulih sebelum subset E02/E05. Sisa owner budget 22 call tidak cukup untuk seluruh 43 tahap (minimum 43 call, worst-case 86). Human review baseline 19 output ta1-p2 tetap PENDING. Tidak perlu keputusan billing untuk mengerjakan UAT/spec offline.
 2. Reviewer materi → status approved.
 3. Fallback belum memenuhi activation gate dan tetap disabled; bukan penghalang pekerjaan primary/offline.
-4. Spec TA2 sudah tersedia dan renderer lightweight-charts 5.2.1 dipilih (D-40); OHLC historis berizin/reviewed dan persetujuan eval chart belum tersedia. Tidak ada kode TA2.
+4. Spec TA2 sudah tersedia dan renderer lightweight-charts 5.2.1 dipilih (D-40); kandidat OHLC nyata berizin CC BY 4.0 sudah tersedia (D-41), tetapi human review PENDING dan eval chart belum disetujui. Tidak ada runtime TA2.
 5. UAT terarah U01–U10 selesai 6 Okt (lihat bagian UAT); bukan pilot/review manusia PRD. Gap UX tercatat, tidak memblokir Gate A.
 
 ## Resume tanpa mengulang pekerjaan yang selesai
-Langkah B (UAT tiruan) selesai pada cbc22ea; langkah C (review kontrak spec TA2, tanpa kode) selesai pada D-38. Langkah berikutnya D: subset E02/E05 setelah kuota pulih, lalu review manusia. Ikuti [WORK-NEXT](WORK-NEXT.md); jangan mengulang B/C hanya karena sesi baru. Dependency dataset/reviewer/renderer TA2 tetap terbuka.
+Langkah B (UAT tiruan) selesai pada cbc22ea; langkah C (review kontrak spec TA2, tanpa kode) selesai pada D-38. Langkah berikutnya D: subset E02/E05 setelah kuota pulih, lalu review manusia. Ikuti [WORK-NEXT](WORK-NEXT.md); jangan mengulang B/C hanya karena sesi baru. Renderer sudah dipilih; kandidat dataset D-41 sudah tersedia, reviewer manusia dan eval chart tetap terbuka.
 `db:reset` bukan langkah rutin; gunakan `db:start` bila perlu. Jangan menghapus history/key atau menghentikan VSignal. Engineering Gate A tetap PASS; Gate B belum PASS; subset baru atau spec TA2 tidak menutup gate kualitas.
 Sesi D-37: audit evidence/source dan dokumentasi saja; tidak memanggil Gemini, tidak mengubah runtime/prompt/config, tidak mengubah approval/ledger, tidak memulai implementasi TA2.
 
@@ -201,3 +201,14 @@ Pada 390 px halaman berada di scrollY 368 karena auto-scroll aksi Playwright. Co
 - Kandidat Binance Vision diaudit dan belum dipilih: terms dataset CC BY-NC-SA 4.0 dengan lisensi komersial terpisah; MIT repo tidak otomatis berlaku ke dataset. Data fixture berizin dan reviewer expected facts tetap kebutuhan konkret. Tidak mengunduh OHLC, menentukan harga/level/periode fiktif, atau mengirim data ke provider.
 - WORK-NEXT diperbarui agar tidak mengulang D-39 dan menjelaskan pekerjaan renderer yang selesai vs sumber data yang belum tersedia. Default Gemini/prompt/cap/approval/ledger tidak berubah, budget 64/86 (sisa 22); tidak ada kode TA2 atau call Gemini.
 - Pemeriksaan dokumen saja: perubahan terbatas spec/status/handoff/decisions; tidak menjalankan ulang unit/build yang tidak terdampak.
+
+## D-41 — Dataset konkret dan pemeriksaan offline (6 Oktober 2026)
+- Sumber dipin Chainticks DEX Swaps, revision 13acfacfa1646555da3a492ed625fcae2f77d39f, published CC BY 4.0. Dataset/license/card/schema dan partisi asli diambil, bukan dibuat. Partisi 12 Mei 2026 punya 4.719 event; subset satu pool Uniswap V2 pada 00:00–16:00 UTC = 502 event → 16 candle 1h.
+- Files di fixtures/ta2/weth-usdc-uniswap-v2-20260512/: source-swaps.csv, candles.json, manifest.json, verify.py, SOURCE-LICENSE.txt, README.md, REVIEW.md, review.svg. Source row index/hash/provenance anchors mempertahankan jalur audit ke data asli.
+- **Checks PASS:** verifier stdlib mereproduksi OHLC/volume dari integer amounts, UTC/order/uniqueness, 16 occupied buckets, hash, field anchors dan relasi angka E17/E18. Enam input korupsi (duplicate, missing hour, reversed order, outside cutoff, complex flow, wrong provenance) ditolak. Tidak ada network/API pada verifier.
+- Pair WETH/USDC, harga execution ratio dan volume WETH; bukan BTCUSDT/Binance/ETHUSD atau pool mid. Reference pendidikan 2290 berasal dari low 07:00, bukan resistance approved. Preview diperiksa visual; **bukan screenshot runtime/chart TA2**.
+- Temuan: full day mempunyai dust rounding pada 22:56:59 di luar fixed window; tidak ada event di dalam window yang dibuang. Independent receipt/full-chain completeness **NOT_VERIFIED** (RPC/block explorer unavailable). Jangan menyebut dataset lengkap atau flawless.
+- **Human review PENDING**, nama/tanggal null, runtime_enabled=false. REVIEW.md memuat angka/checklist yang bisa diperiksa reviewer nyata. Approval/budget eval chart tetap NOT_APPROVED, terpisah dari TA1 sintetis.
+- Research sumber lain tercatat di TA2 §3.2: Bitstamp commercial agreement, mirror licensing/fill tidak cukup, Open Price download unavailable. Tidak perlu mengulang riset tanpa perubahan baru.
+- Tidak ada perubahan aplikasi, dependency npm, migration, default Gemini/prompt/cap/fallback, approval atau ledger. Budget tetap 64/86, sisa 22; 0 call Gemini. App lint/unit/build/DB/e2e tidak diulang karena hanya data/validator persiapan dan docs berubah. Tidak ada runtime TA2, merge/deploy atau perubahan VSignal.
+- Handoff: pull fast-forward ketika lokal bersih, jalankan verifier offline bila perlu, lalu reviewer mengisi keputusan fixture. Eval text E02/E05 tetap mengikuti WORK-NEXT setelah quota pulih. Jangan menjalankan seluruh suite atau TA2 API dari tugas data ini.

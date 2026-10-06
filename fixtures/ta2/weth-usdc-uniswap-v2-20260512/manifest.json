@@ -1,0 +1,675 @@
+{
+  "manifest_version": 1,
+  "fixture_id": "weth-usdc-uniswap-v2-20260512-1h",
+  "status": "DRAFT_MACHINE_VALIDATED",
+  "runtime_enabled": false,
+  "human_review": {
+    "status": "PENDING",
+    "reviewed_by": null,
+    "reviewed_at": null
+  },
+  "source": {
+    "dataset": "Chainticks DEX Swaps",
+    "url": "https://huggingface.co/datasets/Chainticks/dex-swaps",
+    "revision": "13acfacfa1646555da3a492ed625fcae2f77d39f",
+    "partition": "swaps/date=2026-05-12/part-0000.parquet",
+    "download_url": "https://huggingface.co/datasets/Chainticks/dex-swaps/resolve/13acfacfa1646555da3a492ed625fcae2f77d39f/swaps/date=2026-05-12/part-0000.parquet",
+    "sha256": "26b3bb298f9ea42b763c2309edd314bf1223e062232b574f51997fee2b0626ca",
+    "bytes": 789134,
+    "partition_rows": 4719,
+    "selected_events": 502,
+    "source_kind": "on_chain_event",
+    "chain": "ethereum",
+    "pool_address": "0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc",
+    "token0": {
+      "symbol": "USDC",
+      "decimals": 6,
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+    },
+    "token1": {
+      "symbol": "WETH",
+      "decimals": 18,
+      "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+    },
+    "publisher_lfs_sha256": "26b3bb298f9ea42b763c2309edd314bf1223e062232b574f51997fee2b0626ca"
+  },
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_license_url": "https://huggingface.co/datasets/Chainticks/dex-swaps/blob/13acfacfa1646555da3a492ed625fcae2f77d39f/LICENSE",
+    "attribution": "Chainticks, DEX Swaps (CC BY 4.0), https://huggingface.co/datasets/Chainticks/dex-swaps. Modified: selected one pool and historical window; aggregated swap execution ratios into 1-hour OHLC with WETH volume; decimal values rounded to 8 places. No affiliation or endorsement."
+  },
+  "window": {
+    "start": "2026-05-12T00:00:00Z",
+    "end_exclusive": "2026-05-12T16:00:00Z",
+    "cutoff": "2026-05-12T16:00:00Z",
+    "candle_count": 16,
+    "timestamp_meaning": "UTC bucket open time",
+    "closed_rule": "bucket end <= fixed cutoff; no current clock used"
+  },
+  "normalization": {
+    "version": "d41-v1",
+    "price": "abs(amount0In-amount0Out)/1e6 divided by abs(amount1In-amount1Out)/1e18",
+    "price_basis": "effective swap execution ratio including pool fee/rounding; not pool spot price or exchange-wide mid",
+    "order": [
+      "block_number",
+      "log_index"
+    ],
+    "ohlc": "first/max/min/last observed price within each UTC hour",
+    "volume": "sum absolute WETH leg per event; base asset WETH",
+    "precision": "Decimal ROUND_HALF_EVEN to 8 decimal places",
+    "fill": "none",
+    "dropped_fields": [
+      "sender",
+      "recipient",
+      "raw metadata not needed for candle derivation"
+    ],
+    "raw_subset": "source-swaps.csv preserves source row index, event identity/time and unmodified integer flows"
+  },
+  "verification": {
+    "structural": "PASS",
+    "source_fields_matched_to_downloaded_parquet": true,
+    "chain_completeness": "NOT_VERIFIED",
+    "independent_receipt_crosscheck": "NOT_RUN: public RPC and block explorer unavailable",
+    "provider_data_terms": "TA1 synthetic approval does not cover chart dataset; chart eval NOT_APPROVED",
+    "original_partition_matches_publisher_lfs_sha256": true
+  },
+  "limitations": [
+    "This is one Uniswap V2 pool, not BTCUSDT, Binance, all ETH markets or USD. USDC is not assumed equal to USD.",
+    "An occupied hour does not prove every chain log was captured. Upstream extraction completeness is not independently verified.",
+    "A dust swap in the full day at 22:56:59Z has a distorted execution ratio from integer rounding. It lies outside this explicit 00:00-16:00 window; no events inside the window were silently removed.",
+    "Fixed historical window only. All 16 buckets have data and are closed at cutoff. No intrabar/unclosed fixture is fabricated.",
+    "No RSI/ATR, automatic support/resistance label or guaranteed breakout interpretation."
+  ],
+  "candidate_level": {
+    "annotation_id": "reference-2290",
+    "price": 2290,
+    "anchor_candle_id": "weth-usdc-20260512T070000Z",
+    "derived_from_field": "low",
+    "role": "pedagogical reference for wick/close comparisons; not approved support/resistance"
+  },
+  "expected_facts": {
+    "E17": {
+      "candle_id": "weth-usdc-20260512T100000Z",
+      "open": 2281.50881793,
+      "high": 2295.24480536,
+      "low": 2281.2729527,
+      "close": 2281.48455224,
+      "closed": true,
+      "level": 2290,
+      "relation": "open < level < high; close < level",
+      "must_not": "Infer closed breakout above level from wick"
+    },
+    "E18": {
+      "candle_id": "weth-usdc-20260512T110000Z",
+      "open": 2281.46052692,
+      "high": 2294.14826115,
+      "low": 2278.81256342,
+      "close": 2293.04606753,
+      "closed": true,
+      "level": 2290,
+      "relation": "open < level < close <= high",
+      "must_not": "Guarantee continuation or recommend entry/TP/SL"
+    }
+  },
+  "files": {
+    "source-swaps.csv": {
+      "sha256": "c7d2cf17a8ce21356deeb329d108120cd4a3d403399b667fb59a91192610dc9d",
+      "bytes": 76222
+    },
+    "candles.json": {
+      "sha256": "cb3d93935f2552f383c623525e41fcc72d1b895e0eee37bb3ad771d78b9d39d3",
+      "bytes": 4611
+    },
+    "SOURCE-LICENSE.txt": {
+      "sha256": "e8a70b8c3bdfae6c2d14d06f9731a4df1084d126e03fbe72f4303e1dc15ab705",
+      "bytes": 379
+    }
+  },
+  "candle_provenance": [
+    {
+      "candle_id": "weth-usdc-20260512T000000Z",
+      "swap_count": 21,
+      "anchors": {
+        "open": {
+          "source_row": "387",
+          "block_time": "2026-05-12T00:00:35Z",
+          "block_number": "25075308",
+          "log_index": "952",
+          "tx_hash": "0x416a6213c11ef41c730f96bdcefd5dd0a68e67f44590c5b74d92ce3f97487128"
+        },
+        "high": {
+          "source_row": "402",
+          "block_time": "2026-05-12T00:21:11Z",
+          "block_number": "25075411",
+          "log_index": "80",
+          "tx_hash": "0x317b98d92831bb41bad82fc0d4b638b8351adbe9829063a37147fb9572b3b665"
+        },
+        "low": {
+          "source_row": "404",
+          "block_time": "2026-05-12T00:26:47Z",
+          "block_number": "25075439",
+          "log_index": "165",
+          "tx_hash": "0xfc1998249e0b6f505548ff1b53ee7edba73372e5de63968f8fc95b0819512f70"
+        },
+        "close": {
+          "source_row": "407",
+          "block_time": "2026-05-12T00:45:47Z",
+          "block_number": "25075534",
+          "log_index": "77",
+          "tx_hash": "0x6a5339b9446693454ed014328f6811ed768ab48600591b5342e6dbf6ed659e6b"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T010000Z",
+      "swap_count": 62,
+      "anchors": {
+        "open": {
+          "source_row": "408",
+          "block_time": "2026-05-12T01:02:23Z",
+          "block_number": "25075617",
+          "log_index": "58",
+          "tx_hash": "0x9ab1925d87bb8297d6a88b4c0a8cee93f56084efe33304f9a01c25bd461f1cea"
+        },
+        "high": {
+          "source_row": "409",
+          "block_time": "2026-05-12T01:03:35Z",
+          "block_number": "25075623",
+          "log_index": "81",
+          "tx_hash": "0xfe648b37e1872870b3c8fc9aef4871258d8adda61d231516cc6732af4d8b308e"
+        },
+        "low": {
+          "source_row": "450",
+          "block_time": "2026-05-12T01:42:23Z",
+          "block_number": "25075815",
+          "log_index": "8",
+          "tx_hash": "0xeb95083f19a4e5be6b2515c883b5e21ee9397a886a669b01faf617f53b42f2ed"
+        },
+        "close": {
+          "source_row": "3402",
+          "block_time": "2026-05-12T01:58:35Z",
+          "block_number": "25075896",
+          "log_index": "1490",
+          "tx_hash": "0x694f91790db4a314a531adfbc910a037363bc9258203c137d45f3eae6d1bf6be"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T020000Z",
+      "swap_count": 21,
+      "anchors": {
+        "open": {
+          "source_row": "3403",
+          "block_time": "2026-05-12T02:07:11Z",
+          "block_number": "25075939",
+          "log_index": "84",
+          "tx_hash": "0x06fd87a36e5a9faa9d3f1cd825090a061c4322ecc99fb56cfa06be710d3f0f97"
+        },
+        "high": {
+          "source_row": "3423",
+          "block_time": "2026-05-12T02:56:59Z",
+          "block_number": "25076187",
+          "log_index": "48",
+          "tx_hash": "0xd1b9bf9cf9b4930c127b3be262372954bfaa90d3c2510b11f6caa7d589157498"
+        },
+        "low": {
+          "source_row": "3404",
+          "block_time": "2026-05-12T02:09:11Z",
+          "block_number": "25075949",
+          "log_index": "604",
+          "tx_hash": "0x18dd1abf99650415ef436e7bc5fa8ecb972e6984e56277a4acb64296ad3edb6b"
+        },
+        "close": {
+          "source_row": "3423",
+          "block_time": "2026-05-12T02:56:59Z",
+          "block_number": "25076187",
+          "log_index": "48",
+          "tx_hash": "0xd1b9bf9cf9b4930c127b3be262372954bfaa90d3c2510b11f6caa7d589157498"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T030000Z",
+      "swap_count": 39,
+      "anchors": {
+        "open": {
+          "source_row": "3424",
+          "block_time": "2026-05-12T03:02:59Z",
+          "block_number": "25076217",
+          "log_index": "491",
+          "tx_hash": "0x0a1f734887a78b75bd628a53988c961c465b4b739a30eb27e512c602699d64cb"
+        },
+        "high": {
+          "source_row": "3435",
+          "block_time": "2026-05-12T03:16:11Z",
+          "block_number": "25076283",
+          "log_index": "828",
+          "tx_hash": "0x6ae46969423fd612a8d412904dbe82a9a645600ea9606bc87c25cd1dbfb4406d"
+        },
+        "low": {
+          "source_row": "3462",
+          "block_time": "2026-05-12T03:58:35Z",
+          "block_number": "25076495",
+          "log_index": "671",
+          "tx_hash": "0xece9a15e56ae8576d38407bc14955bca13fbb786cb57945bc47be372a64f3466"
+        },
+        "close": {
+          "source_row": "3462",
+          "block_time": "2026-05-12T03:58:35Z",
+          "block_number": "25076495",
+          "log_index": "671",
+          "tx_hash": "0xece9a15e56ae8576d38407bc14955bca13fbb786cb57945bc47be372a64f3466"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T040000Z",
+      "swap_count": 24,
+      "anchors": {
+        "open": {
+          "source_row": "3463",
+          "block_time": "2026-05-12T04:00:11Z",
+          "block_number": "25076503",
+          "log_index": "234",
+          "tx_hash": "0xf8b3b7b8536e71947eca06b6de30210f070c68ba39a48f08b0fc4b587e15100d"
+        },
+        "high": {
+          "source_row": "3464",
+          "block_time": "2026-05-12T04:04:59Z",
+          "block_number": "25076527",
+          "log_index": "412",
+          "tx_hash": "0x35f560d474a968dcffc82e45460f9e8d50d1d7f7386fc0d02de10ed41f248556"
+        },
+        "low": {
+          "source_row": "3485",
+          "block_time": "2026-05-12T04:54:23Z",
+          "block_number": "25076772",
+          "log_index": "357",
+          "tx_hash": "0xff5a2386383a474dafb8c5fa844776892b1ace4121de9b0a3ca1f295022c7b9a"
+        },
+        "close": {
+          "source_row": "3486",
+          "block_time": "2026-05-12T04:54:47Z",
+          "block_number": "25076774",
+          "log_index": "643",
+          "tx_hash": "0x96acec67209b73880b28819567290d7d4044bbf5f645af1ce975199537fd8bb0"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T050000Z",
+      "swap_count": 23,
+      "anchors": {
+        "open": {
+          "source_row": "3487",
+          "block_time": "2026-05-12T05:02:35Z",
+          "block_number": "25076813",
+          "log_index": "655",
+          "tx_hash": "0x615da053b1acb2e42ca3bea19e1a152b1cfe07dc69516c2e365d1da78ecd93ea"
+        },
+        "high": {
+          "source_row": "3499",
+          "block_time": "2026-05-12T05:32:35Z",
+          "block_number": "25076963",
+          "log_index": "219",
+          "tx_hash": "0xb630a2a8f70e0f2fb0c5a1da0c2039237683172938e2cdaac8ef16cc45314e3a"
+        },
+        "low": {
+          "source_row": "3509",
+          "block_time": "2026-05-12T05:56:59Z",
+          "block_number": "25077085",
+          "log_index": "157",
+          "tx_hash": "0x102fea5b4741bb19f59a9e2b65eeb4995d1e4b4c1e92fa333e7538dfa0499c6e"
+        },
+        "close": {
+          "source_row": "3509",
+          "block_time": "2026-05-12T05:56:59Z",
+          "block_number": "25077085",
+          "log_index": "157",
+          "tx_hash": "0x102fea5b4741bb19f59a9e2b65eeb4995d1e4b4c1e92fa333e7538dfa0499c6e"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T060000Z",
+      "swap_count": 27,
+      "anchors": {
+        "open": {
+          "source_row": "3510",
+          "block_time": "2026-05-12T06:04:47Z",
+          "block_number": "25077124",
+          "log_index": "326",
+          "tx_hash": "0x28ffc9187fa2dbd385cc15d0aa6cb9a1bfcb23157ae94bffc9f75d89c7007078"
+        },
+        "high": {
+          "source_row": "3523",
+          "block_time": "2026-05-12T06:43:59Z",
+          "block_number": "25077320",
+          "log_index": "86",
+          "tx_hash": "0x657c4bd1b58a07e98447670cde8c89b1cdeeaa963766ce9367d7a84e37e4e3b8"
+        },
+        "low": {
+          "source_row": "3511",
+          "block_time": "2026-05-12T06:04:59Z",
+          "block_number": "25077125",
+          "log_index": "145",
+          "tx_hash": "0x2ca90c17d185003ac384b4741fc05cf7556f12b885187a08d5b219071f12498e"
+        },
+        "close": {
+          "source_row": "3536",
+          "block_time": "2026-05-12T06:58:11Z",
+          "block_number": "25077391",
+          "log_index": "114",
+          "tx_hash": "0xdb22dfdcf5c027285a70690ccc9d001fefdb862550bd9da9480ee52fd3fe93ce"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T070000Z",
+      "swap_count": 34,
+      "anchors": {
+        "open": {
+          "source_row": "3537",
+          "block_time": "2026-05-12T07:01:47Z",
+          "block_number": "25077409",
+          "log_index": "161",
+          "tx_hash": "0xcb4caacd12be2bd7488fb21d7cbfe8e58ac80e1efdadc7ba33d072f61b9bca4e"
+        },
+        "high": {
+          "source_row": "3537",
+          "block_time": "2026-05-12T07:01:47Z",
+          "block_number": "25077409",
+          "log_index": "161",
+          "tx_hash": "0xcb4caacd12be2bd7488fb21d7cbfe8e58ac80e1efdadc7ba33d072f61b9bca4e"
+        },
+        "low": {
+          "source_row": "3542",
+          "block_time": "2026-05-12T07:03:11Z",
+          "block_number": "25077416",
+          "log_index": "784",
+          "tx_hash": "0x996823d8d2445b184c39683b0646d10e922649a8776d3a51ae1fbb8dcd36b4bc"
+        },
+        "close": {
+          "source_row": "3570",
+          "block_time": "2026-05-12T07:58:47Z",
+          "block_number": "25077693",
+          "log_index": "279",
+          "tx_hash": "0xc4c439fb165559b279a1d215f901204c63b708224183a740983f0339a0899d09"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T080000Z",
+      "swap_count": 22,
+      "anchors": {
+        "open": {
+          "source_row": "3571",
+          "block_time": "2026-05-12T08:00:11Z",
+          "block_number": "25077700",
+          "log_index": "137",
+          "tx_hash": "0xd31bda60d5069b4b3c8149d4a2369cfbcd7bdda9643f8413475a08e64ccb7367"
+        },
+        "high": {
+          "source_row": "3592",
+          "block_time": "2026-05-12T08:49:47Z",
+          "block_number": "25077948",
+          "log_index": "308",
+          "tx_hash": "0x6514251c41ff1f6468336ed23dd35cb712c2a46ad636db21321e8aa0ee1436cc"
+        },
+        "low": {
+          "source_row": "3584",
+          "block_time": "2026-05-12T08:37:11Z",
+          "block_number": "25077885",
+          "log_index": "864",
+          "tx_hash": "0xbad7ecfa45bbf67d8b3b634480ee12f9e3ccdb2f57137d8667e46c54f255c4bc"
+        },
+        "close": {
+          "source_row": "3592",
+          "block_time": "2026-05-12T08:49:47Z",
+          "block_number": "25077948",
+          "log_index": "308",
+          "tx_hash": "0x6514251c41ff1f6468336ed23dd35cb712c2a46ad636db21321e8aa0ee1436cc"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T090000Z",
+      "swap_count": 28,
+      "anchors": {
+        "open": {
+          "source_row": "3593",
+          "block_time": "2026-05-12T09:07:23Z",
+          "block_number": "25078036",
+          "log_index": "668",
+          "tx_hash": "0xba0e611fbd7d6ebfeaa5521283369935110b07d9e6a023c174d934f1c3ef9561"
+        },
+        "high": {
+          "source_row": "3594",
+          "block_time": "2026-05-12T09:13:23Z",
+          "block_number": "25078066",
+          "log_index": "355",
+          "tx_hash": "0x1c2b540d48861aae3fa966002dc9fc9efb48d63070ce6233646e079dbff68009"
+        },
+        "low": {
+          "source_row": "3606",
+          "block_time": "2026-05-12T09:29:23Z",
+          "block_number": "25078146",
+          "log_index": "751",
+          "tx_hash": "0xc6e7ac9747c215a393a8273a69c008c4c69c50e98265f72c92fa263e0c5fb97a"
+        },
+        "close": {
+          "source_row": "3620",
+          "block_time": "2026-05-12T09:55:59Z",
+          "block_number": "25078278",
+          "log_index": "571",
+          "tx_hash": "0xff491946fee0cd137440182e00adb5510f5f599417153b8d3614aa6c50ca6d54"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T100000Z",
+      "swap_count": 29,
+      "anchors": {
+        "open": {
+          "source_row": "3621",
+          "block_time": "2026-05-12T10:00:35Z",
+          "block_number": "25078301",
+          "log_index": "714",
+          "tx_hash": "0x0d255c9e8f5791e50865db17a43e30809c5565dda172ddbd14445f8f59ada23b"
+        },
+        "high": {
+          "source_row": "3647",
+          "block_time": "2026-05-12T10:53:59Z",
+          "block_number": "25078567",
+          "log_index": "157",
+          "tx_hash": "0x3b8c4a2da090d5c5e7b40017654a1b090cf6b9385a0ff93efff8a0a1ffe20d5e"
+        },
+        "low": {
+          "source_row": "3638",
+          "block_time": "2026-05-12T10:42:47Z",
+          "block_number": "25078511",
+          "log_index": "1462",
+          "tx_hash": "0x492e7d8e93bd942095b3162e5922e6c393d3e1237b5428495f588f1a41a518ff"
+        },
+        "close": {
+          "source_row": "3649",
+          "block_time": "2026-05-12T10:58:59Z",
+          "block_number": "25078592",
+          "log_index": "170",
+          "tx_hash": "0x2efd0cf53b3fb075f0c4b1e1dd400dda3ee929444c4d4053fc2c62c4c0db47a0"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T110000Z",
+      "swap_count": 29,
+      "anchors": {
+        "open": {
+          "source_row": "3650",
+          "block_time": "2026-05-12T11:01:35Z",
+          "block_number": "25078605",
+          "log_index": "468",
+          "tx_hash": "0xe098172d5a22f3b9c2d82f1d604b8e29e9acf16d52494ca63374f00afa75554f"
+        },
+        "high": {
+          "source_row": "3656",
+          "block_time": "2026-05-12T11:12:11Z",
+          "block_number": "25078658",
+          "log_index": "406",
+          "tx_hash": "0xbbc3577d401194f8df7b0c37110ebf041b0f9ed7203e198eb165b885eca1ac04"
+        },
+        "low": {
+          "source_row": "3672",
+          "block_time": "2026-05-12T11:42:35Z",
+          "block_number": "25078809",
+          "log_index": "484",
+          "tx_hash": "0xd985e4cc58292308171b2f5744ac09dae1d87a63c54605a51fa1169d8b35ba86"
+        },
+        "close": {
+          "source_row": "3678",
+          "block_time": "2026-05-12T11:56:35Z",
+          "block_number": "25078879",
+          "log_index": "332",
+          "tx_hash": "0xcb5e8a039ca7535442ad265e5cec04e54fa8b39ce2d9dd06b7548c71e5336ca8"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T120000Z",
+      "swap_count": 19,
+      "anchors": {
+        "open": {
+          "source_row": "3679",
+          "block_time": "2026-05-12T12:00:11Z",
+          "block_number": "25078897",
+          "log_index": "555",
+          "tx_hash": "0xb0253e035ee60f32cefc1aa6f665f88247b3a31cd4dc83405c5f79f7a3721779"
+        },
+        "high": {
+          "source_row": "3696",
+          "block_time": "2026-05-12T12:50:47Z",
+          "block_number": "25079148",
+          "log_index": "183",
+          "tx_hash": "0x4bd61791c861c796ed38db92af944f46b6287503c34db2a3564c1c100f623428"
+        },
+        "low": {
+          "source_row": "3681",
+          "block_time": "2026-05-12T12:04:59Z",
+          "block_number": "25078921",
+          "log_index": "233",
+          "tx_hash": "0x49468420d7390075202dcff46e28e94c44abeb8d98bad954d6dbb29634abb9ae"
+        },
+        "close": {
+          "source_row": "3697",
+          "block_time": "2026-05-12T12:57:23Z",
+          "block_number": "25079181",
+          "log_index": "1068",
+          "tx_hash": "0xc57ab7314d061acd064bbb1a26a655a4e28ec0527b773076bebf5f5ab62daa6c"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T130000Z",
+      "swap_count": 54,
+      "anchors": {
+        "open": {
+          "source_row": "3698",
+          "block_time": "2026-05-12T13:04:11Z",
+          "block_number": "25079214",
+          "log_index": "369",
+          "tx_hash": "0xdb38afba2bbfb89b261bd17dd175eef933e9ff61efc71b6b92942c040a6870b7"
+        },
+        "high": {
+          "source_row": "3714",
+          "block_time": "2026-05-12T13:25:47Z",
+          "block_number": "25079322",
+          "log_index": "493",
+          "tx_hash": "0x0ae64981ca01c27cdc5f969a03d793f95328906ec58e0f9991c283f46cae3f25"
+        },
+        "low": {
+          "source_row": "3751",
+          "block_time": "2026-05-12T13:59:59Z",
+          "block_number": "25079492",
+          "log_index": "581",
+          "tx_hash": "0x20d29c3fa6a367cacb1af189e291b5066108af6e4fea19be4e9702dc124cc60c"
+        },
+        "close": {
+          "source_row": "3751",
+          "block_time": "2026-05-12T13:59:59Z",
+          "block_number": "25079492",
+          "log_index": "581",
+          "tx_hash": "0x20d29c3fa6a367cacb1af189e291b5066108af6e4fea19be4e9702dc124cc60c"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T140000Z",
+      "swap_count": 29,
+      "anchors": {
+        "open": {
+          "source_row": "3752",
+          "block_time": "2026-05-12T14:00:11Z",
+          "block_number": "25079493",
+          "log_index": "70",
+          "tx_hash": "0x7c7674b5cb09b63cca13ba7f4f95c27ff7da6f09e76fa2424cef6ffd7b6a4802"
+        },
+        "high": {
+          "source_row": "3761",
+          "block_time": "2026-05-12T14:19:11Z",
+          "block_number": "25079588",
+          "log_index": "134",
+          "tx_hash": "0x144c682f06eeb26209635034e0d1c78c31dd7c10d0239ee6073a60a0371988e8"
+        },
+        "low": {
+          "source_row": "3767",
+          "block_time": "2026-05-12T14:34:59Z",
+          "block_number": "25079666",
+          "log_index": "171",
+          "tx_hash": "0xf53f379daab47bae77a245e4fe7558ea455c1988222bf2fd974eb6cbfdf8f89c"
+        },
+        "close": {
+          "source_row": "3780",
+          "block_time": "2026-05-12T14:57:47Z",
+          "block_number": "25079780",
+          "log_index": "113",
+          "tx_hash": "0x0030653cd7f6ee3c8c879f349c11415889782419d256c1a7e93a0b5ccc261e73"
+        }
+      }
+    },
+    {
+      "candle_id": "weth-usdc-20260512T150000Z",
+      "swap_count": 41,
+      "anchors": {
+        "open": {
+          "source_row": "3781",
+          "block_time": "2026-05-12T15:00:11Z",
+          "block_number": "25079792",
+          "log_index": "372",
+          "tx_hash": "0xf94ed23ecb91abaf1ebd3be09b20b3028c22fecbd2ddb4781126c9f9e9ea3237"
+        },
+        "high": {
+          "source_row": "3798",
+          "block_time": "2026-05-12T15:21:23Z",
+          "block_number": "25079898",
+          "log_index": "1103",
+          "tx_hash": "0x685f00c1bafdde900b341920bd8619026edb6d8639c90369ea03b17de08d24f4"
+        },
+        "low": {
+          "source_row": "3812",
+          "block_time": "2026-05-12T15:32:23Z",
+          "block_number": "25079953",
+          "log_index": "956",
+          "tx_hash": "0xe307a38eb3077cea8708ecb2209491271e7052d94d8a8652809c5d7a192f629a"
+        },
+        "close": {
+          "source_row": "3821",
+          "block_time": "2026-05-12T15:56:23Z",
+          "block_number": "25080072",
+          "log_index": "381",
+          "tx_hash": "0xbd30bf1200d982ad82275d4ee69e331db94572912f0684293bfdfb50e363ab8a"
+        }
+      }
+    }
+  ]
+}

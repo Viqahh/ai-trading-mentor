@@ -1,0 +1,7 @@
+Chainticks DEX Swaps
+
+Dataset license: Creative Commons Attribution 4.0 International (CC BY 4.0).
+
+You may share and adapt this dataset with attribution to Chainticks and a link to the Hugging Face dataset repository.
+
+This dataset contains normalized factual records from public sources. Chainticks is not affiliated with the underlying protocols, relays, venues, or agencies.

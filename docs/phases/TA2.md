@@ -1,7 +1,7 @@
 # TA2 — Satu chart historis dan tutor berbasis bukti
 Prepared: 6 Oktober 2026 · D-37 · **SPEC REVIEWED — DEPENDENCIES OPEN / IMPLEMENTATION NOT_STARTED**
 Otoritas: PRD FR-02/03/04/07/08/12/13; DATA-CONTRACTS §1/2/4/5/7; ROADMAP TA2.
-Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau klaim fixture sudah tersedia. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; renderer dipilih pada D-40; fixture dan review manusia tetap belum selesai.
+Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau klaim fixture sudah tersedia. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; renderer dipilih pada D-40; kandidat fixture nyata dibuat D-41, review manusia tetap PENDING.
 
 ## 1. Goal dan dependency
 Satu chart historis terstruktur dapat dipakai Explain Chart, Guide dan Check. Setiap jawaban merujuk snapshot immutable milik session, candle yang valid, waktu market dan source historis yang jujur.
@@ -15,7 +15,7 @@ Synthetic candles hanya untuk tests validator. Jangan melabeli angka sintetis se
 ## 3. Dependency yang benar-benar belum ada
 | Dependency | Yang dibutuhkan | Status |
 | --- | --- | --- |
-| OHLC reviewed | File, symbol/timeframe, sumber/izin, periode/timezone, reviewed_by/at dan expected facts | NOT_AVAILABLE; jangan isi reviewer fiktif |
+| OHLC reviewed | File, symbol/timeframe, sumber/izin, periode/timezone, reviewed_by/at dan expected facts | D-41: kandidat Chainticks WETH/USDC 1h tersedia dan machine validation PASS; HUMAN_REVIEW PENDING / runtime disabled |
 | Chart renderer | lightweight-charts 5.2.1 dipilih dari docs/release resmi; API, native price markers dan atribusi di §3.1 | SELECTED_FOR_TA2; belum install/benchmark/browser |
 | Eval chart | E17–E20 + fixture manifest reviewed; budget/data terms untuk request chart yang benar-benar akan dikirim | NOT_RUN / NOT_APPROVED |
 | Materi kurasi | Approval subset trading lessons oleh manusia | 20 draft; tidak boleh dikutip sebagai curated |
@@ -33,12 +33,23 @@ CSV/JSON historis dengan sumber berizin lebih baik daripada membuat feed baru. F
 - Lisensi library Apache-2.0: pertahankan LICENSE/NOTICE dan atribusi TradingView yang terlihat beserta link; attributionLogo memenuhi link, bukan pengganti seluruh NOTICE. Catat atribusi sumber data terpisah.
 Dokumen resmi: [release v5.2.1](https://github.com/tradingview/lightweight-charts/releases/tag/v5.2.1), [README/license](https://github.com/tradingview/lightweight-charts/blob/v5.2.1/README.md), [markers](https://tradingview.github.io/lightweight-charts/docs/api/functions/createSeriesMarkers), [price marker](https://tradingview.github.io/lightweight-charts/docs/api/interfaces/SeriesMarkerPrice), [chart options](https://tradingview.github.io/lightweight-charts/docs/api/interfaces/ChartOptionsBase), [time zones](https://tradingview.github.io/lightweight-charts/docs/time-zones). Verifikasi typings paket pinned saat implementasi.
 
-**Data historis belum dipilih/approved.** Binance Vision Spot BTCUSDT 1h secara teknis menyediakan arsip OHLC + volume + open/close time dan checksum, tetapi terms dataset v1.0 (26 Agustus 2026) menyatakan CC BY-NC-SA 4.0; penggunaan komersial memerlukan perjanjian enterprise terpisah (§3.4), dan reuse turunan mengikuti terms (§2.4/§4.5). Label MIT pada repo bukan izin komersial dataset. Karena tujuan rilis perusahaan/komersial dan hak data belum diselesaikan, jangan mengunci Binance gratis sebagai default, mengunduh fixture, atau mengirim datanya ke Gemini dari pekerjaan persiapan ini.
+**Hasil audit D-40: saat itu data historis belum dipilih/approved.** Binance Vision Spot BTCUSDT 1h secara teknis menyediakan arsip OHLC + volume + open/close time dan checksum, tetapi terms dataset v1.0 (26 Agustus 2026) menyatakan CC BY-NC-SA 4.0; penggunaan komersial memerlukan perjanjian enterprise terpisah (§3.4), dan reuse turunan mengikuti terms (§2.4/§4.5). Label MIT pada repo bukan izin komersial dataset. Karena tujuan rilis perusahaan/komersial dan hak data belum diselesaikan, jangan mengunci Binance gratis sebagai default, mengunduh fixture, atau mengirim datanya ke Gemini dari pekerjaan persiapan ini.
 - Jalur utama: CSV/JSON OHLC dari perusahaan/host/provider yang mempunyai hak penggunaan untuk tujuan proyek. Export MT5/screenshot saja tidak membuktikan hak redistribution/data-to-provider.
 - Jika owner memilih prototype non-komersial dengan ketentuan Binance yang sesuai, baru periksa keputusan penggunaan dan atribusi, pilih arsip historis spesifik, simpan checksum + normalizer version + sumber/terms/izin di manifest; tidak ada arsip/periode/harga yang sudah diverifikasi pada D-40.
 - Unit waktu eksplisit dari sumber: Binance menyatakan Spot mulai 1 Januari 2025 memakai microseconds; jangan menganggap semua arsip milliseconds. Normalisasi open time menjadi ISO UTC sebelum chart memakai seconds. Timestamp close asli diperiksa terhadap cutoff fixture, bukan Date.now(). Arsip final mempunyai candle lengkap: cutoff harus setelah close terakhir pada window; exclude bar yang belum selesai pada cutoff, jangan memberi closed=false pada OHLC final seolah snapshot intrabar tanpa sumber intrabar.
 - Reviewer manusia tetap harus memeriksa expected facts E17/E18 (wick vs close, level) sebelum fixture disebut reviewed. Identitas reviewer tidak diisi agent.
 Sumber primer: [Binance Public Data](https://github.com/binance/binance-public-data) dan [dataset terms](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md). Ini hasil pemeriksaan sumber; kesesuaian penggunaan proyek belum merupakan keputusan owner.
+
+### 3.2 Kandidat fixture yang benar-benar tersedia (D-41)
+Path: `fixtures/ta2/weth-usdc-uniswap-v2-20260512/`. File data, manifest, verifier, preview dan lembar review sudah ada; ini menggantikan status NOT_AVAILABLE pada D-40, bukan memenuhi human-review gate.
+- Sumber publisher Chainticks DEX Swaps: [dataset](https://huggingface.co/datasets/Chainticks/dex-swaps), revision `13acfacfa1646555da3a492ed625fcae2f77d39f`; source/LICENSE CC BY 4.0 + atribusi/perubahan dicatat. Partisi asli 4.719 event; hanya satu pool V2 dan window dipilih, tanpa mencampur V3.
+- Window 12 Mei 2026 00:00–16:00 UTC, 502 event → 16 candle 1h. Market time 15:00 UTC; cutoff tetap 16:00 UTC, semua buckets closed. Maksimum 300 tetap invariant. Tidak ada candle intrabar buatan.
+- Pair harus ditampilkan **WETH/USDC**, exchange Uniswap V2 Ethereum, harga effective swap execution ratio, volume WETH. Bukan BTCUSDT/Binance, USD atau mid price; tidak mengubah harga/mengganti label untuk meniru mockup.
+- E17 candle 10:00: high 2295.24480536 > reference 2290, close 2281.48455224 < reference. E18 candle 11:00: open 2281.46052692 < reference, close 2293.04606753 > reference. Reference 2290 berasal dari low candle 07:00, hanya level pembanding pendidikan, bukan support/resistance approved. Proposal marker runtime baru dibentuk setelah review/implementasi.
+- Struktur/order/hash/normalisasi/anchor/facts PASS offline, dan 6 kasus korupsi ditolak. Independent chain completeness NOT_VERIFIED: source dapat mempunyai log yang hilang; occupied hours tidak membuktikan completeness. Public RPC/block explorer tidak tersedia untuk receipt check.
+- Status manifest DRAFT_MACHINE_VALIDATED, reviewer/date null, runtime_enabled=false. Review manusia di REVIEW.md dan keputusan kesesuaian sumber wajib sebelum katalog runtime authoritative; jangan mengisi nama agent sebagai reviewer manusia.
+- CC BY 4.0 memberi hak share/adapt termasuk komersial dengan atribusi sesuai terms. Ini pemeriksaan published source license, bukan jaminan semua hak pihak lain atau kualitas datanya. Data terms/budget model chart tetap terpisah dari approval TA1 sintetis; tidak ada call Gemini pada D-41.
+- Research lain: Bitstamp docs mengharuskan commercial Data License Agreement; label CC pada mirror bukan bukti perjanjian itu. Open Price CC BY 4.0 tersedia secara publikasi tetapi download dari lingkungan audit gagal 403; tidak disebut sebagai fixture yang sudah tersedia. Tidak perlu mengulang research ini kecuali terms/sumber berubah.
 
 ## 4. Kontrak yang akan diterjemahkan menjadi schema
 ### 4.1 Snapshot dan candle

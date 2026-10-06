@@ -64,7 +64,7 @@ describe("preferences", () => {
 describe("prompt ta1-p3 concept rules", () => {
   const sys = buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa itu leverage?", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system;
   it("RSI: oversold is not 'price will surely drop fast' and not a signal", () => {
-    expect(PROMPT_VERSION).toBe("ta1-p3");
+    expect(PROMPT_VERSION).toBe("ta2-p1");
     expect(sys).toMatch(/Jangan menyamakan oversold dengan harga pasti \(sudah atau akan\) jatuh cepat/);
     expect(sys).toMatch(/bukan sinyal beli\/jual/);
   });

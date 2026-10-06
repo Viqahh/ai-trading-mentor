@@ -35,3 +35,7 @@ Review D-42 menemukan dua swap quote <0,01 USDC di dalam window, termasuk event 
 Hash dan occupied hours bukan bukti bahwa publisher menangkap seluruh log blockchain. Cross-check receipt independen belum berhasil: public RPC menolak akses dan block explorer tidak tersedia di lingkungan audit. Statusnya **NOT_VERIFIED**, bukan PASS. Review eksternal agent diterima owner untuk pengembangan; keputusan dan nilai pembanding ada di [REVIEW.md](REVIEW.md), preview di [review.svg](review.svg). Tidak ada indikator tambahan atau klaim support/resistance otomatis.
 
 Data disiapkan D-41, diaudit/dikoreksi D-42, dan disetujui untuk pengembangan lewat review eksternal agent D-43. Belum ada chart/runtime snapshot TA2, keputusan izin/budget eval chart, atau perubahan primary/fallback/prompt/budget TA1.
+
+
+## D-44 — Aktivasi runtime lokal
+7 Oktober 2026: runtime_enabled=true, runtime_scope=LOCAL_DEVELOPMENT_ONLY. Kalimat runtime false di catatan D-43 di atas adalah kondisi historis sebelum kode TA2 dibuat. Candle/CSV/hash source, reference serta reviewer/scope D-43 tidak diubah. Production dan provider chart nyata diblokir. Ini bukan approval manusia/pilot/data terms Gemini.

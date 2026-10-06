@@ -1,0 +1,102 @@
+// Actual React/chart components, all mentor HTTP endpoints mocked. No Supabase/Auth integration claim.
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import path from "node:path";
+import { createServer, type ViteDevServer, type InlineConfig } from "vite";
+import { chromium, expect as browserExpect, type Browser, type Page } from "@playwright/test";
+import { beforeAll, afterAll, beforeEach, afterEach, it, describe, expect } from "vitest";
+import { INITIAL_STATE, TEXT_ONLY_CONTEXT, RESPONSE_SCHEMA_VERSION, TurnRequest, type Envelope, type LearningState } from "@/mentor/contracts/turn";
+import { makeSnapshot, checkContextBinding, bindOutcomeState } from "@/mentor/context/historical";
+import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
+import { buildPrompt } from "@/mentor/core/compile";
+import { checkDraft } from "@/mentor/core/validate";
+import { needsProvider, deterministicOutcome } from "@/mentor/core/state";
+import { testDoubleProvider } from "@/mentor/providers/test-double";
+
+let server: ViteDevServer, browser: Browser, page: Page, dir: string, url: string;
+let state: LearningState, version: number, turns: object[], providerCalls: number, captures: number;
+let convId: string, snapshot: ReturnType<typeof makeSnapshot>;
+let pageErrors: string[];
+beforeAll(async()=>{
+  dir=mkdtempSync(path.resolve('.ta2-ui-'));
+  writeFileSync(path.join(dir,'index.html'),'<div id="root"></div><script type="module" src="./app.tsx"></script>');
+  writeFileSync(path.join(dir,'app.tsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import MentorApp from '../src/mentor/ui/MentorApp';import '../src/app/globals.css';createRoot(document.getElementById('root')!).render(<React.StrictMode><MentorApp testProvider={true}/></React.StrictMode>);`);
+  const config: InlineConfig={configFile:false,root:process.cwd(),resolve:{alias:{'@':path.resolve('src')}},
+    define:{'process.env.NEXT_PUBLIC_SUPABASE_URL':JSON.stringify('http://127.0.0.1:54321'),'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY':JSON.stringify('test-anon-key')},
+    oxc:{jsx:{runtime:'automatic'}},server:{host:'127.0.0.1',port:0}};
+  server=await createServer(config);
+  await server.listen();const address=server.httpServer!.address();if(!address||typeof address==='string')throw new Error('No server address');
+  url=`http://127.0.0.1:${address.port}/${path.basename(dir)}/index.html`;
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
+},60_000);
+afterAll(async()=>{await browser?.close();await server?.close();if(dir)rmSync(dir,{recursive:true,force:true});});
+beforeEach(async()=>{
+  convId=crypto.randomUUID();snapshot=makeSnapshot(convId);state=structuredClone(INITIAL_STATE);version=0;turns=[];providerCalls=0;captures=0;pageErrors=[];
+  page=await browser.newPage({viewport:{width:1440,height:900}});page.on('pageerror',e=>pageErrors.push(e.message));
+  await page.route('**/api/mentor/**',async route=>{
+    const req=route.request(),p=new URL(req.url()).pathname;
+    const reply=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
+    const conversation=()=>({conversation_id:convId,state,state_version:version,turns,next_cursor:null});
+    try{
+      if(p.endsWith('/preferences'))return reply({config:DEFAULT_PREFERENCES,revision:0});
+      if(p.endsWith('/snapshots')&&req.method()==='POST'){captures++;return reply(snapshot);}
+      if(p.includes('/snapshots/'))return reply(snapshot);
+      if(p.endsWith('/conversations'))return reply(conversation());
+      if(p.endsWith('/turns')){
+        const r=TurnRequest.parse(req.postDataJSON());const hasChart=r.contexts.some(c=>c.source_type==='PLATFORM_DATA');
+        checkContextBinding(state,r.action,hasChart?snapshot.context:null);
+        let outcome;
+        if(needsProvider(r.action,r.message,hasChart)){
+          providerCalls++;const prompt=buildPrompt({state,action:r.action,message:r.message,prefs:DEFAULT_PREFERENCES,lessons:[],history:[],snapshot:hasChart?snapshot:null});
+          const d=await testDoubleProvider({...prompt,model:'mock',jsonSchema:{},maxOutputTokens:1200,timeoutMs:1000});
+          const check=checkDraft(d.text,{state,action:r.action,lessonIds:[],contextIds:[hasChart?snapshot.context.context_id:'ctx_text'],snapshot:hasChart?snapshot:null});
+          if(!check.ok)throw new Error(check.errors.join('; '));outcome=check.outcome;
+        }else{outcome=deterministicOutcome(state,r.action);outcome.next=bindOutcomeState(state,outcome.next,hasChart?snapshot.context:null);}
+        state=outcome.next;version++;
+        const envelope:Envelope={request_id:crypto.randomUUID(),turn_id:crypto.randomUUID(),conversation_id:convId,status:outcome.status,
+          contexts:[hasChart?snapshot.context:TEXT_ONLY_CONTEXT],preferences_revision:0,knowledge_version:'mock',response_schema_version:RESPONSE_SCHEMA_VERSION,
+          content:outcome.content,annotations:outcome.annotations??[],evidence:outcome.evidence,state,state_version:version,error:null};
+        turns.push({turn_id:envelope.turn_id,client_turn_id:r.client_turn_id,action:r.action,user_message:r.message,status:outcome.status,envelope,contexts:envelope.contexts,error:null});
+        return reply(envelope);
+      }
+      return reply(conversation());
+    }catch(e){const x=e as {code?:string;message:string};return reply({code:x.code??'INTERNAL',message:x.message,retryable:false},x.code==='CONTEXT_CHANGED'?409:500);}
+  });
+  await page.goto(url);await browserExpect(page.getByRole('button',{name:'Muat chart historis'})).toBeEnabled();
+});
+afterEach(async()=>{expect(pageErrors).toEqual([]);await page?.close();});
+async function explain(){await page.getByRole('button',{name:'Muat chart historis'}).click();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();await page.getByRole('button',{name:'Explain Chart'}).click();await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();}
+it('loads selected snapshot, renders chart and resolves exact evidence/numbered marker',async()=>{
+  await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeDisabled();await explain();
+  await browserExpect(page.locator('.historical-canvas canvas').first()).toBeVisible();
+  await page.getByText('Bukti chart',{exact:true}).click();await browserExpect(page.getByText(/close: 2281.48455224/)).toBeVisible();
+  await browserExpect(page.locator('.conversation').getByText(/#1 Close candle 10:00 UTC/)).toBeVisible();expect(providerCalls).toBe(1);
+});
+it('refresh restores the same snapshot and validated history without recapture',async()=>{
+  await explain();const id=snapshot.context.snapshot_id;await page.reload();
+  await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();await browserExpect(page.locator('.historical-canvas canvas').first()).toBeVisible();
+  expect(snapshot.context.snapshot_id).toBe(id);expect(captures).toBe(1);expect(providerCalls).toBe(1);
+});
+it('guide binding refuses text-only answer before provider, restores and exits',async()=>{
+  await page.getByRole('button',{name:'Muat chart historis'}).click();await page.getByRole('button',{name:'Guide Me',exact:true}).click();
+  await browserExpect(page.getByLabel('Pertanyaan aktif')).toBeVisible();await page.getByRole('button',{name:'Belajar tanpa chart'}).click();
+  await page.getByLabel('Pesan',{exact:true}).fill('Wick berbeda dari close');await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  await browserExpect(page.getByRole('alert').filter({hasText:'snapshot lama'}).first()).toBeVisible();expect(providerCalls).toBe(1);
+  await page.getByRole('button',{name:'Pulihkan chart panduan'}).click();await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  await browserExpect(page.getByText('Langkah 2',{exact:true})).toBeVisible();expect(providerCalls).toBe(2);
+  await page.getByRole('button',{name:'Keluar',exact:true}).click();await browserExpect(page.getByLabel('Pertanyaan aktif')).toHaveCount(0);
+});
+describe.each([{width:1440,height:900},{width:1024,height:768},{width:390,height:844}])('viewport $width×$height',size=>{
+  it('chart resize, keyboard candle details and composer stay usable',async()=>{
+    await page.setViewportSize(size);await explain();
+    await browserExpect.poll(()=>page.locator('.conversation').evaluate(e=>e.scrollTop+e.clientHeight>=e.scrollHeight-2)).toBe(true);
+    await page.getByText('Data candle dan sumber',{exact:true}).focus();await page.keyboard.press('Enter');
+    await browserExpect(page.locator('.candle-table table')).toBeVisible();await browserExpect(page.getByRole('link',{name:'TradingView Lightweight Charts™'})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    await page.keyboard.press('Enter'); // collapse before viewport measurement/screenshot
+    await page.locator('.panel').scrollIntoViewIfNeeded();await browserExpect(page.getByLabel('Pesan',{exact:true})).toBeInViewport();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    mkdirSync('docs/uat/ta2',{recursive:true});await page.screenshot({path:`docs/uat/ta2/${size.width}x${size.height}.png`,fullPage:true});
+    await page.setViewportSize({width:size.width-20,height:size.height});await page.waitForTimeout(50);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  });
+});

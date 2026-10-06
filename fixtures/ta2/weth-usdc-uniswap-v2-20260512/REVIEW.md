@@ -32,3 +32,7 @@ Review agent D-42 dan temuan dust/fee: [AGENT-REVIEW.md](AGENT-REVIEW.md). Refer
 Catatan reviewer: perhitungan, provenance dan relasi wick/close cocok; tiga masalah D-42 sudah diperbaiki. Reference tidak berasal dari dust. Chain completeness tetap NOT_VERIFIED dan harga tetap execution ratio; cukup untuk pembacaan candle/evidence di pengembangan lokal, bukan klaim spot breakout atau signal.
 
 Keputusan/status/scope dicatat pada agent_review di manifest dan DECISIONS/STATUS. human_review berstatus NOT_REQUIRED_FOR_DEVELOPMENT dengan identitas null, tanpa approval manusia fiktif. `runtime_enabled` tetap false karena runtime TA2 belum diimplementasikan, bukan karena fixture menunggu reviewer. Chart eval tetap perlu keputusan data terms dan budget terpisah.
+
+
+## D-44 — Aktivasi runtime lokal
+7 Oktober 2026: runtime_enabled=true, runtime_scope=LOCAL_DEVELOPMENT_ONLY. Kalimat runtime false di catatan D-43 di atas adalah kondisi historis sebelum kode TA2 dibuat. Candle/CSV/hash source, reference serta reviewer/scope D-43 tidak diubah. Production dan provider chart nyata diblokir. Ini bukan approval manusia/pilot/data terms Gemini.

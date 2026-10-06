@@ -1,9 +1,9 @@
-# AI Trading Mentor — planning pack
-Version 0.1 · 3 Oktober 2026 · Bahasa Indonesia
+# AI Trading Mentor — prototype lokal TA1/TA2
+Version 0.2 · D-44 · Bahasa Indonesia
 
-Paket ini adalah baseline rencana untuk memulai implementasi. Belum ada aplikasi, koneksi host, evaluasi model, atau deployment yang dinyatakan selesai. Nama produk kerja: **AI Trading Mentor**; “AI Trading Assistant” merujuk produk yang sama. Identitas A/URUM pada screenshot adalah referensi visual, bukan keputusan nama perusahaan/produk.
+Source prototype TA1 dan chart historis TA2 tersedia. TA2 engineering gate masih OPEN sampai verifikasi full-stack; kualitas model prompt baru NOT_RUN. Belum ada koneksi host atau deployment. Nama produk kerja: **AI Trading Mentor**; “AI Trading Assistant” merujuk produk yang sama. Identitas A/URUM pada screenshot adalah referensi visual, bukan keputusan nama perusahaan/produk.
 
-## Mulai di sini
+## Dokumen baseline planning (historis)
 1. Baca [PRD](docs/PRD.md): masalah, cakupan, acceptance criteria.
 2. Baca [ROADMAP](docs/ROADMAP.md): kerjakan satu fase dan gate-nya.
 3. Taruh seluruh isi folder ini di root repository target. Jangan membuat repository di dalam repository.
@@ -36,13 +36,10 @@ Perubahan nama model, scope, penyimpanan, atau sumber chart dicatat di DECISIONS
 Private: https://github.com/Viqahh/ai-trading-mentor · branch kerja `feat/ta1-text-mentor` (juga default branch karena satu-satunya branch). Belum ada merge/deploy. Status gate: [STATUS](docs/STATUS.md).
 
 ## Urutan kerja saat ini
-Lihat [WORK-NEXT](docs/WORK-NEXT.md): UAT tiruan TA1 → review spec TA2 → subset eval setelah quota → human review. Bukti dan gap UAT ada di [TA1-UAT](docs/TA1-UAT.md); [spec TA2](docs/phases/TA2.md) adalah persiapan saja, belum implementasi.
+[WORK-NEXT](docs/WORK-NEXT.md): verifikasi migration/Supabase/Next TA2 di Mac, lalu evaluasi AI terpisah. Jangan ulang scaffold/research fixture. [TA2 spec](docs/phases/TA2.md), [TA2-UAT](docs/TA2-UAT.md), [STATUS](docs/STATUS.md).
 
-## Menjalankan prototype TA1 (lokal)
-Prototype terisolasi; bukan website host dan tidak memakai data market. Lihat [TA1 spec](docs/phases/TA1.md) dan [STATUS](docs/STATUS.md) untuk status gate.
-1. `npm install`
-2. Jalankan Docker Desktop, lalu `npm run db:start` dan `npm run db:reset` (menulis `.env.local` dari Supabase lokal dan membuat dua akun dev dari `.env.example`).
-3. Opsional: isi `GEMINI_API_KEY` di `.env.local`. Tanpa key, mentor menampilkan PROVIDER_UNCONFIGURED (tidak ada jawaban palsu). Jangan memakai paid API tanpa budget tertulis.
-4. `npm run dev`, buka http://127.0.0.1:3000 dan masuk dengan `DEV_USER_A_EMAIL` / `DEV_USER_PASSWORD`.
-Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db`, `npm run test:e2e`, `npm run build`.
-Gate B (eval AI): `npm run eval:ta1` (dry-run), `npm run eval:ta1:preflight`; live hanya dengan persetujuan tertulis owner — lihat [TA1 §9](docs/phases/TA1.md).
+## Menjalankan prototype lokal
+`npm ci`; pastikan Docker/Supabase mentor hidup (`npm run db:start` bila perlu); terapkan migration pending dengan `npx supabase migration up --local`. Tidak melakukan db:reset rutin pada data existing. Setup baru/akun dev mengikuti scripts/dev-setup.ts dan .env.example; jangan overwrite key yang sudah ada.
+`MENTOR_TEST_PROVIDER=1 GEMINI_API_KEY= MENTOR_FALLBACK_ENABLED=false npm run dev`; buka http://127.0.0.1:3000, login dev lokal. Banner TEST PROVIDER wajib terlihat. Muat chart historis → Explain Chart / Guide / Check; snapshot dan source tetap pada pesan/refresh. Provider tiruan bukan AI nyata. Tanpa test flag dan API key, text mentor menghasilkan PROVIDER_UNCONFIGURED.
+Chart memakai 16 candle WETH/USDC historis Chainticks/Uniswap V2 (execution ratio, bukan spot/live), reviewed agent untuk local development. Production fixture dan provider chart nyata diblokir; approval chart/pilot/quality belum ada. Source/raw/provenance/license pada fixtures/ta2; TradingView notice pada THIRD_PARTY_NOTICES.md.
+Checks: npm run lint, npm run typecheck, npm test, npm run build, npm run test:db, npm run test:e2e. UI isolated actual components/API mock: `npm run test:ta2-ui` (Playwright Chromium terpasang; optional CHROMIUM_EXECUTABLE path). `npm run eval:ta1` dan `npm run eval:ta2` default dry-run. TA2 live mode ditolak sampai workflow chart disetujui; jangan menggunakan approval sintetis TA1 untuk chart.

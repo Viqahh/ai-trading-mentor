@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "fixture_id": "weth-usdc-uniswap-v2-20260512-1h",
   "status": "REVIEWED_FOR_DEVELOPMENT",
-  "runtime_enabled": false,
+  "runtime_enabled": true,
   "human_review": {
     "status": "NOT_REQUIRED_FOR_DEVELOPMENT",
     "reviewed_by": null,
@@ -685,5 +685,6 @@
     "approved_commit": "8c4c49ccd86c5a6ebe6cb2c5f31d278711c53c87",
     "approval_basis": "D-43: owner explicitly accepts Codex external agent review for this development fixture",
     "scope": "TA2 local historical fixture and engineering tests; excludes pilot release and real-model chart evaluation"
-  }
+  },
+  "runtime_scope": "LOCAL_DEVELOPMENT_ONLY"
 }

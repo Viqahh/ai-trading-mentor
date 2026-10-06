@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PROMPT_VERSION } from "@/mentor/core/compile";
+import { makeSnapshot } from "@/mentor/context/historical";
+import type { HistoricalSnapshot } from "@/mentor/contracts/context";
 
 const pg = new PGlite();
 const A = "00000000-0000-0000-0000-00000000000a";
@@ -142,8 +144,8 @@ describe("migration SQL (PGlite)", () => {
     }
   });
 
-  it.each(["ta1-p1", "ta1-p2"])("a failed %s turn is rejected under the current prompt version (ta1-p3) before re-claim", async (old) => {
-    expect(PROMPT_VERSION).toBe("ta1-p3");
+  it.each(["ta1-p1", "ta1-p2", "ta1-p3"])("a failed %s turn is rejected under the current prompt version (ta2-p1) before re-claim", async (old) => {
+    expect(PROMPT_VERSION).toBe("ta2-p1");
     const conv = await newConv();
     const id = uuid();
     const t = await claim({ conv, id, pv: old });
@@ -168,5 +170,66 @@ describe("migration SQL (PGlite)", () => {
     expect(await save(0)).toEqual({ outcome: "OK", revision: 1 });
     expect((await save(0)).outcome).toBe("PREFERENCES_CONFLICT");
     expect(await save(1)).toEqual({ outcome: "OK", revision: 2 });
+  });
+});
+async function insertSnapshot(conv: string, owner=A) {
+  const s=makeSnapshot(conv);
+  await pg.query(`insert into mentor_snapshots(id,owner_id,conversation_id,context_id,fixture_id,fixture_hash,payload) values ($1,$2,$3,$4,$5,$6,$7::jsonb)`,
+    [s.context.snapshot_id,owner,conv,s.context.context_id,s.fixture_id,s.fixture_hash,JSON.stringify(s)]);
+  return s;
+}
+async function chartClaim(conv: string, s: HistoricalSnapshot|null, o: Record<string,unknown>={}) {
+  return (await one<{r:Rec}>(`select mentor_claim_turn($1,$2,$3,$4,$5,'m',$6::jsonb,$7,0,'k','p',2,true,1000,45) r`,
+    [o.owner??A,conv,o.id??uuid(),o.hash??'h',o.action??'ASK',JSON.stringify(s?[s.context]:[]),o.sv??0])).r;
+}
+describe('TA2 snapshot SQL',()=> {
+  it('browser denied; service may read but cannot update; owner trigger also rejects update',async()=> {
+    const conv=await newConv();const s=await insertSnapshot(conv);
+    for(const role of ['anon','authenticated']){await pg.exec(`set role ${role}`);await expect(pg.query('select * from mentor_snapshots')).rejects.toThrow(/permission denied/);await pg.exec('reset role');}
+    await pg.exec('set role service_role');await expect(pg.query('select * from mentor_snapshots')).resolves.toBeTruthy();
+    await expect(pg.query('update mentor_snapshots set fixture_id=fixture_id')).rejects.toThrow(/permission denied/);await pg.exec('reset role');
+    await expect(pg.query('update mentor_snapshots set payload=payload where id=$1',[s.context.snapshot_id])).rejects.toThrow(/immutable/);
+  });
+  it('foreign owner, payload identity and duplicate capture are constrained',async()=> {
+    const conv=await newConv();const s=await insertSnapshot(conv);
+    await expect(insertSnapshot(await newConv(),B)).rejects.toThrow(/foreign key/);
+    await expect(insertSnapshot(conv)).rejects.toThrow(/duplicate key/);
+    const x=makeSnapshot(await newConv());await expect(pg.query(`insert into mentor_snapshots(id,owner_id,conversation_id,context_id,fixture_id,fixture_hash,payload) values ($1,$2,$3,$4,'f','h','{}')`,
+      [x.context.snapshot_id,A,conv,x.context.context_id])).rejects.toThrow(/check constraint/);
+    expect(s.candles).toHaveLength(16);
+  });
+  it('snapshot from another conversation or owner is refused before quota',async()=> {
+    const first=await newConv(),second=await newConv();const s=await insertSnapshot(first);
+    const before=await one('select turns from mentor_usage_daily where user_id=$1',[A]);
+    expect((await chartClaim(second,s)).outcome).toBe('NOT_FOUND');
+    expect((await chartClaim(first,s,{owner:B})).outcome).toBe('NOT_FOUND');
+    expect(await one('select turns from mentor_usage_daily where user_id=$1',[A])).toEqual(before);
+  });
+  it('tampered context metadata rejected, valid snapshot id persisted',async()=> {
+    const conv=await newConv();const s=await insertSnapshot(conv);const x=structuredClone(s);x.context.market_time='2026-01-01T00:00:00Z';
+    expect((await chartClaim(conv,x)).outcome).toBe('CONTEXT_UNAVAILABLE');
+    const r=await chartClaim(conv,s);expect(r.outcome).toBe('CLAIMED');expect(r.turn.snapshot_id).toBe(s.context.snapshot_id);
+  });
+  it('pending binding rejects different or missing snapshot, EXIT remains possible',async()=> {
+    const conv=await newConv();const s=await insertSnapshot(conv);
+    await pg.query(`update mentor_conversations set state=$2::jsonb where id=$1`,[conv,JSON.stringify({pending:{context_binding:s.context},suspended_pending:null})]);
+    expect((await chartClaim(conv,null)).outcome).toBe('CONTEXT_CHANGED');
+    const other=await insertSnapshot(await newConv());expect((await chartClaim(conv,other)).outcome).toBe('NOT_FOUND');
+    expect((await chartClaim(conv,null,{action:'EXIT_GUIDE'})).outcome).toBe('CLAIMED');
+  });
+  it('replay preserves source; retry cannot change bound context even with same hash',async()=> {
+    const conv=await newConv();const s=await insertSnapshot(conv);const id=uuid();const r=await chartClaim(conv,s,{id});
+    await finish({turn:r.turn.id,token:r.turn.attempt_token,status:'FAILED',error:{code:'X',retryable:true}});
+    expect((await chartClaim(conv,null,{id})).outcome).toBe('IDEMPOTENCY_CONFLICT');
+    const again=await chartClaim(conv,s,{id});expect(again.outcome).toBe('CLAIMED');
+    await finish({turn:again.turn.id,token:again.turn.attempt_token,envelope:{contexts:[s.context]}});
+    const replay=await chartClaim(conv,null,{id,sv:99});expect(replay.outcome).toBe('REPLAY');expect(replay.turn.envelope.contexts).toEqual([s.context]);
+  });
+  it('conversation delete cascades snapshots and their turns, other conversation survives',async()=> {
+    const conv=await newConv(),other=await newConv();const s=await insertSnapshot(conv),kept=await insertSnapshot(other);
+    await chartClaim(conv,s);await pg.query('delete from mentor_conversations where id=$1',[conv]);
+    expect((await one<{n:number}>('select count(*)::int n from mentor_snapshots where id=$1',[s.context.snapshot_id])).n).toBe(0);
+    expect((await one<{n:number}>('select count(*)::int n from mentor_turns where conversation_id=$1',[conv])).n).toBe(0);
+    expect((await one<{n:number}>('select count(*)::int n from mentor_snapshots where id=$1',[kept.context.snapshot_id])).n).toBe(1);
   });
 });

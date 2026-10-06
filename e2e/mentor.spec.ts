@@ -51,8 +51,12 @@ test("guide: one question, assessed answer, explain directly; refresh restores h
 
 test("explain chart asks for context; no live/connected claims anywhere", async ({ page }) => {
   await login(page);
-  await panel(page).getByRole("button", { name: "Explain Chart" }).click();
-  await expect(page.getByText("Butuh chart")).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Explain Chart" })).toBeDisabled();
+  const id=await page.evaluate(()=>localStorage.getItem('mentor.conversation'));
+  const prefs=await (await page.request.get('/api/mentor/preferences')).json();
+  const conv=await (await page.request.get(`/api/mentor/conversations/${id}`)).json();
+  const missing=await page.request.post(`/api/mentor/conversations/${id}/turns`,{data:{client_turn_id:crypto.randomUUID(),expected_state_version:conv.state_version,preferences_revision:prefs.revision,action:'EXPLAIN_CHART',message:'',contexts:[]}});
+  expect(missing.status()).toBe(200);expect((await missing.json()).status).toBe('NEEDS_CONTEXT');
   await expect(panel(page).getByText("Belajar konsep · tanpa chart").first()).toBeVisible();
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/\blive\b|connected|All systems operational|Mentor enabled/i);
@@ -242,4 +246,20 @@ test("active guide and quota error: chat retains space at 1024x768", async ({ pa
   await expect(page.getByLabel("Pesan")).toBeInViewport();
   await expect(page.getByRole("button", { name: "Kirim" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test('TA2 historical chart: explain, refresh, guide binding restore and exit',async({page})=>{
+  await login(page);await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await expect(page.locator('.historical-canvas canvas').first()).toBeVisible();
+  await panel(page).getByRole('button',{name:'Explain Chart',exact:true}).click();
+  await expect(panel(page).getByText('Observasi',{exact:true})).toBeVisible();
+  await panel(page).getByText('Bukti chart',{exact:true}).click();await expect(panel(page).getByText(/close: 2281.48455224/)).toBeVisible();
+  await page.reload();await expect(page.locator('.historical-canvas canvas').first()).toBeVisible();
+  await panel(page).locator('.modes summary').click();await panel(page).getByRole('button',{name:'Guide Me',exact:true}).click();
+  await expect(page.getByLabel('Pertanyaan aktif')).toBeVisible();await page.getByRole('button',{name:'Belajar tanpa chart'}).click();
+  await page.getByLabel('Pesan',{exact:true}).fill('Wick bukan close');await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  await expect(page.getByRole('alert').filter({hasText:'snapshot lama'}).first()).toBeVisible();
+  await page.getByRole('button',{name:'Pulihkan chart panduan'}).click();await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  await expect(page.getByText('Langkah 2',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Keluar',exact:true}).click();
+  await expect(page.getByLabel('Pertanyaan aktif')).toHaveCount(0);
 });

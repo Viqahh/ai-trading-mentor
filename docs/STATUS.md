@@ -1,4 +1,38 @@
 # Status and handoff
+Updated: 7 Oktober 2026 · D-44 · **TA2 implementation complete; engineering gate OPEN; AI quality NOT_RUN**
+
+## Kondisi saat ini
+- Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
+- Historical WETH/USDC 1h, 16 candle UTC, exact snapshot backend/user/conversation, immutable storage/RPC, snapshot API, evidence/price annotations, Explain/Guide/Check, source-bound history/retry/refresh sudah dibuat. Renderer lightweight-charts 5.2.1 + source/license/NOTICE. Detail kontrak D-44 dan TA2 spec.
+- Prompt **ta2-p1**, schema **2**, knowledge draft tetap. Older completed envelopes masih dapat replay; failed p1/p2/p3 retry ditolak pada versi baru. Default Gemini/model/cap/fallback tidak diubah; chart provider nyata ditolak sebelum claim/quota karena approval chart belum ada. Fixture LOCAL_DEVELOPMENT_ONLY dan production blocked.
+- Tasks implementasi/pemulihan 1–3 selesai; finalisasi mencakup checks, docs, verified diff, commit/push. Status commit final dapat diperiksa dari remote HEAD; tidak menganggap upload blob saja sebagai push selesai.
+
+## Checks source pemulihan (hasil baru, bukan salinan run lama)
+| Check | Hasil dan batas bukti |
+| --- | --- |
+| lint / typecheck / build | PASS |
+| npm test | PASS 130 / 8 files; mencakup 18 SQL/PGlite tests |
+| npm run test:ta2-ui | PASS 6, React/chart actual, semua API mock, Chromium 153.0.8010.0, pageErrors kosong |
+| npm run eval:ta1 | PASS dry-run pada ta2-p1/schema2, 0 network call |
+| npm run eval:ta2 | PASS dry-run E17–E20, 20 repeat terencana, 0 output/model/network call |
+| Fixture verify.py normal dan -O | PASS, raw 502 swaps/16 candles, provenance/expected facts |
+| Fixture review_checks.py | PASS 3 test methods; corrupt fixture/runtime scope ditolak |
+| npm run test:db | NOT_RUN TA2, 29 tests ditulis; Docker/Supabase tidak tersedia di Work |
+| npm run test:e2e | NOT_RUN TA2, 19 tests ditulis; butuh Next/Auth/Supabase lokal |
+| Eval model nyata / human review | NOT_RUN untuk ta2-p1/schema2; chart NOT_APPROVED |
+
+Screenshots dan bukti terbatas: [TA2-UAT](TA2-UAT.md). Layout mobile masih stacked; Chromium/API mock PASS bukan Safari/final Figma/pilot atau review manusia.
+
+## Gate dan langkah berikutnya
+1. Di Mac: working tree bersih → pull --ff-only → npm ci → db:start hanya bila stack belum hidup → `npx supabase migration up --local` tanpa reset → test:db → test:e2e. [WORK-NEXT](WORK-NEXT.md) memuat perintah tepat.
+2. Catat hasil full stack dan fix hanya real failure. Gate engineering TA2 tetap OPEN sampai kedua suite lulus.
+3. Review/approve data terms dan budget khusus chart sebelum membuat/jalankan live chart eval; ulang slice text kritis pada prompt baru. Tidak memakai approval TA1 sintetis untuk chart atau mengaktifkan fallback otomatis. TA3 tidak dimulai.
+Budget owner tetap **64/86 call terpakai, sisa 22**. Approval/ledger dan candle/CSV tidak diubah; tidak ada Gemini call, VSignal, merge atau deploy di sesi pemulihan.
+
+## Bukti historis TA1 dan persiapan D-37–D-43
+Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.
+
+# Status and handoff
 Updated: 6 Oktober 2026 · TA1 + D-27–D-43 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS · D-39 layout PASS di Chromium (Safari belum diuji)
 
 ## Phase / scope

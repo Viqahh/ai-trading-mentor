@@ -1,4 +1,5 @@
 import { ProviderError, type Provider } from "./gemini";
+import type { TutorDraft } from "../contracts/turn";
 
 // Deterministic provider for automated tests (MENTOR_TEST_PROVIDER=1, non-production only).
 // It proves app mechanics, not mentor quality. Markers in the user message force failures.
@@ -13,8 +14,8 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
   if (msg.includes("[slow]")) await new Promise((r) => setTimeout(r, 1500));
   if (msg.includes("[very-slow]")) await new Promise((r) => setTimeout(r, 5000)); // still PENDING after a page reload
 
-  const section = (text: string) => [{ kind: "SUMMARY", text: `[TEST PROVIDER] ${text}`, context_ids: [], evidence_refs: [] }];
-  const draft = (turn_intent: string, text: string, follow_up: string | null = null, assessment: string | null = null) => ({
+  const section = (text: string): TutorDraft["sections"] => [{ kind: "SUMMARY", text: `[TEST PROVIDER] ${text}`, context_ids: [], evidence_refs: [] }];
+  const draft = (turn_intent: TutorDraft["turn_intent"], text: string, follow_up: string | null = null, assessment: TutorDraft["assessment"] = null): TutorDraft => ({
     turn_intent,
     assessment,
     sections: section(text),
@@ -23,7 +24,20 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
     annotation_proposals: [],
     uncertainties: [],
   });
-  const out = (d: object) => ({ text: JSON.stringify(d), inputTokens: input.length, outputTokens: 50 });
+  const out = (d: ReturnType<typeof draft>) => {
+    if (DATA.snapshot && d.turn_intent !== "OUT_OF_SCOPE" && d.turn_intent !== "NEEDS_CLARIFICATION") {
+      const s = DATA.snapshot;
+      const c = s.candles.find((c: { time: string }) => c.time.includes("T10:00:00"));
+      const close = `ohlc:${s.context.snapshot_id}:${c.candle_id}:close`;
+      const level = `level:${s.context.snapshot_id}:reference-08-open`;
+      d.sections.push({ kind: "OBSERVATION", text: `[TEST PROVIDER] Candle 10:00 UTC memiliki close ${c.close} di bawah reference pendidikan ${s.user_annotations[0].price}.`,
+        context_ids: [s.context.context_id], evidence_refs: [close, level] });
+      d.evidence_refs = [close, level];
+      Object.assign(d, { annotation_proposals: [{ evidence_ref: close, label: "Close candle 10:00 UTC" }],
+        uncertainties: ["Execution ratio historis satu pool; fee/slippage dan kelengkapan log membatasi interpretasi. RSI/ATR tidak tersedia."] });
+    }
+    return { text: JSON.stringify(d), inputTokens: input.length, outputTokens: 50 };
+  };
 
   if (msg.includes("[invalid]") || (msg.includes("[invalid-once]") && !isRepair)) return out(draft("NEW_QUESTION", "x", "satu? dua?"));
   if (/resep|masak/i.test(msg)) return out(draft("OUT_OF_SCOPE", "Itu di luar topik belajar trading. Mau belajar konsep apa?"));
@@ -40,6 +54,8 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
       return out(draft("ANSWER_TO_PENDING", "Reasoning-mu sebagian tepat; kata 'pasti' perlu dikoreksi dan invalidation perlu ditentukan.", null, "PARTIAL"));
     case "EXPLAIN_DIRECTLY":
       return out(draft("NEW_QUESTION", "Penjelasan langsung: close adalah harga terakhir periode candle."));
+    case "EXPLAIN_CHART":
+      return out(draft("NEW_QUESTION", "Chart WETH/USDC historis satu pool Uniswap V2. Reference adalah pembanding pendidikan, bukan signal atau support/resistance approved."));
   }
   // ASK
   if (DATA.pending_question && !msg.toLowerCase().startsWith("pertanyaan lain")) {

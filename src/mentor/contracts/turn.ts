@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ContextSelector, SnapshotBinding, type ContextRef, type Annotation, type EvidenceFact } from "./context";
 
 export const ACTIONS = [
   "ASK",
@@ -33,6 +34,7 @@ const Pending = z
     step: z.number().int().min(0), // 0 = clarification before step 1
     // CLARIFICATION: a question about what the user wants before the requested mode starts; never graded.
     kind: z.enum(["QUESTION", "CLARIFICATION"]).optional(),
+    context_binding: SnapshotBinding.optional(),
   })
   .strict();
 export type Pending = z.infer<typeof Pending>;
@@ -73,7 +75,7 @@ export const TurnRequest = z
     expected_state_version: z.number().int().min(0),
     action: z.enum(ACTIONS),
     message: z.string().max(4000),
-    contexts: z.array(z.object({ source_type: z.enum(SOURCE_TYPES) }).loose()).max(1).default([]),
+    contexts: z.array(ContextSelector).max(1).default([]),
     preferences_revision: z.number().int().min(0),
   })
   .strict();
@@ -137,18 +139,19 @@ export type Envelope = {
   turn_id: string;
   conversation_id: string;
   status: TurnStatus;
-  contexts: (typeof TEXT_ONLY_CONTEXT)[];
+  contexts: ContextRef[];
   preferences_revision: number;
   knowledge_version: string;
   response_schema_version: number;
   content: Content | null;
-  annotations: [];
+  annotations: Annotation[];
+  evidence?: EvidenceFact[];
   state: LearningState;
   state_version: number;
   error: null | { code: string; message: string; retryable: boolean };
 };
 
-export const RESPONSE_SCHEMA_VERSION = 1;
+export const RESPONSE_SCHEMA_VERSION = 2;
 
 const ALLOWED_KEYWORDS = new Set([
   "type", "title", "description", "properties", "required", "additionalProperties",

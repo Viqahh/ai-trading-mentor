@@ -154,7 +154,7 @@ def main():
     require(agent["reviewed_at"].endswith("Z"), "review timestamp must be UTC")
     datetime.strptime(agent["reviewed_at"], "%Y-%m-%dT%H:%M:%SZ")
     require(agent["scope"] == "TA2 local historical fixture and engineering tests; excludes pilot release and real-model chart evaluation", "review scope mismatch")
-    require(manifest["runtime_enabled"] is False, 'invalid fixture')
+    require(manifest["runtime_enabled"] is True and manifest.get("runtime_scope") == "LOCAL_DEVELOPMENT_ONLY", 'invalid fixture runtime scope')
     print(json.dumps({"status": "PASS", "events": len(rows), "candles": len(candles),
                       "checks": ["hashes/bytes including license", "source identity/units", "manifest window/cutoff", "event identity/order", "UTC window", "simple swap flows",
                                  "16 occupied hours", "OHLC/volume reproduction", "field provenance", "E17/E18 inequalities"],

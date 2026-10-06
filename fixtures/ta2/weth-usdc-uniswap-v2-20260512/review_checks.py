@@ -43,7 +43,8 @@ class FixtureReviewChecks(unittest.TestCase):
         row = next(row for row in rows if row["source_row"] == anchor["source_row"])
         self.assertGreater(Fraction(int(row["amount0Out"]), 10**6), 1)
         self.assertEqual(manifest["human_review"], {"status": "NOT_REQUIRED_FOR_DEVELOPMENT", "reviewed_by": None, "reviewed_at": None})
-        self.assertFalse(manifest["runtime_enabled"])
+        self.assertTrue(manifest["runtime_enabled"])
+        self.assertEqual(manifest["runtime_scope"], "LOCAL_DEVELOPMENT_ONLY")
         self.assertEqual(manifest["agent_review"]["status"], "APPROVED_FOR_DEVELOPMENT")
         self.assertEqual(manifest["agent_review"]["reviewer_type"], "AGENT")
         self.assertFalse(manifest["agent_review"]["human_approval"])
@@ -75,7 +76,8 @@ class FixtureReviewChecks(unittest.TestCase):
             "fake_human_reviewer_type": lambda m: m["agent_review"].update(reviewer_type="HUMAN"),
             "expanded_review_scope": lambda m: m["agent_review"].update(scope="pilot release"),
             "unearned_human_review": lambda m: m["human_review"].update(reviewed_by="invented reviewer"),
-            "runtime_enabled": lambda m: m.update(runtime_enabled=True),
+            "runtime_enabled": lambda m: m.update(runtime_enabled=False),
+            "runtime_scope": lambda m: m.update(runtime_scope="PRODUCTION"),
             "license_bytes": None,
             "duplicate_rehashed": None,
         }

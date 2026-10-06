@@ -2,8 +2,10 @@ import type { Preferences } from "../contracts/preferences";
 import type { Action, LearningState } from "../contracts/turn";
 import type { Lesson } from "../knowledge/retrieve";
 import { allowedIntents, effectiveAction } from "./state";
+import type { HistoricalSnapshot, Annotation } from "../contracts/context";
+import { closeRelations } from "../context/historical";
 
-export const PROMPT_VERSION = "ta1-p3"; // p3: concept accuracy rules (RSI, leverage) + stay on the question (D-36)
+export const PROMPT_VERSION = "ta2-p1"; // D-44: snapshot evidence; retains ta1-p3 concept rules
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",
@@ -77,12 +79,12 @@ const MODE_RULES: Record<Action, string> = {
   PRACTICE: "Beri SATU soal latihan terkait topik saat ini di follow_up, dengan pengantar singkat. Jangan beri jawabannya sekarang.",
   CHECK_ANALYSIS: "User memberi analisis/reasoning. Nilai secara spesifik (assessment), koreksi kata 'pasti', tunjukkan bukti apa yang perlu diperiksa dan invalidation. Jangan sekadar menyetujui.",
   EXPLAIN_DIRECTLY: "User minta penjelasan langsung. Jawab singkat dan jelas untuk pertanyaan ini (atau pending_question). Jangan menahan jawaban.",
-  EXPLAIN_CHART: "",
+  EXPLAIN_CHART: "Jelaskan snapshot historis terpilih. Pisahkan OBSERVATION, INTERPRETATION, skenario bersyarat dan invalidation. Cite bukti candle/level; jangan mengklaim wick sebagai close breakout atau kepastian transaksi.",
   EXIT_GUIDE: "",
   RESUME_GUIDE: "",
 };
 
-export type HistoryItem = { user: string; mentor: string };
+export type HistoryItem = { user: string; mentor: string; annotations?: Annotation[] };
 
 export function buildPrompt(a: {
   state: LearningState;
@@ -91,9 +93,18 @@ export function buildPrompt(a: {
   prefs: Preferences;
   lessons: Lesson[];
   history: HistoryItem[];
+  snapshot?: HistoricalSnapshot | null;
 }): { system: string; input: string } {
   const mode = effectiveAction(a.state, a.action);
-  const system = `${POLICY}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
+  let policy = POLICY;
+  if (a.snapshot) policy = policy
+    .replace("3. Tidak ada chart pada percakapan ini. Jangan menyebut harga, level, indikator, symbol, timeframe, atau waktu chart seolah-olah terlihat. Jangan mengklaim data live.",
+      "3. Hanya snapshot chart dalam DATA yang tersedia. Ini historical execution ratio satu pool, bukan live, spot market atau signal. Angka chart wajib cite evidence_ref snapshot yang sama. OBSERVATION wajib context_id dan bukti. Reference pendidikan bukan support/resistance approved. Fees/slippage/rounding dan chain completeness belum terverifikasi membatasi interpretasi. RSI/ATR tidak tersedia. Kondisi masa depan gunakan SCENARIO/INVALIDATION dengan 'jika', bukan fakta saat ini. Contoh angka pendidikan hanya di SCENARIO/LEARNING_NOTE berlabel 'contoh hipotetis' tanpa referensi/context chart.")
+    .replace("- evidence_refs hanya boleh berisi id dari lessons di DATA; jika tidak memakai materi, kosongkan (jawaban dianggap penjelasan umum).",
+      "- evidence_refs hanya id lesson approved atau ref chart_evidence dalam DATA. Format ohlc:<snapshot_id>:<candle_id>:<field> dan level:<snapshot_id>:reference-08-open. Jangan membuat angka/ref lain.")
+    .replace('- context_ids hanya boleh "ctx_text" atau kosong. annotation_proposals selalu kosong.',
+      "- context_ids chart harus context.context_id snapshot yang sama. annotation_proposals maksimal 3, label teks biasa, hanya anchor ref open/high/low/close/level. Backend menentukan nomor/time/price. Untuk 'yang nomor 1', gunakan shown_annotations; jika nomor belum ada, minta klarifikasi, jangan pilih candle sendiri.");
+  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const input = JSON.stringify({
     DATA: {
       action: a.action,
@@ -105,6 +116,13 @@ export function buildPrompt(a: {
       additional_instruction_untrusted: a.prefs.additional_instruction,
       history: a.history,
       lessons: a.lessons.map((l) => ({ id: l.id, title: l.title, explanation: l.explanation, misconceptions: l.misconceptions })),
+      ...(a.snapshot ? {
+        snapshot: a.snapshot,
+        chart_evidence: { snapshot_id: a.snapshot.context.snapshot_id, fields: ["time", "open", "high", "low", "close", "volume", "closed"],
+          candle_ref_pattern: "ohlc:<snapshot_id>:<candle_id>:<field>", level_refs: a.snapshot.user_annotations.map(x => `level:${a.snapshot!.context.snapshot_id}:${x.id}`) },
+        close_relations: closeRelations(a.snapshot),
+        shown_annotations: [...a.history].reverse().find(h => h.annotations?.some(x => x.snapshot_id === a.snapshot!.context.snapshot_id))?.annotations?.filter(x => x.snapshot_id === a.snapshot!.context.snapshot_id) ?? [],
+      } : {}),
     },
   });
   return { system, input };

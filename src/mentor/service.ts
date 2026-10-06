@@ -19,6 +19,9 @@ import { checkRequest, deterministicOutcome, needsProvider, type Outcome } from 
 import { checkDraft } from "./core/validate";
 import { KNOWLEDGE_VERSION, retrieve } from "./knowledge/retrieve";
 import type { Provider } from "./providers/gemini";
+import { z } from "zod";
+import { HistoricalSnapshot, type ContextRef } from "./contracts/context";
+import { FIXTURE_ID, makeSnapshot, checkContextBinding, bindOutcomeState } from "./context/historical";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
@@ -66,7 +69,7 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
   const conv = await ownedConversation(db, userId, id);
   let q = db
     .from("mentor_turns")
-    .select("id, client_turn_id, action, user_message, status, envelope, error, attempt_count, lease_expires_at, created_at")
+    .select("id, client_turn_id, action, user_message, context_refs, status, envelope, error, attempt_count, lease_expires_at, created_at")
     .eq("conversation_id", id)
     .eq("owner_id", userId)
     .order("created_at", { ascending: false })
@@ -88,6 +91,7 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
         client_turn_id: t.client_turn_id,
         action: t.action,
         user_message: t.user_message,
+        contexts: t.context_refs,
         status: expired ? "FAILED" : t.status,
         envelope: t.envelope, // only ever written after validation
         error: error ? { code: error.code, message: error.message, retryable: Boolean(error.retryable) && t.attempt_count < 2 } : null,
@@ -145,6 +149,7 @@ type TurnRow = {
   attempt_token: string;
   attempt_count: number;
   envelope: Envelope | null;
+  context_refs: ContextRef[];
 };
 
 const CLAIM_ERRORS: Record<string, [ErrorCode, string, boolean?]> = {
@@ -157,6 +162,8 @@ const CLAIM_ERRORS: Record<string, [ErrorCode, string, boolean?]> = {
   PREFERENCES_CONFLICT: ["PREFERENCES_CONFLICT", "Preferensi sudah berubah. Muat ulang preferensi lalu kirim lagi."],
   STATE_CONFLICT: ["STATE_CONFLICT", "Percakapan berubah di tab lain. Muat ulang percakapan."],
   RATE_LIMITED: ["RATE_LIMITED", "Batas harian pesan mentor tercapai."],
+  CONTEXT_CHANGED: ["CONTEXT_CHANGED", "Pertanyaan memakai snapshot lama. Pulihkan chart tersebut atau keluar panduan.", false],
+  CONTEXT_UNAVAILABLE: ["CONTEXT_UNAVAILABLE", "Snapshot tidak cocok atau tidak tersedia.", false],
 };
 
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void };
@@ -167,37 +174,51 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   const parsed = TurnRequest.safeParse(body);
   if (!parsed.success) throw new MentorError("INVALID_INPUT", parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
   const req = parsed.data;
-  if (req.contexts.some((c) => c.source_type !== "TEXT_ONLY"))
-    throw new MentorError("FEATURE_UNAVAILABLE", "Konteks chart/gambar belum tersedia di tahap ini.");
+  if (req.contexts.some((c) => c.source_type === "UPLOADED_IMAGE"))
+    throw new MentorError("FEATURE_UNAVAILABLE", "Upload gambar belum tersedia di tahap ini.");
 
   // 1. ownership, 2. resolve existing turn before revision/state checks.
   const conv = await ownedConversation(db, userId, conversationId);
   const { data: existing, error: existingErr } = await db
     .from("mentor_turns")
-    .select("status")
+    .select("status, request_hash, context_refs")
     .eq("conversation_id", conversationId)
     .eq("owner_id", userId)
     .eq("client_turn_id", req.client_turn_id)
     .maybeSingle();
   if (existingErr) throw new Error(existingErr.message);
+  const requestHash = createHash("sha256").update(JSON.stringify([req.action, req.message, req.contexts.map(c => c.source_type === "PLATFORM_DATA" ? { source_type: c.source_type, context_id: c.context_id, snapshot_id: c.snapshot_id } : c.source_type)])).digest("hex");
+  if (existing && existing.request_hash !== requestHash) throw new MentorError("IDEMPOTENCY_CONFLICT", "client_turn_id sudah dipakai untuk pesan lain.");
+  const selected = req.contexts.find(c => c.source_type === "PLATFORM_DATA");
+  let snapshot: HistoricalSnapshot | null = null;
+  let contexts: ContextRef[] = existing?.context_refs ?? [TEXT_ONLY_CONTEXT];
+  if (!existing && selected?.source_type === "PLATFORM_DATA") {
+    snapshot = await getSnapshot(db, userId, selected.snapshot_id, conversationId);
+    if (snapshot.context.context_id !== selected.context_id) throw new MentorError("CONTEXT_UNAVAILABLE", "Identitas snapshot tidak cocok.");
+    contexts = [snapshot.context];
+  }
+  const hasChart = contexts.some(c => c.source_type === "PLATFORM_DATA");
+  if (!existing) checkContextBinding(conv.state, req.action, snapshot?.context ?? null);
   if (!existing) checkRequest(conv.state, req.action, req.message);
-  if ((!existing || existing.status === "FAILED") && needsProvider(req.action, req.message) && !deps.provider)
+  if ((!existing || existing.status === "FAILED") && hasChart && needsProvider(req.action, req.message, hasChart) && !deps.cfg.useTestProvider)
+    throw new MentorError("FEATURE_UNAVAILABLE", "Evaluasi chart dengan model nyata belum memiliki persetujuan data terms/budget. Gunakan provider tiruan lokal.");
+  if ((!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart) && !deps.provider)
     throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI belum dikonfigurasi di server (GEMINI_API_KEY kosong).");
 
   const claim = await rpc<{ outcome: string; turn?: TurnRow; state?: LearningState }>(db, "mentor_claim_turn", {
     p_owner: userId,
     p_conversation: conversationId,
     p_client_turn_id: req.client_turn_id,
-    p_request_hash: createHash("sha256").update(JSON.stringify([req.action, req.message, req.contexts.map((c) => c.source_type)])).digest("hex"),
+    p_request_hash: requestHash,
     p_action: req.action,
     p_message: req.message,
-    p_context_refs: [TEXT_ONLY_CONTEXT],
+    p_context_refs: contexts,
     p_expected_state_version: req.expected_state_version,
     p_preferences_revision: req.preferences_revision,
     p_knowledge_version: KNOWLEDGE_VERSION,
     p_prompt_version: PROMPT_VERSION,
     p_schema_version: RESPONSE_SCHEMA_VERSION,
-    p_needs_provider: needsProvider(req.action, req.message),
+    p_needs_provider: needsProvider(req.action, req.message, hasChart),
     p_daily_limit: deps.cfg.dailyTurnLimit,
     p_lease_seconds: LEASE_SECONDS,
   });
@@ -219,14 +240,18 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   let failure: MentorError | null = null;
 
   try {
+    const bound = turn.context_refs.find(c => c.source_type === "PLATFORM_DATA");
+    if (bound) snapshot = await getSnapshot(db, userId, bound.snapshot_id!, conversationId);
+    checkContextBinding(state, action, snapshot?.context ?? null);
     if (turn.attempt_count === 1) checkRequest(state, action, message); // state may have moved since the pre-read
-    if (!needsProvider(action, message)) {
+    if (!needsProvider(action, message, Boolean(snapshot))) {
       outcome = deterministicOutcome(state, action);
+      outcome.next = bindOutcomeState(state, outcome.next, snapshot?.context ?? null);
     } else {
       const prefs = await preferencesAt(db, userId, turn.preferences_revision);
       const lessons = retrieve(`${message} ${state.pending?.question ?? ""}`);
-      const prompt = buildPrompt({ state, action, message, prefs, lessons, history: await history(db, userId, conversationId) });
-      const ctx = { state, action, lessonIds: lessons.map((l) => l.id), contextIds: [TEXT_ONLY_CONTEXT.context_id] };
+      const prompt = buildPrompt({ state, action, message, prefs, lessons, snapshot, history: await history(db, userId, conversationId, snapshot?.context.snapshot_id ?? null) });
+      const ctx = { state, action, lessonIds: lessons.map((l) => l.id), contextIds: [snapshot?.context.context_id ?? TEXT_ONLY_CONTEXT.context_id], snapshot };
       const r = await generate(deps.provider!, deps.cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (text) => checkDraft(text, ctx));
       calls = r.calls;
       modelUsed = r.modelUsed;
@@ -246,12 +271,13 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     turn_id: turn.id,
     conversation_id: conversationId,
     status: outcome.status,
-    contexts: [TEXT_ONLY_CONTEXT],
+    contexts: turn.context_refs,
     preferences_revision: turn.preferences_revision,
     knowledge_version: KNOWLEDGE_VERSION,
     response_schema_version: RESPONSE_SCHEMA_VERSION,
     content: outcome.content,
-    annotations: [],
+    annotations: outcome.annotations ?? [],
+    ...(outcome.evidence ? { evidence: outcome.evidence } : {}),
     state: outcome.next,
     state_version: -1, // set atomically by mentor_finish_turn
     error: null,
@@ -278,7 +304,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     action,
     status: fin.outcome === "OK" ? (outcome?.status ?? "FAILED") : fin.outcome,
     code: failure?.code ?? null,
-    model_requested: needsProvider(action, message) ? deps.cfg.primaryModel : null,
+    model_requested: needsProvider(action, message, hasChart) ? deps.cfg.primaryModel : null,
     model_used: modelUsed,
     fallback_reason: fallbackReason,
     call_count: calls.length,
@@ -299,19 +325,48 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   return { ...envelope!, state_version: fin.state_version! };
 }
 
-async function history(db: SupabaseClient, userId: string, conversationId: string): Promise<HistoryItem[]> {
+async function history(db: SupabaseClient, userId: string, conversationId: string, snapshotId: string | null): Promise<HistoryItem[]> {
   const { data, error } = await db
     .from("mentor_turns")
     .select("user_message, envelope")
     .eq("conversation_id", conversationId)
     .eq("owner_id", userId)
     .in("status", ["COMPLETED", "OUT_OF_SCOPE", "NEEDS_CONTEXT"])
+    .contains("context_refs", snapshotId ? [{ snapshot_id: snapshotId }] : [{ source_type: "TEXT_ONLY" }])
     .order("created_at", { ascending: false })
     .limit(HISTORY_TURNS);
   if (error) throw new Error(error.message);
-  return (data ?? []).reverse().map((t) => {
+  return (data ?? []).reverse().filter(t => (t.envelope as Envelope)?.contexts?.some(c => snapshotId ? c.snapshot_id === snapshotId : c.source_type === "TEXT_ONLY")).map((t) => {
     const c = (t.envelope as Envelope).content;
     const text = c ? [...c.sections.map((s) => s.text), c.follow_up ?? ""].join(" ").slice(0, 600) : "";
-    return { user: t.user_message, mentor: text };
+    return { user: t.user_message, mentor: text, annotations: (t.envelope as Envelope).annotations };
   });
+}
+
+export async function getSnapshot(db: SupabaseClient, userId: string, id: string, conversationId?: string): Promise<HistoricalSnapshot> {
+  if (process.env.NODE_ENV === "production") throw new MentorError("FEATURE_UNAVAILABLE", "Fixture hanya tersedia di development lokal.");
+  if (!z.uuid().safeParse(id).success) throw new MentorError("NOT_FOUND", "Snapshot tidak ditemukan.");
+  let q = db.from("mentor_snapshots").select("payload").eq("id", id).eq("owner_id", userId);
+  if (conversationId) q = q.eq("conversation_id", conversationId);
+  const { data, error } = await q.maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new MentorError("NOT_FOUND", "Snapshot tidak ditemukan.");
+  return HistoricalSnapshot.parse(data.payload);
+}
+
+export async function createSnapshot(db: SupabaseClient, userId: string, body: unknown): Promise<HistoricalSnapshot> {
+  const p = z.object({ conversation_id: z.uuid(), fixture_id: z.literal(FIXTURE_ID) }).strict().safeParse(body);
+  if (!p.success) throw new MentorError("INVALID_INPUT", "Snapshot memerlukan conversation_id dan fixture_id katalog.");
+  await ownedConversation(db, userId, p.data.conversation_id);
+  const s = makeSnapshot(p.data.conversation_id);
+  const { data, error } = await db.from("mentor_snapshots").insert({ id: s.context.snapshot_id, owner_id: userId,
+    conversation_id: p.data.conversation_id, context_id: s.context.context_id, fixture_id: FIXTURE_ID, fixture_hash: s.fixture_hash, payload: s }).select("payload").single();
+  if (error?.code === "23505") {
+    const r = await db.from("mentor_snapshots").select("payload").eq("conversation_id", p.data.conversation_id).eq("owner_id", userId).eq("fixture_id", FIXTURE_ID).eq("fixture_hash", s.fixture_hash).single();
+    if (r.error) throw new Error(r.error.message);
+    return HistoricalSnapshot.parse(r.data.payload);
+  }
+  if (error?.code === "23503") throw new MentorError("NOT_FOUND", "Percakapan tidak ditemukan.");
+  if (error) throw new Error(error.message);
+  return HistoricalSnapshot.parse(data.payload);
 }

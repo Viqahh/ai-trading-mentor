@@ -16,12 +16,15 @@
     "test:db": "vitest run tests/db",
     "test:e2e": "playwright test",
     "eval:ta1": "vitest run evals/ta1.eval.ts",
-    "eval:ta1:preflight": "EVAL_MODE=preflight vitest run evals/ta1.eval.ts --silent=false"
+    "eval:ta1:preflight": "EVAL_MODE=preflight vitest run evals/ta1.eval.ts --silent=false",
+    "test:ta2-ui": "vitest run tests/ui/historical.test.ts",
+    "eval:ta2": "vitest run evals/ta2.eval.ts"
   },
   "dependencies": {
     "@google/genai": "2.27.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.2",
+    "lightweight-charts": "5.2.1",
     "next": "16.3.8",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -37,6 +40,7 @@
     "eslint-config-next": "16.3.8",
     "supabase": "2.119.0",
     "typescript": "6.0.3",
+    "vite": "8.3.2",
     "vitest": "5.0.3"
   }
 }

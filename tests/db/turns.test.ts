@@ -6,7 +6,8 @@ import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
 import { loadConfig } from "@/mentor/core/config";
 import { ProviderError, type Provider, type ProviderRequest } from "@/mentor/providers/gemini";
 import { testDoubleProvider } from "@/mentor/providers/test-double";
-import { createConversation, deleteConversation, getConversation, getPreferences, runTurn, savePreferences } from "@/mentor/service";
+import { createConversation, deleteConversation, getConversation, getPreferences, runTurn, savePreferences, createSnapshot, getSnapshot } from "@/mentor/service";
+import { FIXTURE_ID } from "@/mentor/context/historical";
 
 process.loadEnvFile(".env.local");
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -331,10 +332,10 @@ describe("failures, retry and recovery", () => {
     expect(await code(runTurn(db, A, conv.conversation_id, body(c, { action: "EXPLAIN_CHART", message: "" }), deps(null, { dailyTurnLimit: 2 })))).toBe("OK");
   });
 
-  it("phase exclusions: attachment and chart contexts → FEATURE_UNAVAILABLE", async () => {
+  it("phase exclusions: attachment unavailable, incomplete chart selector invalid", async () => {
     const conv = await createConversation(db, A);
     expect(await code(runTurn(db, A, conv.conversation_id, { ...body(conv), attachment_id: "x" }, deps(counting(good()).p)))).toBe("FEATURE_UNAVAILABLE");
-    expect(await code(runTurn(db, A, conv.conversation_id, body(conv, { contexts: [{ source_type: "PLATFORM_DATA" }] }), deps(counting(good()).p)))).toBe("FEATURE_UNAVAILABLE");
+    expect(await code(runTurn(db, A, conv.conversation_id, body(conv, { contexts: [{ source_type: "PLATFORM_DATA" }] }), deps(counting(good()).p)))).toBe("INVALID_INPUT");
   });
 });
 
@@ -389,5 +390,50 @@ describe("learning flow with the test double", () => {
     expect(JSON.stringify(l)).not.toContain("rahasia-unik-123");
     const row = await db.from("mentor_turns").select("model_used, provider_calls").eq("conversation_id", conv.conversation_id).single();
     expect(row.data!.provider_calls[0]).toHaveProperty("latency_ms");
+  });
+});
+
+describe('TA2 historical snapshots (Supabase integration)',()=>{
+  const snapshotFor=async(conv:string)=>createSnapshot(db,A,{conversation_id:conv,fixture_id:FIXTURE_ID});
+  const selection=(s:Awaited<ReturnType<typeof snapshotFor>>)=>[{source_type:'PLATFORM_DATA',context_id:s.context.context_id,snapshot_id:s.context.snapshot_id}];
+  it('idempotent capture, owner/foreign conversation isolation and immutable payload',async()=>{
+    const a=await createConversation(db,A),other=await createConversation(db,A);const s=await snapshotFor(a.conversation_id);
+    expect(await snapshotFor(a.conversation_id)).toEqual(s);
+    expect(await code(getSnapshot(db,B,s.context.snapshot_id))).toBe('NOT_FOUND');
+    expect(await code(getSnapshot(db,A,s.context.snapshot_id,other.conversation_id))).toBe('NOT_FOUND');
+    expect((await userClient.from('mentor_snapshots').select('*')).error).not.toBeNull();
+    expect((await db.from('mentor_snapshots').update({payload:s}).eq('id',s.context.snapshot_id)).error).not.toBeNull();
+  });
+  it('exact snapshot in provider prompt, backend evidence/anchors persisted, replay has no call',async()=>{
+    const conv=await createConversation(db,A),s=await snapshotFor(conv.conversation_id);const seen:ProviderRequest[]=[];
+    const provider:Provider=async r=>{seen.push(r);return testDoubleProvider(r);};
+    const b=body(conv,{action:'EXPLAIN_CHART',message:'',contexts:selection(s)});
+    const result=await runTurn(db,A,conv.conversation_id,b,deps(provider,{useTestProvider:true}));
+    expect(JSON.parse(seen[0].input).DATA.snapshot).toEqual(s);expect(result.annotations[0].price).toBe(s.candles[10].close);
+    expect(result.evidence?.some(f=>f.field==='level'&&f.value===2292.45439017)).toBe(true);
+    expect(await runTurn(db,A,conv.conversation_id,b,deps(provider,{useTestProvider:true}))).toEqual(result);expect(seen).toHaveLength(1);
+    const history=await getConversation(db,A,conv.conversation_id,null);expect(history.turns[0].contexts).toEqual([s.context]);
+  });
+  it('Guide mismatch rejected with no provider/quota; restore succeeds, EXIT clears binding',async()=>{
+    const conv=await createConversation(db,A),s=await snapshotFor(conv.conversation_id);let calls=0;
+    const provider:Provider=async r=>{calls++;return testDoubleProvider(r);};
+    const d=deps(provider,{useTestProvider:true});
+    const guide=await runTurn(db,A,conv.conversation_id,body(conv,{action:'GUIDE_ME',message:'candle',contexts:selection(s)}),d);
+    expect(guide.state.pending?.context_binding?.snapshot_id).toBe(s.context.snapshot_id);const before=await usage(A);
+    expect(await code(runTurn(db,A,conv.conversation_id,body(guide,{message:'wick vs close',contexts:[]}),d))).toBe('CONTEXT_CHANGED');
+    expect(calls).toBe(1);expect(await usage(A)).toBe(before);
+    const answer=await runTurn(db,A,conv.conversation_id,body(guide,{message:'wick vs close',contexts:selection(s)}),d);expect(answer.state.pending?.step).toBe(2);
+    const exit=await runTurn(db,A,conv.conversation_id,body(answer,{action:'EXIT_GUIDE',message:'',contexts:[]}),d);expect(exit.state.pending).toBeNull();
+  });
+  it('retry input is frozen, history scoped before limit, deletion cascades only owned conversation',async()=>{
+    const conv=await createConversation(db,A),other=await createConversation(db,A),s=await snapshotFor(conv.conversation_id),kept=await snapshotFor(other.conversation_id);
+    const prior=await runTurn(db,A,conv.conversation_id,body(conv,{message:'TEXT-ONLY HISTORY MUST NOT LEAK'}),deps(testDoubleProvider));
+    const b=body(prior,{action:'EXPLAIN_CHART',message:'',contexts:selection(s)});
+    const seen:ProviderRequest[]=[];const provider:Provider=async r=>{seen.push(r);if(seen.length===1)throw new ProviderError('PROVIDER_DEADLINE','mock');return testDoubleProvider(r);};
+    const d=deps(provider,{useTestProvider:true});expect(await code(runTurn(db,A,conv.conversation_id,b,d))).toBe('PROVIDER_TIMEOUT');
+    const result=await runTurn(db,A,conv.conversation_id,b,d);expect(JSON.parse(seen[1].input).DATA.snapshot).toEqual(s);
+    expect(JSON.parse(seen[1].input).DATA.history).toEqual([]);expect(result.contexts).toEqual([s.context]);
+    await deleteConversation(db,A,conv.conversation_id);expect(await code(getSnapshot(db,A,s.context.snapshot_id))).toBe('NOT_FOUND');
+    expect(await getSnapshot(db,A,kept.context.snapshot_id)).toEqual(kept);expect((await db.from('mentor_turns').select('id').eq('conversation_id',conv.conversation_id)).data).toEqual([]);
   });
 });

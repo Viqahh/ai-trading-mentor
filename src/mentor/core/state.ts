@@ -1,9 +1,10 @@
 import type { Action, Content, LearningState, Mode, Pending, TurnIntent, TutorDraft, TurnStatus } from "../contracts/turn";
 import { MentorError } from "../contracts/errors";
+import type { Annotation, EvidenceFact } from "../contracts/context";
 
 // Backend owns mode and state. The model only proposes turn_intent/assessment; this file decides.
 
-export type Outcome = { status: Exclude<TurnStatus, "FAILED">; content: Content; next: LearningState };
+export type Outcome = { status: Exclude<TurnStatus, "FAILED">; content: Content; next: LearningState; annotations?: Annotation[]; evidence?: EvidenceFact[] };
 
 /** Clarification questions are never suspended or resumed; only real lesson questions are. */
 const suspendable = (s: LearningState) => (s.pending && s.pending.kind !== "CLARIFICATION" ? s.pending : s.suspended_pending);
@@ -32,8 +33,9 @@ const note = (mode: Mode, text: string, follow_up: string | null = null): Conten
   uncertainties: [],
 });
 
-export function needsProvider(action: Action, message: string): boolean {
-  if (action === "EXIT_GUIDE" || action === "RESUME_GUIDE" || action === "EXPLAIN_CHART") return false;
+export function needsProvider(action: Action, message: string, hasChart = false): boolean {
+  if (action === "EXIT_GUIDE" || action === "RESUME_GUIDE") return false;
+  if (action === "EXPLAIN_CHART") return hasChart;
   if (action === "CHECK_ANALYSIS" && message.trim() === "") return false;
   return true;
 }
@@ -69,7 +71,7 @@ export function deterministicOutcome(state: LearningState, action: Action): Outc
         status: "NEEDS_CONTEXT",
         content: note(
           "EXPLAIN_CHART",
-          "Belum ada chart yang terhubung di prototype ini, jadi aku tidak bisa menjelaskan chart. Explain Chart memerlukan chart historis (tahap berikutnya). Sementara itu, tanyakan konsep yang ingin kamu pahami.",
+          "Belum ada snapshot chart yang dipilih. Muat chart historis, atau tanyakan konsep yang ingin kamu pahami.",
         ),
         next: {
           mode: "EXPLAIN_CHART",
@@ -179,6 +181,11 @@ export function applyDraft(
       learning_state: "READY",
       pending: null,
       suspended_pending: state.suspended_pending,
+    });
+
+  if (action === "EXPLAIN_CHART")
+    return done("COMPLETED", "EXPLAIN_CHART", {
+      mode: "EXPLAIN_CHART", learning_state: "READY", pending: null, suspended_pending: keepSuspended,
     });
 
   if (action === "CHECK_ANALYSIS")

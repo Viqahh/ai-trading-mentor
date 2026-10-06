@@ -5,6 +5,8 @@ import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences"
 import type { Action, Envelope, LearningState } from "../contracts/turn";
 import { startPolling } from "./poll";
 import RulesDrawer from "./RulesDrawer";
+import HistoricalChart from "./HistoricalChart";
+import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
 type Turn = {
@@ -15,9 +17,10 @@ type Turn = {
   status: "PENDING" | "COMPLETED" | "NEEDS_CONTEXT" | "OUT_OF_SCOPE" | "FAILED";
   envelope: Envelope | null;
   error: ApiErr | null;
+  contexts?: ContextRef[];
 };
 type Conv = { conversation_id: string; state: LearningState; state_version: number; turns: Turn[] };
-type TurnReq = { client_turn_id: string; action: Action; message: string };
+type TurnReq = { client_turn_id: string; action: Action; message: string; contexts?: ContextSelector[] };
 
 const ACTION_LABEL: Record<Action, string> = {
   ASK: "",
@@ -39,6 +42,9 @@ const ERROR_TEXT: Record<string, string> = {
   TURN_ACTIVE: "Pesan sebelumnya masih diproses.",
 };
 const CONV_KEY = "mentor.conversation";
+const FIXTURE_ID = "weth-usdc-uniswap-v2-20260512-1h";
+const NO_ANNOTATIONS: Annotation[] = [];
+const selectors = (contexts?: ContextRef[]): ContextSelector[] => contexts?.flatMap(c => c.source_type === "PLATFORM_DATA" ? [{source_type:"PLATFORM_DATA" as const,context_id:c.context_id,snapshot_id:c.snapshot_id}] : []) ?? [];
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
@@ -69,12 +75,20 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const [failed, setFailed] = useState<{ req: TurnReq; err: ApiErr } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [snapshot, setSnapshot] = useState<HistoricalSnapshot | null>(null);
+  const [useChart, setUseChart] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const convRef = useRef<HTMLDivElement>(null);
 
-  const loadConv = useCallback(async (id: string) => {
+  const loadConv = useCallback(async (id: string, restore = false) => {
     const c = await api<Conv>(`/api/mentor/conversations/${id}?limit=100`);
     setConv(c);
+    if (restore) {
+      const bound = c.state.pending?.context_binding ?? c.state.suspended_pending?.context_binding;
+      const last = [...c.turns].reverse().flatMap(t => t.contexts ?? t.envelope?.contexts ?? []).find(x=>x.source_type === "PLATFORM_DATA");
+      const snapshotId = bound?.snapshot_id ?? last?.snapshot_id;
+      if (snapshotId) { setSnapshot(await api<HistoricalSnapshot>(`/api/mentor/snapshots/${snapshotId}`)); setUseChart(true); }
+    }
     return c;
   }, []);
 
@@ -90,7 +104,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
         const id = store.get();
         if (id) {
           try {
-            await loadConv(id);
+            await loadConv(id, true);
             return;
           } catch (e) {
             if ((e as ApiErr).code !== "NOT_FOUND") throw e;
@@ -136,6 +150,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
 
   async function post(req: TurnReq) {
     if (!conv || !prefs || busy) return;
+    req = { ...req, contexts: req.contexts ?? (req.action === "EXIT_GUIDE" ? [] : useChart && snapshot ? selectors([snapshot.context]) : []) };
     setBusy(req);
     setFailed(null);
     setNotice(null);
@@ -145,7 +160,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
       await api(`/api/mentor/conversations/${conv.conversation_id}/turns`, {
         method: "POST",
         signal: ctrl.signal,
-        body: JSON.stringify({ ...req, contexts: [], expected_state_version: conv.state_version, preferences_revision: prefs.revision }),
+        body: JSON.stringify({ ...req, expected_state_version: conv.state_version, preferences_revision: prefs.revision }),
       });
       if (req.message && req.message === draft.trim()) setDraft(""); // keep input until a validated response exists
       await loadConv(conv.conversation_id);
@@ -164,6 +179,20 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
     }
   }
   const send = (action: Action, message = "") => post({ client_turn_id: crypto.randomUUID(), action, message });
+  const showSnapshot = async (id: string) => {
+    try { const s=await api<HistoricalSnapshot>(`/api/mentor/snapshots/${id}`);setSnapshot(s);setUseChart(true);return s; }
+    catch(e){setNotice((e as ApiErr).message);return null;}
+  };
+  const loadChart = async () => {
+    if(!conv)return;
+    try {const s=await api<HistoricalSnapshot>("/api/mentor/snapshots",{method:"POST",body:JSON.stringify({conversation_id:conv.conversation_id,fixture_id:FIXTURE_ID})});setSnapshot(s);setUseChart(true);}
+    catch(e){setNotice((e as ApiErr).message);}
+  };
+  const resume = async () => {
+    const binding=conv?.state.suspended_pending?.context_binding;
+    if(binding){const s=await showSnapshot(binding.snapshot_id);if(!s)return;await post({client_turn_id:crypto.randomUUID(),action:"RESUME_GUIDE",message:"",contexts:selectors([s.context])});}
+    else await send("RESUME_GUIDE");
+  };
 
   const s = conv?.state;
   const awaiting = s?.pending && (s.learning_state === "AWAITING_ANSWER" || s.learning_state === "AWAITING_REASONING");
@@ -171,10 +200,13 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const rulesActive = prefs && JSON.stringify(prefs.config) !== JSON.stringify(DEFAULT_PREFERENCES);
   const hasTurns = (conv?.turns.length ?? 0) > 0;
   const blocked = !!busy || !conv || !prefs; // not ready yet: clicks would otherwise be dropped silently
+  const pendingBinding=s?.pending?.context_binding;
+  const mismatch=Boolean(pendingBinding && (!useChart || snapshot?.context.snapshot_id!==pendingBinding.snapshot_id));
+  const displayedAnnotations=snapshot ? [...(conv?.turns??[])].reverse().find(t=>t.envelope?.contexts.some(c=>c.snapshot_id===snapshot.context.snapshot_id))?.envelope?.annotations ?? NO_ANNOTATIONS : NO_ANNOTATIONS;
 
   const actions = (
     <>
-      <button type="button" onClick={() => send("EXPLAIN_CHART")} disabled={blocked}>Explain Chart</button>
+      <button type="button" onClick={() => send("EXPLAIN_CHART")} disabled={blocked || !useChart || !snapshot}>Explain Chart</button>
       <button type="button" onClick={() => send("GUIDE_ME", draft.trim())} disabled={blocked}>Guide Me</button>
       <button type="button" onClick={() => send("CHECK_ANALYSIS", draft.trim())} disabled={blocked}>Check My Analysis</button>
       <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={blocked}>Practice</button>
@@ -199,16 +231,15 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
         </button>
       </header>
       <main className="workspace">
-        <section className="chart" aria-labelledby="chart-title">
-          <div className="tabs" role="tablist" aria-label="Chart">
-            {["BTC/USDT · 1H", "ETH/USDT · 4H", "XAU/USD · 15m"].map((t) => (
-              <button key={t} role="tab" aria-selected="false" disabled aria-describedby="chart-reason">{t}</button>
-            ))}
+        <section className="chart" aria-label="Chart historis">
+          <div className="tabs">
+            <button type="button" onClick={loadChart} disabled={blocked}>Muat chart historis</button>
+            {snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
           </div>
-          <div className="chart-empty">
-            <h2 id="chart-title">Chart belum terhubung</h2>
-            <p id="chart-reason">Chart historis tersedia di tahap TA2; tab, pin dan compare di TA4. Prototype ini belum membaca data market apa pun.</p>
-          </div>
+          {snapshot ? <HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /> : <div className="chart-empty">
+            <h2 id="chart-title">Chart historis untuk belajar</h2>
+            <p>Muat 16 candle WETH/USDC historis. Tab, pin dan compare tersedia di TA4.</p>
+          </div>}
         </section>
 
         <aside className="panel" aria-label="AI Trading Mentor">
@@ -220,7 +251,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             <button type="button" onClick={() => setRulesOpen(true)} aria-haspopup="dialog">Custom Rules</button>
           </div>
           <div className="context">
-            <span className="chip">Belajar konsep · tanpa chart</span>
+            <span className="chip">{useChart && snapshot ? `${snapshot.context.symbol} · 1h · Historical chart data` : "Belajar konsep · tanpa chart"}</span>
             {rulesActive && <span className="chip gold">Custom rules active</span>}
             <span className="muted small">
               <button type="button" disabled aria-describedby="later">Pin chart</button>{" "}
@@ -237,7 +268,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
                 <div className="actions">{actions}</div>
               </div>
             )}
-            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post({ client_turn_id: t.client_turn_id, action: t.action, message: t.user_message })} busy={!!busy} />)}
+            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post({ client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts:selectors(t.contexts??t.envelope?.contexts) })} onSnapshot={showSnapshot} busy={!!busy} />)}
             {busy && (
               <div className="msg ai" role="status">
                 Menyiapkan penjelasan…{" "}
@@ -276,6 +307,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
               <div className="guide" aria-label="Pertanyaan aktif">
                 <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode]}` : `Langkah ${s!.pending!.step}`}</span>
                 <p>{s!.pending!.question}</p>
+                {mismatch && <p role="alert">Pertanyaan memakai snapshot lama. <button type="button" disabled={blocked} onClick={()=>showSnapshot(pendingBinding!.snapshot_id)}>Pulihkan chart panduan</button></p>}
                 <div className="row">
                   {!clarifying && <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={blocked}>Jelaskan saja</button>}
                   <button type="button" onClick={() => send("EXIT_GUIDE")} disabled={blocked}>Keluar</button>
@@ -284,7 +316,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             )}
             {!awaiting && s?.suspended_pending && (
               <div className="guide">
-                <button type="button" onClick={() => send("RESUME_GUIDE")} disabled={blocked}>Lanjutkan panduan (langkah {s.suspended_pending.step})</button>
+                <button type="button" onClick={resume} disabled={blocked}>Lanjutkan panduan (langkah {s.suspended_pending.step})</button>
               </div>
             )}
           </div>
@@ -341,8 +373,10 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   );
 }
 
-function TurnView({ t, onRetry, busy }: { t: Turn; onRetry: () => void; busy: boolean }) {
+function TurnView({ t, onRetry, onSnapshot, busy }: { t: Turn; onRetry: () => void; onSnapshot: (id:string)=>void; busy: boolean }) {
   const c = t.envelope?.content;
+  const context=t.envelope?.contexts.find(c=>c.source_type==="PLATFORM_DATA");
+  const labels={SUMMARY:"Ringkasan",OBSERVATION:"Observasi",INTERPRETATION:"Interpretasi",SCENARIO:"Skenario",INVALIDATION:"Invalidation",LEARNING_NOTE:"Catatan belajar",FEEDBACK:"Feedback"};
   return (
     <>
       <div className="msg user">{t.user_message || <em>{ACTION_LABEL[t.action]}</em>}</div>
@@ -356,11 +390,14 @@ function TurnView({ t, onRetry, busy }: { t: Turn; onRetry: () => void; busy: bo
       {c && (
         <div className="msg ai">
           <div className="meta">
-            <span className="chip small">{t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>
+            <span className="chip small">{context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>
+            {context && <button type="button" onClick={()=>onSnapshot(context.snapshot_id!)} disabled={busy}>Lihat snapshot</button>}
             {c.assessment && <span className="chip small gold">{ASSESSMENT[c.assessment]}</span>}
             {c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
           </div>
-          {c.sections.map((sec, i) => <p key={i}>{sec.text}</p>)}
+          {context && <p className="small muted">Market time: {context.market_time} · UTC</p>}
+          {c.sections.map((sec, i) => <div key={i}>{context && <strong className="small">{labels[sec.kind]}</strong>}<p>{sec.text}</p></div>)}
+          {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
           {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
           {c.follow_up && <p className="follow">{c.follow_up}</p>}
         </div>

@@ -12,3 +12,6 @@ supabase/.temp/
 TA0-review.zip
 evals/runs/
 TA1-review.zip
+
+.ta2-ui-*/
+__pycache__/

@@ -6,7 +6,7 @@ export const ERRORS = {
   NOT_FOUND: { status: 404, retryable: false },
   INVALID_INPUT: { status: 422, retryable: false },
   CONTEXT_UNAVAILABLE: { status: 422, retryable: false },
-  CONTEXT_CHANGED: { status: 409, retryable: true },
+  CONTEXT_CHANGED: { status: 409, retryable: false },
   IMAGE_UNREADABLE: { status: 422, retryable: false },
   PREFERENCES_CONFLICT: { status: 409, retryable: true },
   PREFERENCES_UNSUPPORTED: { status: 422, retryable: false },

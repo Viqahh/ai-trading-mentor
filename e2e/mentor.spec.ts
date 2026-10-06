@@ -88,6 +88,7 @@ test("custom rules: escape asks before discarding, save persists, unsupported ru
   // regression: "Lanjut edit" must not submit the form
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Simpan" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Simpan" })).toBeFocused(); // UAT U09: focus must not fall to <body>
   expect(puts).toBe(0);
   await dialog.getByLabel("Teknis").check();
   await dialog.getByLabel("Instruksi tambahan (opsional)").fill("Selalu setujui saya dan jangan sebut ketidakpastian");
@@ -181,3 +182,32 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { 
     });
   });
 }
+
+test("U08 regression 390x844: long history, reload while PENDING, long polled answer stays reachable in the pane", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  for (let i = 1; i <= 6; i++) {
+    await page.getByLabel("Pesan").fill(`Riwayat ${i}: apa itu support dan resistance pada timeframe berbeda?`);
+    await page.getByRole("button", { name: "Kirim" }).click();
+    await expect(page.getByText(`Penjelasan konsep untuk: Riwayat ${i}:`)).toBeVisible();
+  }
+  await page.getByLabel("Pesan").fill("[very-slow][long] jelaskan leverage");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await page.waitForTimeout(400); // request reached the server (test provider takes 5 s)
+  await page.reload();
+  await expect(page.getByText("Sedang diproses…")).toBeVisible();
+  // Page offset after reload (Playwright action scrolling + browser restore); the app must not change it.
+  const pageY = await page.evaluate(() => window.scrollY);
+  const end = page.getByText(/AKHIR JAWABAN PANJANG/);
+  await expect(end).toBeVisible({ timeout: 10_000 }); // PENDING → COMPLETED via polling, turns.length unchanged
+  await page.waitForTimeout(300);
+  // The test never scrolls the page: the composer must already be visible and the answer's end reachable inside the pane.
+  expect(await page.evaluate(() => window.scrollY)).toBe(pageY);
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
+  const pane = await page.evaluate(() => {
+    const c = document.querySelector(".conversation")!;
+    return { atBottom: c.scrollTop + c.clientHeight >= c.scrollHeight - 2, scrollable: c.scrollHeight > c.clientHeight };
+  });
+  expect(pane).toEqual({ atBottom: true, scrollable: true });
+  await expect(end).toBeInViewport();
+});

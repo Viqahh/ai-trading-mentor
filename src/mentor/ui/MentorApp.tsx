@@ -79,9 +79,14 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   }, []);
 
   useEffect(() => {
+    // StrictMode (dev) runs this effect twice; only the live run may create/pick the conversation,
+    // otherwise localStorage and the shown conversation can diverge (UAT U08 regression).
+    let live = true;
     (async () => {
       try {
-        setPrefs(await api("/api/mentor/preferences"));
+        const p = await api<{ config: Preferences; revision: number }>("/api/mentor/preferences");
+        if (!live) return;
+        setPrefs(p);
         const id = store.get();
         if (id) {
           try {
@@ -92,19 +97,25 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
           }
         }
         const c = await api<{ conversation_id: string }>("/api/mentor/conversations", { method: "POST", body: "{}" });
+        if (!live) return;
         store.set(c.conversation_id);
         await loadConv(c.conversation_id);
       } catch (e) {
-        setNotice((e as ApiErr).message ?? "Gagal memuat mentor.");
+        if (live) setNotice((e as ApiErr).message ?? "Gagal memuat mentor.");
       }
     })();
+    return () => {
+      live = false;
+    };
   }, [loadConv]);
 
+  // Statuses, not just length: PENDING → COMPLETED via polling adds the answer without a new turn.
+  const turnsKey = conv?.turns.map((t) => t.status).join() ?? "";
   useEffect(() => {
     // Scroll only the conversation pane; scrolling the page would push the composer off-screen on small viewports.
     const c = convRef.current;
     if (c) c.scrollTop = c.scrollHeight;
-  }, [conv?.turns.length, busy]);
+  }, [turnsKey, busy]);
 
   // Refresh while a turn is PENDING (after Cancel or a reload mid-turn). Bounded; transient fetch errors
   // keep polling within the same budget; gives up with a visible reload control; stops on unmount.

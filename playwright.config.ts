@@ -11,6 +11,7 @@ export default defineConfig({
     url: "http://127.0.0.1:3100/login",
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { MENTOR_TEST_PROVIDER: "1", GEMINI_API_KEY: "" },
+    // Daily turn limit is covered by tests/db; a high limit keeps repeated local e2e runs from tripping it.
+    env: { MENTOR_TEST_PROVIDER: "1", GEMINI_API_KEY: "", MENTOR_DAILY_TURN_LIMIT: "10000" },
   },
 });

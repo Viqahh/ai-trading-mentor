@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-37 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 7 Okt: U01–U07 PASS, U08 FAIL→FIXED, U09 sebagian, U10 NOT_RUN
+Updated: 6 Oktober 2026 · TA1 + D-27–D-37 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). Kode TA2 belum dimulai; spec persiapan tersedia di [TA2](phases/TA2.md). Urutan kerja berikutnya: [WORK-NEXT](WORK-NEXT.md); browser UAT terarah: [TA1-UAT](TA1-UAT.md).
@@ -62,11 +62,27 @@ Angka integrasi/browser berasal dari run Claude di Mac; sesi D-37 tidak mengulan
   - wiring `startPolling` ke React effect (pendingKey/pollRun) dan render alert muat ulang.
 - **Integrasi (dijalankan 6 Okt 2026):** tests/db 25/25, e2e 16/16, verifikasi browser manual (lihat Checks).
 
-## UAT browser (langkah B, 7 Okt 2026)
-Pelaksana Claude (agent), provider tiruan, Supabase lokal, tanpa Gemini; detail di docs/TA1-UAT.md.
-- U01–U07 PASS; U08 FAIL → FIXED (composer tersembunyi di mobile: scroll pane saja + panel 100dvh; checkbox drawer flex-shrink); U09 sebagian (Tab trap OK); U10 NOT_RUN (usage limit).
-- Checks setelah fix: lint PASS, typecheck PASS, e2e 16/16 PASS. Unit/test:db tidak diulang (hanya CSS + scroll UI).
-- Gap dicatat (tidak diperbaiki): conversation via localStorage per origin/browser; label "Penjelasan umum" pada pesan deterministik; layout <1024 bukan drawer/sheet; conv 240 px di 1024×768.
+## UAT browser (langkah B, 6 Okt 2026 — SELESAI)
+Pelaksana Claude (agent), provider tiruan, Supabase lokal, tanpa Gemini; bukan reviewer manusia. Detail per langkah di docs/TA1-UAT.md. Tanggal sebelumnya tertulis "7 Okt" — keliru; timestamp commit menunjukkan 6 Okt (sesi 1 → 634d7e9 17.34 +08; sesi 2 mulai 18.40 +08).
+- U01–U07 PASS.
+- U08 FAIL → FIXED:
+  - Sesi 1: composer tersembunyi di mobile → scroll pane saja + panel 100dvh; checkbox drawer flex-shrink.
+  - Sesi 2, regression e2e 390×844 (history panjang, reload saat PENDING, jawaban panjang via polling): pane tidak turun pada PENDING→COMPLETED → dependency scroll = status turn.
+  - Sesi 2, race StrictMode (dev) pada init: localStorage dan conversation tampil bisa berbeda → hanya run efek yang aktif yang memilih conversation.
+  - 720×450 hanya simulasi viewport, bukan bukti zoom browser 200%.
+- U09 FAIL → FIXED: Shift-Tab/Tab berputar di dialog; Escape → konfirmasi; "Lanjut edit" menjatuhkan focus ke BODY → kini ke Simpan (assert di e2e); Buang menutup tanpa PUT, focus kembali ke Custom Rules.
+- U10 PASS: DELETE conversation disposable → 200, GET 404, DB 0 conversation/turn; reload membuat conversation baru; conversation lain tetap 14 turn. Gap UX: tidak ada tombol hapus.
+- Checks sesi 2: lint PASS, typecheck PASS, unit 90/90, e2e 17/17 (termasuk regression U08 baru; diulang 8×), build PASS. test:db tidak diulang (tanpa perubahan DB/RPC).
+- Perubahan pendukung test:
+  - Marker provider tiruan `[long]` dan `[very-slow]`.
+  - `MENTOR_DAILY_TURN_LIMIT=10000` pada env webServer Playwright, karena batas harian lokal dev A habis; batas harian tetap diuji di tests/db.
+- Gap dicatat (tidak diperbaiki):
+  - Conversation dipilih via localStorage per origin/browser.
+  - Label "Penjelasan umum" muncul pada pesan deterministik.
+  - Layout <1024 bertumpuk, bukan drawer/sheet; pada scrollY 0 di 390×844 composer di bawah fold karena placeholder chart.
+  - Conv hanya 240 px di 1024×768.
+  - Tidak ada tombol hapus conversation.
+  - Zoom browser 200% nyata belum diuji.
 
 ## Persiapan eval berikutnya (D-36, offline — belum ada panggilan API)
 - Prompt **ta1-p3**: aturan ketepatan konsep (definisi fokus pada pertanyaan; RSI oversold ≠ harga pasti jatuh cepat, bukan sinyal; contoh leverage wajib asumsi, biaya, dan margin call/likuidasi sebelum seluruh margin habis). Bukti: unit test isi prompt. Kualitas jawaban nyata **belum** diverifikasi.
@@ -119,9 +135,9 @@ Default primary `gemini-3.8-flash` (pernah dipanggil; percobaan tercatat gagal 5
 2. Reviewer materi → status approved.
 3. Fallback belum memenuhi activation gate dan tetap disabled; bukan penghalang pekerjaan primary/offline.
 4. Spec TA2 sudah tersedia tetapi OHLC historis reviewed, renderer dan persetujuan eval chart belum dipilih/tersedia. Tidak ada kode TA2.
-5. UAT manual tambahan U01–U10 NOT_RUN dalam sesi ini; workspace review tidak menyediakan Docker/Supabase Mac. Lihat TA1-UAT untuk gap dan bukti lama.
+5. UAT terarah U01–U10 selesai 6 Okt (lihat bagian UAT); bukan pilot/review manusia PRD. Gap UX tercatat, tidak memblokir Gate A.
 
 ## Resume tanpa mengulang pekerjaan yang selesai
-Ikuti [WORK-NEXT](WORK-NEXT.md) berurutan: UAT tiruan di Mac → perbaiki hanya bug terbukti → review spec TA2 → subset eval sesudah quota → human review → keputusan coverage/budget berikutnya.
+Langkah B (UAT tiruan) selesai 6 Okt; langkah berikutnya C (review spec TA2, tanpa kode). Ikuti [WORK-NEXT](WORK-NEXT.md) berurutan: UAT tiruan di Mac → perbaiki hanya bug terbukti → review spec TA2 → subset eval sesudah quota → human review → keputusan coverage/budget berikutnya.
 `db:reset` bukan langkah rutin; gunakan `db:start` bila perlu. Jangan menghapus history/key atau menghentikan VSignal. Engineering Gate A tetap PASS; Gate B belum PASS; subset baru atau spec TA2 tidak menutup gate kualitas.
 Sesi D-37: audit evidence/source dan dokumentasi saja; tidak memanggil Gemini, tidak mengubah runtime/prompt/config, tidak mengubah approval/ledger, tidak memulai implementasi TA2.

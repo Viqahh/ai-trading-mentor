@@ -36,6 +36,8 @@ export default function RulesDrawer({ open, prefs, onClose, onSaved, save }: Pro
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const keepEditing = useRef(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(prefs.config);
 
   useEffect(() => {
@@ -47,6 +49,14 @@ export default function RulesDrawer({ open, prefs, onClose, onSaved, save }: Pro
       d.showModal();
     } else if (!open && d.open) d.close();
   }, [open, prefs.config]);
+
+  // "Lanjut edit" unmounts the focused button; move focus to Simpan instead of letting it fall to <body>.
+  useEffect(() => {
+    if (!confirmDiscard && keepEditing.current) {
+      keepEditing.current = false;
+      saveRef.current?.focus();
+    }
+  }, [confirmDiscard]);
 
   const requestClose = () => (dirty ? setConfirmDiscard(true) : onClose());
   const set = <K extends keyof Preferences>(k: K, v: Preferences[K]) => setDraft((d) => ({ ...d, [k]: v }));
@@ -135,13 +145,22 @@ export default function RulesDrawer({ open, prefs, onClose, onSaved, save }: Pro
           <div key="confirm" className="row" role="alertdialog" aria-label="Buang perubahan?">
             <span>Buang perubahan yang belum disimpan?</span>
             <button type="button" onClick={onClose}>Buang</button>
-            <button type="button" autoFocus onClick={() => setConfirmDiscard(false)}>Lanjut edit</button>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                keepEditing.current = true;
+                setConfirmDiscard(false);
+              }}
+            >
+              Lanjut edit
+            </button>
           </div>
         ) : (
           <div key="actions" className="row">
             <button type="button" onClick={() => setDraft(DEFAULT_PREFERENCES)}>Reset default</button>
             <button type="button" onClick={requestClose}>Batal</button>
-            <button className="primary" disabled={saving || !dirty}>{saving ? "Menyimpan…" : "Simpan"}</button>
+            <button ref={saveRef} className="primary" disabled={saving || !dirty}>{saving ? "Menyimpan…" : "Simpan"}</button>
           </div>
         )}
       </form>

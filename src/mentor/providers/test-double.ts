@@ -11,6 +11,7 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
     throw new ProviderError("PROVIDER_DEADLINE", "test double timeout");
   }
   if (msg.includes("[slow]")) await new Promise((r) => setTimeout(r, 1500));
+  if (msg.includes("[very-slow]")) await new Promise((r) => setTimeout(r, 5000)); // still PENDING after a page reload
 
   const section = (text: string) => [{ kind: "SUMMARY", text: `[TEST PROVIDER] ${text}`, context_ids: [], evidence_refs: [] }];
   const draft = (turn_intent: string, text: string, follow_up: string | null = null, assessment: string | null = null) => ({
@@ -47,5 +48,8 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
       draft("ANSWER_TO_PENDING", "Jawabanmu sebagian tepat.", last ? null : "Langkah berikutnya: kapan breakout perlu ditinjau ulang?", "PARTIAL"),
     );
   }
+  // [long]: a long answer (~360 words, under the 600-word limit) for layout/scroll checks.
+  if (msg.includes("[long]"))
+    return out(draft("NEW_QUESTION", `${Array.from({ length: 30 }, (_, i) => `Paragraf ${i + 1}: leverage memperbesar hasil dan risiko.`).join(" ")} AKHIR JAWABAN PANJANG.`));
   return out(draft("NEW_QUESTION", `Penjelasan konsep untuk: ${msg.slice(0, 80)}`));
 };

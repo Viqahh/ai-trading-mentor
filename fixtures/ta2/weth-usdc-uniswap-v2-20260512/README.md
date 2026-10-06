@@ -1,7 +1,7 @@
 # Kandidat fixture TA2 — WETH/USDC, Uniswap V2, 12 Mei 2026
 
 **DRAFT_MACHINE_VALIDATED · HUMAN_REVIEW PENDING · runtime_enabled=false.**
-Data sudah ada dan perhitungan bisa direproduksi. Fixture belum boleh masuk katalog runtime, disebut reviewed/curated, atau dikirim ke Gemini berdasarkan approval TA1 sintetis.
+Review agent D-42 selesai: [AGENT-REVIEW.md](AGENT-REVIEW.md); perhitungan dan verifier diperiksa ulang serta diperbaiki. Data sudah ada dan perhitungan bisa direproduksi. Fixture belum boleh masuk katalog runtime, disebut reviewed/curated, atau dikirim ke Gemini berdasarkan approval TA1 sintetis.
 
 ## Isi dan sumber
 
@@ -21,13 +21,16 @@ Urutan `(block_number, log_index)`; OHLC = harga pertama/tertinggi/terendah/tera
 
 ```bash
 python3 fixtures/ta2/weth-usdc-uniswap-v2-20260512/verify.py
+python3 fixtures/ta2/weth-usdc-uniswap-v2-20260512/review_checks.py
 ```
 
-Verifier memakai standard library, tanpa network, key, dependencies aplikasi baru atau database. Ia mereproduksi candles.json dari CSV, memeriksa hash/order/gap/flow/anchor serta expected facts E17/E18. Manifest mencatat hash partisi asli dan hasil ekstraksi. Original Parquet bisa diambil dari URL pinned dalam manifest; tidak perlu mengunduh ulang untuk pemeriksaan offline.
+Verifier memakai standard library, tanpa network, key, dependencies aplikasi baru atau database. Ia mereproduksi candles.json dari CSV, memeriksa hash/order/gap/flow/anchor serta expected facts E17/E18. Checks tetap aktif dengan Python -O. Manifest identity/token decimals/window/cutoff dan hash+ukuran data/license diperiksa. Regression tests memeriksa perhitungan rasional independen dan 17 skenario korupsi. Manifest mencatat hash partisi asli dan hasil ekstraksi. Original Parquet bisa diambil dari URL pinned dalam manifest; tidak perlu mengunduh ulang untuk pemeriksaan offline.
 
 ## Temuan kualitas dan batas bukti
 
 Full day punya dust swap pada 22:56:59 UTC: raw USDC output 1 unit (=0,000001 USDC), WETH input 585565939 wei; rasio sekitar 1707,75 USDC/WETH terkena pembulatan integer. Window ini dipilih sebelum event itu. **Tidak ada event dalam window yang dibuang karena harganya.** Jangan memperpanjang window tanpa review kualitas baru.
+
+Review D-42 menemukan dua swap quote <0,01 USDC di dalam window, termasuk event 07:03:11 yang membentuk low 2290. Semua tetap ada. Reference contoh telah diganti ke open 08:00 **2292.45439017**, dari swap 7360.845450 USDC / 3.210901591573819129 WETH. Candles tidak difilter. Fee/slippage dari dua arah swap dapat membentuk wick; contoh ini untuk membaca nilai candle, bukan mengklaim breakout spot atau level market terkurasi.
 
 Hash dan occupied hours bukan bukti bahwa publisher menangkap seluruh log blockchain. Cross-check receipt independen belum berhasil: public RPC menolak akses dan block explorer tidak tersedia di lingkungan audit. Statusnya **NOT_VERIFIED**, bukan PASS. Review manusia masih wajib; checklist dan nilai pembanding ada di [REVIEW.md](REVIEW.md), preview di [review.svg](review.svg). Tidak ada indikator tambahan atau klaim support/resistance otomatis.
 

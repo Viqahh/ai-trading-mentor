@@ -1,5 +1,5 @@
 # Urutan kerja — TA1 menuju TA2
-Updated: 6 Oktober 2026 · D-41 · basis kode/layout: bea8f99; verifikasi Mac: ca026b2
+Updated: 6 Oktober 2026 · D-42 · basis kode/layout: bea8f99; verifikasi Mac: ca026b2
 
 Dokumen ini adalah handoff singkat. PRD, kontrak, dan spec fase tetap menjadi otoritas. Jangan mengulang setup atau checks hanya karena sesi baru dimulai.
 
@@ -13,7 +13,7 @@ Dokumen ini adalah handoff singkat. PRD, kontrak, dan spec fase tetap menjadi ot
 | Budget pemilik | Total 86 call, terpakai 64, sisa 22; reset provider tidak menambah budget ini |
 | Materi | 20 draft, tidak approved; tidak boleh disebut kurikulum terkurasi |
 | UAT TA1 | U01–U10 selesai oleh Claude agent; bug terbukti sudah diperbaiki, D-39 e2e 18/18 + 6/6 pengulangan pada Mac (Chromium); Safari belum teruji |
-| TA2 | Review kontrak spec selesai (D-38); renderer lightweight-charts 5.2.1 dipilih D-40; kandidat data nyata CC BY 4.0 tersedia D-41; human review PENDING, runtime belum dimulai |
+| TA2 | Review kontrak spec selesai (D-38); renderer lightweight-charts 5.2.1 dipilih D-40; kandidat data nyata tersedia D-41; audit/perbaikan agent D-42 selesai, human review PENDING, runtime belum dimulai |
 
 Model/cap di atas adalah kandidat eval; default aplikasi tetap gemini-3.8-flash dan cap 1.200. Jangan mengubah default atau mengaktifkan fallback berdasarkan subset eval.
 
@@ -61,15 +61,16 @@ Satu invocation saja. Jangan menghapus EVAL_CASES lalu menjalankan seluruh suite
 ## 5. Cara melanjutkan Claude
 Langkah B dan C selesai. Setelah compact, baca STATUS dan dokumen ini; jangan mengulang UAT atau menjalankan START-HERE. Pull fast-forward hanya bila working tree bersih. Preview TA1 boleh dijalankan dengan provider tiruan memakai §3; ini tidak perlu Gemini dan bukan uji kualitas AI.
 
-Langkah berikutnya D: hanya setelah kuota pulih, jalankan subset E02/E05 sesuai §4, satu kali dengan maksimum 12 call, lalu berhenti untuk review output. Jangan mengubah approval/ledger secara manual, model default atau fallback. Tanpa kuota, belum ada run live yang perlu dijalankan. Renderer dipilih, tetapi kandidat data berizin/expected facts sudah ada di TA2 §3.2 (D-41), tetapi review manusia fixture masih PENDING; jangan membuat data atau reviewer fiktif atau memulai kode TA2 tanpa fase itu diminta.
+Langkah berikutnya D: hanya setelah kuota pulih, jalankan subset E02/E05 sesuai §4, satu kali dengan maksimum 12 call, lalu berhenti untuk review output. Jangan mengubah approval/ledger secara manual, model default atau fallback. Tanpa kuota, belum ada run live yang perlu dijalankan. Renderer dipilih; kandidat data/expected facts sudah ada di TA2 §3.2 dan review agent D-42 selesai, tetapi review manusia fixture masih PENDING; jangan membuat data atau reviewer fiktif atau memulai kode TA2 tanpa fase itu diminta.
 
 Jika ditemukan bug baru yang bisa direproduksi ketika preview, perbaiki secara terarah dan catat buktinya. Commit/push hasil nyata ke branch kerja yang sama; jangan merge/deploy atau menyentuh VSignal.
 
 ## 6. Pekerjaan offline yang sudah ditutup / kebutuhan TA2
 D-39 verifikasi Chromium selesai pada ca026b2; tidak mengulang seluruh UAT atau memperbaiki catatan kosmetik tanpa kebutuhan. Dev server mentor dihentikan oleh run itu, sehingga localhost perlu start ulang bila ingin preview. Safari belum diverifikasi; ini dicatat, bukan dianggap PASS.
-D-41 menyiapkan data konkret: `fixtures/ta2/weth-usdc-uniswap-v2-20260512/` berisi CSV 502 swap, 16 candle historis 1h, manifest/SHA, verifier, preview dan checklist review. Published license Chainticks CC BY 4.0 sudah diperiksa. Reviewer manusia tetap PENDING; tidak perlu mencari dataset lain atau mengisi harga/reviewer fiktif. Pemeriksaan offline berikut tidak butuh Docker/Gemini:
+D-41 menyiapkan data konkret: `fixtures/ta2/weth-usdc-uniswap-v2-20260512/` berisi CSV 502 swap, 16 candle historis 1h, manifest/SHA, verifier, preview dan checklist review. Published license Chainticks CC BY 4.0 sudah diperiksa. D-42 audit independen selesai dan reference diganti ke open 08:00 = 2292.45439017 (reference 2290 semula berasal dari dust). Verifier diperbaiki; semua event/candle tetap utuh. Lihat AGENT-REVIEW.md untuk bukti dan batas execution-ratio chart. Reviewer manusia tetap PENDING; tidak perlu mencari dataset lain atau mengisi harga/reviewer fiktif. Pemeriksaan offline berikut tidak butuh Docker/Gemini:
 ```bash
 python3 fixtures/ta2/weth-usdc-uniswap-v2-20260512/verify.py
+python3 fixtures/ta2/weth-usdc-uniswap-v2-20260512/review_checks.py
 ```
 Setelah reviewer nyata memeriksa REVIEW.md dan mencatat keputusan, fixture bisa dipertimbangkan untuk katalog TA2. Sampai itu runtime_enabled=false. Pair contoh WETH/USDC harus jujur, bukan diberi label BTCUSDT. Sumber exchange komersial lain tetap memerlukan hak yang cocok. Approval TA1 sintetis dan sisa budget 22 call tidak mengizinkan eval chart.
 Claude tidak perlu mengulang research yang sudah dicatat. Bila sumber/reviewer sudah tersedia dan owner meminta TA2, mulai langkah implementasi §8 TA2. Sampai itu, kode TA2 belum dimulai; step D/E eval text tetap menunggu quota dan memakai batas yang sudah disepakati.

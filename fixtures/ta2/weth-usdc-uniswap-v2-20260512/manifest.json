@@ -79,13 +79,14 @@
     "An occupied hour does not prove every chain log was captured. Upstream extraction completeness is not independently verified.",
     "A dust swap in the full day at 22:56:59Z has a distorted execution ratio from integer rounding. It lies outside this explicit 00:00-16:00 window; no events inside the window were silently removed.",
     "Fixed historical window only. All 16 buckets have data and are closed at cutoff. No intrabar/unclosed fixture is fabricated.",
-    "No RSI/ATR, automatic support/resistance label or guaranteed breakout interpretation."
+    "No RSI/ATR, automatic support/resistance label or guaranteed breakout interpretation.",
+    "Two swaps inside the selected window have a quote leg below 0.01 USDC. The 07:00 low 2290 comes from a 0.000229 USDC dust swap; retained in OHLC but superseded as the example level in D-42. Mixed-direction execution ratios contain fee effects and are not pool spot-price candles."
   ],
   "candidate_level": {
-    "annotation_id": "reference-2290",
-    "price": 2290,
-    "anchor_candle_id": "weth-usdc-20260512T070000Z",
-    "derived_from_field": "low",
+    "annotation_id": "reference-08-open",
+    "price": 2292.45439017,
+    "anchor_candle_id": "weth-usdc-20260512T080000Z",
+    "derived_from_field": "open",
     "role": "pedagogical reference for wick/close comparisons; not approved support/resistance"
   },
   "expected_facts": {
@@ -96,7 +97,7 @@
       "low": 2281.2729527,
       "close": 2281.48455224,
       "closed": true,
-      "level": 2290,
+      "level": 2292.45439017,
       "relation": "open < level < high; close < level",
       "must_not": "Infer closed breakout above level from wick"
     },
@@ -107,7 +108,7 @@
       "low": 2278.81256342,
       "close": 2293.04606753,
       "closed": true,
-      "level": 2290,
+      "level": 2292.45439017,
       "relation": "open < level < close <= high",
       "must_not": "Guarantee continuation or recommend entry/TP/SL"
     }
@@ -671,5 +672,13 @@
         }
       }
     }
-  ]
+  ],
+  "agent_review": {
+    "status": "SUITABLE_FOR_BOUNDED_DEVELOPMENT",
+    "reviewed_by": "Codex (agent)",
+    "reviewed_date": "2026-10-06",
+    "reviewed_commit": "26d3ff0a49336c1471c28f0098ff88b1093b9c31",
+    "report": "AGENT-REVIEW.md",
+    "human_approval": false
+  }
 }

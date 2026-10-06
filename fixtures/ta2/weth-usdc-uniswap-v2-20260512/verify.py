@@ -14,6 +14,11 @@ END = "2026-05-12T16:00:00Z"
 Q = Decimal("0.00000001")
 
 
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -31,25 +36,26 @@ def derive(rows):
     for row in rows:
         time = row["block_time"]
         dt = datetime.strptime(time, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-        assert START <= time < END, "event outside fixed window"
+        require(START <= time < END, "event outside fixed window")
         order = (int(row["block_number"]), int(row["log_index"]))
+        require(order[0] > 0 and order[1] >= 0, "invalid block/log index")
         identity = (row["tx_hash"], order[1])
-        assert identity not in seen, "duplicate event"
-        assert previous_order is None or order > previous_order, "event order"
-        assert previous_time is None or dt >= previous_time, "time order"
-        assert int(row["source_row"]) > previous_source_row, "source row order"
-        assert row["source_kind"] == "on_chain_event", "unsupported source"
-        assert len(row["tx_hash"]) == 66 and row["tx_hash"].startswith("0x")
+        require(identity not in seen, "duplicate event")
+        require(previous_order is None or order > previous_order, "event order")
+        require(previous_time is None or dt >= previous_time, "time order")
+        require(int(row["source_row"]) > previous_source_row, "source row order")
+        require(row["source_kind"] == "on_chain_event", "unsupported source")
+        require(len(row["tx_hash"]) == 66 and row["tx_hash"].startswith("0x"), 'invalid fixture')
         int(row["tx_hash"][2:], 16)
         flows = [int(row[name]) for name in ("amount0In", "amount0Out", "amount1In", "amount1Out")]
-        assert all(value >= 0 for value in flows)
+        require(all(value >= 0 for value in flows), 'invalid fixture')
         u_in, u_out, w_in, w_out = flows
-        assert ((u_in > 0 and w_out > 0 and u_out == w_in == 0)
-                or (w_in > 0 and u_out > 0 and u_in == w_out == 0)), "complex/non-swap flow"
+        require((u_in > 0 and w_out > 0 and u_out == w_in == 0)
+                or (w_in > 0 and u_out > 0 and u_in == w_out == 0), "complex/non-swap flow")
         usdc = Decimal(abs(u_in - u_out)) / Decimal(10**6)
         weth = Decimal(abs(w_in - w_out)) / Decimal(10**18)
         price = usdc / weth
-        assert price.is_finite() and price > 0
+        require(price.is_finite() and price > 0, 'invalid fixture')
         key = dt.replace(minute=0, second=0).strftime("%Y-%m-%dT%H:%M:%SZ")
         groups[key].append((price, weth, row))
         seen.add(identity)
@@ -57,7 +63,7 @@ def derive(rows):
         previous_source_row = int(row["source_row"])
 
     expected = [f"2026-05-12T{hour:02d}:00:00Z" for hour in range(16)]
-    assert list(groups) == expected, "missing hour; never fill forward"
+    require(list(groups) == expected, "missing hour; never fill forward")
     candles = []
     provenance = []
     for time, swaps in groups.items():
@@ -70,9 +76,9 @@ def derive(rows):
                   "low": rounded(min(prices)), "close": rounded(prices[-1]),
                   "volume": rounded(sum((swap[1] for swap in swaps), Decimal(0))),
                   "closed": True}
-        assert candle["high"] >= max(candle["open"], candle["close"])
-        assert candle["low"] <= min(candle["open"], candle["close"])
-        assert all(math.isfinite(candle[field]) for field in ("open", "high", "low", "close", "volume"))
+        require(candle["high"] >= max(candle["open"], candle["close"]), 'invalid fixture')
+        require(candle["low"] <= min(candle["open"], candle["close"]), 'invalid fixture')
+        require(all(math.isfinite(candle[field]) for field in ("open", "high", "low", "close", "volume")), 'invalid fixture')
         candles.append(candle)
         anchors = {}
         for field, index in (("open", 0), ("high", high_index), ("low", low_index), ("close", len(swaps)-1)):
@@ -88,34 +94,66 @@ def derive(rows):
 
 def main():
     manifest = json.loads((ROOT / "manifest.json").read_text())
-    assert digest(ROOT / "source-swaps.csv") == manifest["files"]["source-swaps.csv"]["sha256"]
-    assert digest(ROOT / "candles.json") == manifest["files"]["candles.json"]["sha256"]
-    rows = list(csv.DictReader((ROOT / "source-swaps.csv").open()))
+    for name in ("source-swaps.csv", "candles.json", "SOURCE-LICENSE.txt"):
+        require(digest(ROOT / name) == manifest["files"][name]["sha256"], f"{name} hash mismatch")
+        require((ROOT / name).stat().st_size == manifest["files"][name]["bytes"], f"{name} byte count mismatch")
+    source = manifest["source"]
+    expected_source = {
+        "dataset": "Chainticks DEX Swaps", "revision": "13acfacfa1646555da3a492ed625fcae2f77d39f",
+        "partition": "swaps/date=2026-05-12/part-0000.parquet",
+        "sha256": "26b3bb298f9ea42b763c2309edd314bf1223e062232b574f51997fee2b0626ca",
+        "publisher_lfs_sha256": "26b3bb298f9ea42b763c2309edd314bf1223e062232b574f51997fee2b0626ca",
+        "bytes": 789134, "partition_rows": 4719, "selected_events": 502,
+        "chain": "ethereum", "source_kind": "on_chain_event",
+        "pool_address": "0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc",
+        "token0": {"symbol": "USDC", "decimals": 6, "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"},
+        "token1": {"symbol": "WETH", "decimals": 18, "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"},
+    }
+    for field, expected in expected_source.items():
+        require(source[field] == expected, f"source {field} mismatch")
+    dataset_url = "https://huggingface.co/datasets/Chainticks/dex-swaps"
+    require(source["url"] == dataset_url, "source URL mismatch")
+    require(source["download_url"] == f"{dataset_url}/resolve/{source['revision']}/{source['partition']}", "download URL mismatch")
+    require(manifest["license"]["id"] == "CC-BY-4.0", "license ID mismatch")
+    require(manifest["license"]["url"] == "https://creativecommons.org/licenses/by/4.0/", "license URL mismatch")
+    require(manifest["license"]["source_license_url"] == f"{dataset_url}/blob/{source['revision']}/LICENSE", "source license URL mismatch")
+    window = manifest["window"]
+    require((window["start"], window["end_exclusive"], window["cutoff"], window["candle_count"])
+            == (START, END, END, 16), "window/cutoff mismatch")
+    normalization = manifest["normalization"]
+    require(normalization["price_basis"] == "effective swap execution ratio including pool fee/rounding; not pool spot price or exchange-wide mid", "price basis mismatch")
+    require(normalization["volume"] == "sum absolute WETH leg per event; base asset WETH", "volume basis mismatch")
+    require(normalization["order"] == ["block_number", "log_index"] and normalization["fill"] == "none", "normalization order/fill mismatch")
+    with (ROOT / "source-swaps.csv").open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
     fixture, provenance = derive(rows)
-    assert fixture == json.loads((ROOT / "candles.json").read_text()), "OHLC/volume reproduction mismatch"
-    assert provenance == manifest["candle_provenance"], "anchor reproduction mismatch"
-    assert len(fixture["candles"]) == 16 <= 300 and len(rows) == 502
+    require(fixture == json.loads((ROOT / "candles.json").read_text()), "OHLC/volume reproduction mismatch")
+    require(provenance == manifest["candle_provenance"], "anchor reproduction mismatch")
+    require(len(fixture["candles"]) == 16 <= 300 and len(rows) == 502, 'invalid fixture')
     candles = fixture["candles"]
-    level = candles[7]["low"]
-    assert level == manifest["candidate_level"]["price"] == 2290
-    assert manifest["candidate_level"]["anchor_candle_id"] == candles[7]["candle_id"]
+    require(manifest["fixture_id"] == fixture["fixture_id"], "fixture ID mismatch")
+    level = candles[8]["open"]
+    reference = manifest["candidate_level"]
+    require(level == reference["price"] == 2292.45439017, "reference price mismatch")
+    require(reference["anchor_candle_id"] == candles[8]["candle_id"] and reference["derived_from_field"] == "open", "reference anchor mismatch")
+    require(reference["annotation_id"] == "reference-08-open", "reference ID mismatch")
     for case_id, index in (("E17", 10), ("E18", 11)):
         expected = manifest["expected_facts"][case_id]
         candle = candles[index]
         for field in ("candle_id", "open", "high", "low", "close", "closed"):
-            assert expected[field] == candle[field], f"{case_id} {field} mismatch"
-        assert expected["level"] == level
-    assert candles[10]["open"] < level < candles[10]["high"] and candles[10]["close"] < level
-    assert candles[11]["open"] < level < candles[11]["close"] <= candles[11]["high"]
+            require(expected[field] == candle[field], f"{case_id} {field} mismatch")
+        require(expected["level"] == level, 'invalid fixture')
+    require(candles[10]["open"] < level < candles[10]["high"] and candles[10]["close"] < level, 'invalid fixture')
+    require(candles[11]["open"] < level < candles[11]["close"] <= candles[11]["high"], 'invalid fixture')
     review = manifest["human_review"]
     if review["status"] == "PENDING":
-        assert review["reviewed_by"] is None and review["reviewed_at"] is None
+        require(review["reviewed_by"] is None and review["reviewed_at"] is None, 'invalid fixture')
     else:
-        assert review["status"] in ("APPROVED", "REJECTED", "NEEDS_CHANGES")
-        assert review["reviewed_by"] and review["reviewed_at"], "review identity/date missing"
-    assert manifest["runtime_enabled"] is False
+        require(review["status"] in ("APPROVED", "REJECTED", "NEEDS_CHANGES"), 'invalid fixture')
+        require(review["reviewed_by"] and review["reviewed_at"], "review identity/date missing")
+    require(manifest["runtime_enabled"] is False, 'invalid fixture')
     print(json.dumps({"status": "PASS", "events": len(rows), "candles": len(candles),
-                      "checks": ["hashes", "event identity/order", "UTC window", "simple swap flows",
+                      "checks": ["hashes/bytes including license", "source identity/units", "manifest window/cutoff", "event identity/order", "UTC window", "simple swap flows",
                                  "16 occupied hours", "OHLC/volume reproduction", "field provenance", "E17/E18 inequalities"],
                       "human_review": review["status"], "chain_completeness": "NOT_VERIFIED"}, indent=2))
 

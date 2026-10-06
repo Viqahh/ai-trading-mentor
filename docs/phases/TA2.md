@@ -1,7 +1,7 @@
 # TA2 — Satu chart historis dan tutor berbasis bukti
 Prepared: 6 Oktober 2026 · D-37 · **SPEC REVIEWED — DEPENDENCIES OPEN / IMPLEMENTATION NOT_STARTED**
 Otoritas: PRD FR-02/03/04/07/08/12/13; DATA-CONTRACTS §1/2/4/5/7; ROADMAP TA2.
-Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau klaim fixture sudah tersedia. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; renderer dipilih pada D-40; kandidat fixture nyata dibuat D-41, review manusia tetap PENDING.
+Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau memakai kandidat fixture yang belum reviewed dalam runtime. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; renderer dipilih pada D-40; kandidat fixture nyata dibuat D-41 dan diaudit/dikoreksi D-42, review manusia tetap PENDING.
 
 ## 1. Goal dan dependency
 Satu chart historis terstruktur dapat dipakai Explain Chart, Guide dan Check. Setiap jawaban merujuk snapshot immutable milik session, candle yang valid, waktu market dan source historis yang jujur.
@@ -15,7 +15,7 @@ Synthetic candles hanya untuk tests validator. Jangan melabeli angka sintetis se
 ## 3. Dependency yang benar-benar belum ada
 | Dependency | Yang dibutuhkan | Status |
 | --- | --- | --- |
-| OHLC reviewed | File, symbol/timeframe, sumber/izin, periode/timezone, reviewed_by/at dan expected facts | D-41: kandidat Chainticks WETH/USDC 1h tersedia dan machine validation PASS; HUMAN_REVIEW PENDING / runtime disabled |
+| OHLC reviewed | File, symbol/timeframe, sumber/izin, periode/timezone, reviewed_by/at dan expected facts | D-42: kandidat WETH/USDC 1h + review agent/perbaikan verifier PASS; HUMAN_REVIEW PENDING / runtime disabled |
 | Chart renderer | lightweight-charts 5.2.1 dipilih dari docs/release resmi; API, native price markers dan atribusi di §3.1 | SELECTED_FOR_TA2; belum install/benchmark/browser |
 | Eval chart | E17–E20 + fixture manifest reviewed; budget/data terms untuk request chart yang benar-benar akan dikirim | NOT_RUN / NOT_APPROVED |
 | Materi kurasi | Approval subset trading lessons oleh manusia | 20 draft; tidak boleh dikutip sebagai curated |
@@ -45,8 +45,8 @@ Path: `fixtures/ta2/weth-usdc-uniswap-v2-20260512/`. File data, manifest, verifi
 - Sumber publisher Chainticks DEX Swaps: [dataset](https://huggingface.co/datasets/Chainticks/dex-swaps), revision `13acfacfa1646555da3a492ed625fcae2f77d39f`; source/LICENSE CC BY 4.0 + atribusi/perubahan dicatat. Partisi asli 4.719 event; hanya satu pool V2 dan window dipilih, tanpa mencampur V3.
 - Window 12 Mei 2026 00:00–16:00 UTC, 502 event → 16 candle 1h. Market time 15:00 UTC; cutoff tetap 16:00 UTC, semua buckets closed. Maksimum 300 tetap invariant. Tidak ada candle intrabar buatan.
 - Pair harus ditampilkan **WETH/USDC**, exchange Uniswap V2 Ethereum, harga effective swap execution ratio, volume WETH. Bukan BTCUSDT/Binance, USD atau mid price; tidak mengubah harga/mengganti label untuk meniru mockup.
-- E17 candle 10:00: high 2295.24480536 > reference 2290, close 2281.48455224 < reference. E18 candle 11:00: open 2281.46052692 < reference, close 2293.04606753 > reference. Reference 2290 berasal dari low candle 07:00, hanya level pembanding pendidikan, bukan support/resistance approved. Proposal marker runtime baru dibentuk setelah review/implementasi.
-- Struktur/order/hash/normalisasi/anchor/facts PASS offline, dan 6 kasus korupsi ditolak. Independent chain completeness NOT_VERIFIED: source dapat mempunyai log yang hilang; occupied hours tidak membuktikan completeness. Public RPC/block explorer tidak tersedia untuk receipt check.
+- E17 candle 10:00: high 2295.24480536 > reference 2292.45439017, close 2281.48455224 < reference. E18 candle 11:00: open 2281.46052692 < reference, close 2293.04606753 > reference. Reference terbaru berasal dari open candle 08:00, hanya level pembanding pendidikan, bukan support/resistance approved. Reference D-41 sebesar 2290 dari low 07:00 diganti pada D-42 karena berasal dari dust swap. Proposal marker runtime baru dibentuk setelah review/implementasi.
+- D-42: hitung ulang dari original Parquet memakai metode rasional independen cocok untuk 502 event, 80 OHLC/volume dan 64 anchor. Verifier normal/optimized PASS; 17 skenario korupsi ditolak. Audit menemukan dua dust swap di dalam window; semuanya tetap disimpan. Manifest/preview/expected facts memakai anchor nondust terbaru. Laporan AGENT-REVIEW.md dan review_checks.py tersedia. Harga dua arah swap memuat efek fee/slippage; batasi contoh ke pembacaan candle/evidence, bukan klaim breakout spot. Struktur/order/hash/normalisasi/anchor/facts PASS offline. Independent chain completeness NOT_VERIFIED: source dapat mempunyai log yang hilang; occupied hours tidak membuktikan completeness. Public RPC/block explorer tidak tersedia untuk receipt check.
 - Status manifest DRAFT_MACHINE_VALIDATED, reviewer/date null, runtime_enabled=false. Review manusia di REVIEW.md dan keputusan kesesuaian sumber wajib sebelum katalog runtime authoritative; jangan mengisi nama agent sebagai reviewer manusia.
 - CC BY 4.0 memberi hak share/adapt termasuk komersial dengan atribusi sesuai terms. Ini pemeriksaan published source license, bukan jaminan semua hak pihak lain atau kualitas datanya. Data terms/budget model chart tetap terpisah dari approval TA1 sintetis; tidak ada call Gemini pada D-41.
 - Research lain: Bitstamp docs mengharuskan commercial Data License Agreement; label CC pada mirror bukan bukti perjanjian itu. Open Price CC BY 4.0 tersedia secara publikasi tetapi download dari lingkungan audit gagal 403; tidak disebut sebagai fixture yang sudah tersedia. Tidak perlu mengulang research ini kecuali terms/sumber berubah.

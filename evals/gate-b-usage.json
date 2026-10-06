@@ -40,6 +40,16 @@
       "calls": 1,
       "status": "INCOMPLETE",
       "stopped_by": "EVAL_MAX_CALLS"
+    },
+    {
+      "run_id": "ta1-2026-10-06T05-55-36-166Z-live",
+      "at": "2026-10-06T05:55:36.166Z",
+      "cases": [
+        "E01"
+      ],
+      "calls": 1,
+      "status": "INCOMPLETE",
+      "stopped_by": "EVAL_MAX_CALLS"
     }
   ]
 }

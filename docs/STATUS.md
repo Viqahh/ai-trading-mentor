@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 5 Oktober 2026 · TA1 + D-27–D-31 · **Gate A belum lulus** (Docker) · **Gate B belum lulus** — run #1 INCOMPLETE (0/43), smoke gagal HTTP 503; human review PENDING
+Updated: 6 Oktober 2026 · TA1 + D-27–D-31 · **Gate A belum lulus** (test:db + test:e2e belum dijalankan, Docker) · **Gate B INCOMPLETE** — run #1 0/43, smoke #1 dan #2 gagal HTTP 503, output model 0; human review PENDING
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 belum dimulai.
@@ -23,7 +23,8 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 | `npm run test:db` | **NOT_RUN** — Docker Desktop tidak berjalan (`docker info` exit 1) |
 | `npm run test:e2e` | **NOT_RUN** — butuh Supabase lokal |
 | Eval live E01–E11 (Gate B) | **INCOMPLETE** — run #1 `ta1-2026-10-05T07-59-05-943Z-live`: 38 call, 0/43 teramati (503, 429 5 RPM) |
-| Smoke (E01, maks 2 call) | **FAILED** — `ta1-2026-10-05T08-07-40-343Z-live`: 1 call, HTTP 503 "currently experiencing high demand", latency 4.3 s; dihentikan, E01–E11 tidak dijalankan |
+| Smoke #1 (E01, maks 2 call) | **FAILED** — `ta1-2026-10-05T08-07-40-343Z-live`: 1 call, HTTP 503 "currently experiencing high demand", latency 4.3 s; dihentikan, E01–E11 tidak dijalankan |
+| Smoke #2 (E01, maks 2 call) | **FAILED** — `ta1-2026-10-05T08-24-00-105Z-live`: 1 call, HTTP 503 "currently experiencing high demand", latency 3.2 s; tanpa repair/fallback/retry; dihentikan |
 
 ## Perbaikan D-27 dan buktinya
 | Perbaikan | Bukti dijalankan | Belum dijalankan |
@@ -62,7 +63,9 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
   - 429/quota menghentikan seluruh run, 1 call, kasus sisa INCOMPLETE (test).
   - Ledger budget total: preflight menolak 49, menerima 48 setelah 38 terpakai (test).
 - **Smoke #1** `ta1-2026-10-05T08-07-40-343Z-live` (E01 satu input sintetis, maks 2 call, primary, fallback mati): 1 call → **HTTP 503** "gemini-3.8-flash is currently experiencing high demand, spikes in demand are usually temporary". Tidak ada repair/fallback/retry. Dihentikan sesuai instruksi; E01–E11 tidak dilanjutkan.
-- **Budget (ledger `evals/gate-b-usage.json`):** 39/86 call terpakai (run #1 38 + smoke 1), **sisa 47**. Biaya 0 (free tier).
+- **Smoke #2** `ta1-2026-10-05T08-24-00-105Z-live` (sama, runner tanpa perubahan, preflight READY dengan sisa 47): 1 call → **HTTP 503** high demand. Tanpa repair (error provider, bukan output invalid), fallback mati, tanpa retry/rerun. Dihentikan; evaluasi penuh tidak dijalankan.
+- **Budget (ledger `evals/gate-b-usage.json`, approval tetap 86 total):** **40/86** call terpakai (run #1 38 + smoke #1 1 + smoke #2 1), **sisa 46**. Biaya 0 (free tier).
+- **Output model: 0.** Gate B **INCOMPLETE**; human review **PENDING**.
 - **Belum selesai:** semua 43 tahap provider E01–E11 (0 output model). Human review PENDING (belum ada output).
 - Gate B **NOT_PASSED**: butuh run COMPLETE + human review.
 
@@ -83,5 +86,5 @@ npm run db:reset          # kedua migration + .env.local + dev users A/B
 npm run test:db
 npm run test:e2e
 ```
-Gate B (terpisah dari Docker), saat demand provider normal: smoke `EVAL_MODE=live EVAL_CASES=E01 EVAL_MAX_CALLS=2 npx vitest run evals/ta1.eval.ts` → jika output valid, `EVAL_MODE=live EVAL_MAX_CALLS=<sisa ledger> npx vitest run evals/ta1.eval.ts` (limiter 5 RPM, stop saat 429) → human review lembar `-review.md`. Sisa 47 call tidak cukup untuk 43 tahap × worst case 2 call; run akan INCOMPLETE kecuali owner menambah approval.
+Gate B (terpisah dari Docker), saat demand provider normal: smoke `EVAL_MODE=live EVAL_CASES=E01 EVAL_MAX_CALLS=2 npx vitest run evals/ta1.eval.ts` → jika output valid, `EVAL_MODE=live EVAL_MAX_CALLS=<sisa ledger> npx vitest run evals/ta1.eval.ts` (limiter 5 RPM, stop saat 429) → human review lembar `-review.md`. Sisa 46 call tidak cukup untuk 43 tahap × worst case 2 call; run akan INCOMPLETE kecuali owner menambah approval.
 Perbaiki kegagalan; ulangi lint/typecheck/test/build hanya bila kode berubah; isi tabel Gate A di TA1.md §9; update STATUS; commit dan push branch yang sama (tanpa force). Gate A lulus hanya jika test:db dan test:e2e PASS. Jangan mulai TA2.

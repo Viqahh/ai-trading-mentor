@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-37 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING
+Updated: 6 Oktober 2026 · TA1 + D-27–D-37 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 7 Okt: U01–U07 PASS, U08 FAIL→FIXED, U09 sebagian, U10 NOT_RUN
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). Kode TA2 belum dimulai; spec persiapan tersedia di [TA2](phases/TA2.md). Urutan kerja berikutnya: [WORK-NEXT](WORK-NEXT.md); browser UAT terarah: [TA1-UAT](TA1-UAT.md).
@@ -61,6 +61,12 @@ Angka integrasi/browser berasal dari run Claude di Mac; sesi D-37 tidak mengulan
   - finish setelah exception pasca-claim;
   - wiring `startPolling` ke React effect (pendingKey/pollRun) dan render alert muat ulang.
 - **Integrasi (dijalankan 6 Okt 2026):** tests/db 25/25, e2e 16/16, verifikasi browser manual (lihat Checks).
+
+## UAT browser (langkah B, 7 Okt 2026)
+Pelaksana Claude (agent), provider tiruan, Supabase lokal, tanpa Gemini; detail di docs/TA1-UAT.md.
+- U01–U07 PASS; U08 FAIL → FIXED (composer tersembunyi di mobile: scroll pane saja + panel 100dvh; checkbox drawer flex-shrink); U09 sebagian (Tab trap OK); U10 NOT_RUN (usage limit).
+- Checks setelah fix: lint PASS, typecheck PASS, e2e 16/16 PASS. Unit/test:db tidak diulang (hanya CSS + scroll UI).
+- Gap dicatat (tidak diperbaiki): conversation via localStorage per origin/browser; label "Penjelasan umum" pada pesan deterministik; layout <1024 bukan drawer/sheet; conv 240 px di 1024×768.
 
 ## Persiapan eval berikutnya (D-36, offline — belum ada panggilan API)
 - Prompt **ta1-p3**: aturan ketepatan konsep (definisi fokus pada pertanyaan; RSI oversold ≠ harga pasti jatuh cepat, bukan sinyal; contoh leverage wajib asumsi, biaya, dan margin call/likuidasi sebelum seluruh margin habis). Bukti: unit test isi prompt. Kualitas jawaban nyata **belum** diverifikasi.

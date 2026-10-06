@@ -1,6 +1,6 @@
 # TA1 — UAT terarah tanpa API
 Updated: 6 Oktober 2026 · D-37 · audit basis fc5b4f7
-Status: **EVIDENCE AUDITED; FRESH MANUAL UAT NOT_RUN**.
+Status: **UAT BROWSER 7 Okt 2026 — U01–U08 hasil nyata, U09 sebagian, U10 NOT_RUN (usage limit)**. Pelaksana: Claude (agent) via browser pane, bukan reviewer manusia; commit basis e241aff; macOS 26.5.1, Chrome 152; provider tiruan, tanpa Gemini.
 
 ## 1. Tujuan dan bukti yang sudah ada
 Uji kenyamanan alur dan gap manual, bukan mengulang benchmark kualitas mentor. Test provider menghasilkan jawaban tiruan; ia tidak membuktikan ketepatan RSI/leverage, intent model nyata, atau kelulusan Gate B.
@@ -34,16 +34,16 @@ Semua hasil awal NOT_RUN. Isi PASS/FAIL/BLOCKED setelah langkah dilakukan; serta
 
 | ID | Langkah konkret | Expected | Status |
 | --- | --- | --- | --- |
-| U01 | Buka mentor dengan test provider; login akun A; refresh | Banner test jelas, workspace/prefs siap, history tetap | NOT_RUN |
-| U02 | Ubah style; Reset default; Batal → Buang; buka lagi | Config tersimpan lama tetap; Reset belum menyimpan sebelum Save | NOT_RUN |
-| U03 | Simulasikan satu kegagalan PUT preferences di browser test; Save lalu ulangi | Error jelas, draft tidak hilang, retry simpan revision valid; tidak ada Gemini call | NOT_RUN |
-| U04 | Guide Me → jawab → tanyakan topik trading lain → Lanjutkan panduan → Keluar | Topik baru tidak dinilai sebagai jawaban; pending asli dapat dilanjutkan; exit jelas | NOT_RUN |
-| U05 | Practice → jawab → lihat feedback; Check kosong lalu beri reasoning | Satu soal, assessment terlihat; Check meminta alasan sebelum menilai | NOT_RUN |
-| U06 | Kirim “[slow] apa itu margin?”; Cancel setelah request terkirim; refresh saat masih PENDING | Tidak ada duplikasi; polling menampilkan hasil server atau batas/error jujur | NOT_RUN |
-| U07 | Simulasikan GET conversation gagal selama polling lalu pulihkan | Fetch dihitung dalam batas yang sama; alert + Muat ulang status berfungsi | NOT_RUN |
-| U08 | Pakai history panjang yang sudah ada; inspeksi desktop dan 390×844; zoom 200%; buka drawer | Tidak ada teks terpotong, input/aksi dapat dicapai, scroll/focus nyaman; mismatch drawer mobile dicatat | NOT_RUN |
-| U09 | Tab/Shift-Tab seluruh drawer; Escape; keep edit/discard; kembali ke trigger | Focus tetap di dialog, order masuk akal, focus kembali, tidak menyimpan tanpa niat | NOT_RUN |
-| U10 | Hapus satu conversation disposable lewat API authenticated bila UI belum menyediakan kontrol | Delete benar, setelah reload mendapat conversation baru; tidak merusak conversation lain; ketiadaan tombol delete dicatat sebagai gap UX | NOT_RUN |
+| U01 | Buka mentor dengan test provider; login akun A; refresh | Banner test jelas, workspace/prefs siap, history tetap | PASS — banner TEST PROVIDER tampil; workspace/prefs siap; pesan UAT-U01 tetap setelah refresh. Gap: conversation dipilih via localStorage per origin/browser; port/browser lain atau ganti user di browser yang sama membuka conversation baru (history lama tidak terlihat, data tidak hilang). Dicatat, tidak diperbaiki. |
+| U02 | Ubah style; Reset default; Batal → Buang; buka lagi | Config tersimpan lama tetap; Reset belum menyimpan sebelum Save | PASS — baseline Teknis rev1; Sederhana → Reset → Batal → Buang: server tetap rev1 Teknis, buka lagi Teknis, PUT=1 (baseline saja), focus kembali ke Custom Rules. |
+| U03 | Simulasikan satu kegagalan PUT preferences di browser test; Save lalu ulangi | Error jelas, draft tidak hilang, retry simpan revision valid; tidak ada Gemini call | PASS — PUT pertama di-mock 500: alert "Simulasi gagal (UAT)", draft Sederhana tetap, Simpan aktif; Save ulang → rev2 simple. Tanpa Gemini. |
+| U04 | Guide Me → jawab → tanyakan topik trading lain → Lanjutkan panduan → Keluar | Topik baru tidak dinilai sebagai jawaban; pending asli dapat dilanjutkan; exit jelas | PASS — Langkah 1 → jawaban dinilai "Sebagian tepat" → Langkah 2; topik lain dijawab tanpa assessment, tombol "Lanjutkan panduan (langkah 2)"; resume mengembalikan langkah 2; Keluar jelas. Kosmetik: pesan deterministik berlabel "Penjelasan umum · bukan materi terkurasi" (dicatat). |
+| U05 | Practice → jawab → lihat feedback; Check kosong lalu beri reasoning | Satu soal, assessment terlihat; Check meminta alasan sebelum menilai | PASS — Practice satu soal → "Sebagian tepat", selesai; Check kosong meminta analisis, reasoning dinilai. |
+| U06 | Kirim “[slow] apa itu margin?”; Cancel setelah request terkirim; refresh saat masih PENDING | Tidak ada duplikasi; polling menampilkan hasil server atau batas/error jujur | PASS — Cancel 400 ms + reload saat PENDING: "Sedang diproses…" lalu hasil muncul via polling; DB 1 turn COMPLETED/1, tanpa duplikasi. |
+| U07 | Simulasikan GET conversation gagal selama polling lalu pulihkan | Fetch dihitung dalam batas yang sama; alert + Muat ulang status berfungsi | PASS — (a) 3 GET gagal lalu pulih → hasil tampil; (b) GET selalu gagal → 31 load (1 + 30 polling, ~60 s) lalu alert "Gagal memperbarui status pesan" + Muat ulang status; setelah dipulihkan 1 GET OK, hasil tampil, alert/notice hilang. |
+| U08 | Pakai history panjang yang sudah ada; inspeksi desktop dan 390×844; zoom 200%; buka drawer | Tidak ada teks terpotong, input/aksi dapat dicapai, scroll/focus nyaman; mismatch drawer mobile dicatat | FAIL → FIXED — 390×844: auto-scroll menggulir seluruh halaman 3.394 px dan textarea di luar layar (top 916 > 844). Fix: scroll hanya pane percakapan; panel <1024 px = 100dvh (min 520). Sesudah fix: composer terlihat, percakapan 377 px, pesan terakhir tampil, tanpa overflow; 1440×900 conv 372 px; zoom 200% (720×450) panel 520, conv 168, composer terjangkau (scroll 6 px). Checkbox drawer menyusut → flex-shrink:0 (semua 20 px). Mismatch: <1024 tetap layout bertumpuk, bukan drawer/sheet UX-SPEC. 1024×768: conv hanya 240 px (usability, dicatat). |
+| U09 | Tab/Shift-Tab seluruh drawer; Escape; keep edit/discard; kembali ke trigger | Focus tetap di dialog, order masuk akal, focus kembali, tidak menyimpan tanpa niat | PARTIAL PASS — Enter membuka drawer; Tab berputar di dalam dialog (radio → checkbox → textarea → Reset → Batal → dialog → kembali), tidak keluar ke halaman. Escape/keep edit/discard/focus kembali dibuktikan e2e (16/16) dan U02; Shift-Tab manual belum dicatat karena usage limit. |
+| U10 | Hapus satu conversation disposable lewat API authenticated bila UI belum menyediakan kontrol | Delete benar, setelah reload mendapat conversation baru; tidak merusak conversation lain; ketiadaan tombol delete dicatat sebagai gap UX | NOT_RUN — usage limit tercapai sebelum uji delete conversation disposable. |
 
 Untuk U03/U07 gunakan routing/mock network pada Playwright atau browser test, bukan mematikan Supabase/VSignal. Jangan mengubah source aplikasi untuk memalsukan PASS. Jika U08 membutuhkan history panjang, gunakan provider tiruan pada conversation disposable; data itu tetap dilabel test.
 

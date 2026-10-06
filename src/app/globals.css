@@ -67,7 +67,7 @@ button.link { border: 0; background: none; text-decoration: underline; margin-le
 .drawer::backdrop { background: rgb(0 0 0 / 0.55); }
 .drawer fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 12px; }
 .drawer .opt { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.drawer input[type="radio"], .drawer input[type="checkbox"] { width: 20px; height: 20px; }
+.drawer input[type="radio"], .drawer input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; }
 .drawer .block { display: grid; gap: 4px; margin-bottom: 12px; }
 .drawer textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
 
@@ -81,5 +81,6 @@ button.link { border: 0; background: none; text-decoration: underline; margin-le
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .chart { border-right: 0; border-bottom: 1px solid var(--border); }
   .chart-empty { padding: 12px; }
-  .panel { min-height: 80dvh; }
+  /* Panel = one viewport: conversation scrolls inside, composer stays at the bottom (min keeps messages visible at 200% zoom). */
+  .panel { height: 100dvh; min-height: 520px; }
 }

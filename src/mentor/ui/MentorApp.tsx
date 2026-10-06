@@ -70,7 +70,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const convRef = useRef<HTMLDivElement>(null);
 
   const loadConv = useCallback(async (id: string) => {
     const c = await api<Conv>(`/api/mentor/conversations/${id}?limit=100`);
@@ -101,7 +101,9 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   }, [loadConv]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" }); // newer Chromium returns a Promise here; never return it from an effect
+    // Scroll only the conversation pane; scrolling the page would push the composer off-screen on small viewports.
+    const c = convRef.current;
+    if (c) c.scrollTop = c.scrollHeight;
   }, [conv?.turns.length, busy]);
 
   // Refresh while a turn is PENDING (after Cancel or a reload mid-turn). Bounded; transient fetch errors
@@ -216,7 +218,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             </span>
           </div>
 
-          <div className="conversation" aria-live="polite">
+          <div className="conversation" aria-live="polite" ref={convRef}>
             {!hasTurns && (
               <div className="welcome">
                 {!conv && !notice && <p className="muted" role="status">Memuat percakapan…</p>}
@@ -259,7 +261,6 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
                 </button>
               </div>
             )}
-            <div ref={endRef} />
           </div>
 
           {(awaiting || clarifying) && (

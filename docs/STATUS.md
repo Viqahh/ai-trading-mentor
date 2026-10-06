@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-39 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS · D-39 layout PASS di Chromium (Safari belum diuji)
+Updated: 6 Oktober 2026 · TA1 + D-27–D-40 · **Gate A PASS** · **Gate B INCOMPLETE** — eval #1 19/43 (prompt ta1-p2); prompt ta1-p3 + kandidat cap 2.400 disiapkan offline, belum dievaluasi; human review PENDING · UAT browser 6 Okt SELESAI: U01–U07 PASS, U08 FAIL→FIXED, U09 FAIL→FIXED, U10 PASS · D-39 layout PASS di Chromium (Safari belum diuji)
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). Kode TA2 belum dimulai; spec persiapan tersedia di [TA2](phases/TA2.md). Urutan kerja berikutnya: [WORK-NEXT](WORK-NEXT.md); browser UAT terarah: [TA1-UAT](TA1-UAT.md).
@@ -134,7 +134,7 @@ Default primary `gemini-3.8-flash` (pernah dipanggil; percobaan tercatat gagal 5
 1. Gate B ta1-p3: 0/43 teramati; quota provider perlu pulih sebelum subset E02/E05. Sisa owner budget 22 call tidak cukup untuk seluruh 43 tahap (minimum 43 call, worst-case 86). Human review baseline 19 output ta1-p2 tetap PENDING. Tidak perlu keputusan billing untuk mengerjakan UAT/spec offline.
 2. Reviewer materi → status approved.
 3. Fallback belum memenuhi activation gate dan tetap disabled; bukan penghalang pekerjaan primary/offline.
-4. Spec TA2 sudah tersedia tetapi OHLC historis reviewed, renderer dan persetujuan eval chart belum dipilih/tersedia. Tidak ada kode TA2.
+4. Spec TA2 sudah tersedia dan renderer lightweight-charts 5.2.1 dipilih (D-40); OHLC historis berizin/reviewed dan persetujuan eval chart belum tersedia. Tidak ada kode TA2.
 5. UAT terarah U01–U10 selesai 6 Okt (lihat bagian UAT); bukan pilot/review manusia PRD. Gap UX tercatat, tidak memblokir Gate A.
 
 ## Resume tanpa mengulang pekerjaan yang selesai
@@ -194,3 +194,10 @@ Pada 390 px halaman berada di scrollY 368 karena auto-scroll aksi Playwright. Co
 - Pertanyaan aktif tampil dua kali: di bubble follow-up dan di kartu Langkah.
 - Indikator dev Next.js ("N") menutupi sebagian tombol Upload image di 390 px. Indikator ini hanya muncul di dev.
 - "Custom rules active" berasal dari preferensi dev A sisa UAT, bukan bug.
+
+## D-40 — Review ca026b2 + pemilihan dependency TA2 (6 Oktober 2026)
+- ca026b2 hanya mengubah STATUS dan menambah enam screenshot D-39; tidak ada perubahan kode. Screenshot representatif 1440×900 Check, 1024×768 Check dan 390×844 Guide diperiksa Codex: akhir pane/kartu aktif/composer mendukung laporan layout. Angka 18/18 + 6/6 berasal dari run Claude di Mac, tidak diulang Codex. Safari tetap belum diuji; tidak ada bug baru yang dibuktikan dari screenshot ini.
+- Renderer dipilih lightweight-charts 5.2.1 (official stable release 12 Agustus 2026), API v5 native candle/price markers, atribusi wajib. Detail keputusan, sumber resmi dan batas implementasi di TA2 §3.1. Belum install/dependency/runtime code.
+- Kandidat Binance Vision diaudit dan belum dipilih: terms dataset CC BY-NC-SA 4.0 dengan lisensi komersial terpisah; MIT repo tidak otomatis berlaku ke dataset. Data fixture berizin dan reviewer expected facts tetap kebutuhan konkret. Tidak mengunduh OHLC, menentukan harga/level/periode fiktif, atau mengirim data ke provider.
+- WORK-NEXT diperbarui agar tidak mengulang D-39 dan menjelaskan pekerjaan renderer yang selesai vs sumber data yang belum tersedia. Default Gemini/prompt/cap/approval/ledger tidak berubah, budget 64/86 (sisa 22); tidak ada kode TA2 atau call Gemini.
+- Pemeriksaan dokumen saja: perubahan terbatas spec/status/handoff/decisions; tidak menjalankan ulang unit/build yang tidak terdampak.

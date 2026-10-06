@@ -1,7 +1,7 @@
 # TA2 — Satu chart historis dan tutor berbasis bukti
 Prepared: 6 Oktober 2026 · D-37 · **SPEC REVIEWED — DEPENDENCIES OPEN / IMPLEMENTATION NOT_STARTED**
 Otoritas: PRD FR-02/03/04/07/08/12/13; DATA-CONTRACTS §1/2/4/5/7; ROADMAP TA2.
-Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau klaim fixture sudah tersedia. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; pemilihan fixture/renderer dan review manusia tetap belum selesai.
+Spec ini persiapan yang diminta saat menunggu kuota; bukan izin mulai kode TA2 atau klaim fixture sudah tersedia. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; renderer dipilih pada D-40; fixture dan review manusia tetap belum selesai.
 
 ## 1. Goal dan dependency
 Satu chart historis terstruktur dapat dipakai Explain Chart, Guide dan Check. Setiap jawaban merujuk snapshot immutable milik session, candle yang valid, waktu market dan source historis yang jujur.
@@ -16,12 +16,29 @@ Synthetic candles hanya untuk tests validator. Jangan melabeli angka sintetis se
 | Dependency | Yang dibutuhkan | Status |
 | --- | --- | --- |
 | OHLC reviewed | File, symbol/timeframe, sumber/izin, periode/timezone, reviewed_by/at dan expected facts | NOT_AVAILABLE; jangan isi reviewer fiktif |
-| Chart renderer | Audit host tetap unavailable; pilih library ringan yang mendukung candle + time/price anchor dan lisensi sesuai setelah cek dokumentasi resmi saat TA2 | NOT_SELECTED; jangan menambah dependency sekarang |
+| Chart renderer | lightweight-charts 5.2.1 dipilih dari docs/release resmi; API, native price markers dan atribusi di §3.1 | SELECTED_FOR_TA2; belum install/benchmark/browser |
 | Eval chart | E17–E20 + fixture manifest reviewed; budget/data terms untuk request chart yang benar-benar akan dikirim | NOT_RUN / NOT_APPROVED |
 | Materi kurasi | Approval subset trading lessons oleh manusia | 20 draft; tidak boleh dikutip sebagai curated |
 | Source host | Tidak dibutuhkan untuk prototype fixture; tetap unknown sampai TA4 | UNAVAILABLE |
 
 CSV/JSON historis dengan sumber berizin lebih baik daripada membuat feed baru. Fixture tidak boleh dianggap data sintetis yang disetujui dalam approval TA1: persetujuan data terms/budget chart harus dibaca ulang sebelum API nyata.
+
+### 3.1 Dependency review D-40 (6 Oktober 2026; tanpa install/kode)
+**Renderer dipilih untuk baseline: lightweight-charts 5.2.1**, release stable v5.2.1 (12 Agustus 2026). Ini pilihan implementasi saat TA2 diminta, belum package terpasang atau benchmark PASS.
+- Pakai library langsung pada HistoricalChart client component, tanpa React wrapper/plugin renderer baru.
+- API v5: createChart + addSeries(CandlestickSeries); data dari payload snapshot backend yang sama dengan tutor. Jangan memakai addCandlestickSeries/setMarkers dari contoh v4.
+- createSeriesMarkers dengan SeriesMarkerPrice (position atPriceMiddle + price) mendukung anchor time/price dari resolver backend; maksimal 3 nomor. Level ref perlu anchor candle_id di manifest agar time juga diketahui; jangan menebak waktu level.
+- Native autoSize, fitContent setelah data/resize, handleScroll=false dan handleScale=false untuk window tetap D-38. Library menerima UTCTimestamp dalam detik; converter dari ISO UTC hanya di boundary renderer. Jangan menggeser timestamp ke local timezone. Baseline display UTC eksplisit; timezone lain perlu formatter yang diuji.
+- Chart adalah canvas; sediakan detail bukti/nomor di HTML dengan keyboard access. Library tidak menggantikan ownership/evidence validator. Cleanup chart.remove() saat unmount; tidak ada live feed/timer fetch.
+- Lisensi library Apache-2.0: pertahankan LICENSE/NOTICE dan atribusi TradingView yang terlihat beserta link; attributionLogo memenuhi link, bukan pengganti seluruh NOTICE. Catat atribusi sumber data terpisah.
+Dokumen resmi: [release v5.2.1](https://github.com/tradingview/lightweight-charts/releases/tag/v5.2.1), [README/license](https://github.com/tradingview/lightweight-charts/blob/v5.2.1/README.md), [markers](https://tradingview.github.io/lightweight-charts/docs/api/functions/createSeriesMarkers), [price marker](https://tradingview.github.io/lightweight-charts/docs/api/interfaces/SeriesMarkerPrice), [chart options](https://tradingview.github.io/lightweight-charts/docs/api/interfaces/ChartOptionsBase), [time zones](https://tradingview.github.io/lightweight-charts/docs/time-zones). Verifikasi typings paket pinned saat implementasi.
+
+**Data historis belum dipilih/approved.** Binance Vision Spot BTCUSDT 1h secara teknis menyediakan arsip OHLC + volume + open/close time dan checksum, tetapi terms dataset v1.0 (26 Agustus 2026) menyatakan CC BY-NC-SA 4.0; penggunaan komersial memerlukan perjanjian enterprise terpisah (§3.4), dan reuse turunan mengikuti terms (§2.4/§4.5). Label MIT pada repo bukan izin komersial dataset. Karena tujuan rilis perusahaan/komersial dan hak data belum diselesaikan, jangan mengunci Binance gratis sebagai default, mengunduh fixture, atau mengirim datanya ke Gemini dari pekerjaan persiapan ini.
+- Jalur utama: CSV/JSON OHLC dari perusahaan/host/provider yang mempunyai hak penggunaan untuk tujuan proyek. Export MT5/screenshot saja tidak membuktikan hak redistribution/data-to-provider.
+- Jika owner memilih prototype non-komersial dengan ketentuan Binance yang sesuai, baru periksa keputusan penggunaan dan atribusi, pilih arsip historis spesifik, simpan checksum + normalizer version + sumber/terms/izin di manifest; tidak ada arsip/periode/harga yang sudah diverifikasi pada D-40.
+- Unit waktu eksplisit dari sumber: Binance menyatakan Spot mulai 1 Januari 2025 memakai microseconds; jangan menganggap semua arsip milliseconds. Normalisasi open time menjadi ISO UTC sebelum chart memakai seconds. Timestamp close asli diperiksa terhadap cutoff fixture, bukan Date.now(). Arsip final mempunyai candle lengkap: cutoff harus setelah close terakhir pada window; exclude bar yang belum selesai pada cutoff, jangan memberi closed=false pada OHLC final seolah snapshot intrabar tanpa sumber intrabar.
+- Reviewer manusia tetap harus memeriksa expected facts E17/E18 (wick vs close, level) sebelum fixture disebut reviewed. Identitas reviewer tidak diisi agent.
+Sumber primer: [Binance Public Data](https://github.com/binance/binance-public-data) dan [dataset terms](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md). Ini hasil pemeriksaan sumber; kesesuaian penggunaan proyek belum merupakan keputusan owner.
 
 ## 4. Kontrak yang akan diterjemahkan menjadi schema
 ### 4.1 Snapshot dan candle
@@ -41,7 +58,7 @@ Snapshot immutable. Katalog fixture server adalah satu sumber data; browser tida
 ### 4.2 Evidence dan annotation
 Rancangan ID diimplementasikan sekali dalam context module; dicatat di DATA-CONTRACTS saat implementation:
 - ohlc:<snapshot_id>:<candle_id>:<field> untuk time/open/high/low/close/volume/closed yang tersedia.
-- level:<snapshot_id>:<annotation_id> untuk level yang ditandai dalam fixture/user annotation tersimpan, dengan provenance marker itu.
+- level:<snapshot_id>:<annotation_id> untuk level yang ditandai dalam fixture/user annotation tersimpan, dengan provenance marker itu dan anchor candle_id yang valid (time marker tidak boleh dipilih arbitrarily).
 - Lesson IDs tetap berasal dari retrieval approved. Tidak menganggap semua evidence_refs sebagai lesson IDs.
 Level pada baseline hanya marker yang sudah ada dalam fixture reviewed: level interpretatif dengan provenance, bukan fakta bahwa harga pasti memantul/breakout. Tidak ada editor garis/user annotation baru pada TA2. Field user_annotations menyimpan marker fixture tersebut; jangan menambah endpoint drawing diam-diam.
 Backend membangun allowlist dan resolver untuk tepat satu snapshot terikat. Ref dari snapshot/user lain, field null, atau candle di luar visible range ditolak.
@@ -90,7 +107,7 @@ Reuse existing service/state/validator/UI/provider; jangan membuat layer repo ke
 Path tambahan hanyalah rencana, belum file executable. Pilihan renderer dan fixture dicatat dahulu.
 
 ## 8. Langkah implementasi berurutan
-1. Baca PRD/kontrak; pilih dataset berizin + reviewer dan renderer berdasarkan docs resmi.
+1. Baca PRD/kontrak; selesaikan dataset berizin + reviewer. Renderer sudah dipilih D-40; cocokkan versi 5.2.1 dan typings saat install, jangan mengganti atau mengulang pilihan tanpa temuan konkret.
 2. Buat manifest/expected facts E17–E20; selesaikan review data sebelum menyebutnya fixture authoritative.
 3. Runtime schemas + invalid OHLC/ref tests, maksimum 300 visible candles.
 4. Migration snapshots, backend-only grants, owner filter dan API resolve; tests/db lintas user.

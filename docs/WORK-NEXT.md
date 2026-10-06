@@ -1,5 +1,5 @@
 # Urutan kerja — TA1 menuju TA2
-Updated: 6 Oktober 2026 · D-38 · basis kode: cbc22eab5fa0251c982da6fda91717fe96fec91c
+Updated: 6 Oktober 2026 · D-40 · basis kode/layout: bea8f99; verifikasi Mac: ca026b2
 
 Dokumen ini adalah handoff singkat. PRD, kontrak, dan spec fase tetap menjadi otoritas. Jangan mengulang setup atau checks hanya karena sesi baru dimulai.
 
@@ -12,8 +12,8 @@ Dokumen ini adalah handoff singkat. PRD, kontrak, dan spec fase tetap menjadi ot
 | Bukti lama | ta1-p2: 19/43 tahap dari run penuh menghasilkan output; review manusia PENDING |
 | Budget pemilik | Total 86 call, terpakai 64, sisa 22; reset provider tidak menambah budget ini |
 | Materi | 20 draft, tidak approved; tidak boleh disebut kurikulum terkurasi |
-| UAT TA1 | U01–U10 selesai oleh Claude agent; bug terbukti sudah diperbaiki, e2e 17/17 pada Mac |
-| TA2 | Review kontrak spec selesai (D-38); dataset reviewed/renderer belum tersedia, implementasi belum dimulai |
+| UAT TA1 | U01–U10 selesai oleh Claude agent; bug terbukti sudah diperbaiki, D-39 e2e 18/18 + 6/6 pengulangan pada Mac (Chromium); Safari belum teruji |
+| TA2 | Review kontrak spec selesai (D-38); renderer lightweight-charts 5.2.1 dipilih D-40; data reviewed/hak penggunaan belum selesai, implementasi belum dimulai |
 
 Model/cap di atas adalah kandidat eval; default aplikasi tetap gemini-3.8-flash dan cap 1.200. Jangan mengubah default atau mengaktifkan fallback berdasarkan subset eval.
 
@@ -22,7 +22,7 @@ Model/cap di atas adalah kandidat eval; default aplikasi tetap gemini-3.8-flash 
 | --- | --- | --- | --- |
 | A — DONE | Audit dan selaraskan status/dokumen | Status terbaru + bukti lama dibedakan dari hasil baru | Selesai dalam D-37; tidak perlu ulang lint/build untuk dokumen |
 | B — DONE, pada Mac | UAT terarah memakai provider tiruan, mengikuti TA1-UAT | Hasil per langkah, viewport, reviewer/tanggal, bug konkret jika ada | Selesai pada cbc22ea; tidak mengulang seluruh UAT tanpa perubahan yang memerlukannya |
-| C — DONE | Review spec persiapan TA2 | Kontrak, fixture yang dibutuhkan, tugas berurutan dan acceptance criteria | Review selesai D-38; dependency tetap terbuka, jangan implementasi TA2 otomatis |
+| C — DONE | Review spec persiapan TA2 | Kontrak, fixture yang dibutuhkan, tugas berurutan dan acceptance criteria | Review kontrak selesai D-38; renderer dipilih D-40, data/reviewer tetap terbuka; jangan implementasi TA2 otomatis |
 | D — setelah kuota pulih | Eval E02 + E05 pada konfigurasi beku | Maksimal 12 call; laporan dan lembar review | 429/503 mengikuti stop runner; tidak ada rerun otomatis |
 | E — setelah D | Review manusia output RSI/leverage | Temuan isi jawaban dan rubric, bukan hanya schema VALID | Bila ada masalah, perbaiki akar masalah sebelum call berikut |
 | F — sesudah review | Rencanakan sisa coverage/budget | Ledger aktual + daftar kasus p3 yang belum tercakup | Tidak menambah approval, menyatukan run, atau menutup Gate B diam-diam |
@@ -36,11 +36,11 @@ Pada Mac, dari repo ini:
 git status --short
 git pull --ff-only origin feat/ta1-text-mentor
 npm run db:start
-MENTOR_TEST_PROVIDER=1 GEMINI_API_KEY= MENTOR_FALLBACK_ENABLED=false npm run dev -- --hostname 127.0.0.1 --port 3000
+MENTOR_TEST_PROVIDER=1 GEMINI_API_KEY= MENTOR_FALLBACK_ENABLED=false MENTOR_DAILY_TURN_LIMIT=10000 npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 Jika working tree tidak bersih, selesaikan perubahan lokal sebelum pull; jangan stash/reset diam-diam. Jika port 3000 sedang dipakai proyek lain, gunakan port kosong untuk mentor. Jangan hentikan VSignal.
 
-Buka http://127.0.0.1:3000. Pastikan banner **TEST PROVIDER · bukan AI nyata** muncul sebelum mengirim pesan. Login memakai user dev di .env.example. Key kosong hanya untuk proses dev ini; .env.local tidak diubah. Tidak menjalankan db:reset rutin dan tidak menghapus percakapan existing. Gunakan percakapan/akun dev terpisah bila membutuhkan pengujian hapus.
+Buka http://127.0.0.1:3000. Pastikan banner **TEST PROVIDER · bukan AI nyata** muncul sebelum mengirim pesan. Login memakai user dev di .env.example. Key kosong dan limit dev tinggi hanya untuk proses provider tiruan ini; .env.local/default aplikasi tidak diubah. Limit lokal user dev berbeda dari quota Gemini. Tidak menjalankan db:reset rutin dan tidak menghapus percakapan existing. Gunakan percakapan/akun dev terpisah bila membutuhkan pengujian hapus.
 
 ## 4. Eval berikutnya: preflight dan live adalah dua langkah berbeda
 Jalankan hanya setelah provider quota pulih, bukan sekarang. Baca ledger ulang sebelum mulai; sisa harus minimal 12. Jadwal konservatif yang sudah dibahas: 7 Oktober 2026 setelah 15.00 Asia/Kuala_Lumpur; ini bukan jaminan kapasitas provider.
@@ -61,6 +61,11 @@ Satu invocation saja. Jangan menghapus EVAL_CASES lalu menjalankan seluruh suite
 ## 5. Cara melanjutkan Claude
 Langkah B dan C selesai. Setelah compact, baca STATUS dan dokumen ini; jangan mengulang UAT atau menjalankan START-HERE. Pull fast-forward hanya bila working tree bersih. Preview TA1 boleh dijalankan dengan provider tiruan memakai §3; ini tidak perlu Gemini dan bukan uji kualitas AI.
 
-Langkah berikutnya D: hanya setelah kuota pulih, jalankan subset E02/E05 sesuai §4, satu kali dengan maksimum 12 call, lalu berhenti untuk review output. Jangan mengubah approval/ledger secara manual, model default atau fallback. Tanpa kuota, belum ada run live yang perlu dijalankan. Pilihan fixture/reviewer/renderer yang terbuka tercatat di TA2; jangan membuat data atau reviewer fiktif atau memulai kode TA2 tanpa fase itu diminta.
+Langkah berikutnya D: hanya setelah kuota pulih, jalankan subset E02/E05 sesuai §4, satu kali dengan maksimum 12 call, lalu berhenti untuk review output. Jangan mengubah approval/ledger secara manual, model default atau fallback. Tanpa kuota, belum ada run live yang perlu dijalankan. Renderer dipilih, tetapi sumber data/izin dan reviewer fixture masih terbuka di TA2 §3.1 (D-40); jangan membuat data atau reviewer fiktif atau memulai kode TA2 tanpa fase itu diminta.
 
 Jika ditemukan bug baru yang bisa direproduksi ketika preview, perbaiki secara terarah dan catat buktinya. Commit/push hasil nyata ke branch kerja yang sama; jangan merge/deploy atau menyentuh VSignal.
+
+## 6. Pekerjaan offline yang sudah ditutup / kebutuhan TA2
+D-39 verifikasi Chromium selesai pada ca026b2; tidak mengulang seluruh UAT atau memperbaiki catatan kosmetik tanpa kebutuhan. Dev server mentor dihentikan oleh run itu, sehingga localhost perlu start ulang bila ingin preview. Safari belum diverifikasi; ini dicatat, bukan dianggap PASS.
+D-40 menutup pilihan renderer dan pemeriksaan kandidat sumber. Belum ada fixture reviewed: perlukan OHLC CSV/JSON + sumber/izin penggunaan yang cocok dengan tujuan proyek, lalu reviewer expected facts. Binance Vision punya pembatasan non-komersial; jangan memperlakukan akses gratis atau MIT pada repo sebagai izin dataset komersial. Keputusan data ini terpisah dari approval TA1 sintetis dan budget 22 call.
+Claude tidak perlu mengulang research yang sudah dicatat. Bila sumber/reviewer sudah tersedia dan owner meminta TA2, mulai langkah implementasi §8 TA2. Sampai itu, kode TA2 belum dimulai; step D/E eval text tetap menunggu quota dan memakai batas yang sudah disepakati.

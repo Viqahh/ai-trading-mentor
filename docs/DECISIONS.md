@@ -102,6 +102,8 @@ Diskusi sebelumnya bukan authority model/API. Hindari klaim endpoint embedding t
 
 | D-39 | Pertanyaan Guide/Check/resume berada di area conversation yang scroll, bukan baris fixed panel; panel empat baris, bubble tidak flex-shrink, composer dua baris dengan resize max 160px, bantuan upload via title/aria-describedby. Tidak mengubah state/quota/provider. Regression layout mencakup active Check + quota error pada 1024×768. | Screenshot owner memperlihatkan chat menyusut meskipun UAT sebelumnya lulus. Verifikasi browser baru tetap diperlukan; e2e lama bukan bukti visual layout baru. |
 
+| D-40 | Verifikasi D-39 Chromium diterima dari bukti ca026b2; Safari tetap belum diuji. TA2 memilih lightweight-charts 5.2.1 stable dengan API v5/native price marker dan atribusi Apache/NOTICE. Dataset belum dipilih: Binance Vision punya terms CC BY-NC-SA 4.0, komersial membutuhkan license terpisah; tidak menganggap MIT repo mengizinkan dataset komersial. Sumber OHLC berizin + reviewer tetap dependency. | Tutup pekerjaan UAT yang sudah lolos dan pilihan renderer dengan sumber resmi; hindari mengarang izin dataset. Docs saja, tanpa install/download data/provider call/TA2 code. |
+
 ### Dependencies belum tersedia (status per 4 Okt 2026)
 Tabel berikut adalah audit historis TA0; dependency terkini di STATUS/WORK-NEXT. Git, key/free-tier approval dan Supabase lokal sudah tersedia; source host/reviewer materi masih belum tersedia.
 | Dependency | Blok fase | Default sementara |
@@ -138,6 +140,8 @@ Tabel berikut adalah audit historis TA0; dependency terkini di STATUS/WORK-NEXT.
 2026-10-06 | D-38 | Review commit cbc22ea (typecheck + unit90 PASS independen; e2e17 dari Mac) dan kontrak TA2 | Tutup B/C pada WORK-NEXT; perjelas snapshot window, marker, anchor, binding exit/resume dan version regression | WORK-NEXT, phases/TA2, STATUS, DECISIONS | Codex |
 
 2026-10-06 | D-39 | Dua screenshot Safari owner: chat terkompresi saat Check/Guide aktif | Pindahkan guide ke scroll pane, ringkas composer, tambah regression layout; browser baru NOT_RUN di Codex | MentorApp, globals.css, e2e/mentor.spec, phases/TA1, STATUS | Codex |
+
+2026-10-06 | D-40 | Review ca026b2 dan sumber resmi TradingView/Binance | Pilih renderer 5.2.1; catat native API/atribusi, audit batas sumber data; handoff tidak mengulang UAT | phases/TA2, STATUS, WORK-NEXT, DECISIONS | Codex |
 
 ## Change log format
 Tanggal | decision ID | fakta/benchmark baru | perubahan | affected docs/tests | owner.

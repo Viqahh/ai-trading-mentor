@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 6 Oktober 2026 · TA1 + D-27–D-33 · **Gate A belum lulus** (test:db + test:e2e belum dijalankan, Docker) · **Gate B INCOMPLETE** — run #1 0/43, smoke 3.8-flash ×2 HTTP 503, smoke 3.5-flash `incomplete` lalu VALID setelah D-33 (1 output, smoke saja); human review PENDING
+Updated: 6 Oktober 2026 · TA1 + D-27–D-34 · **Gate A PASS** (lint, typecheck, unit 81, test:db 25, e2e 16, build, verifikasi browser) · **Gate B INCOMPLETE** — 1 output model (smoke 3.5-flash), E01–E11 belum dijalankan; human review PENDING
 
 ## Phase / scope
 TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 belum dimulai.
@@ -7,36 +7,44 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 ## Repository, branch, commits
 - Repo private: https://github.com/Viqahh/ai-trading-mentor (dibuat 5 Okt 2026).
 - Branch `feat/ta1-text-mentor` sudah di-push tanpa force. Branch ini juga default branch karena satu-satunya branch.
-- Commits: `5613f7e` implementasi → `af5dc6e` status → `e810af3` review + eval runner → `a581eee` D-27 → `b629747` D-28 → `7b4ce8d` D-29 → `1e1d92e` D-30 → commit D-31 limiter + smoke (lihat `git log -1`).
+- Commits: `5613f7e` → … → `811a005` D-33 → commit D-34 Gate A (lihat `git log -1`).
 - Tidak ada merge/deploy. `TA1-review.zip` lama tetap lokal dan gitignored.
 - Yang ter-track hanya `.env.example`; `.env*`, `node_modules`, `.next` dan `evals/runs` di-ignore.
 
-## Checks (5 Okt 2026, setelah D-31)
+## Checks (6 Okt 2026, kode final D-34)
 | Command | Hasil |
 | --- | --- |
 | `npm run lint` | PASS |
 | `npm run typecheck` | PASS |
-| `npm test` | PASS — 6 files, 80 tests (D-33 fetch-mock bentuk resmi); (termasuk PGlite, polling, runner Gate B: approval free, coverage, rate limiter fake clock, stop 429, ledger) |
-| `npm run eval:ta1` (dry-run, D-33) | PASS — provider_config tercatat (thinking low, cap 1.200, store false, retries none); 11 kasus, 38 run terencana, batas 86 call, 0 network call; laporan + lembar review dibuat |
-| `npm run eval:ta1:preflight` | EVAL_MAX_CALLS=2 READY (terpakai 38, sisa 48 sebelum smoke); EVAL_MAX_CALLS=49 ditolak |
-| `npm run build` | tidak diulang — kode aplikasi tidak berubah sejak PASS di `b629747` |
-| `npm run test:db` | **NOT_RUN** — Docker Desktop tidak berjalan (`docker info` exit 1) |
-| `npm run test:e2e` | **NOT_RUN** — butuh Supabase lokal |
-| Eval live E01–E11 (Gate B) | **INCOMPLETE** — run #1 `ta1-2026-10-05T07-59-05-943Z-live`: 38 call, 0/43 teramati (503, 429 5 RPM) |
-| Smoke #1 (E01, maks 2 call) | **FAILED** — `ta1-2026-10-05T08-07-40-343Z-live`: 1 call, HTTP 503 "currently experiencing high demand", latency 4.3 s; dihentikan, E01–E11 tidak dijalankan |
-| Smoke #2 (E01, maks 2 call) | **FAILED** — `ta1-2026-10-05T08-24-00-105Z-live`: 1 call, HTTP 503 "currently experiencing high demand", latency 3.2 s; tanpa repair/fallback/retry; dihentikan |
-| Smoke kandidat `gemini-3.5-flash` (E01, maks 2 call) | **FAILED** — `ta1-2026-10-06T05-55-36-166Z-live`: 1 call, HTTP OK tetapi Interaction `status: incomplete` tanpa output_text, latency 6.6 s; tanpa repair/fallback/retry; dihentikan |
-| Smoke kandidat `gemini-3.5-flash` setelah D-33 (E01, maks 2 call) | **VALID** — `ta1-2026-10-06T06-05-12-863Z-live`: 1 call, status completed, thinking low, cap 1.200, 657 input / 370 output / 186 thought tokens, 5,3 s; tanpa repair/fallback; dihentikan setelah smoke |
+| `npm test` | PASS — 6 files, 81 tests |
+| `npm run db:start` | PASS — Docker 29.4.0, container `supabase_*_ai-trading-mentor`; kedua migration diterapkan ke Postgres 17 |
+| `npm run db:reset` | PASS — `"target":"local"`; dev user A/B dibuat; `.env.local` ditulis ulang dengan GEMINI_API_KEY tetap (hash sama, nilai tidak dibaca) |
+| `npm run test:db` | **PASS — 25/25** (Supabase lokal) |
+| `npm run test:e2e` | **PASS — 16/16** (Playwright Chromium 1.63.0, test provider) |
+| `npm run build` | PASS |
+| `npm run eval:ta1` (dry-run) | PASS (5–6 Okt; runner tidak berubah di D-34) |
+| Verifikasi browser manual (pane bawaan, test provider) | PASS — login A; Guide Me → Langkah 1; chat; Cancel 400 ms → "Sedang diproses…" → hasil tanpa reload; `[timeout]` → Coba lagi → 504 → tombol hilang (DB attempt_count 2); reload memulihkan percakapan; logout → login B → GET/POST/DELETE conversation A = 404 tanpa kebocoran, data A utuh (4 turn) |
+| Signup publik | Ditolak — HTTP 422 `signup_disabled` |
+| Gate B smoke/live | lihat bagian Gate B (tidak ada panggilan Gemini di sesi Gate A) |
+
+### Kegagalan yang ditemukan dan diperbaiki (D-34)
+1. `[auth.email] enable_signup=false` mematikan login email → test:db gagal ("Email logins are disabled"). Diaktifkan; signup publik tetap mati.
+2. Cek origin membandingkan dengan `req.url` → semua mutasi browser 403 "Origin tidak diizinkan". Sekarang membandingkan header Host. Regression e2e: 403 cross-origin, 400 non-JSON, 200 same-origin.
+3. Tombol aksi aktif sebelum conversation siap → klik hilang diam-diam. Sekarang nonaktif sampai siap.
+4. "Lanjut edit" di drawer menyimpan preferensi (React reuse tombol submit). Key berbeda per baris + regression e2e (0 PUT).
+5. Cancel: polling tidak mulai bila turn belum ada saat reload pertama; body dibaca setelah await sesi. Polling menunggu turn yang dibatalkan sampai terminal; body dibaca lebih dulu; notice hilang saat terminal. Unit + e2e.
+6. `useEffect` mengembalikan Promise dari `scrollIntoView` (Chromium baru) → peringatan React. Diperbaiki.
+7. Bug test (bukan aplikasi): helper login lulus sebelum sign-in selesai (h1 sama di /login); locator ambigu; state preferensi bocor antar run.
 
 ## Perbaikan D-27 dan buktinya
-| Perbaikan | Bukti dijalankan | Belum dijalankan |
+| Perbaikan | Bukti unit/PGlite | Integrasi (6 Okt 2026) |
 | --- | --- | --- |
 | Guide follow_up non-null wajib tepat satu pertanyaan | unit (pernyataan tanpa "?" dan dua pertanyaan ditolak) | — |
-| Klarifikasi mempertahankan mode Guide/Practice/Check; balasan tidak dinilai (kecuali Check = reasoning); klarifikasi tidak disuspend; prompt memakai mode efektif | unit | tests/db (test double), e2e |
-| Refresh PENDING terbatas (2 s × 30), berhenti saat terminal/unmount | unit `shouldPoll` | e2e (Cancel → hasil muncul tanpa reload) |
-| Retry dengan versi prompt/knowledge/schema berbeda ditolak sebelum provider | PGlite (3 variasi versi; versi sama tetap bisa retry) | tests/db (0 provider call) |
-| D-28: polling lanjut saat fetch gagal dalam batas 30; give-up tampil dengan tombol Muat ulang status; stop saat unmount (termasuk load in-flight) | unit flow test `startPolling` (fake timers: 2 gagal → lanjut → selesai; selalu gagal → 30 load + ERROR; LIMIT; stop) | e2e |
-| D-28: `PROMPT_VERSION` = `ta1-p2`; turn gagal `ta1-p1` → VERSION_CHANGED, tetap FAILED, attempt_count 1, tanpa token baru | PGlite + assertion eval runner | tests/db (0 provider call dengan prompt_version ta1-p1) |
+| Klarifikasi mempertahankan mode Guide/Practice/Check; balasan tidak dinilai (kecuali Check = reasoning); klarifikasi tidak disuspend; prompt memakai mode efektif | unit | PASS (test:db/e2e) |
+| Refresh PENDING terbatas (2 s × 30), berhenti saat terminal/unmount | unit `shouldPoll` | PASS (test:db/e2e) |
+| Retry dengan versi prompt/knowledge/schema berbeda ditolak sebelum provider | PGlite (3 variasi versi; versi sama tetap bisa retry) | PASS (test:db/e2e) |
+| D-28: polling lanjut saat fetch gagal dalam batas 30; give-up tampil dengan tombol Muat ulang status; stop saat unmount (termasuk load in-flight) | unit flow test `startPolling` (fake timers: 2 gagal → lanjut → selesai; selalu gagal → 30 load + ERROR; LIMIT; stop) | PASS (test:db/e2e) |
+| D-28: `PROMPT_VERSION` = `ta1-p2`; turn gagal `ta1-p1` → VERSION_CHANGED, tetap FAILED, attempt_count 1, tanpa token baru | PGlite + assertion eval runner | PASS (test:db/e2e) |
 
 ## Evidence by type
 - **Mock/PGlite (dijalankan):**
@@ -49,8 +57,7 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
   - JSON-only mutasi;
   - finish setelah exception pasca-claim;
   - wiring `startPolling` ke React effect (pendingKey/pollRun) dan render alert muat ulang.
-- **Integrasi (ditulis, NOT_RUN):**
-  - tests/db dan e2e. UI belum pernah dirender di browser.
+- **Integrasi (dijalankan 6 Okt 2026):** tests/db 25/25, e2e 16/16, verifikasi browser manual (lihat Checks).
 
 ## Gate B (D-29, D-30)
 - Prasyarat live terpenuhi 5 Okt 2026: key ada di `.env.local` (nilai tidak dibaca/ditampilkan), `evals/gate-b-approval.json` dari owner (free tier, biaya/harga 0, max 86 call, input sintetis, data terms free tier diterima), `EVAL_MAX_CALLS=86`, fallback mati. Preflight ready.
@@ -79,11 +86,11 @@ TA1 — text mentor + Custom Rules + reliable history (docs/phases/TA1.md). TA2 
 Primary `gemini-3.8-flash` (belum pernah dipanggil), fallback disabled. `@google/genai` 2.27.0. Prompt `ta1-p2`, schema 1, knowledge `lessons-0.1-draft` (20 draft). Migrations `20261004000001_mentor_ta1`, `20261005000001_retry_version_check`.
 
 ## Blockers
-1. Docker Desktop tidak start → test:db/e2e → Gate A.
-2. GEMINI_API_KEY + tier + budget tertulis + keputusan data terms → Gate B.
-3. Reviewer materi → status approved.
+1. Gate B: evaluasi E01–E11 belum dijalankan; sisa budget 44/86 call (ledger), kemungkinan tidak cukup untuk 43 tahap × worst case 2 call; demand 503 pada gemini-3.8-flash. Human review PENDING.
+2. Reviewer materi → status approved.
+3. Fallback tetap disabled (belum ada capability check + eval critical).
 
-## Resume setelah Docker pulih
+## Menjalankan ulang (Docker berjalan)
 ```
 git pull --ff-only origin feat/ta1-text-mentor
 npm install

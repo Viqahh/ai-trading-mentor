@@ -131,13 +131,14 @@ export default function RulesDrawer({ open, prefs, onClose, onSaved, save }: Pro
 
         {error && <p role="alert" className="error">{error}</p>}
         {confirmDiscard ? (
-          <div className="row" role="alertdialog" aria-label="Buang perubahan?">
+          // Distinct keys: React must not reuse "Lanjut edit" as the submit button (a click would then save the form).
+          <div key="confirm" className="row" role="alertdialog" aria-label="Buang perubahan?">
             <span>Buang perubahan yang belum disimpan?</span>
             <button type="button" onClick={onClose}>Buang</button>
             <button type="button" autoFocus onClick={() => setConfirmDiscard(false)}>Lanjut edit</button>
           </div>
         ) : (
-          <div className="row">
+          <div key="actions" className="row">
             <button type="button" onClick={() => setDraft(DEFAULT_PREFERENCES)}>Reset default</button>
             <button type="button" onClick={requestClose}>Batal</button>
             <button className="primary" disabled={saving || !dirty}>{saving ? "Menyimpan…" : "Simpan"}</button>

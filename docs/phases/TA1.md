@@ -1,7 +1,7 @@
 # TA1 — Text mentor + Custom Rules + reliable history
 Spec TA0 (4 Okt 2026) → direvisi TA0-review → dikoreksi dan diimplementasikan 5 Okt 2026 (D-25, D-26).
 Perbaikan review e810af3: D-27.
-Status: **IMPLEMENTED · Gate A belum lengkap** (tests/db dan e2e NOT_RUN karena Docker tidak tersedia) · **Gate B NOT_RUN**.
+Status: **IMPLEMENTED · Gate A PASS (6 Okt 2026)** · **Gate B INCOMPLETE** (lihat §9 Gate B).
 
 ## 1. Goal dan dependencies
 Prototype lokal terisolasi (D-13) dengan mentor text-only: chat trading, Guide Me, Check My Analysis, Practice, Custom Rules berversi, history yang pulih saat refresh, retry tanpa duplikasi, ownership server-side. Tanpa chart data.
@@ -140,9 +140,9 @@ Setiap handler: Origin harus sama untuk non-GET (403), `auth.getUser()` per requ
 - [x] 5. GeminiProvider, retry off (HTTP count test), eligibility, fallback loop + tests §8.1.
 - [x] 6. Validation + repair (berbagi budget) + tests.
 - [x] 7. 20 lesson draft + retrieval + tests.
-- [x] 8. Migration + RPC; SQL tests di PGlite. [ ] DB tests di Supabase lokal — ditulis, **NOT_RUN** (Docker).
-- [x] 9. service + routes. [ ] route-level tests di Supabase lokal — ditulis, **NOT_RUN**.
-- [x] 10. UI + login. [ ] e2e Playwright — ditulis, **NOT_RUN** (butuh Supabase lokal).
+- [x] 8. Migration + RPC; SQL tests di PGlite; DB tests di Supabase lokal **25/25 PASS** (6 Okt 2026).
+- [x] 9. service + routes; tests/db terhadap Supabase lokal PASS.
+- [x] 10. UI + login; e2e Playwright **16/16 PASS** + verifikasi manual di browser (6 Okt 2026).
 - [x] 11. Runner eval E01–E11 (`evals/ta1.ts`): dry-run tanpa network PASS; live mode ditulis, dibatasi `EVAL_MAX_CALLS`, **NOT_RUN**.
 - [x] 13. Review implementasi (5 Okt 2026) + perbaikan; lihat §10.
 - [x] 12. Docs/STATUS/checklist.
@@ -182,36 +182,33 @@ Mock membuktikan mekanika, bukan kualitas model.
 ## 9. Acceptance — dua gate
 Mock/test double hanya membuktikan mekanika aplikasi, bukan kualitas mengajar atau ketepatan intent model nyata.
 
-### Gate A — Engineering (status: **BELUM LULUS** — butuh test:db dan test:e2e)
-| Kriteria | Bukti | Status |
+### Gate A — Engineering (status: **PASS — 6 Okt 2026**)
+Semua bukti berasal dari test provider (`MENTOR_TEST_PROVIDER=1`) dan Supabase lokal (`supabase_*_ai-trading-mentor`); tidak ada panggilan Gemini. Ini membuktikan mekanika aplikasi, bukan kualitas mentor (Gate B).
+| Kriteria | Bukti (dijalankan) | Status |
 | --- | --- | --- |
-| Refresh memulihkan conversation dan preferences | e2e guide/rules + tests/db flow | NOT_RUN |
-| Guide: tepat 1 pertanyaan, dinilai sebelum lanjut, Jelaskan saja/Keluar | unit state PASS; e2e NOT_RUN | Sebagian |
-| ASK saat Guide: NEW_QUESTION → QUESTION, pending disuspend & bisa dilanjutkan | unit PASS; tests/db flow NOT_RUN | Sebagian |
-| Intent/assessment di luar allowlist ditolak, state tetap | unit PASS; tests/db NOT_RUN | Sebagian |
-| Check My Analysis tanpa alasan → AWAITING_REASONING tanpa provider | unit PASS | PASS (unit) |
-| E12 revision in-flight vs berikutnya | SQL: retry tetap memakai revision terikat PASS; tests/db NOT_RUN | Sebagian |
-| E13 double send / replay: 1 turn, 1 call, tanpa quota | SQL replay/TURN_ACTIVE/quota PASS; tests/db NOT_RUN | Sebagian |
-| Satu turn aktif per conversation (ID berbeda) + unique index | SQL PASS | PASS (SQL) |
-| Payload beda dengan ID sama ditolak | SQL PASS | PASS (SQL) |
-| Existing turn di-resolve sebelum cek revision terbaru | SQL PASS | PASS (SQL) |
-| Retry gagal: eligible, tidak stale, input terikat, maks 2 attempt | SQL PASS; tests/db NOT_RUN | Sebagian |
-| Lease kedaluwarsa dipulihkan; token lama tidak bisa menimpa | SQL PASS; tests/db NOT_RUN | Sebagian |
-| E14 output invalid tidak dirender, state tetap | unit PASS; tests/db NOT_RUN | Sebagian |
-| E15 user B → 404; browser roles tidak bisa akses tabel/RPC | SQL grants PASS; tests/db + e2e NOT_RUN | Sebagian |
-| E16 timeout → 504, input tetap, ≤2 call | unit PASS; tests/db + e2e NOT_RUN | Sebagian |
-| Fallback §8.1 + retry SDK 0 + ≤2 call | unit PASS | PASS |
-| PREFERENCES_UNSUPPORTED dengan alasan | unit PASS; tests/db + e2e NOT_RUN | Sebagian |
-| Error codes = DATA-CONTRACTS §6 | unit PASS | PASS |
-| Explain Chart NEEDS_CONTEXT; tanpa klaim live/connected | unit PASS; e2e NOT_RUN | Sebagian |
-| Tanpa key → PROVIDER_UNCONFIGURED, tanpa turn/quota | tests/db + e2e NOT_RUN | NOT_RUN |
-| Keyboard drawer, kontrol ≥44px, layout 1440/1280/1024/390 | e2e NOT_RUN | NOT_RUN |
-| Guide follow-up tepat 1 pertanyaan; klarifikasi mempertahankan mode | unit PASS; tests/db + e2e NOT_RUN | Sebagian |
-| Retry ditolak bila versi berubah | PGlite PASS; tests/db NOT_RUN | Sebagian |
-| Refresh PENDING terbatas, lanjut saat fetch gagal, kontrol muat ulang | unit flow PASS; e2e NOT_RUN | Sebagian |
-| Retry turn `ta1-p1` ditolak di bawah `ta1-p2` sebelum provider | PGlite PASS; tests/db NOT_RUN | Sebagian |
-| lint, typecheck, test (62), build, eval:ta1 dry-run | dijalankan 5 Okt 2026 setelah D-28 | PASS |
-| test:db, test:e2e | Docker tidak berjalan | NOT_RUN |
+| Refresh memulihkan conversation dan preferences | e2e guide (reload → pesan tetap), e2e rules (reload → "Custom rules active", Teknis tercentang); browser manual (reload memulihkan 3 turn) | PASS |
+| Guide: tepat 1 pertanyaan, dinilai sebelum lanjut, Jelaskan saja / Keluar | unit state; tests/db flow; e2e guide (Langkah 1 → "Sebagian tepat" → Langkah 2 → Jelaskan saja) | PASS |
+| ASK saat Guide: NEW_QUESTION → QUESTION, pending disuspend & bisa dilanjutkan | unit; tests/db flow (suspend → RESUME_GUIDE → EXIT) | PASS |
+| Klarifikasi mempertahankan mode (D-27) | unit; tests/db; e2e "clarification before Guide Me" | PASS |
+| Intent/assessment di luar allowlist ditolak, state tetap | unit; tests/db | PASS |
+| Check My Analysis tanpa alasan → AWAITING_REASONING tanpa provider | unit; e2e | PASS |
+| E12 revision in-flight vs berikutnya | tests/db (in-flight rev1, rev2 untuk turn berikut) | PASS |
+| E13 double send / replay: 1 turn, 1 call, tanpa quota | PGlite + tests/db (concurrent same id → TURN_ACTIVE, 1 provider call) | PASS |
+| Satu turn aktif per conversation, payload mismatch, resolve sebelum revision | PGlite + tests/db | PASS |
+| Retry: eligible, tidak stale, input terikat, maks 2 attempt, versi berubah ditolak | PGlite + tests/db; browser manual: `[timeout]` → Coba lagi → 504 lagi → tombol hilang, DB `attempt_count=2` | PASS |
+| Lease kedaluwarsa dipulihkan; token lama tidak bisa menimpa; expired tampil retryable | PGlite + tests/db | PASS |
+| E14 output invalid tidak dirender, state tetap | unit + tests/db | PASS |
+| E15 isolasi user (API + akses tabel/RPC langsung) | tests/db (browser roles ditolak, B → 404); e2e user B 404; browser manual: B GET/POST/DELETE pada conversation A → 404, tanpa kebocoran, data A utuh | PASS |
+| E16 timeout → 504, input tetap, ≤2 call | unit + tests/db + e2e (input tetap di composer) | PASS |
+| Fallback §8.1 + retry SDK 0 + ≤2 call | unit fetch-mock | PASS |
+| PREFERENCES_UNSUPPORTED dengan alasan | unit + tests/db + e2e | PASS |
+| Error codes = DATA-CONTRACTS §6; CSRF (origin, JSON-only) | unit; e2e mutations (403 cross-origin, 400 non-JSON, 200 same-origin) | PASS |
+| Explain Chart NEEDS_CONTEXT; tanpa klaim live/connected | unit + e2e | PASS |
+| Tanpa key → PROVIDER_UNCONFIGURED, tanpa turn/quota | tests/db + e2e (render jujur) | PASS |
+| Polling PENDING terbatas; Cancel = berhenti menunggu; hasil muncul tanpa reload | unit `startPolling`; e2e cancel (400 ms) → "Sedang diproses…" → hasil tanpa reload, notice hilang; browser manual sama | PASS |
+| Keyboard drawer (Escape → konfirmasi, Lanjut edit tidak menyimpan, focus restore), kontrol ≥44px, layout 1440/1280/1024/390 | e2e rules + 4 e2e layout | PASS |
+| lint, typecheck, test (81), test:db (25), test:e2e (16), build | dijalankan 6 Okt 2026 pada kode final | PASS |
+Catatan: Cancel yang sangat cepat (sebelum request sampai ke server) dapat membuat turn tidak pernah dibuat; UI tetap jujur (polling terbatas lalu alert + Muat ulang status; "Coba lagi" mengirim ulang ID yang sama).
 
 ### Gate B — Evaluasi AI nyata (status: **NOT_RUN** — persiapan selesai, prasyarat live belum lengkap)
 Runner `evals/ta1.ts` (D-29). Primary model saja (fallback dipaksa nonaktif), semua input sintetis, tanpa Docker.

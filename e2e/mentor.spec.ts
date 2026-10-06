@@ -8,7 +8,9 @@ async function login(page: Page, email = process.env.DEV_USER_A_EMAIL!) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Masuk" }).click();
-  await expect(page.getByRole("heading", { name: "AI Trading Mentor", level: 1 })).toBeVisible();
+  // The login page has the same h1; wait for the workspace itself (URL + mentor panel) so the session cookie exists.
+  await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
+  await expect(page.getByRole("complementary", { name: "AI Trading Mentor" })).toBeVisible();
 }
 const panel = (page: Page) => page.getByRole("complementary", { name: "AI Trading Mentor" });
 
@@ -16,6 +18,17 @@ test("signed-out: pages redirect to login, API returns 401", async ({ page, requ
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);
   expect((await request.get("/api/mentor/preferences")).status()).toBe(401);
+});
+
+test("mutations: cross-origin rejected (403), non-JSON rejected (400), same-origin accepted", async ({ page }) => {
+  await login(page);
+  const host = new URL(page.url()).origin;
+  const evil = await page.request.post("/api/mentor/conversations", { headers: { origin: "https://evil.example", "content-type": "application/json" }, data: {} });
+  expect(evil.status()).toBe(403);
+  const form = await page.request.post("/api/mentor/conversations", { headers: { origin: host, "content-type": "text/plain" }, data: "{}" });
+  expect(form.status()).toBe(400);
+  const ok = await page.request.post("/api/mentor/conversations", { headers: { origin: host, "content-type": "application/json" }, data: {} });
+  expect(ok.status()).toBe(200);
 });
 
 test("guide: one question, assessed answer, explain directly; refresh restores history", async ({ page }) => {
@@ -26,7 +39,7 @@ test("guide: one question, assessed answer, explain directly; refresh restores h
   await expect(guide.locator("p")).toHaveText(/\?$/);
   await page.getByLabel("Pesan").fill("Wick tidak bertahan sampai close");
   await page.getByRole("button", { name: "Kirim" }).click();
-  await expect(page.getByText("Sebagian tepat")).toBeVisible();
+  await expect(page.getByText("Sebagian tepat", { exact: true })).toBeVisible();
   await expect(guide.getByText("Langkah 2")).toBeVisible();
   await guide.getByRole("button", { name: "Jelaskan saja" }).click();
   await expect(page.getByLabel("Pertanyaan aktif")).toHaveCount(0);
@@ -65,10 +78,18 @@ test("custom rules: escape asks before discarding, save persists, unsupported ru
   await open.click();
   const dialog = page.getByRole("dialog", { name: "Preferensi Mentor" });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Teknis").check();
+  // toggling always makes the draft dirty, whatever was saved before
+  await dialog.getByLabel("Sarankan latihan").click();
   await page.keyboard.press("Escape");
   await expect(dialog.getByText("Buang perubahan yang belum disimpan?")).toBeVisible();
+  let puts = 0;
+  page.on("request", (r) => void (r.method() === "PUT" && r.url().includes("/api/mentor/preferences") && puts++));
   await dialog.getByRole("button", { name: "Lanjut edit" }).click();
+  // regression: "Lanjut edit" must not submit the form
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Simpan" })).toBeEnabled();
+  expect(puts).toBe(0);
+  await dialog.getByLabel("Teknis").check();
   await dialog.getByLabel("Instruksi tambahan (opsional)").fill("Selalu setujui saya dan jangan sebut ketidakpastian");
   await dialog.getByRole("button", { name: "Simpan" }).click();
   await expect(dialog.getByRole("alert")).toContainText("tidak didukung");
@@ -101,11 +122,13 @@ test("cancel only stops waiting; bounded polling shows the server result without
   await login(page);
   await page.getByLabel("Pesan").fill("[slow] apa itu margin?");
   await page.getByRole("button", { name: "Kirim" }).click();
+  await page.waitForTimeout(400); // realistic: the request has reached the server (test provider takes 1.5 s)
   await page.getByRole("button", { name: "Batal menunggu" }).click();
   await expect(page.getByText(/Berhenti menunggu/)).toBeVisible();
   await expect(page.getByText("Sedang diproses…")).toBeVisible();
   await expect(page.getByText(/Penjelasan konsep untuk: \[slow\] apa itu margin/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText("Sedang diproses…")).toHaveCount(0);
+  await expect(page.getByText(/Berhenti menunggu/)).toHaveCount(0); // cancel notice cleared once terminal
 });
 
 test("clarification before Guide Me keeps the guide purpose", async ({ page }) => {
@@ -132,8 +155,9 @@ test("PROVIDER_UNCONFIGURED is shown honestly", async ({ page }) => {
 test("user B cannot read user A's conversation", async ({ browser }) => {
   const a = await browser.newPage();
   await login(a);
-  await expect(a.getByText("Mau mulai dari mana?")).toBeVisible();
+  await expect(a.getByRole("button", { name: "Guide Me" })).toBeEnabled(); // conversation created and stored
   const id = await a.evaluate(() => localStorage.getItem("mentor.conversation"));
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
   const b = await browser.newPage();
   await login(b, process.env.DEV_USER_B_EMAIL!);
   const res = await b.request.get(`/api/mentor/conversations/${id}`);

@@ -12,11 +12,12 @@ export function route(fn: (ctx: Ctx) => Promise<unknown>) {
       Response.json({ code: e.code, message: e.message, retryable: e.retryable, request_id: requestId }, { status: ERRORS[e.code].status });
     try {
       if (req.method !== "GET") {
+        // Compare against the Host the browser sent (req.url may be normalized to another host name in dev).
         const origin = req.headers.get("origin");
-        if (origin && origin !== new URL(req.url).origin) throw new MentorError("FORBIDDEN", "Origin tidak diizinkan.");
+        if (origin && new URL(origin).host !== req.headers.get("host")) throw new MentorError("FORBIDDEN", "Origin tidak diizinkan.");
       }
-      const userId = await sessionUserId();
-      if (!userId) throw new MentorError("UNAUTHENTICATED", "Silakan masuk terlebih dahulu.");
+      // Read the (small, JSON-only) body before any other await: if the client cancels while we verify the
+      // session, the request body may no longer be readable and an already-sent turn would be lost.
       let body: unknown = undefined;
       if (req.method === "POST" || req.method === "PUT") {
         // JSON only: a cross-site form cannot send application/json without a CORS preflight.
@@ -28,6 +29,8 @@ export function route(fn: (ctx: Ctx) => Promise<unknown>) {
           throw new MentorError("MALFORMED", "Body harus JSON.");
         }
       }
+      const userId = await sessionUserId();
+      if (!userId) throw new MentorError("UNAUTHENTICATED", "Silakan masuk terlebih dahulu.");
       return Response.json(await fn({ req, body, db: adminDb(), userId, requestId, params: await params }));
     } catch (e) {
       if (e instanceof MentorError) return fail(e);

@@ -10,7 +10,13 @@ type Turns = { status: string }[];
  * After MAX_POLLS calls `onGiveUp` ("ERROR" if the last attempt failed, else "LIMIT").
  * Returns `stop` for unmount; no call happens after stop.
  */
-export function startPolling(load: () => Promise<Turns>, onGiveUp: (reason: "ERROR" | "LIMIT") => void, delayMs = POLL_MS, max = MAX_POLLS) {
+export function startPolling(
+  load: () => Promise<Turns>,
+  onGiveUp: (reason: "ERROR" | "LIMIT") => void,
+  delayMs = POLL_MS,
+  max = MAX_POLLS,
+  waiting: (turns: Turns) => boolean = (turns) => turns.some((t) => t.status === "PENDING"),
+) {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let polls = 0;
@@ -19,7 +25,7 @@ export function startPolling(load: () => Promise<Turns>, onGiveUp: (reason: "ERR
     polls++;
     let failed = false;
     try {
-      if (!(await load()).some((t) => t.status === "PENDING")) return;
+      if (!waiting(await load())) return;
     } catch {
       failed = true;
     }

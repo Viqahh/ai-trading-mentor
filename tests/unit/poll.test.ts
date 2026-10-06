@@ -43,6 +43,20 @@ describe("PENDING polling flow (fake timers)", () => {
     expect(giveUp).toHaveBeenCalledExactlyOnceWith("LIMIT");
   });
 
+  it("custom waiting predicate: keeps polling until a cancelled turn appears and is terminal", async () => {
+    vi.useFakeTimers();
+    const load = vi.fn<() => Promise<{ status: string; id?: string }[]>>()
+      .mockResolvedValueOnce([]) // server has not created the turn yet
+      .mockResolvedValueOnce([{ id: "t1", status: "PENDING" }])
+      .mockResolvedValueOnce([{ id: "t1", status: "COMPLETED" }]);
+    const giveUp = vi.fn();
+    const waiting = (turns: { status: string; id?: string }[]) => !turns.some((t) => t.id === "t1" && t.status !== "PENDING");
+    startPolling(load, giveUp, 2000, MAX_POLLS, waiting);
+    await vi.advanceTimersByTimeAsync(2000 * 10);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(giveUp).not.toHaveBeenCalled();
+  });
+
   it("stop (unmount) cancels further loads, also while a load is in flight", async () => {
     vi.useFakeTimers();
     let release!: () => void;

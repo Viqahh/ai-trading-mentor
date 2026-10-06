@@ -100,7 +100,9 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
     })();
   }, [loadConv]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [conv?.turns.length, busy]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" }); // newer Chromium returns a Promise here; never return it from an effect
+  }, [conv?.turns.length, busy]);
 
   // Refresh while a turn is PENDING (after Cancel or a reload mid-turn). Bounded; transient fetch errors
   // keep polling within the same budget; gives up with a visible reload control; stops on unmount.
@@ -108,10 +110,16 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const [pollRun, setPollRun] = useState(0);
   const convId = conv?.conversation_id;
   const pendingKey = conv?.turns.filter((t) => t.status === "PENDING").map((t) => t.turn_id).join() ?? "";
+  // After Cancel the server may not have created the turn yet: keep polling until that turn is terminal.
+  const cancelledId = failed?.err.code === "CANCELLED" ? failed.req.client_turn_id : null;
+  const isTerminal = (turns: Turn[], id: string) => turns.some((t) => t.client_turn_id === id && t.status !== "PENDING");
+  const awaitCancelled = cancelledId && conv && !isTerminal(conv.turns, cancelledId) ? cancelledId : null;
   useEffect(() => {
-    if (!convId || !pendingKey || busy) return;
-    return startPolling(async () => (await loadConv(convId)).turns, setPollStuck);
-  }, [convId, pendingKey, busy, pollRun, loadConv]);
+    if (!convId || (!pendingKey && !awaitCancelled) || busy) return;
+    const waiting = (turns: { status: string }[]) =>
+      turns.some((t) => t.status === "PENDING") || (awaitCancelled !== null && !isTerminal(turns as Turn[], awaitCancelled));
+    return startPolling(async () => (await loadConv(convId)).turns, setPollStuck, undefined, undefined, waiting);
+  }, [convId, pendingKey, awaitCancelled, busy, pollRun, loadConv]);
 
   async function post(req: TurnReq) {
     if (!conv || !prefs || busy) return;
@@ -130,7 +138,6 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
       await loadConv(conv.conversation_id);
     } catch (e) {
       if (ctrl.signal.aborted) {
-        setNotice("Berhenti menunggu. Server mungkin tetap menyelesaikan pesan ini (maks. 30 detik); muat ulang atau tekan Coba lagi untuk mengambil hasilnya.");
         setFailed({ req, err: { code: "CANCELLED", message: "", retryable: true } });
         await loadConv(conv.conversation_id).catch(() => {}); // shows the PENDING turn; polling picks up the result
       } else {
@@ -150,13 +157,14 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const clarifying = s?.pending?.kind === "CLARIFICATION";
   const rulesActive = prefs && JSON.stringify(prefs.config) !== JSON.stringify(DEFAULT_PREFERENCES);
   const hasTurns = (conv?.turns.length ?? 0) > 0;
+  const blocked = !!busy || !conv || !prefs; // not ready yet: clicks would otherwise be dropped silently
 
   const actions = (
     <>
-      <button type="button" onClick={() => send("EXPLAIN_CHART")} disabled={!!busy}>Explain Chart</button>
-      <button type="button" onClick={() => send("GUIDE_ME", draft.trim())} disabled={!!busy}>Guide Me</button>
-      <button type="button" onClick={() => send("CHECK_ANALYSIS", draft.trim())} disabled={!!busy}>Check My Analysis</button>
-      <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={!!busy}>Practice</button>
+      <button type="button" onClick={() => send("EXPLAIN_CHART")} disabled={blocked}>Explain Chart</button>
+      <button type="button" onClick={() => send("GUIDE_ME", draft.trim())} disabled={blocked}>Guide Me</button>
+      <button type="button" onClick={() => send("CHECK_ANALYSIS", draft.trim())} disabled={blocked}>Check My Analysis</button>
+      <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={blocked}>Practice</button>
     </>
   );
 
@@ -211,6 +219,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
           <div className="conversation" aria-live="polite">
             {!hasTurns && (
               <div className="welcome">
+                {!conv && !notice && <p className="muted" role="status">Memuat percakapan…</p>}
                 <p>Mau mulai dari mana? Aku bisa bantu kamu memahami konsep trading, langkah demi langkah.</p>
                 <div className="actions">{actions}</div>
               </div>
@@ -228,7 +237,13 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
                 {failed.err.retryable && <button type="button" onClick={() => post(failed.req)}>Coba lagi</button>}
               </div>
             )}
-            {failed?.err.code === "CANCELLED" && <button type="button" onClick={() => post(failed.req)}>Coba lagi</button>}
+            {awaitCancelled && failed && (
+              // shown only until the cancelled turn is terminal on the server
+              <p className="notice" role="status">
+                Berhenti menunggu. Server mungkin tetap menyelesaikan pesan ini (maks. 30 detik); hasilnya muncul otomatis bila ada.{" "}
+                <button type="button" onClick={() => post(failed.req)}>Coba lagi</button>
+              </p>
+            )}
             {notice && <p className="notice" role="status">{notice}</p>}
             {pollStuck && (
               <div className="msg error" role="alert">
@@ -252,14 +267,14 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
               <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode]}` : `Langkah ${s!.pending!.step}`}</span>
               <p>{s!.pending!.question}</p>
               <div className="row">
-                {!clarifying && <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={!!busy}>Jelaskan saja</button>}
-                <button type="button" onClick={() => send("EXIT_GUIDE")} disabled={!!busy}>Keluar</button>
+                {!clarifying && <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={blocked}>Jelaskan saja</button>}
+                <button type="button" onClick={() => send("EXIT_GUIDE")} disabled={blocked}>Keluar</button>
               </div>
             </div>
           )}
           {!awaiting && s?.suspended_pending && (
             <div className="guide">
-              <button type="button" onClick={() => send("RESUME_GUIDE")} disabled={!!busy}>Lanjutkan panduan (langkah {s.suspended_pending.step})</button>
+              <button type="button" onClick={() => send("RESUME_GUIDE")} disabled={blocked}>Lanjutkan panduan (langkah {s.suspended_pending.step})</button>
             </div>
           )}
 
@@ -294,7 +309,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             <div className="row">
               <button type="button" disabled aria-describedby="upload-reason">Upload image</button>
               <span id="upload-reason" className="muted small">Upload gambar tersedia di TA3.</span>
-              <button className="primary" disabled={!!busy || !draft.trim()}>Kirim</button>
+              <button className="primary" disabled={blocked || !draft.trim()}>Kirim</button>
             </div>
           </form>
         </aside>

@@ -65,6 +65,27 @@ beforeEach(async()=>{
 });
 afterEach(async()=>{expect(pageErrors).toEqual([]);await page?.close();});
 async function explain(){await page.getByRole('button',{name:'Muat chart historis'}).click();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();await page.getByRole('button',{name:'Explain Chart'}).click();await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();}
+it('default demo Guide progresses through distinct questions, completes, and supports Keluar',async()=>{
+  const card=page.getByLabel('Pertanyaan aktif');
+  await page.getByRole('button',{name:'Guide Me',exact:true}).click();
+  const questions=new Set<string>();
+  for(let step=1;step<=5;step++){
+    await browserExpect(card.getByText(`Langkah ${step}`,{exact:true})).toBeVisible();
+    questions.add((await card.locator('p').innerText()).trim());
+    await page.getByLabel('Pesan',{exact:true}).fill('Jawaban demo');
+    await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  }
+  await browserExpect(card).toHaveCount(0);
+  await browserExpect(page.getByText(/Panduan demo selesai:/)).toBeVisible();
+  expect(questions.size).toBe(5);expect(state.learning_state).toBe('COMPLETE');
+  await page.reload();await browserExpect(page.getByText(/Panduan demo selesai:/)).toBeVisible();await browserExpect(card).toHaveCount(0);
+  await page.locator('.modes summary').click();
+  await page.getByRole('button',{name:'Guide Me',exact:true}).click();
+  await browserExpect(card.getByText('Langkah 1',{exact:true})).toBeVisible();
+  const calls=providerCalls;
+  await card.getByRole('button',{name:'Keluar',exact:true}).click();
+  await browserExpect(card).toHaveCount(0);expect(state.learning_state).toBe('READY');expect(providerCalls).toBe(calls);
+});
 it('loads selected snapshot, renders chart and resolves exact evidence/numbered marker',async()=>{
   await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeDisabled();await explain();
   await browserExpect(page.locator('.historical-canvas canvas').first()).toBeVisible();

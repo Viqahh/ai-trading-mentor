@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 7 Oktober 2026 · D-48 · pertanyaan aktif tampil satu kali (UI) · **TA2 engineering PASS (D-47 e2e 19/19 di Mac, satu run); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 429 kuota harian free tier (1 call), ledger 66/86**
+Updated: 7 Oktober 2026 · D-49 · Guide demo finite; full-stack D-49 NOT_RUN · **TA2 engineering PASS (D-47 e2e 19/19 di Mac, satu run); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 429 kuota harian free tier (1 call), ledger 66/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -133,9 +133,17 @@ test:db tidak dijalankan karena DB/RPC/service tidak berubah.
 - Output Gemini nyata belum diamati. Jika model mengirim follow_up berbeda dari pending.question, keduanya tetap tampil karena memang bukan teks yang sama.
 - Safari/mobile drawer belum diuji.
 
+## D-49 — Guide demo lima pertanyaan, tanpa marker user
+Default test provider memakai pertanyaan berbeda dan selesai otomatis setelah lima jawaban; Keluar tetap bekerja kapan saja. Feedback dan ringkasan berlabel simulasi, bukan penilaian kemampuan. `[repeat-question]` hanya untuk regression D-48; history dan deduplikasi tetap. Pending demo lama yang tidak dikenali ditutup, bukan loop. Lima langkah hanya batas demo, bukan Gemini. Prompt ta2-p1/schema2/config/approval/ledger tetap; tanpa API call.
+
+Checks: unit141/141 (4 baru: distinct finite progression, explicit repeat fixture, Keluar, old pending); lint/typecheck/build PASS. UI12/12 actual React/API mock/Chromium (default5 questions → COMPLETE → refresh → restart → Keluar plus11 existing). E2e discovery22 (bukan eksekusi); regression repeated D-48 diberi marker eksplisit dan ditambah default finite lifecycle. Full Supabase test:db/e2e D-49 NOT_RUN di Work (stack tidak tersedia). Safari belum diuji untuk perubahan ini.
+
+Runtime browser awal crash pada fontconfig sebelum assertions; konfigurasi font temporary di luar repo diperbaiki. Test baru awalnya menunggu Guide Me tersembunyi setelah refresh; kini membuka Mode terlebih dulu, tidak menaikkan timeout/melonggarkan assertion. Screenshot generated dikembalikan ke baseline; tidak mengklaim screenshot D-44 sebagai capture D-49.
+
 ## Langkah berikutnya
-1. Smoke E01 berikutnya hanya atas instruksi owner, setelah kuota harian provider reset; maksimal 2 call. Tidak ada rerun otomatis. Budget owner sisa 20.
-2. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart 40 call; sisa 20 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
+1. Mac: validasi D-49 dengan test:db dan test:e2e pada stack existing tanpa reset; unit/UI/build di Work sudah PASS. Untuk preview, refresh lalu Keluar → Guide Me agar memulai demo baru.
+2. Smoke E01 berikutnya hanya atas instruksi owner, setelah kuota harian provider reset; maksimal 2 call. Tidak ada rerun otomatis. Budget owner sisa 20.
+3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart 40 call; sisa 20 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
 
 Catatan UX D-45 tentang Kirim selama restore diperbaiki D-46 dan terverifikasi full stack.
 Budget owner **66/86 call terpakai, sisa 20**: smoke D-46 = 1 call 503; smoke D-47 = 1 call 429. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.

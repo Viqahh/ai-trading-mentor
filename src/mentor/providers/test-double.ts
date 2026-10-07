@@ -1,6 +1,15 @@
 import { ProviderError, type Provider } from "./gemini";
 import type { TutorDraft } from "../contracts/turn";
 
+// A finite demo sequence, not a curriculum or an assessment of the user's ability.
+const GUIDE_QUESTIONS = [
+  "Menurutmu, apa bedanya wick dan close?",
+  "Langkah berikutnya: kapan breakout perlu ditinjau ulang?",
+  "Mengapa satu candle close belum menjamin harga akan terus bergerak searah?",
+  "Bukti tambahan apa yang ingin kamu periksa sebelum menarik kesimpulan?",
+  "Bagaimana kamu membatasi risiko jika interpretasimu ternyata salah?",
+];
+
 // Deterministic provider for automated tests (MENTOR_TEST_PROVIDER=1, non-production only).
 // It proves app mechanics, not mentor quality. Markers in the user message force failures.
 export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
@@ -47,7 +56,7 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
   const action = DATA.pending_kind === "CLARIFICATION" ? { GUIDE: "GUIDE_ME", PRACTICE: "PRACTICE", CHECK_ANALYSIS: "CHECK_ANALYSIS" }[DATA.pending_mode as string] : DATA.action;
   switch (action) {
     case "GUIDE_ME":
-      return out(draft("NEW_QUESTION", "Kita mulai panduan tentang candle close.", "Menurutmu, apa bedanya wick dan close?"));
+      return out(draft("NEW_QUESTION", "Kita mulai panduan tentang candle close. Ini demo lima pertanyaan; feedback tetap, bukan penilaian AI atas jawabanmu.", GUIDE_QUESTIONS[0]));
     case "PRACTICE":
       return out(draft("NEW_QUESTION", "Latihan singkat.", "Jika close kembali di bawah area, apa artinya untuk ide breakout?"));
     case "CHECK_ANALYSIS":
@@ -59,9 +68,18 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
   }
   // ASK
   if (DATA.pending_question && !msg.toLowerCase().startsWith("pertanyaan lain")) {
-    const last = DATA.pending_mode !== "GUIDE" || msg.includes("[last]");
+    if (DATA.pending_mode === "GUIDE") {
+      // Repeated text remains an explicit regression fixture, never the default preview.
+      if (msg.includes("[repeat-question]") && !msg.includes("[last]"))
+        return out(draft("ANSWER_TO_PENDING", "Feedback simulasi; bukan penilaian isi jawabanmu.", GUIDE_QUESTIONS[1], "PARTIAL"));
+      const current = GUIDE_QUESTIONS.indexOf(DATA.pending_question);
+      const next = msg.includes("[last]") || current < 0 ? null : GUIDE_QUESTIONS[current + 1] ?? null;
+      return out(draft("ANSWER_TO_PENDING", next
+        ? "Feedback simulasi; bukan penilaian isi jawabanmu. Kita lanjutkan ke pertanyaan demo berikutnya."
+        : "Panduan demo selesai: bedakan wick dan close, tinjau invalidation, periksa bukti tambahan, dan batasi risiko. Ini ringkasan simulasi, bukan bukti penguasaan materi.", next, "PARTIAL"));
+    }
     return out(
-      draft("ANSWER_TO_PENDING", "Jawabanmu sebagian tepat.", last ? null : "Langkah berikutnya: kapan breakout perlu ditinjau ulang?", "PARTIAL"),
+      draft("ANSWER_TO_PENDING", "Jawabanmu sebagian tepat.", null, "PARTIAL"),
     );
   }
   // [long]: a long answer (~360 words, under the 600-word limit) for layout/scroll checks.

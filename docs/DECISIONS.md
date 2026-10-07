@@ -222,3 +222,14 @@ Keputusan:
 Bukti: unit 7 kasus pending.test.ts; e2e 2 regression (Guide 5 langkah dengan teks berulang dari provider tiruan, refresh, suspend/resume, provider timeout, Jelaskan saja; Practice + Keluar, Check + refresh + jawaban, klarifikasi). Kedua e2e gagal (expected 1, received 2) bila penyembunyian dimatikan dan lulus dengan fix.
 
 Change log: 2026-10-07 | D-48 | Pertanyaan aktif satu kali | helper turn asal berbasis state envelope + regression unit/e2e | ui/pending.ts, MentorApp, tests, STATUS | Claude (agent).
+
+## D-49 — Guide demo berkembang dan selesai otomatis
+7 Oktober 2026. Owner menemukan pertanyaan dan feedback template berulang pada preview; D-48 hanya deduplikasi bubble/kartu, bukan variasi pertanyaan antar langkah. Menyuruh user mengetik marker `[last]` bukan alur produk yang benar.
+
+Test provider kini memakai lima pertanyaan berbeda yang tetap, lalu follow_up null menghasilkan COMPLETE melalui state machine existing. Urutan dipilih dari pending_question yang sudah tersedia; tidak menambah state/step pada prompt, API, database, atau dependency. Pending demo lama yang tidak dikenali ditutup supaya tidak memulai loop baru. Feedback dan ringkasan jelas simulasi, tidak mengklaim pemahaman murid. Keluar tetap deterministik dan tersedia kapan saja. Tidak menambah bank soal, shuffle, level kemampuan, grading nyata atau kurikulum curated.
+
+`[repeat-question]` hanya mengaktifkan fixture pertanyaan berulang pada regression D-48; test itu mempertahankan assertion history/refresh/suspend/resume/failure. Marker `[last]` tetap kompatibel untuk internal test, tidak diperlukan user. Guide Gemini tidak dibatasi lima langkah dan prompt/model/schema tidak berubah; kualitas progresi model nyata tetap perlu eval.
+
+Checks dan batas bukti: lihat STATUS D-49. Build/lint/typecheck/unit dijalankan di Work; UI actual React dengan API mock, bukan Supabase/Safari/human eval. Full-stack Mac belum dijalankan untuk D-49; tidak menyalin PASS21 D-48 sebagai PASS22.
+
+Change log: 2026-10-07 | D-49 | default preview Guide tak lagi loop identik | finite demo + explicit repeat fixture + regression lifecycle | test-double, unit/UI/e2e, README/STATUS/WORK-NEXT/TA2/DECISIONS | Codex (agent, Ponytail full).

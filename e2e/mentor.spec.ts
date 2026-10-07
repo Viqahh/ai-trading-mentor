@@ -290,17 +290,42 @@ const freshConversation = async (page: Page) => {
   await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
 };
 
+test("default demo Guide: five distinct questions, automatic completion, refresh and Keluar", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  const card = page.getByLabel("Pertanyaan aktif");
+  await panel(page).getByRole("button", { name: "Guide Me", exact: true }).click();
+  const questions = new Set<string>();
+  for (let step = 1; step <= 5; step++) {
+    await expect(card.getByText(`Langkah ${step}`, { exact: true })).toBeVisible();
+    questions.add((await card.locator("p").innerText()).trim());
+    await page.getByLabel("Pesan").fill("Jawaban demo");
+    await page.getByRole("button", { name: "Kirim", exact: true }).click();
+  }
+  await expect(card).toHaveCount(0);
+  await expect(page.getByText(/Panduan demo selesai:/)).toBeVisible();
+  expect(questions.size).toBe(5);
+  await page.reload();
+  await expect(page.getByText(/Panduan demo selesai:/)).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await panel(page).locator('.modes summary').click();
+  await panel(page).getByRole("button", { name: "Guide Me", exact: true }).click();
+  await expect(card.getByText("Langkah 1", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(card).toHaveCount(0);
+});
+
 test("active question shown once: 5-step guide with repeated text, refresh, suspend/resume, failure, explain directly", async ({ page }) => {
   await login(page);
   await freshConversation(page);
   const W = "Menurutmu, apa bedanya wick dan close?";
-  const Q = "Langkah berikutnya: kapan breakout perlu ditinjau ulang?"; // the test provider repeats this every step
+  const Q = "Langkah berikutnya: kapan breakout perlu ditinjau ulang?"; // explicit repeated-question fixture, not the default preview
   const card = page.getByLabel("Pertanyaan aktif");
   await panel(page).getByRole("button", { name: "Guide Me" }).click();
   await expect(card.getByText("Langkah 1")).toBeVisible();
   expect(await shown(page, W)).toBe(1); // card only
   for (let step = 2; step <= 5; step++) {
-    await page.getByLabel("Pesan").fill(`Jawaban langkah ${step - 1}`);
+    await page.getByLabel("Pesan").fill(`[repeat-question] Jawaban langkah ${step - 1}`);
     await page.getByRole("button", { name: "Kirim" }).click();
     await expect(card.getByText(`Langkah ${step}`)).toBeVisible();
     expect(await shown(page, W)).toBe(1); // step-1 bubble is history again

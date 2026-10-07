@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 7 Oktober 2026 · D-46 · **TA2 engineering baseline D-45 PASS; UI regression D-46 PASS mock / full stack NOT_RUN; AI quality NOT_RUN**
+Updated: 7 Oktober 2026 · D-46 Mac · **TA2 engineering PASS (D-46 e2e 19/19 di Mac); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 503 (1 call), ledger 65/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -54,16 +54,40 @@ Pelaksana Codex (agent), Work. Satu fungsi pemilihan snapshot dan guard ref/stat
 
 - UI 11/11 PASS: 6 existing + 5 delayed/error/resume regressions; semua API mock. Delayed restore gagal dengan source D-45 (Kirim masih enabled), dan gagal jika hanya post guard dihapus (2 POST tambahan), lalu PASS dengan fix. Source final dipulihkan sebelum build.
 - Unit 130/130, lint/typecheck/build PASS. Build pertama panic pada cache persistent Turbopack; hanya .next generated dihapus, build ulang PASS. Tidak mengganti dependency atau menonaktifkan bundler.
-- E2e historical test yang sama diperkuat dengan delayed real snapshot GET + button/Enter/direct-submit/0-POST assertions. Suite 19 belum dijalankan untuk D-46 di Work (Docker/stack tidak tersedia); D-45 19/19 dan DB29 PASS adalah bukti baseline sebelumnya, bukan run D-46. Database/service/schema/prompt tidak berubah.
+- E2e historical test yang sama diperkuat dengan delayed real snapshot GET + button/Enter/direct-submit/0-POST assertions. Suite 19 kemudian dijalankan di Mac: PASS (lihat Run Mac D-46). Di Work saat itu belum dijalankan (Docker/stack tidak tersedia); D-45 19/19 dan DB29 PASS adalah bukti baseline sebelumnya, bukan run D-46. Database/service/schema/prompt tidak berubah.
 - Preflight smoke E01 dengan batas 2 call: ready=false, key_present=false, approval_present=true, calls_used_before=64/calls_remaining=22. Tidak ada live call; ledger/approval tidak diubah.
 
-## Langkah berikutnya
-1. Mac: sync branch bersih lalu test:e2e D-46 (19 cases); hanya fix failure nyata. Tidak perlu reset/migration baru.
-2. Bila e2e PASS dan preflight READY: SATU smoke Gemini text sintetis E01, maksimal 2 call, gemini-3.5-flash/cap2400/thinking low/fallback false via process override. Ini memakai approval sintetis existing, bukan persetujuan chart. Berhenti setelah smoke, tanpa rerun/full eval otomatis; catat output/error/usage dan append ledger, commit/push. Perintah di WORK-NEXT.
-3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart40 call; sisa22 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
+## Run Mac D-46: e2e + smoke E01 (7 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis 4a7ecfd (fast-forward dari 0096e5a; tidak ada perubahan lokal). Stack Supabase existing, tanpa migration/reset. Tidak ada dev server mentor yang mengunci .next.
 
-Catatan UX D-45 tentang Kirim selama restore telah diperbaiki D-46; full-stack regression masih menunggu run Mac.
-Budget owner tetap **64/86 call terpakai, sisa 22**. Approval/ledger dan candle/CSV tidak diubah; tidak ada Gemini call, VSignal, merge atau deploy di sesi pemulihan maupun D-45.
+**test:e2e (provider tiruan, Chromium/Playwright 1.63.0)**
+| Run | Hasil |
+| --- | --- |
+| 1 | 19/19 PASS, termasuk regression loading chart D-46 pada historical case |
+| 2 | 18/19: "PROVIDER_UNCONFIGURED is shown honestly" timeout pada klik Kirim. Run lambat (1,6 menit vs ±35 detik); snapshot menunjukkan textarea kosong/Kirim disabled setelah fill, konsisten dengan fill sebelum hydrate. Test ini dan diff D-46 tidak menyentuh draft |
+| 3 dan 4 | 19/19 PASS |
+| Ulang PROVIDER_UNCONFIGURED + TA2 historical 5× | 10/10 PASS |
+
+Run 2 dicatat sebagai flake yang tidak dapat direproduksi, bukan regression D-46. Tidak ada perubahan kode. Login helper e2e hanya menunggu panel SSR terlihat, sehingga fill sebelum hydrate tetap mungkin pada dev server lambat; diperbaiki bila berulang.
+
+**Preflight** (`EVAL_CASES=E01 EVAL_MAX_CALLS=2 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`): ready=true, key_present=true, approval_present=true, calls_used_before 64, remaining 22, missing [].
+
+**Smoke live** `ta1-2026-10-07T05-33-47-651Z-live`, sekali, override hanya proses:
+- Konfigurasi: prompt ta2-p1/schema 2, interactions, thinking low, cap 2400, store false, SDK retry off, fallback disabled.
+- **1 call PRIMARY gemini-3.5-flash → HTTP 503** "gemini-3.5-flash is currently experiencing high demand, spikes in demand are usually temporary. Please try again later."
+- Error class TRANSIENT_UNAVAILABLE, latency 1.609 ms. Usage/token tidak dilaporkan (null). Tidak ada output model, repair atau fallback.
+- Runner berhenti PROVIDER_UNAVAILABLE_503; status INCOMPLETE, coverage 0/5, 4 repeat tidak dijalankan.
+- Report: `evals/reviews/ta1-2026-10-07T05-33-47-651Z-live.json` dan `-review.md`. Human review PENDING, tanpa output untuk direview.
+- Tidak ada rerun.
+
+**Ledger** `evals/gate-b-usage.json` di-append runner: run ke-7, 1 call. Total **65/86, sisa 21**. Approval tidak diubah; default .env/config (gemini-3.8-flash, cap 1200, fallback false) tidak diubah.
+
+## Langkah berikutnya
+1. Smoke text E01 belum menghasilkan output ta2-p1. Smoke berikutnya hanya atas instruksi owner (bukan rerun otomatis), maksimal 2 call, setelah kapasitas provider pulih. Budget sisa 21.
+2. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart 40 call; sisa 21 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
+
+Catatan UX D-45 tentang Kirim selama restore diperbaiki D-46 dan kini terverifikasi full stack (e2e historical PASS di Mac).
+Budget owner **65/86 call terpakai, sisa 21** (smoke D-46 Mac = 1 call 503). Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

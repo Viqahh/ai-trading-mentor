@@ -8,6 +8,8 @@ TA2 runtime/source dan fixture reviewed tersedia pada branch feat/ta1-text-mento
 Migration 20261006000001 diterapkan ke local tanpa reset. test:db 29/29 dan test:e2e 19/19 PASS (dua run) setelah fix filter jsonb `history()` dan dua sinkronisasi e2e. Gate engineering TA2 PASS. Jangan ulang tanpa perubahan kode; detail di STATUS/DECISIONS D-45.
 
 ## 3. Regresi UI D-46 di Mac, lalu satu smoke text
+**Selesai 7 Okt (Mac):** e2e 19/19 PASS (3 dari 4 run penuh; 1 flake timeout tidak terreproduksi). Preflight READY. Smoke live E01 dijalankan sekali: 1 call → HTTP 503 high demand gemini-3.5-flash, tanpa output/repair/fallback/rerun. Ledger 65/86, sisa 21. Jangan menjalankan ulang langkah ini otomatis; smoke berikutnya perlu instruksi owner. Detail di STATUS.
+
 Loading snapshot kini mengunci tombol/context/mode/retry serta Enter/direct submit, dengan draft tetap. UI mock11, lint/typecheck/unit130/build PASS di Work. E2e historical yang sama ditambah delayed GET regression; suite full-stack19 belum diulang untuk D-46. D-45 PASS bukan hasil run guard baru.
 
 Di ~/ai-trading-mentor: cek working tree, jangan menimpa perubahan owner; sync --ff-only jika bersih. Stack Supabase mentor yang existing tetap; tidak ada migration baru/reset. Pastikan server mentor tidak mengunci .next pada runner; jangan menghentikan VSignal/proses lain.

@@ -332,7 +332,8 @@ async function history(db: SupabaseClient, userId: string, conversationId: strin
     .eq("conversation_id", conversationId)
     .eq("owner_id", userId)
     .in("status", ["COMPLETED", "OUT_OF_SCOPE", "NEEDS_CONTEXT"])
-    .contains("context_refs", snapshotId ? [{ snapshot_id: snapshotId }] : [{ source_type: "TEXT_ONLY" }])
+    // JSON string: postgrest-js turns a JS array into a Postgres array literal ({[object Object]}), not jsonb.
+    .contains("context_refs", JSON.stringify(snapshotId ? [{ snapshot_id: snapshotId }] : [{ source_type: "TEXT_ONLY" }]))
     .order("created_at", { ascending: false })
     .limit(HISTORY_TURNS);
   if (error) throw new Error(error.message);

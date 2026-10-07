@@ -51,7 +51,8 @@ test("guide: one question, assessed answer, explain directly; refresh restores h
 
 test("explain chart asks for context; no live/connected claims anywhere", async ({ page }) => {
   await login(page);
-  await expect(panel(page).getByRole("button", { name: "Explain Chart" })).toBeDisabled();
+  await expect(panel(page).getByRole("button", { name: "Guide Me" })).toBeEnabled(); // conversation created and stored
+  await expect(panel(page).getByRole("button", { name: "Explain Chart" })).toBeDisabled(); // disabled without a chart, not only while loading
   const id=await page.evaluate(()=>localStorage.getItem('mentor.conversation'));
   const prefs=await (await page.request.get('/api/mentor/preferences')).json();
   const conv=await (await page.request.get(`/api/mentor/conversations/${id}`)).json();
@@ -259,7 +260,9 @@ test('TA2 historical chart: explain, refresh, guide binding restore and exit',as
   await expect(page.getByLabel('Pertanyaan aktif')).toBeVisible();await page.getByRole('button',{name:'Belajar tanpa chart'}).click();
   await page.getByLabel('Pesan',{exact:true}).fill('Wick bukan close');await page.getByRole('button',{name:'Kirim',exact:true}).click();
   await expect(page.getByRole('alert').filter({hasText:'snapshot lama'}).first()).toBeVisible();
-  await page.getByRole('button',{name:'Pulihkan chart panduan'}).click();await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  await page.getByRole('button',{name:'Pulihkan chart panduan'}).click();
+  // Restore loads the snapshot asynchronously; send only once the guide no longer reports a mismatch.
+  await expect(page.getByRole('button',{name:'Pulihkan chart panduan'})).toHaveCount(0);await page.getByRole('button',{name:'Kirim',exact:true}).click();
   await expect(page.getByText('Langkah 2',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Keluar',exact:true}).click();
   await expect(page.getByLabel('Pertanyaan aktif')).toHaveCount(0);
 });

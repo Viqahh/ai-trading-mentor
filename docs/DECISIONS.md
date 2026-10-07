@@ -174,3 +174,15 @@ Keputusan implementasi yang sama dipertahankan:
 Sumber primer: paket pinned README/LICENSE/typings 5.2.1; https://github.com/tradingview/lightweight-charts/blob/v5.2.1/NOTICE; https://tradingview.github.io/lightweight-charts/docs/api/functions/createSeriesMarkers; https://tradingview.github.io/lightweight-charts/docs/api/interfaces/SeriesMarkerPrice; panduan route handler Next 16.3.8 lokal; Supabase CLI 2.119.0 `migration up --help` untuk --local tanpa reset.
 
 Change log: 2026-10-07 | D-44 | TA2 runtime + checkpoint recovery | snapshot/evidence/binding/renderer/tests + status engineering/quality terpisah | contracts/core/service/UI/migration/tests/evals/docs | Codex (agent).
+
+## D-45 — Verifikasi full stack TA2 di Mac
+7 Oktober 2026. Basis 0c049ab (fast-forward). Pelaksana Claude (agent) di Mac owner: npm ci, Docker 29.4.0 dan Supabase lokal proyek mentor yang sudah berjalan (tidak di-restart), `npx supabase migration up --local` menerapkan 20261006000001 secara additive tanpa reset. Provider tiruan; tanpa Gemini.
+
+Kegagalan nyata dan perbaikan minimal:
+- test:db 24/29 gagal, `invalid input syntax for type json` setelah claim. Penyebab: `history()` memberi array objek ke `.contains()`. postgrest-js menserialisasi array JS sebagai literal array Postgres (`cs.{[object Object]}`), bukan jsonb, sehingga setiap turn yang membutuhkan provider menjadi FAILED/INTERNAL di PostgREST nyata. PGlite/mock tidak melewati PostgREST sehingga unit tidak menangkapnya. Fix: kirim JSON string (`cs.[{...}]`) di service.ts. Kontrak/assertion tidak diubah.
+- e2e "explain chart asks for context": race test. Conversation id dibaca dari localStorage sebelum conversation dibuat; assertion Explain Chart disabled sudah benar saat masih loading. Akibatnya GET /conversations/null, body tanpa expected_state_version, lalu 422 INVALID_INPUT. Fix: tunggu Guide Me enabled (conversation siap) lalu tetap assert Explain disabled tanpa chart.
+- e2e "TA2 historical chart": race test. Kirim ditekan sebelum GET snapshot pada "Pulihkan chart panduan" selesai. Turn dikirim tanpa chart dan server menolak dengan CONTEXT_CHANGED (perilaku fail-closed yang benar). Fix: tunggu tombol Pulihkan hilang (restore selesai) sebelum Kirim.
+
+Hasil: test:db 29/29 dan e2e 19/19, masing-masing lulus dua kali berurutan. Unit 130, test:ta2-ui 6, lint, typecheck dan build PASS. Gate engineering TA2 PASS; kualitas AI ta2-p1/schema2 tetap NOT_RUN. Default model/cap/fallback, approval/ledger (64/86) tidak berubah.
+
+Change log: 2026-10-07 | D-45 | Full-stack TA2 Mac | fix contains jsonb, 2 sinkronisasi e2e, gate engineering PASS | service.ts, e2e/mentor.spec.ts, STATUS, phases/TA2, WORK-NEXT, DECISIONS | Claude (agent).

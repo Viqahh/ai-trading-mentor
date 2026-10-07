@@ -1,5 +1,5 @@
 # TA2 — Satu chart historis dan tutor berbasis bukti
-Updated: 7 Oktober 2026 · D-44 · **IMPLEMENTED — FULL-STACK ENGINEERING GATE OPEN / AI QUALITY NOT_RUN**
+Updated: 7 Oktober 2026 · D-45 · **IMPLEMENTED — ENGINEERING GATE PASS (full stack Mac) / AI QUALITY NOT_RUN**
 Otoritas: PRD FR-02/03/04/07/08/12/13; DATA-CONTRACTS §1/2/4/5/7; ROADMAP TA2.
 Spec persiapan D-37–D-43 kini telah diimplementasikan atas instruksi owner. Bagian dependency research lama di bawah dicatat sebagai sejarah; D-44 adalah kondisi runtime/checks saat ini. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; renderer dipilih pada D-40; fixture nyata dibuat D-41, diaudit/dikoreksi D-42 dan disetujui untuk pengembangan melalui review eksternal Codex pada D-43. Review manusia tidak lagi menjadi blocker fixture development, sesuai instruksi owner.
 
@@ -16,7 +16,7 @@ Synthetic candles hanya untuk tests validator. Jangan melabeli angka sintetis se
 | Dependency | Yang dibutuhkan | Status |
 | --- | --- | --- |
 | OHLC reviewed | File, metadata/sumber/izin, periode/timezone, reviewer type/by/at + scope dan expected facts | D-43 review development; D-44 runtime tersedia, khusus lokal development |
-| Chart renderer | lightweight-charts 5.2.1; API, native price markers dan atribusi di §3.1 | D-44 terpasang pinned; Chromium UI mock PASS; full-stack/Safari belum diuji |
+| Chart renderer | lightweight-charts 5.2.1; API, native price markers dan atribusi di §3.1 | D-44 terpasang pinned; Chromium UI mock PASS; full-stack e2e Chromium PASS (D-45); Safari belum diuji |
 | Eval chart | E17–E20 + fixture manifest reviewed; budget/data terms untuk request chart yang benar-benar akan dikirim | NOT_RUN / NOT_APPROVED |
 | Materi kurasi | Approval subset trading lessons oleh manusia | 20 draft; tidak boleh dikutip sebagai curated |
 | Source host | Tidak dibutuhkan untuk prototype fixture; tetap unknown sampai TA4 | UNAVAILABLE |
@@ -135,20 +135,20 @@ File di atas executable sekarang; tambahan tests/ui/historical.test.ts (API mock
 | Check | Bukti aktual | Status |
 | --- | --- | --- |
 | OHLC/time/range/closed/provenance + invalid input | unit context, verifier normal/-O, review_checks 3 metode | PASS offline |
-| Ownership, no browser grants, immutable payload, cascade | 18 SQL/PGlite tests total (7 snapshot + 11 existing), service HTTP mocks | PASS SQL/mock; Supabase NOT_RUN |
-| Exact prompt snapshot, source-bound replay/retry/history | unit/mock/SQL; 4 tests baru Supabase disiapkan | PASS offline; integrasi NOT_RUN |
-| Guide binding mismatch, restore, EXIT | unit/SQL + UI flow actual dengan API mock | PASS mock; Next e2e NOT_RUN |
+| Ownership, no browser grants, immutable payload, cascade | 18 SQL/PGlite + test:db Supabase lokal (D-45) | PASS |
+| Exact prompt snapshot, source-bound replay/retry/history | unit/mock/SQL + 4 test TA2 test:db Supabase (D-45; bug filter jsonb history diperbaiki) | PASS |
+| Guide binding mismatch, restore, EXIT | unit/SQL + UI mock + Next e2e full stack (D-45) | PASS |
 | Numeric/ref/annotation rejected + backend anchors | unit tests shared validator; UI evidence dan marker native | PASS deterministic/mock; kualitas AI NOT_RUN |
 | Historical source dan UI desktop/mobile | Chromium 153: 6 UI tests, 3 screenshot, pageErrors kosong | PASS mock; Safari/Figma/zoom200% NOT_RUN |
 | lint/typecheck/unit/build | source pemulihan | PASS, unit 130 |
 | TA1 dry-run + E17–E20 dry-run | ta2-p1/schema2, 0 network/model calls | PASS preparation; bukan quality gate |
-| test:db | 29 tests ditulis | NOT_RUN untuk TA2; Docker/stack lokal tidak tersedia di Work |
-| test:e2e | 19 tests termasuk viewport cases ditulis | NOT_RUN untuk TA2; membutuhkan Next/Auth/Supabase lokal |
+| test:db | Mac, Supabase lokal + migration 20261006000001 (D-45) | PASS 29/29, 2 run |
+| test:e2e | Mac, Next dev + Auth + Supabase, Chromium/Playwright (D-45) | PASS 19/19, 2 run |
 | Real model 5× critical + review | approval chart/data terms/budget belum ada | NOT_RUN / NOT_APPROVED |
 
-Engineering gate TA2 **OPEN** sampai full-stack Supabase dan Next e2e PASS. TA1 historical Gate A PASS tidak dipakai sebagai bukti migration/route baru. AI quality ta2-p1/schema2 NOT_RUN, ta1-p2 19/43 hanya bukti historical, tidak digabung menjadi PASS. D-44 scope local dev only; TA3 tidak dimulai.
+Engineering gate TA2 **PASS** (D-45): test:db 29/29 dan e2e 19/19 pada stack lokal penuh, masing-masing dua run, setelah fix filter jsonb `history()` dan dua sinkronisasi e2e; tanpa blocker kritis. TA1 historical Gate A PASS tidak dipakai sebagai bukti migration/route baru. AI quality ta2-p1/schema2 NOT_RUN, ta1-p2 19/43 hanya bukti historical, tidak digabung menjadi PASS. D-44 scope local dev only; TA3 tidak dimulai.
 
 ## 10. Resume, risiko dan rollback
-Jangan mengulang fixture research/source implementation. Pada Mac dengan working tree bersih, pull --ff-only, npm ci, pastikan stack Supabase lokal hidup, lalu `npx supabase migration up --local` (CLI 2.119.0 terverifikasi; bukan db:reset). Jalankan test:db dan test:e2e. Perbaiki hanya failure nyata dan isi hasil baru; lalu gate engineering bisa dinilai.
-Risiko yang masih terbuka: full PostgREST/Auth/cookies belum diuji untuk TA2, semantic numeric/close checks bounded, chain completeness NOT_VERIFIED, mobile stacked, Safari/real zoom/Figma parity belum terverifikasi. Browser/API mock tidak menggantikan pemeriksaan full stack atau mentor quality.
+Jangan mengulang fixture research/source implementation atau verifikasi full stack D-45 tanpa perubahan kode baru. Migration lokal sudah diterapkan (`npx supabase migration up --local`, CLI 2.119.0; bukan db:reset). Pekerjaan sisa: approval data terms/budget chart eval, live eval + review manusia; TA3 menunggu instruksi.
+Risiko yang masih terbuka: semantic numeric/close checks bounded, chain completeness NOT_VERIFIED, mobile stacked, Safari/real zoom/Figma parity belum terverifikasi. Browser/API mock tidak menggantikan pemeriksaan full stack atau mentor quality.
 Rollback harus menjaga data dev existing: backup sebelum downgrade, pulihkan code/claim RPC TA1 yang kompatibel dan tangani turn pending/schema2 dulu. Jangan DROP tabel/kolom, menjalankan reset, atau menghapus percakapan unrelated sebagai rollback otomatis. Tidak ada rollback destruktif dilakukan di sesi ini.

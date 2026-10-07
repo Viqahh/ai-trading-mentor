@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 7 Oktober 2026 · D-44 · **TA2 implementation complete; engineering gate OPEN; AI quality NOT_RUN**
+Updated: 7 Oktober 2026 · D-45 · **TA2 implementation complete; engineering gate PASS (full stack Mac); AI quality NOT_RUN**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -17,17 +17,45 @@ Updated: 7 Oktober 2026 · D-44 · **TA2 implementation complete; engineering ga
 | npm run eval:ta2 | PASS dry-run E17–E20, 20 repeat terencana, 0 output/model/network call |
 | Fixture verify.py normal dan -O | PASS, raw 502 swaps/16 candles, provenance/expected facts |
 | Fixture review_checks.py | PASS 3 test methods; corrupt fixture/runtime scope ditolak |
-| npm run test:db | NOT_RUN TA2, 29 tests ditulis; Docker/Supabase tidak tersedia di Work |
-| npm run test:e2e | NOT_RUN TA2, 19 tests ditulis; butuh Next/Auth/Supabase lokal |
+| npm run test:db | **PASS 29/29** (D-45, Mac, Supabase lokal + migration 20261006000001), 2 run berurutan; sebelumnya 24 gagal karena bug filter jsonb, diperbaiki |
+| npm run test:e2e | **PASS 19/19** (D-45, Next dev + Auth + Supabase lokal, Chromium Playwright 1.63.0), 2 run berurutan; 2 race test diperbaiki |
 | Eval model nyata / human review | NOT_RUN untuk ta2-p1/schema2; chart NOT_APPROVED |
 
 Screenshots dan bukti terbatas: [TA2-UAT](TA2-UAT.md). Layout mobile masih stacked; Chromium/API mock PASS bukan Safari/final Figma/pilot atau review manusia.
 
-## Gate dan langkah berikutnya
-1. Di Mac: working tree bersih → pull --ff-only → npm ci → db:start hanya bila stack belum hidup → `npx supabase migration up --local` tanpa reset → test:db → test:e2e. [WORK-NEXT](WORK-NEXT.md) memuat perintah tepat.
-2. Catat hasil full stack dan fix hanya real failure. Gate engineering TA2 tetap OPEN sampai kedua suite lulus.
-3. Review/approve data terms dan budget khusus chart sebelum membuat/jalankan live chart eval; ulang slice text kritis pada prompt baru. Tidak memakai approval TA1 sintetis untuk chart atau mengaktifkan fallback otomatis. TA3 tidak dimulai.
-Budget owner tetap **64/86 call terpakai, sisa 22**. Approval/ledger dan candle/CSV tidak diubah; tidak ada Gemini call, VSignal, merge atau deploy di sesi pemulihan.
+## Verifikasi full stack TA2 (D-45, 7 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis 0c049ab, provider tiruan, tanpa Gemini.
+
+**Persiapan**
+- `npm ci`.
+- Docker 29.4.0 dan Supabase lokal mentor sudah berjalan; tidak di-restart.
+- `npx supabase migration up --local` menerapkan 20261006000001 secara additive, tanpa reset; data dev existing tetap.
+
+**Kegagalan dan perbaikan**
+| Kegagalan | Penyebab | Perbaikan |
+| --- | --- | --- |
+| test:db 24/29 gagal: INTERNAL `invalid input syntax for type json` | `history()` memberi array objek ke `.contains()`; postgrest-js membuatnya `cs.{[object Object]}`. Semua turn ber-provider gagal di PostgREST nyata; tidak tertangkap PGlite/mock | `src/mentor/service.ts`: kirim JSON string (`cs.[{...}]`). Bug runtime nyata |
+| e2e "explain chart asks for context": 422 | Race di test: id dibaca sebelum conversation dibuat | Tunggu Guide Me enabled, assertion tetap |
+| e2e "TA2 historical chart": Langkah 2 tidak muncul | Race di test: Kirim sebelum restore snapshot selesai; server benar menolak CONTEXT_CHANGED | Tunggu Pulihkan selesai sebelum Kirim |
+
+Tidak ada assertion yang dilonggarkan atau test yang dilewati.
+
+**Hasil:** test:db 29/29 dan e2e 19/19, masing-masing PASS dua kali berurutan. Kedua test yang diperbaiki juga diulang 3× PASS. Unit 130/130, test:ta2-ui 6/6, lint, typecheck dan build PASS.
+
+**Gate**
+| Gate | Status |
+| --- | --- |
+| Engineering TA2 | **PASS** — kedua suite integrasi lulus, tanpa blocker kritis |
+| Kualitas AI ta2-p1/schema2 | **NOT_RUN** |
+| Chart eval | NOT_APPROVED |
+
+## Langkah berikutnya
+1. Preview manual tiruan opsional (WORK-NEXT §3).
+2. Review/approve data terms dan budget khusus chart sebelum membuat/jalankan live chart eval; ulang slice text kritis pada prompt baru. Tidak memakai approval TA1 sintetis untuk chart atau mengaktifkan fallback otomatis.
+3. TA3 tidak dimulai tanpa instruksi terpisah.
+
+Catatan UX: saat "Pulihkan chart panduan" masih memuat, Kirim tidak diblokir; kirim instan ditolak jujur (CONTEXT_CHANGED). Dicatat, tidak diubah.
+Budget owner tetap **64/86 call terpakai, sisa 22**. Approval/ledger dan candle/CSV tidak diubah; tidak ada Gemini call, VSignal, merge atau deploy di sesi pemulihan maupun D-45.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

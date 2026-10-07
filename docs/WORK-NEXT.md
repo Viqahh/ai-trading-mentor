@@ -1,22 +1,11 @@
 # WORK-NEXT — TA2 verification, tanpa mengulang implementasi
-Updated: 7 Oktober 2026 · D-44
+Updated: 7 Oktober 2026 · D-45
 
 ## 1. Yang selesai
 TA2 runtime/source dan fixture reviewed tersedia pada branch feat/ta1-text-mentor. Unit130/SQL18, UI6 Chromium actual/API mock, lint/typecheck/build dan dry-runs PASS. Default model/cap/fallback, approval/ledger tetap; chart provider nyata diblokir. Fixture development production blocked. Jangan ulang scaffold, sumber/research/review fixture, atau TA1 UAT hanya karena sesi baru.
 
-## 2. Langkah berikutnya: verifikasi full stack di Mac
-Dari ~/ai-trading-mentor, cek `git status --short` terlebih dahulu. Kalau ada perubahan owner, jangan reset/stash/overwrite diam-diam. Dengan working tree bersih:
-```bash
-git pull --ff-only origin feat/ta1-text-mentor
-npm ci
-```
-Pastikan Docker Desktop/Supabase mentor hidup; `npm run db:start` hanya jika diperlukan. Jangan menghentikan Docker/VSignal atau server proyek lain. Terapkan migration additive ke **local**, tanpa reset:
-```bash
-npx supabase migration up --local
-npm run test:db
-npm run test:e2e
-```
-Kedua suite TA2 masih NOT_RUN di Work. Jika ada failure, catat log dan perbaiki akar masalah minimal, jalankan checks terdampak, lalu update STATUS/TA2 spec dan commit/push. Jika PASS, tutup gate engineering berdasarkan hasil aktual. Jangan menganggap mock UI atau historical TA1 PASS sebagai PASS stack TA2.
+## 2. Verifikasi full stack di Mac — SELESAI (D-45)
+Migration 20261006000001 diterapkan ke local tanpa reset. test:db 29/29 dan test:e2e 19/19 PASS (dua run) setelah fix filter jsonb `history()` dan dua sinkronisasi e2e. Gate engineering TA2 PASS. Jangan ulang tanpa perubahan kode; detail di STATUS/DECISIONS D-45.
 
 ## 3. Preview setelah verifikasi
 ```bash

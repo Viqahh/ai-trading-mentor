@@ -16,4 +16,4 @@ Actual MentorApp/HistoricalChart/RulesDrawer components berjalan lewat Vite 8.3.
 
 Review visual menemukan tick date/UTC terlalu panjang pada chart sempit. Formatter ticks diperpendek ke HH:mm; header/tooltip/detail tetap waktu UTC lengkap dan data/source tidak berubah. Explicit canvas height mempertahankan ukuran resize tanpa loop autoSize. Tidak menutupi/menelan error browser.
 
-Yang belum teruji: Safari, zoom browser 200% sebenarnya, kesetaraan final Figma, user manusia, Next/Auth/Supabase stack, real model. test:db 29 dan test:e2e 19 ditulis tapi NOT_RUN di Work. Gate TA2 engineering OPEN; AI quality NOT_RUN. Screenshot provider tiruan tidak membuktikan jawaban Gemini atau curated trading knowledge.
+Yang belum teruji: Safari, zoom browser 200% sebenarnya, kesetaraan final Figma, user manusia, real model. Next/Auth/Supabase stack diuji D-45 di Mac: test:db 29/29 dan test:e2e 19/19 PASS (Chromium/Playwright). Gate TA2 engineering PASS; AI quality NOT_RUN. Screenshot provider tiruan tidak membuktikan jawaban Gemini atau curated trading knowledge.

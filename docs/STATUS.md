@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 7 Oktober 2026 · D-49 · Guide demo finite; full-stack D-49 NOT_RUN · **TA2 engineering PASS (D-47 e2e 19/19 di Mac, satu run); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 429 kuota harian free tier (1 call), ledger 66/86**
+Updated: 7 Oktober 2026 · D-49 · Guide demo finite; full-stack D-49 PASS di Mac (db 29/29, e2e 22/22) · **TA2 engineering PASS (D-47 e2e 19/19 di Mac, satu run); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 429 kuota harian free tier (1 call), ledger 66/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -138,10 +138,18 @@ Default test provider memakai pertanyaan berbeda dan selesai otomatis setelah li
 
 Checks: unit141/141 (4 baru: distinct finite progression, explicit repeat fixture, Keluar, old pending); lint/typecheck/build PASS. UI12/12 actual React/API mock/Chromium (default5 questions → COMPLETE → refresh → restart → Keluar plus11 existing). E2e discovery22 (bukan eksekusi); regression repeated D-48 diberi marker eksplisit dan ditambah default finite lifecycle. Full Supabase test:db/e2e D-49 NOT_RUN di Work (stack tidak tersedia). Safari belum diuji untuk perubahan ini.
 
+**Verifikasi Mac D-49 (Claude agent, 7 Oktober 2026, basis e84d0eb):**
+- Bukti terpisah:
+  - Preview owner: Guide berjalan benar sampai selesai. Ini laporan owner, bukan test otomatis.
+  - Test otomatis Mac, masing-masing satu run, Supabase lokal existing tanpa reset/migration/restart, provider tiruan, Chromium/Playwright: `test:db` **29/29 PASS**, `test:e2e` **22/22 PASS** (46,8 s).
+- Unit/UI/lint/typecheck/build tidak diulang karena sudah PASS di Work pada kode yang sama.
+- Tidak ada kegagalan dan tidak ada perubahan kode.
+- Belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%, kualitas Gemini.
+
 Runtime browser awal crash pada fontconfig sebelum assertions; konfigurasi font temporary di luar repo diperbaiki. Test baru awalnya menunggu Guide Me tersembunyi setelah refresh; kini membuka Mode terlebih dulu, tidak menaikkan timeout/melonggarkan assertion. Screenshot generated dikembalikan ke baseline; tidak mengklaim screenshot D-44 sebagai capture D-49.
 
 ## Langkah berikutnya
-1. Mac: validasi D-49 dengan test:db dan test:e2e pada stack existing tanpa reset; unit/UI/build di Work sudah PASS. Untuk preview, refresh lalu Keluar → Guide Me agar memulai demo baru.
+1. D-49 full stack selesai di Mac (db 29/29, e2e 22/22); tidak perlu diulang tanpa perubahan kode. Untuk preview, refresh lalu Keluar → Guide Me memulai demo baru.
 2. Smoke E01 berikutnya hanya atas instruksi owner, setelah kuota harian provider reset; maksimal 2 call. Tidak ada rerun otomatis. Budget owner sisa 20.
 3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart 40 call; sisa 20 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
 

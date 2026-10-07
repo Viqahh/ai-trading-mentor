@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 7 Oktober 2026 · D-47 · **TA2 engineering PASS (D-46 e2e 19/19 di Mac); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 503 (1 call), ledger 65/86**
+Updated: 7 Oktober 2026 · D-47 Mac · **TA2 engineering PASS (D-47 e2e 19/19 di Mac, satu run); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 429 kuota harian free tier (1 call), ledger 66/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -83,14 +83,34 @@ Run 2 belum dapat direproduksi. Penyebabnya belum terkonfirmasi; 10/10 repeat PA
 **Ledger** `evals/gate-b-usage.json` di-append runner: run ke-7, 1 call. Total **65/86, sisa 21**. Approval tidak diubah; default .env/config (gemini-3.8-flash, cap 1200, fallback false) tidak diubah.
 
 ## D-47 — Kesiapan halaman pada helper e2e
-Helper login kini menunggu tombol Muat chart historis enabled setelah URL dan panel terlihat. Tombol ini disabled selama conversation/preferences belum siap, turn sibuk atau snapshot loading; jadi test menunggu kondisi aplikasi, tanpa sleep atau retry test otomatis. Kasus PROVIDER_UNCONFIGURED juga memeriksa nilai textarea sebelum Kirim. Tidak ada perubahan aplikasi/provider/prompt/schema. Checks D-47: lint/typecheck/diff --check PASS; Playwright --list menemukan 19 kasus (discovery saja, bukan eksekusi). E2e full stack dan smoke baru NOT_RUN di Work (Supabase/key tidak tersedia). Unit/build/DB tidak diulang karena aplikasi tidak berubah.
+Helper login kini menunggu tombol Muat chart historis enabled setelah URL dan panel terlihat. Tombol ini disabled selama conversation/preferences belum siap, turn sibuk atau snapshot loading; jadi test menunggu kondisi aplikasi, tanpa sleep atau retry test otomatis. Kasus PROVIDER_UNCONFIGURED juga memeriksa nilai textarea sebelum Kirim. Tidak ada perubahan aplikasi/provider/prompt/schema. Checks D-47: lint/typecheck/diff --check PASS; Playwright --list menemukan 19 kasus (discovery saja, bukan eksekusi). E2e full stack dan smoke baru NOT_RUN di Work (Supabase/key tidak tersedia); hasil Mac di bagian Run Mac D-47. Unit/build/DB tidak diulang karena aplikasi tidak berubah.
+
+## Run Mac D-47: e2e + smoke E01 (7 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner. Basis 0cdb523, fast-forward dari 95e5c06; working tree bersih. Stack Supabase existing, tanpa migration/reset/restart. Tidak ada dev server mentor yang mengunci .next.
+
+**test:e2e:** dijalankan **sekali**, 19/19 PASS dalam 37,4 s (Chromium/Playwright 1.63.0, provider tiruan). Helper readiness D-47 dan assertion textarea PROVIDER_UNCONFIGURED lolos. Tidak ada rerun.
+
+Akar timeout D-46 tetap tidak terkonfirmasi. Satu run hijau tidak membuktikannya, tetapi helper kini menunggu kondisi aplikasi siap.
+
+**Preflight** (perintah WORK-NEXT §3): ready=true, key_present=true, approval_present=true, calls_used_before 65, remaining 21, missing [].
+
+**Smoke live** `ta1-2026-10-07T06-05-32-177Z-live`, tepat sekali, override hanya proses:
+- Konfigurasi: gemini-3.5-flash, cap 2400, thinking low, fallback disabled, max 2 call.
+- **1 call PRIMARY → HTTP 429** "Rate limit exceeded for model gemini-3.5-flash (limit: 20 requests per day on Free Tier). Please retry in 17h54m27s".
+- Error class QUOTA_OR_BILLING, latency 708 ms, usage null, tanpa output/repair/fallback.
+- Runner berhenti RATE_LIMITED; INCOMPLETE, coverage 0/5.
+- Report: `evals/reviews/ta1-2026-10-07T06-05-32-177Z-live.json` dan `-review.md`. Human review PENDING (tanpa output).
+
+Kuota harian provider untuk project/key ini habis. Perkiraan reset sekitar 8 Okt 2026 00:00 UTC (08:00 +08) berdasarkan pesan retry; ini estimasi provider, bukan jaminan kapasitas.
+
+**Ledger** di-append runner: run ke-8, 1 call. Total **66/86, sisa 20**. Approval dan default config (gemini-3.8-flash, cap 1200, fallback false) tidak diubah.
 
 ## Langkah berikutnya
-1. Mac: jalankan e2e 19 kasus untuk helper D-47. Jika PASS dan preflight READY, satu smoke E01 berikutnya sudah diminta owner, maksimal 2 call, lalu berhenti tanpa rerun/full/chart eval. Budget sisa 21; kapasitas provider tidak dapat dijamin. Perintah di WORK-NEXT.
-2. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart 40 call; sisa 21 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
+1. Smoke E01 berikutnya hanya atas instruksi owner, setelah kuota harian provider reset; maksimal 2 call. Tidak ada rerun otomatis. Budget owner sisa 20.
+2. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart 40 call; sisa 20 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
 
-Catatan UX D-45 tentang Kirim selama restore diperbaiki D-46 dan kini terverifikasi full stack (e2e historical PASS di Mac).
-Budget owner **65/86 call terpakai, sisa 21** (smoke D-46 Mac = 1 call 503). Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+Catatan UX D-45 tentang Kirim selama restore diperbaiki D-46 dan terverifikasi full stack.
+Budget owner **66/86 call terpakai, sisa 20**: smoke D-46 = 1 call 503; smoke D-47 = 1 call 429. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

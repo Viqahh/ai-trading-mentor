@@ -16,6 +16,8 @@ npm run test:e2e
 Run suite sekali. Jika gagal, periksa failure nyata dan perbaiki minimal sebelum smoke; jangan menjalankan ulang suite sampai kebetulan hijau. Catat hasil aktual D-47, bukan menyalin PASS D-46. Tidak perlu mengulang DB/unit/build karena hanya helper/assertion e2e dan docs berubah, kecuali ada perubahan aplikasi saat memperbaiki failure.
 
 ## 3. Satu smoke text setelah e2e PASS
+**Selesai 7 Okt (Mac):** e2e D-47 sekali 19/19 PASS. Preflight READY (65/86). Smoke E01 sekali: 1 call → HTTP 429, kuota harian free tier gemini-3.5-flash 20 request/hari habis ("retry in 17h54m", ±8 Okt 00:00 UTC). Tanpa output/rerun. Ledger 66/86, sisa 20. Smoke berikutnya hanya atas instruksi owner setelah kuota reset; detail di STATUS.
+
 Approval existing hanya prompt sintetis; max86 total lintas run, bukan per run. Baca ledger ulang. Preflight:
 ```bash
 EVAL_CASES=E01 EVAL_MAX_CALLS=2 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1:preflight

@@ -90,6 +90,16 @@
       "calls": 1,
       "status": "INCOMPLETE",
       "stopped_by": "PROVIDER_UNAVAILABLE_503"
+    },
+    {
+      "run_id": "ta1-2026-10-07T06-05-32-177Z-live",
+      "at": "2026-10-07T06:05:32.177Z",
+      "cases": [
+        "E01"
+      ],
+      "calls": 1,
+      "status": "INCOMPLETE",
+      "stopped_by": "RATE_LIMITED"
     }
   ]
 }

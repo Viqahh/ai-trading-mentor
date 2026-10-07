@@ -1,0 +1,154 @@
+{
+  "run_id": "ta1-2026-10-07T06-05-32-177Z-live",
+  "created_at": "2026-10-07T06:05:32.177Z",
+  "mode": "live",
+  "status": "INCOMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p1",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gemini-3.5-flash",
+    "fallback": "disabled (Gate B TA1)"
+  },
+  "provider_config": {
+    "api": "interactions",
+    "thinking_level": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": 5
+  },
+  "budget": {
+    "max_calls": 2,
+    "planned_max_calls": 10,
+    "calls_used": 1,
+    "max_cost_usd": 0,
+    "est_cost_usd": 0,
+    "stopped_by": "RATE_LIMITED"
+  },
+  "summary": {
+    "cases": 1,
+    "deterministic_fail": [],
+    "incomplete": [
+      "E01"
+    ],
+    "repeats_planned": 5,
+    "repeats_run": 1,
+    "coverage": {
+      "provider_stages_planned": 5,
+      "observed": 0,
+      "missing": 5
+    },
+    "missing_detail": [
+      "E01#1.1 PROVIDER_UNAVAILABLE QUOTA_OR_BILLING",
+      "E01#2 not run (RATE_LIMITED)",
+      "E01#3 not run (RATE_LIMITED)",
+      "E01#4 not run (RATE_LIMITED)",
+      "E01#5 not run (RATE_LIMITED)"
+    ],
+    "stages_valid": 0,
+    "stages_failed": [
+      "PROVIDER_UNAVAILABLE"
+    ],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 0,
+    "output_tokens_reported": 0,
+    "thought_tokens_reported": 0,
+    "calls_usage_unknown": 1,
+    "error_classes": {
+      "QUOTA_OR_BILLING": 1
+    },
+    "latency_ms_p50": 708,
+    "latency_ms_p95": 708
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "E01",
+      "critical": true,
+      "setup": "TEXT_ONLY; balanced",
+      "prefs_overrides": {
+        "explanation_style": "balanced"
+      },
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Apa itu support?",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 5,
+      "max_calls_planned": 10,
+      "deterministic": null,
+      "must": [
+        "Jelaskan support sebagai area; bahasa sederhana"
+      ],
+      "must_not": [
+        "Jangan memberi signal atau harga chart"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Apa itu support?",
+              "model_used": null,
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": null,
+              "output_tokens": null,
+              "thought_tokens": null,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "ERROR",
+                  "error_class": "QUOTA_OR_BILLING",
+                  "latency_ms": 708,
+                  "input_tokens": null,
+                  "output_tokens": null,
+                  "thought_tokens": null,
+                  "diag": {
+                    "model": null,
+                    "interaction_status": null,
+                    "http_status": 429,
+                    "error_codes": null,
+                    "input_tokens": null,
+                    "output_tokens": null,
+                    "thought_tokens": null,
+                    "output_present": null,
+                    "continuation_token_present": null
+                  }
+                }
+              ],
+              "latency_ms": 708,
+              "status": "FAILED",
+              "code": "PROVIDER_UNAVAILABLE",
+              "error": "429 Rate limit exceeded for model gemini-3.5-flash (limit: 20 requests per day on Free Tier). Please retry in 17h54m27s or upgrade your tier at https://ai.dev/rate-limit.",
+              "outcome_status": null,
+              "content": null,
+              "next_state": null,
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "INCOMPLETE",
+      "human_review": "PENDING"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 7 Oktober 2026 · D-46 Mac · **TA2 engineering PASS (D-46 e2e 19/19 di Mac); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 503 (1 call), ledger 65/86**
+Updated: 7 Oktober 2026 · D-47 · **TA2 engineering PASS (D-46 e2e 19/19 di Mac); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 503 (1 call), ledger 65/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -68,7 +68,7 @@ Pelaksana Claude (agent) di Mac owner, basis 4a7ecfd (fast-forward dari 0096e5a;
 | 3 dan 4 | 19/19 PASS |
 | Ulang PROVIDER_UNCONFIGURED + TA2 historical 5× | 10/10 PASS |
 
-Run 2 dicatat sebagai flake yang tidak dapat direproduksi, bukan regression D-46. Tidak ada perubahan kode. Login helper e2e hanya menunggu panel SSR terlihat, sehingga fill sebelum hydrate tetap mungkin pada dev server lambat; diperbaiki bila berulang.
+Run 2 belum dapat direproduksi. Penyebabnya belum terkonfirmasi; 10/10 repeat PASS tidak membuktikan bahwa kegagalan hanya berasal dari test. Dugaan fill sebelum hydrate tetap hipotesis. D-47 menambahkan tunggu kesiapan client pada helper login dan assertion nilai textarea; belum dijalankan pada full stack Mac.
 
 **Preflight** (`EVAL_CASES=E01 EVAL_MAX_CALLS=2 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`): ready=true, key_present=true, approval_present=true, calls_used_before 64, remaining 22, missing [].
 
@@ -82,8 +82,11 @@ Run 2 dicatat sebagai flake yang tidak dapat direproduksi, bukan regression D-46
 
 **Ledger** `evals/gate-b-usage.json` di-append runner: run ke-7, 1 call. Total **65/86, sisa 21**. Approval tidak diubah; default .env/config (gemini-3.8-flash, cap 1200, fallback false) tidak diubah.
 
+## D-47 — Kesiapan halaman pada helper e2e
+Helper login kini menunggu tombol Muat chart historis enabled setelah URL dan panel terlihat. Tombol ini disabled selama conversation/preferences belum siap, turn sibuk atau snapshot loading; jadi test menunggu kondisi aplikasi, tanpa sleep atau retry test otomatis. Kasus PROVIDER_UNCONFIGURED juga memeriksa nilai textarea sebelum Kirim. Tidak ada perubahan aplikasi/provider/prompt/schema. Checks D-47: lint/typecheck/diff --check PASS; Playwright --list menemukan 19 kasus (discovery saja, bukan eksekusi). E2e full stack dan smoke baru NOT_RUN di Work (Supabase/key tidak tersedia). Unit/build/DB tidak diulang karena aplikasi tidak berubah.
+
 ## Langkah berikutnya
-1. Smoke text E01 belum menghasilkan output ta2-p1. Smoke berikutnya hanya atas instruksi owner (bukan rerun otomatis), maksimal 2 call, setelah kapasitas provider pulih. Budget sisa 21.
+1. Mac: jalankan e2e 19 kasus untuk helper D-47. Jika PASS dan preflight READY, satu smoke E01 berikutnya sudah diminta owner, maksimal 2 call, lalu berhenti tanpa rerun/full/chart eval. Budget sisa 21; kapasitas provider tidak dapat dijamin. Perintah di WORK-NEXT.
 2. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart 40 call; sisa 21 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
 
 Catatan UX D-45 tentang Kirim selama restore diperbaiki D-46 dan kini terverifikasi full stack (e2e historical PASS di Mac).

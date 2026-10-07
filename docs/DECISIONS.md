@@ -196,3 +196,10 @@ Change log: 2026-10-07 | D-45 | Full-stack TA2 Mac | fix contains jsonb, 2 sinkr
 - Preflight one text smoke E01/max2: approval valid,64 used/22 remaining, key tidak tersedia di Work. Tidak ada Gemini call. Approval existing hanya sintetis; mencoba text smoke pada ta2-p1/schema2 diperbolehkan dalam budget existing, tanpa mengasumsikan mutu atau provider availability. Process candidate override3.5-flash/cap2400/thinking low/fallbackfalse; default config unchanged. Chart terms/budget/live runner tetap memerlukan keputusan terpisah; fulltext86 +chart40 worstcase tidak muat di remaining22. Tidak mengubah approval/ledger atau membagi ulang total86.
 
 Change log: 2026-10-07 | D-46 | UI loading guard + Gemini smoke handoff | preserve draft/binding, block premature sends, bounded text smoke after Mac regression | MentorApp, UI/e2e tests, README/STATUS/WORK-NEXT/TA2/TA2-UAT/DECISIONS | Codex (agent).
+
+## D-47 — Menunggu kesiapan client pada test login
+7 Oktober 2026. Review remote95e5c06: satu run e2e timeout dengan textarea kosong; targeted10/10 PASS tidak memastikan penyebab. Dugaan pre-hydration belum terbukti. Owner meminta perbaikan helper lalu smoke berikutnya.
+
+Helper login menunggu tombol Muat chart historis enabled; sumber disabled `busy || contextLoading || !conv || !prefs` adalah kondisi aplikasi yang tersedia, sehingga tidak perlu hydration flag, delay atau dependency baru. Test PROVIDER_UNCONFIGURED memeriksa nilai textarea sebelum Kirim. Tidak mengubah aplikasi/provider/schema/prompt/approval/ledger. API assertion diverifikasi dari typings Playwright pinned1.63.0 lokal. Full stack/key hanya tersedia di Mac; hasil validasi D-47 harus dicatat terpisah dari D-46. Satu smoke text berikutnya max2 disetujui owner setelah e2e PASS dan preflight READY, tanpa auto-rerun/full/chart eval. Ledger tetap65/86/sisa21 hingga call baru benar-benar dilakukan.
+
+Change log: 2026-10-07 | D-47 | client readiness guard pada helper e2e | tunggu kondisi aplikasi + assert input; selaraskan hasil Mac dan handoff bounded smoke | e2e/mentor.spec.ts, README, STATUS, WORK-NEXT, phases/TA2, TA2-UAT, DECISIONS | Codex (agent).

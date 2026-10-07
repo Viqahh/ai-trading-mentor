@@ -11,6 +11,8 @@ async function login(page: Page, email = process.env.DEV_USER_A_EMAIL!) {
   // The login page has the same h1; wait for the workspace itself (URL + mentor panel) so the session cookie exists.
   await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
   await expect(page.getByRole("complementary", { name: "AI Trading Mentor" })).toBeVisible();
+  // SSR visibility is not input readiness: wait for client initialization and any snapshot restore.
+  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
 }
 const panel = (page: Page) => page.getByRole("complementary", { name: "AI Trading Mentor" });
 
@@ -153,6 +155,7 @@ test("PROVIDER_UNCONFIGURED is shown honestly", async ({ page }) => {
     r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ code: "PROVIDER_UNCONFIGURED", message: "x", retryable: false, request_id: "t" }) }),
   );
   await page.getByLabel("Pesan").fill("Apa itu support?");
+  await expect(page.getByLabel("Pesan")).toHaveValue("Apa itu support?");
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByText(/Mentor AI belum dikonfigurasi/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Coba lagi" })).toHaveCount(0);

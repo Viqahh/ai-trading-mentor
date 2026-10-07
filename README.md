@@ -1,7 +1,7 @@
 # AI Trading Mentor — prototype lokal TA1/TA2
-Version 0.2 · D-46 · Bahasa Indonesia
+Version 0.2 · D-47 · Bahasa Indonesia
 
-Source prototype TA1 dan chart historis TA2 tersedia. TA2 engineering gate PASS pada baseline D-45 di Mac; regresi full-stack UI D-46 menunggu run Mac. Kualitas model prompt baru NOT_RUN. Belum ada koneksi host atau deployment. Nama produk kerja: **AI Trading Mentor**; “AI Trading Assistant” merujuk produk yang sama. Identitas A/URUM pada screenshot adalah referensi visual, bukan keputusan nama perusahaan/produk.
+Source prototype TA1 dan chart historis TA2 tersedia. TA2 engineering gate PASS di Mac, termasuk guard loading D-46. Sinkronisasi kesiapan halaman pada helper e2e D-47 menunggu run Mac. Kualitas model prompt baru NOT_RUN. Belum ada koneksi host atau deployment. Nama produk kerja: **AI Trading Mentor**; “AI Trading Assistant” merujuk produk yang sama. Identitas A/URUM pada screenshot adalah referensi visual, bukan keputusan nama perusahaan/produk.
 
 ## Dokumen baseline planning (historis)
 1. Baca [PRD](docs/PRD.md): masalah, cakupan, acceptance criteria.
@@ -36,7 +36,7 @@ Perubahan nama model, scope, penyimpanan, atau sumber chart dicatat di DECISIONS
 Private: https://github.com/Viqahh/ai-trading-mentor · branch kerja `feat/ta1-text-mentor` (juga default branch karena satu-satunya branch). Belum ada merge/deploy. Status gate: [STATUS](docs/STATUS.md).
 
 ## Urutan kerja saat ini
-[WORK-NEXT](docs/WORK-NEXT.md): verifikasi regresi UI D-46 di Mac, lalu smoke Gemini text sintetis dengan batas 2 call; chart eval tetap terpisah. Jangan ulang scaffold/research fixture. [TA2 spec](docs/phases/TA2.md), [TA2-UAT](docs/TA2-UAT.md), [STATUS](docs/STATUS.md).
+[WORK-NEXT](docs/WORK-NEXT.md): verifikasi helper e2e D-47 di Mac, lalu satu smoke Gemini text sintetis berikutnya dengan batas 2 call; chart eval tetap terpisah. Jangan ulang scaffold/research fixture. [TA2 spec](docs/phases/TA2.md), [TA2-UAT](docs/TA2-UAT.md), [STATUS](docs/STATUS.md).
 
 ## Menjalankan prototype lokal
 `npm ci`; pastikan Docker/Supabase mentor hidup (`npm run db:start` bila perlu); terapkan migration pending dengan `npx supabase migration up --local`. Tidak melakukan db:reset rutin pada data existing. Setup baru/akun dev mengikuti scripts/dev-setup.ts dan .env.example; jangan overwrite key yang sudah ada.

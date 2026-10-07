@@ -3,6 +3,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
 import type { Action, Envelope, LearningState } from "../contracts/turn";
+import { activeQuestionTurnId } from "./pending";
 import { startPolling } from "./poll";
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
@@ -215,6 +216,8 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const s = conv?.state;
   const awaiting = s?.pending && (s.learning_state === "AWAITING_ANSWER" || s.learning_state === "AWAITING_REASONING");
   const clarifying = s?.pending?.kind === "CLARIFICATION";
+  // The active card shows pending.question; hide only the follow_up of the turn that asked it.
+  const activeAskerId = awaiting || clarifying ? activeQuestionTurnId(conv?.turns ?? [], s!.pending) : null;
   const rulesActive = prefs && JSON.stringify(prefs.config) !== JSON.stringify(DEFAULT_PREFERENCES);
   const hasTurns = (conv?.turns.length ?? 0) > 0;
   const blocked = !!busy || contextLoading || !conv || !prefs; // not ready yet: clicks would otherwise be dropped silently
@@ -286,7 +289,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
                 <div className="actions">{actions}</div>
               </div>
             )}
-            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post({ client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts:selectors(t.contexts??t.envelope?.contexts) })} onSnapshot={showSnapshot} busy={blocked} />)}
+            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post({ client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts:selectors(t.contexts??t.envelope?.contexts) })} onSnapshot={showSnapshot} busy={blocked} hideFollowUp={t.turn_id === activeAskerId} />)}
             {contextLoading && <p className="notice" role="status">Memuat chart… Pengiriman pesan sementara dinonaktifkan.</p>}
             {busy && (
               <div className="msg ai" role="status">
@@ -392,7 +395,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   );
 }
 
-function TurnView({ t, onRetry, onSnapshot, busy }: { t: Turn; onRetry: () => void; onSnapshot: (id:string)=>void; busy: boolean }) {
+function TurnView({ t, onRetry, onSnapshot, busy, hideFollowUp }: { t: Turn; onRetry: () => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean }) {
   const c = t.envelope?.content;
   const context=t.envelope?.contexts.find(c=>c.source_type==="PLATFORM_DATA");
   const labels={SUMMARY:"Ringkasan",OBSERVATION:"Observasi",INTERPRETATION:"Interpretasi",SCENARIO:"Skenario",INVALIDATION:"Invalidation",LEARNING_NOTE:"Catatan belajar",FEEDBACK:"Feedback"};
@@ -418,7 +421,7 @@ function TurnView({ t, onRetry, onSnapshot, busy }: { t: Turn; onRetry: () => vo
           {c.sections.map((sec, i) => <div key={i}>{context && <strong className="small">{labels[sec.kind]}</strong>}<p>{sec.text}</p></div>)}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
           {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
-          {c.follow_up && <p className="follow">{c.follow_up}</p>}
+          {c.follow_up && !hideFollowUp && <p className="follow">{c.follow_up}</p>}
         </div>
       )}
     </>

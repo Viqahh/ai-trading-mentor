@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 7 Oktober 2026 · D-47 Mac · **TA2 engineering PASS (D-47 e2e 19/19 di Mac, satu run); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 429 kuota harian free tier (1 call), ledger 66/86**
+Updated: 7 Oktober 2026 · D-48 · pertanyaan aktif tampil satu kali (UI) · **TA2 engineering PASS (D-47 e2e 19/19 di Mac, satu run); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 429 kuota harian free tier (1 call), ledger 66/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -104,6 +104,34 @@ Akar timeout D-46 tetap tidak terkonfirmasi. Satu run hijau tidak membuktikannya
 Kuota harian provider untuk project/key ini habis. Perkiraan reset sekitar 8 Okt 2026 00:00 UTC (08:00 +08) berdasarkan pesan retry; ini estimasi provider, bukan jaminan kapasitas.
 
 **Ledger** di-append runner: run ke-8, 1 call. Total **66/86, sisa 20**. Approval dan default config (gemini-3.8-flash, cap 1200, fallback false) tidak diubah.
+
+## D-48 — Pertanyaan aktif tidak lagi tampil dua kali (7 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis 52caca7, provider tiruan, Supabase lokal existing (tanpa reset/migration). Tanpa Gemini.
+
+**Perbaikan:** kartu "Pertanyaan aktif" kini satu-satunya tempat pertanyaan aktif ditampilkan. Follow-up di bubble disembunyikan hanya pada turn asal pertanyaan tersebut.
+- Turn asal diidentifikasi lewat rantai `envelope.state.pending`, bukan pencocokan teks semata.
+- Follow-up historis tampil lagi setelah suspend, Jelaskan saja, Keluar, atau saat mode selesai.
+- Detail di DECISIONS D-48.
+
+**Checks**
+| Check | Hasil |
+| --- | --- |
+| lint, typecheck, build | PASS |
+| unit | 137/137 (termasuk 7 baru di pending.test.ts) |
+| test:ta2-ui | 11/11 |
+| test:e2e | **21/21**, termasuk 2 regression baru |
+
+Regression e2e baru:
+- Guide 5 langkah, langkah 2–5 dengan teks follow-up identik dari provider tiruan; refresh di langkah 5; pertanyaan lain → suspend → resume; `[timeout]` saat pending; Jelaskan saja; refresh.
+- Practice → Keluar; Check → refresh → jawaban; klarifikasi → Guide langkah 1.
+- Kedua test gagal (expected 1, received 2) bila penyembunyian dimatikan, dan PASS dengan fix.
+
+test:db tidak dijalankan karena DB/RPC/service tidak berubah.
+
+**Batas verifikasi**
+- Hanya Chromium/Playwright dengan provider tiruan. Teks pertanyaan berasal dari provider tiruan dan prompt deterministik.
+- Output Gemini nyata belum diamati. Jika model mengirim follow_up berbeda dari pending.question, keduanya tetap tampil karena memang bukan teks yang sama.
+- Safari/mobile drawer belum diuji.
 
 ## Langkah berikutnya
 1. Smoke E01 berikutnya hanya atas instruksi owner, setelah kuota harian provider reset; maksimal 2 call. Tidak ada rerun otomatis. Budget owner sisa 20.
@@ -308,7 +336,7 @@ Pada 390 px halaman berada di scrollY 368 karena auto-scroll aksi Playwright. Co
 **Hasil D-39:** tidak ada bug yang terreproduksi dan tidak ada perubahan kode.
 
 **Catatan kosmetik (tidak diperbaiki):**
-- Pertanyaan aktif tampil dua kali: di bubble follow-up dan di kartu Langkah.
+- Pertanyaan aktif tampil dua kali: di bubble follow-up dan di kartu Langkah. → Diperbaiki D-48.
 - Indikator dev Next.js ("N") menutupi sebagian tombol Upload image di 390 px. Indikator ini hanya muncul di dev.
 - "Custom rules active" berasal dari preferensi dev A sisa UAT, bukan bug.
 

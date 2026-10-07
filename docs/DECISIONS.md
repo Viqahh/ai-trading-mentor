@@ -203,3 +203,22 @@ Change log: 2026-10-07 | D-46 | UI loading guard + Gemini smoke handoff | preser
 Helper login menunggu tombol Muat chart historis enabled; sumber disabled `busy || contextLoading || !conv || !prefs` adalah kondisi aplikasi yang tersedia, sehingga tidak perlu hydration flag, delay atau dependency baru. Test PROVIDER_UNCONFIGURED memeriksa nilai textarea sebelum Kirim. Tidak mengubah aplikasi/provider/schema/prompt/approval/ledger. API assertion diverifikasi dari typings Playwright pinned1.63.0 lokal. Full stack/key hanya tersedia di Mac; hasil validasi D-47 harus dicatat terpisah dari D-46. Satu smoke text berikutnya max2 disetujui owner setelah e2e PASS dan preflight READY, tanpa auto-rerun/full/chart eval. Ledger tetap65/86/sisa21 hingga call baru benar-benar dilakukan.
 
 Change log: 2026-10-07 | D-47 | client readiness guard pada helper e2e | tunggu kondisi aplikasi + assert input; selaraskan hasil Mac dan handoff bounded smoke | e2e/mentor.spec.ts, README, STATUS, WORK-NEXT, phases/TA2, TA2-UAT, DECISIONS | Codex (agent).
+
+## D-48 — Pertanyaan aktif ditampilkan satu kali
+7 Oktober 2026. Pelaksana Claude (agent) di Mac owner, basis 52caca7.
+
+Temuan terkonfirmasi (D-39): MentorApp menampilkan `content.follow_up` di bubble AI dan `state.pending.question` lagi di kartu "Pertanyaan aktif". Jalur yang terdampak: Guide (setiap langkah), Practice, Check (prompt deterministik), klarifikasi sebelum mode, dan RESUME_GUIDE.
+
+Keputusan:
+- `Pending` tidak menyimpan id turn asal. Helper UI `activeQuestionTurnId` (src/mentor/ui/pending.ts) mengenali turn asal dari data yang ada:
+  - menelusuri turn dari terbaru selama `envelope.state.pending` sama persis dengan pending aktif (mode, question, step, kind, context_binding);
+  - turn tanpa envelope (FAILED/PENDING) dilewati;
+  - di dalam rantai itu, turn terbaru yang `follow_up`-nya sama dengan pertanyaan aktif adalah penanya.
+- Hanya `follow_up` turn itu yang disembunyikan, dan hanya selama kartu aktif tampil (awaiting atau klarifikasi). Teks identik di turn lain tetap tampil.
+- Saat pending hilang (suspend, Jelaskan saja, Keluar, selesai), follow_up historis tampil kembali.
+- Saat resume, turn RESUME menjadi penanya; bubble langkah asli tetap terlihat sebagai history.
+- History, envelope, state, prompt, provider tiruan dan kontrak API tidak berubah.
+
+Bukti: unit 7 kasus pending.test.ts; e2e 2 regression (Guide 5 langkah dengan teks berulang dari provider tiruan, refresh, suspend/resume, provider timeout, Jelaskan saja; Practice + Keluar, Check + refresh + jawaban, klarifikasi). Kedua e2e gagal (expected 1, received 2) bila penyembunyian dimatikan dan lulus dengan fix.
+
+Change log: 2026-10-07 | D-48 | Pertanyaan aktif satu kali | helper turn asal berbasis state envelope + regression unit/e2e | ui/pending.ts, MentorApp, tests, STATUS | Claude (agent).

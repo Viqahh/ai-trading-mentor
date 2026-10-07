@@ -280,3 +280,98 @@ test('TA2 historical chart: explain, refresh, guide binding restore and exit',as
   await expect(page.getByText('Langkah 2',{exact:true})).toBeVisible();expect(submitted).toBe(1);await page.getByRole('button',{name:'Keluar',exact:true}).click();
   await expect(page.getByLabel('Pertanyaan aktif')).toHaveCount(0);
 });
+
+// Count <p> elements in the chat whose whole text is `text` (bubble follow-ups and the active card).
+const shown = (page: Page, text: string) =>
+  page.locator(".conversation p").evaluateAll((els, t) => els.filter((e) => e.textContent?.trim() === t).length, text);
+const freshConversation = async (page: Page) => {
+  await page.evaluate(() => localStorage.removeItem("mentor.conversation"));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+};
+
+test("active question shown once: 5-step guide with repeated text, refresh, suspend/resume, failure, explain directly", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  const W = "Menurutmu, apa bedanya wick dan close?";
+  const Q = "Langkah berikutnya: kapan breakout perlu ditinjau ulang?"; // the test provider repeats this every step
+  const card = page.getByLabel("Pertanyaan aktif");
+  await panel(page).getByRole("button", { name: "Guide Me" }).click();
+  await expect(card.getByText("Langkah 1")).toBeVisible();
+  expect(await shown(page, W)).toBe(1); // card only
+  for (let step = 2; step <= 5; step++) {
+    await page.getByLabel("Pesan").fill(`Jawaban langkah ${step - 1}`);
+    await page.getByRole("button", { name: "Kirim" }).click();
+    await expect(card.getByText(`Langkah ${step}`)).toBeVisible();
+    expect(await shown(page, W)).toBe(1); // step-1 bubble is history again
+    expect(await shown(page, Q)).toBe(step - 1); // earlier identical follow-ups stay; the active one only in the card
+  }
+  await expect(card.locator("p")).toHaveText(Q);
+  await page.reload();
+  await expect(card.getByText("Langkah 5")).toBeVisible();
+  expect(await shown(page, Q)).toBe(4);
+
+  // Off-topic question suspends the guide: no active card, the step-5 follow-up is visible again.
+  await page.getByLabel("Pesan").fill("Pertanyaan lain: apa itu spread?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByRole("button", { name: "Lanjutkan panduan (langkah 5)" })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  expect(await shown(page, Q)).toBe(4);
+  await page.getByRole("button", { name: "Lanjutkan panduan (langkah 5)" }).click();
+  await expect(card.getByText("Langkah 5")).toBeVisible();
+  expect(await shown(page, Q)).toBe(5); // 4 historical (incl. original step 5) + card; the resume bubble is hidden
+
+  // Provider failure keeps the pending question and its single display.
+  await page.getByLabel("Pesan").fill("[timeout] jawaban");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText(/terlalu lama merespons/).first()).toBeVisible();
+  await expect(card.getByText("Langkah 5")).toBeVisible();
+  expect(await shown(page, Q)).toBe(5);
+
+  await card.getByRole("button", { name: "Jelaskan saja" }).click();
+  await expect(card).toHaveCount(0);
+  expect(await shown(page, Q)).toBe(5); // all historical follow-ups, including the resume turn's
+  await page.reload();
+  await expect(page.getByText("Penjelasan langsung: close adalah harga terakhir periode candle.", { exact: false }).first()).toBeVisible();
+  expect(await shown(page, Q)).toBe(5);
+});
+
+test("active question shown once: practice + exit, check, clarification", async ({ page }) => {
+  await login(page);
+  const card = page.getByLabel("Pertanyaan aktif");
+
+  await freshConversation(page);
+  const P = "Jika close kembali di bawah area, apa artinya untuk ide breakout?";
+  await panel(page).getByRole("button", { name: "Practice" }).click();
+  await expect(card.locator("p")).toHaveText(P);
+  expect(await shown(page, P)).toBe(1);
+  await card.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  expect(await shown(page, P)).toBe(1); // back in history once the card is gone
+
+  await freshConversation(page);
+  const C = "Tuliskan analisismu: apa yang kamu lihat, kesimpulanmu, dan kondisi apa yang akan membuat kesimpulan itu salah?";
+  await panel(page).getByRole("button", { name: "Check My Analysis" }).click();
+  await expect(card.locator("p")).toHaveText(C);
+  expect(await shown(page, C)).toBe(1);
+  await page.reload();
+  await expect(card.locator("p")).toHaveText(C);
+  expect(await shown(page, C)).toBe(1);
+  await page.getByLabel("Pesan").fill("Harga di atas support, saya pikir naik; salah bila close di bawah support.");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("Sebagian tepat", { exact: true })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  expect(await shown(page, C)).toBe(1);
+
+  await freshConversation(page);
+  const T = "Topik apa yang ingin kamu pelajari?";
+  await page.getByLabel("Pesan").fill("[clarify]");
+  await panel(page).getByRole("button", { name: "Guide Me" }).click();
+  await expect(card).toContainText("Klarifikasi sebelum Guide Me");
+  expect(await shown(page, T)).toBe(1);
+  await page.getByLabel("Pesan").fill("candle close");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(card.getByText("Langkah 1")).toBeVisible();
+  expect(await shown(page, T)).toBe(1); // clarification bubble back in history
+  expect(await shown(page, "Menurutmu, apa bedanya wick dan close?")).toBe(1);
+});

@@ -260,9 +260,20 @@ test('TA2 historical chart: explain, refresh, guide binding restore and exit',as
   await expect(page.getByLabel('Pertanyaan aktif')).toBeVisible();await page.getByRole('button',{name:'Belajar tanpa chart'}).click();
   await page.getByLabel('Pesan',{exact:true}).fill('Wick bukan close');await page.getByRole('button',{name:'Kirim',exact:true}).click();
   await expect(page.getByRole('alert').filter({hasText:'snapshot lama'}).first()).toBeVisible();
+  let submitted=0,release!:()=>void;
+  page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/turns'))submitted++;});
+  const wait=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/mentor/snapshots/*',async route=>{await wait;await route.continue();});
   await page.getByRole('button',{name:'Pulihkan chart panduan'}).click();
-  // Restore loads the snapshot asynchronously; send only once the guide no longer reports a mismatch.
+  try {
+    await expect(page.getByRole('status').filter({hasText:'Memuat chart'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Kirim',exact:true})).toBeDisabled();
+    await page.getByLabel('Pesan',{exact:true}).press('Enter');
+    await page.locator('form.composer').evaluate((form:HTMLFormElement)=>form.requestSubmit());
+    await expect(page.getByLabel('Pesan',{exact:true})).toHaveValue('Wick bukan close');
+    expect(submitted).toBe(0);
+  } finally {release();}
   await expect(page.getByRole('button',{name:'Pulihkan chart panduan'})).toHaveCount(0);await page.getByRole('button',{name:'Kirim',exact:true}).click();
-  await expect(page.getByText('Langkah 2',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Keluar',exact:true}).click();
+  await expect(page.getByText('Langkah 2',{exact:true})).toBeVisible();expect(submitted).toBe(1);await page.getByRole('button',{name:'Keluar',exact:true}).click();
   await expect(page.getByLabel('Pertanyaan aktif')).toHaveCount(0);
 });

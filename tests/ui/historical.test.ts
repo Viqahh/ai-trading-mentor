@@ -85,6 +85,99 @@ it('guide binding refuses text-only answer before provider, restores and exits',
   await browserExpect(page.getByText('Langkah 2',{exact:true})).toBeVisible();expect(providerCalls).toBe(2);
   await page.getByRole('button',{name:'Keluar',exact:true}).click();await browserExpect(page.getByLabel('Pertanyaan aktif')).toHaveCount(0);
 });
+async function assertSendBlocked(message: string, requests: () => number, expectedRequests: number) {
+  const input=page.getByLabel('Pesan',{exact:true});
+  await input.fill(message);
+  await browserExpect(page.getByRole('button',{name:'Kirim',exact:true})).toBeDisabled();
+  await browserExpect(page.getByRole('status').filter({hasText:'Memuat chart'})).toBeVisible();
+  await input.press('Enter');
+  // Exercise the shared post guard even when a script submits the form directly.
+  await page.locator('form.composer').evaluate((form:HTMLFormElement)=>form.requestSubmit());
+  await browserExpect(input).toHaveValue(message);
+  expect(requests()).toBe(expectedRequests);
+}
+it('delayed chart capture blocks button, Enter and direct submit without losing the draft',async()=>{
+  let requests=0,release!:()=>void;
+  page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/turns'))requests++;});
+  const wait=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/mentor/snapshots',async route=>{await wait;await route.fallback();});
+  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await assertSendBlocked('Apa itu support?',()=>requests,0);
+  expect(providerCalls).toBe(0);
+  release();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();
+  await browserExpect(page.getByRole('button',{name:'Kirim',exact:true})).toBeEnabled();
+  expect(captures).toBe(1);expect(requests).toBe(0);
+});
+it('delayed guide restore blocks sends, then assesses the preserved draft with the bound snapshot',async()=>{
+  let requests=0,release!:()=>void;
+  page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/turns'))requests++;});
+  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await browserExpect(page.getByRole('button',{name:'Belajar tanpa chart'})).toBeEnabled();
+  await page.getByRole('button',{name:'Guide Me',exact:true}).click();
+  await browserExpect(page.getByLabel('Pertanyaan aktif')).toBeVisible();
+  await page.getByRole('button',{name:'Belajar tanpa chart'}).click();
+  const wait=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/mentor/snapshots/*',async route=>{await wait;await route.fallback();});
+  await page.getByRole('button',{name:'Pulihkan chart panduan'}).click();
+  await assertSendBlocked('Wick berbeda dari close',()=>requests,1);
+  expect(providerCalls).toBe(1);expect(state.pending?.step).toBe(1);
+  release();await browserExpect(page.getByRole('button',{name:'Pulihkan chart panduan'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  await browserExpect(page.getByText('Langkah 2',{exact:true})).toBeVisible();
+  expect(providerCalls).toBe(2);expect(requests).toBe(2);
+});
+it('refresh waits for the bound snapshot before accepting a new message',async()=>{
+  await explain();let requests=0,release!:()=>void;
+  page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/turns'))requests++;});
+  const wait=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/mentor/snapshots/*',async route=>{await wait;await route.fallback();});
+  await page.reload();
+  await assertSendBlocked('Jelaskan close candle',()=>requests,0);
+  release();await browserExpect(page.getByRole('button',{name:'Kirim',exact:true})).toBeEnabled();
+  await browserExpect(page.locator('.historical-canvas canvas').first()).toBeVisible();
+  expect(captures).toBe(1);expect(providerCalls).toBe(1);expect(requests).toBe(0);
+});
+it('resume waits for its snapshot, then submits exactly once without dropping the resume action',async()=>{
+  let requests=0,release!:()=>void;
+  page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/turns'))requests++;});
+  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await browserExpect(page.getByRole('button',{name:'Belajar tanpa chart'})).toBeEnabled();
+  await page.getByRole('button',{name:'Guide Me',exact:true}).click();
+  await browserExpect(page.getByLabel('Pertanyaan aktif')).toBeVisible();
+  await page.getByLabel('Pesan',{exact:true}).fill('Pertanyaan lain: apa itu margin?');
+  await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  const resume=page.getByRole('button',{name:'Lanjutkan panduan (langkah 1)',exact:true});
+  await browserExpect(resume).toBeEnabled();
+  await page.getByRole('button',{name:'Belajar tanpa chart'}).click();
+  const wait=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/mentor/snapshots/*',async route=>{await wait;await route.fallback();});
+  await resume.click();
+  await assertSendBlocked('Wick berbeda dari close',()=>requests,2);
+  release();await browserExpect(page.getByLabel('Pertanyaan aktif')).toBeVisible();
+  expect(requests).toBe(3);expect(providerCalls).toBe(2);
+  await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  await browserExpect(page.getByText('Langkah 2',{exact:true})).toBeVisible();expect(providerCalls).toBe(3);
+});
+it('failed restore unlocks controls, keeps draft/pending, and permits a successful restore retry',async()=>{
+  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await browserExpect(page.getByRole('button',{name:'Belajar tanpa chart'})).toBeEnabled();
+  await page.getByRole('button',{name:'Guide Me',exact:true}).click();
+  await browserExpect(page.getByLabel('Pertanyaan aktif')).toBeVisible();
+  await page.getByRole('button',{name:'Belajar tanpa chart'}).click();
+  const input=page.getByLabel('Pesan',{exact:true});await input.fill('Wick berbeda dari close');
+  await page.route('**/api/mentor/snapshots/*',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'PROVIDER_UNAVAILABLE',message:'Simulasi gagal memuat snapshot',retryable:true})}),{times:1});
+  await page.getByRole('button',{name:'Pulihkan chart panduan'}).click();
+  await browserExpect(page.getByText('Simulasi gagal memuat snapshot',{exact:true})).toBeVisible();
+  await browserExpect(page.getByRole('button',{name:'Pulihkan chart panduan'})).toBeEnabled();
+  await browserExpect(page.getByRole('button',{name:'Keluar',exact:true})).toBeEnabled();
+  await browserExpect(input).toHaveValue('Wick berbeda dari close');
+  expect(state.pending?.step).toBe(1);expect(providerCalls).toBe(1);
+  await page.getByRole('button',{name:'Pulihkan chart panduan'}).click();
+  await browserExpect(page.getByRole('button',{name:'Pulihkan chart panduan'})).toHaveCount(0);
+  await browserExpect(page.getByText('Simulasi gagal memuat snapshot',{exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Kirim',exact:true}).click();
+  await browserExpect(page.getByText('Langkah 2',{exact:true})).toBeVisible();expect(providerCalls).toBe(2);
+});
 describe.each([{width:1440,height:900},{width:1024,height:768},{width:390,height:844}])('viewport $width×$height',size=>{
   it('chart resize, keyboard candle details and composer stay usable',async()=>{
     await page.setViewportSize(size);await explain();

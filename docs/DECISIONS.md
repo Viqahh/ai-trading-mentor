@@ -186,3 +186,13 @@ Kegagalan nyata dan perbaikan minimal:
 Hasil: test:db 29/29 dan e2e 19/19, masing-masing lulus dua kali berurutan. Unit 130, test:ta2-ui 6, lint, typecheck dan build PASS. Gate engineering TA2 PASS; kualitas AI ta2-p1/schema2 tetap NOT_RUN. Default model/cap/fallback, approval/ledger (64/86) tidak berubah.
 
 Change log: 2026-10-07 | D-45 | Full-stack TA2 Mac | fix contains jsonb, 2 sinkronisasi e2e, gate engineering PASS | service.ts, e2e/mentor.spec.ts, STATUS, phases/TA2, WORK-NEXT, DECISIONS | Claude (agent).
+
+## D-46 — Pengiriman ditahan sampai snapshot siap
+7 Oktober 2026. Owner meminta perbaikan bug UX D-45 dan bertanya untuk mencoba Gemini lagi. Scope: loading guard UI + regression; tidak mengubah server binding/prompt/schema/provider/migration, tidak mulai TA3.
+
+- selectSnapshot reuse satu jalur untuk capture, lihat/restore, refresh dan resume. Ref mengunci post segera (termasuk Enter/direct form submit), state menampilkan loading dan men-disable context/mode/retry/send. finally melepas lock; error mempertahankan draft/pending dan menampilkan pesan. Resume tetap memakai selector hasil fetch secara eksplisit setelah lock dilepas, tepat sekali.
+- Tests: UI11 PASS (6 existing +5 delay/error/resume), unit130 PASS, lint/typecheck/build PASS. Negative proof D-45 source gagal pada disabled-send; removing only post guard menghasilkan2 POST prematur; fixed source PASS. Initial Turbopack cache panic diselesaikan dengan hanya menghapus generated .next, bukan dependency/source/bundler config. Temporary Chromium runtime di luar repo, tidak menambah dependency.
+- E2e historical test diperkuat memakai delayed real snapshot GET + disabled/Enter/direct submit/0 premature POST. Suite19 D-46 belum dijalankan di Work karena tidak ada Docker/stack; engineering PASS D-45 adalah baseline hasil Mac, bukan bukti regression baru.
+- Preflight one text smoke E01/max2: approval valid,64 used/22 remaining, key tidak tersedia di Work. Tidak ada Gemini call. Approval existing hanya sintetis; mencoba text smoke pada ta2-p1/schema2 diperbolehkan dalam budget existing, tanpa mengasumsikan mutu atau provider availability. Process candidate override3.5-flash/cap2400/thinking low/fallbackfalse; default config unchanged. Chart terms/budget/live runner tetap memerlukan keputusan terpisah; fulltext86 +chart40 worstcase tidak muat di remaining22. Tidak mengubah approval/ledger atau membagi ulang total86.
+
+Change log: 2026-10-07 | D-46 | UI loading guard + Gemini smoke handoff | preserve draft/binding, block premature sends, bounded text smoke after Mac regression | MentorApp, UI/e2e tests, README/STATUS/WORK-NEXT/TA2/TA2-UAT/DECISIONS | Codex (agent).

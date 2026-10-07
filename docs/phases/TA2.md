@@ -1,5 +1,5 @@
 # TA2 — Satu chart historis dan tutor berbasis bukti
-Updated: 7 Oktober 2026 · D-45 · **IMPLEMENTED — ENGINEERING GATE PASS (full stack Mac) / AI QUALITY NOT_RUN**
+Updated: 7 Oktober 2026 · D-46 · **ENGINEERING BASELINE D-45 PASS / D-46 UI MOCK PASS, FULL-STACK REGRESSION NOT_RUN / AI QUALITY NOT_RUN**
 Otoritas: PRD FR-02/03/04/07/08/12/13; DATA-CONTRACTS §1/2/4/5/7; ROADMAP TA2.
 Spec persiapan D-37–D-43 kini telah diimplementasikan atas instruksi owner. Bagian dependency research lama di bawah dicatat sebagai sejarah; D-44 adalah kondisi runtime/checks saat ini. Review kontrak selesai 6 Oktober 2026 (D-38), basis kode cbc22ea; renderer dipilih pada D-40; fixture nyata dibuat D-41, diaudit/dikoreksi D-42 dan disetujui untuk pengembangan melalui review eksternal Codex pada D-43. Review manusia tidak lagi menjadi blocker fixture development, sesuai instruksi owner.
 
@@ -104,7 +104,7 @@ Jika ownership/binding gagal, jangan provider call atau quota turn baru. client_
 ## 6. UI
 Satu chart historis di kiri dan panel mentor existing. Badge “Historical chart data” / “Snapshot historis · bukan live”; detail symbol/timeframe, market time, captured-at, timezone, range dan indikator unavailable.
 Explain Chart aktif hanya ketika snapshot valid; text-only tetap tersedia. Guide bertumpu pada snapshot pertanyaan. Metadata per-message tidak mengikuti perubahan chart current.
-Renderer mengambil payload backend yang sama dengan tutor. Candle/annotation labels tetap terbaca; keyboard dapat membuka detail bukti. Tidak menampilkan Pin/Compare/Upload sebagai bekerja.
+Renderer mengambil payload backend yang sama dengan tutor. Candle/annotation labels tetap terbaca; keyboard dapat membuka detail bukti. Tidak menampilkan Pin/Compare/Upload sebagai bekerja. D-46: capture/restore/refresh/resume memakai satu loading lock; Kirim/mode/context/retry disabled, Enter/direct submit ditolak sebelum POST. Draft tetap editable/tersimpan. Lock dilepas di finally setelah sukses/error; pending tidak diubah oleh fetch gagal. Resume hanya mengirim action setelah snapshot siap, dengan selector eksplisit.
 
 ## 7. File implementasi
 Reuse existing service/state/validator/UI/provider; jangan membuat layer repo kedua.
@@ -139,7 +139,7 @@ File di atas executable sekarang; tambahan tests/ui/historical.test.ts (API mock
 | Exact prompt snapshot, source-bound replay/retry/history | unit/mock/SQL + 4 test TA2 test:db Supabase (D-45; bug filter jsonb history diperbaiki) | PASS |
 | Guide binding mismatch, restore, EXIT | unit/SQL + UI mock + Next e2e full stack (D-45) | PASS |
 | Numeric/ref/annotation rejected + backend anchors | unit tests shared validator; UI evidence dan marker native | PASS deterministic/mock; kualitas AI NOT_RUN |
-| Historical source dan UI desktop/mobile | Chromium 153: 6 UI tests, 3 screenshot, pageErrors kosong | PASS mock; Safari/Figma/zoom200% NOT_RUN |
+| Historical source dan UI desktop/mobile | Chromium 153: 11 UI tests D-46, 3 screenshot D-44, pageErrors kosong | PASS mock; Safari/Figma/zoom200% NOT_RUN |
 | lint/typecheck/unit/build | source pemulihan | PASS, unit 130 |
 | TA1 dry-run + E17–E20 dry-run | ta2-p1/schema2, 0 network/model calls | PASS preparation; bukan quality gate |
 | test:db | Mac, Supabase lokal + migration 20261006000001 (D-45) | PASS 29/29, 2 run |
@@ -148,7 +148,10 @@ File di atas executable sekarang; tambahan tests/ui/historical.test.ts (API mock
 
 Engineering gate TA2 **PASS** (D-45): test:db 29/29 dan e2e 19/19 pada stack lokal penuh, masing-masing dua run, setelah fix filter jsonb `history()` dan dua sinkronisasi e2e; tanpa blocker kritis. TA1 historical Gate A PASS tidak dipakai sebagai bukti migration/route baru. AI quality ta2-p1/schema2 NOT_RUN, ta1-p2 19/43 hanya bukti historical, tidak digabung menjadi PASS. D-44 scope local dev only; TA3 tidak dimulai.
 
+### D-46 regression evidence
+Unit130, UI11 (5 delayed/error/resume cases baru), lint/typecheck/build PASS di Work. Regression gagal pada source D-45 dan ketika post guard saja dihapus, PASS dengan fix. E2e historical diperkuat dengan delayed real GET dan 0 premature POST; suite19 NOT_RUN untuk D-46 di Work. D-45 full-stack PASS tetap historical baseline; catat hasil Mac baru sebelum smoke. Tidak ada server/schema/prompt/migration/model changes. Gemini preflight ready=false karena key tidak ada di Work; approval/ledger tetap64/86. WORK-NEXT berisi satu text smoke E01 max2 dengan approval sintetis existing; chart tetap NOT_APPROVED.
+
 ## 10. Resume, risiko dan rollback
-Jangan mengulang fixture research/source implementation atau verifikasi full stack D-45 tanpa perubahan kode baru. Migration lokal sudah diterapkan (`npx supabase migration up --local`, CLI 2.119.0; bukan db:reset). Pekerjaan sisa: approval data terms/budget chart eval, live eval + review manusia; TA3 menunggu instruksi.
+Jangan mengulang fixture research/source implementation atau verifikasi full stack D-45 tanpa perubahan kode baru. Migration lokal sudah diterapkan (`npx supabase migration up --local`, CLI 2.119.0; bukan db:reset). Pekerjaan sisa: verifikasi e2e UI D-46 di Mac, satu text smoke max2 jika preflight READY, kemudian approval data terms/budget chart eval, live eval + review manusia; TA3 menunggu instruksi.
 Risiko yang masih terbuka: semantic numeric/close checks bounded, chain completeness NOT_VERIFIED, mobile stacked, Safari/real zoom/Figma parity belum terverifikasi. Browser/API mock tidak menggantikan pemeriksaan full stack atau mentor quality.
 Rollback harus menjaga data dev existing: backup sebelum downgrade, pulihkan code/claim RPC TA1 yang kompatibel dan tangani turn pending/schema2 dulu. Jangan DROP tabel/kolom, menjalankan reset, atau menghapus percakapan unrelated sebagai rollback otomatis. Tidak ada rollback destruktif dilakukan di sesi ini.

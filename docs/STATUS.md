@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 7 Oktober 2026 · D-45 · **TA2 implementation complete; engineering gate PASS (full stack Mac); AI quality NOT_RUN**
+Updated: 7 Oktober 2026 · D-46 · **TA2 engineering baseline D-45 PASS; UI regression D-46 PASS mock / full stack NOT_RUN; AI quality NOT_RUN**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -12,7 +12,7 @@ Updated: 7 Oktober 2026 · D-45 · **TA2 implementation complete; engineering ga
 | --- | --- |
 | lint / typecheck / build | PASS |
 | npm test | PASS 130 / 8 files; mencakup 18 SQL/PGlite tests |
-| npm run test:ta2-ui | PASS 6, React/chart actual, semua API mock, Chromium 153.0.8010.0, pageErrors kosong |
+| npm run test:ta2-ui | PASS 11 (D-46), React/chart actual, semua API mock, Chromium 153.0.8010.0, pageErrors kosong |
 | npm run eval:ta1 | PASS dry-run pada ta2-p1/schema2, 0 network call |
 | npm run eval:ta2 | PASS dry-run E17–E20, 20 repeat terencana, 0 output/model/network call |
 | Fixture verify.py normal dan -O | PASS, raw 502 swaps/16 candles, provenance/expected facts |
@@ -49,12 +49,20 @@ Tidak ada assertion yang dilonggarkan atau test yang dilewati.
 | Kualitas AI ta2-p1/schema2 | **NOT_RUN** |
 | Chart eval | NOT_APPROVED |
 
-## Langkah berikutnya
-1. Preview manual tiruan opsional (WORK-NEXT §3).
-2. Review/approve data terms dan budget khusus chart sebelum membuat/jalankan live chart eval; ulang slice text kritis pada prompt baru. Tidak memakai approval TA1 sintetis untuk chart atau mengaktifkan fallback otomatis.
-3. TA3 tidak dimulai tanpa instruksi terpisah.
+## Regresi loading chart D-46 (7 Oktober 2026)
+Pelaksana Codex (agent), Work. Satu fungsi pemilihan snapshot dan guard ref/state dipakai capture, lihat/restore snapshot, refresh, dan resume. Selama fetch, mode/context/retry/send diblokir dan status loading tampil. Enter/direct form submit juga berhenti pada post guard; textarea tetap dapat diedit, draft tidak dihapus. Error melepaskan lock dan mempertahankan pending/draft; restore ulang bisa berhasil. Resume mengirim selector hasil fetch secara eksplisit, tepat sekali.
 
-Catatan UX: saat "Pulihkan chart panduan" masih memuat, Kirim tidak diblokir; kirim instan ditolak jujur (CONTEXT_CHANGED). Dicatat, tidak diubah.
+- UI 11/11 PASS: 6 existing + 5 delayed/error/resume regressions; semua API mock. Delayed restore gagal dengan source D-45 (Kirim masih enabled), dan gagal jika hanya post guard dihapus (2 POST tambahan), lalu PASS dengan fix. Source final dipulihkan sebelum build.
+- Unit 130/130, lint/typecheck/build PASS. Build pertama panic pada cache persistent Turbopack; hanya .next generated dihapus, build ulang PASS. Tidak mengganti dependency atau menonaktifkan bundler.
+- E2e historical test yang sama diperkuat dengan delayed real snapshot GET + button/Enter/direct-submit/0-POST assertions. Suite 19 belum dijalankan untuk D-46 di Work (Docker/stack tidak tersedia); D-45 19/19 dan DB29 PASS adalah bukti baseline sebelumnya, bukan run D-46. Database/service/schema/prompt tidak berubah.
+- Preflight smoke E01 dengan batas 2 call: ready=false, key_present=false, approval_present=true, calls_used_before=64/calls_remaining=22. Tidak ada live call; ledger/approval tidak diubah.
+
+## Langkah berikutnya
+1. Mac: sync branch bersih lalu test:e2e D-46 (19 cases); hanya fix failure nyata. Tidak perlu reset/migration baru.
+2. Bila e2e PASS dan preflight READY: SATU smoke Gemini text sintetis E01, maksimal 2 call, gemini-3.5-flash/cap2400/thinking low/fallback false via process override. Ini memakai approval sintetis existing, bukan persetujuan chart. Berhenti setelah smoke, tanpa rerun/full eval otomatis; catat output/error/usage dan append ledger, commit/push. Perintah di WORK-NEXT.
+3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart40 call; sisa22 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
+
+Catatan UX D-45 tentang Kirim selama restore telah diperbaiki D-46; full-stack regression masih menunggu run Mac.
 Budget owner tetap **64/86 call terpakai, sisa 22**. Approval/ledger dan candle/CSV tidak diubah; tidak ada Gemini call, VSignal, merge atau deploy di sesi pemulihan maupun D-45.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43

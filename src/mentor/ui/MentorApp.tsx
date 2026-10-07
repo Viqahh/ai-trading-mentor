@@ -77,8 +77,30 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<HistoricalSnapshot | null>(null);
   const [useChart, setUseChart] = useState(false);
+  const [contextLoading, setContextLoading] = useState(false);
+  // Guard submissions immediately, before React commits the disabled controls.
+  const contextLoadRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const convRef = useRef<HTMLDivElement>(null);
+
+  const selectSnapshot = useCallback(async (path: string, init?: RequestInit) => {
+    if (contextLoadRef.current) return null;
+    contextLoadRef.current = true;
+    setContextLoading(true);
+    setNotice(null);
+    try {
+      const selected = await api<HistoricalSnapshot>(path, init);
+      setSnapshot(selected);
+      setUseChart(true);
+      return selected;
+    } catch (e) {
+      setNotice((e as ApiErr).message ?? "Gagal memuat chart.");
+      return null;
+    } finally {
+      contextLoadRef.current = false;
+      setContextLoading(false);
+    }
+  }, []);
 
   const loadConv = useCallback(async (id: string, restore = false) => {
     const c = await api<Conv>(`/api/mentor/conversations/${id}?limit=100`);
@@ -87,10 +109,10 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
       const bound = c.state.pending?.context_binding ?? c.state.suspended_pending?.context_binding;
       const last = [...c.turns].reverse().flatMap(t => t.contexts ?? t.envelope?.contexts ?? []).find(x=>x.source_type === "PLATFORM_DATA");
       const snapshotId = bound?.snapshot_id ?? last?.snapshot_id;
-      if (snapshotId) { setSnapshot(await api<HistoricalSnapshot>(`/api/mentor/snapshots/${snapshotId}`)); setUseChart(true); }
+      if (snapshotId) await selectSnapshot(`/api/mentor/snapshots/${snapshotId}`);
     }
     return c;
-  }, []);
+  }, [selectSnapshot]);
 
   useEffect(() => {
     // StrictMode (dev) runs this effect twice; only the live run may create/pick the conversation,
@@ -149,7 +171,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   }, [convId, pendingKey, awaitCancelled, busy, pollRun, loadConv]);
 
   async function post(req: TurnReq) {
-    if (!conv || !prefs || busy) return;
+    if (!conv || !prefs || busy || contextLoadRef.current) return;
     req = { ...req, contexts: req.contexts ?? (req.action === "EXIT_GUIDE" ? [] : useChart && snapshot ? selectors([snapshot.context]) : []) };
     setBusy(req);
     setFailed(null);
@@ -179,14 +201,10 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
     }
   }
   const send = (action: Action, message = "") => post({ client_turn_id: crypto.randomUUID(), action, message });
-  const showSnapshot = async (id: string) => {
-    try { const s=await api<HistoricalSnapshot>(`/api/mentor/snapshots/${id}`);setSnapshot(s);setUseChart(true);return s; }
-    catch(e){setNotice((e as ApiErr).message);return null;}
-  };
+  const showSnapshot = (id: string) => selectSnapshot(`/api/mentor/snapshots/${id}`);
   const loadChart = async () => {
-    if(!conv)return;
-    try {const s=await api<HistoricalSnapshot>("/api/mentor/snapshots",{method:"POST",body:JSON.stringify({conversation_id:conv.conversation_id,fixture_id:FIXTURE_ID})});setSnapshot(s);setUseChart(true);}
-    catch(e){setNotice((e as ApiErr).message);}
+    if(!conv || busy)return;
+    await selectSnapshot("/api/mentor/snapshots",{method:"POST",body:JSON.stringify({conversation_id:conv.conversation_id,fixture_id:FIXTURE_ID})});
   };
   const resume = async () => {
     const binding=conv?.state.suspended_pending?.context_binding;
@@ -199,7 +217,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const clarifying = s?.pending?.kind === "CLARIFICATION";
   const rulesActive = prefs && JSON.stringify(prefs.config) !== JSON.stringify(DEFAULT_PREFERENCES);
   const hasTurns = (conv?.turns.length ?? 0) > 0;
-  const blocked = !!busy || !conv || !prefs; // not ready yet: clicks would otherwise be dropped silently
+  const blocked = !!busy || contextLoading || !conv || !prefs; // not ready yet: clicks would otherwise be dropped silently
   const pendingBinding=s?.pending?.context_binding;
   const mismatch=Boolean(pendingBinding && (!useChart || snapshot?.context.snapshot_id!==pendingBinding.snapshot_id));
   const displayedAnnotations=snapshot ? [...(conv?.turns??[])].reverse().find(t=>t.envelope?.contexts.some(c=>c.snapshot_id===snapshot.context.snapshot_id))?.envelope?.annotations ?? NO_ANNOTATIONS : NO_ANNOTATIONS;
@@ -268,7 +286,8 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
                 <div className="actions">{actions}</div>
               </div>
             )}
-            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post({ client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts:selectors(t.contexts??t.envelope?.contexts) })} onSnapshot={showSnapshot} busy={!!busy} />)}
+            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post({ client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts:selectors(t.contexts??t.envelope?.contexts) })} onSnapshot={showSnapshot} busy={blocked} />)}
+            {contextLoading && <p className="notice" role="status">Memuat chart… Pengiriman pesan sementara dinonaktifkan.</p>}
             {busy && (
               <div className="msg ai" role="status">
                 Menyiapkan penjelasan…{" "}
@@ -278,14 +297,14 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             {failed && failed.err.code !== "CANCELLED" && !conv?.turns.some((t) => t.client_turn_id === failed.req.client_turn_id) && (
               <div className="msg error" role="alert">
                 {ERROR_TEXT[failed.err.code] ?? failed.err.message}
-                {failed.err.retryable && <button type="button" onClick={() => post(failed.req)}>Coba lagi</button>}
+                {failed.err.retryable && <button type="button" disabled={blocked} onClick={() => post(failed.req)}>Coba lagi</button>}
               </div>
             )}
             {awaitCancelled && failed && (
               // shown only until the cancelled turn is terminal on the server
               <p className="notice" role="status">
                 Berhenti menunggu. Server mungkin tetap menyelesaikan pesan ini (maks. 30 detik); hasilnya muncul otomatis bila ada.{" "}
-                <button type="button" onClick={() => post(failed.req)}>Coba lagi</button>
+                <button type="button" disabled={blocked} onClick={() => post(failed.req)}>Coba lagi</button>
               </p>
             )}
             {notice && <p className="notice" role="status">{notice}</p>}

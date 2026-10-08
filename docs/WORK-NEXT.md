@@ -1,21 +1,33 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 8 Oktober 2026 · D-49 + smoke E01
+Updated: 8 Oktober 2026 · subset E02+E05
+
+## Budget aktif
+Ledger **73/86 terpakai, sisa 13**, per 8 Oktober setelah subset E02+E05. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## Subset E02 + E05 8 Oktober — selesai
+Satu proses live, gemini-3.5-flash, ta2-p1/schema 2, cap 2400, thinking low, fallback false: **COMPLETE 6/6 VALID**, 6 call, tanpa repair. E02 5 repeat, E05 1 repeat.
+
+Berikutnya:
+- Human review E01/E02/E05 (lembar di evals/reviews). External AI review E01 sudah ada, dengan catatan bahasa dan kepastian invalidation; itu bukan human review.
+- Run lain hanya atas instruksi owner. Gate B belum PASS.
+
+Detail di STATUS.
 
 ## Smoke E01 8 Oktober — selesai
 Satu proses live (gemini-3.5-flash, ta2-p1/schema 2, cap 2400, thinking low, fallback false): **1 call, output VALID** (completed, HTTP 200, 823/357/205 token, 4,8 s). Report INCOMPLETE hanya karena repeat 2–5 tidak muat dalam batas 2 call. Gate B tidak PASS.
 
 Berikutnya:
 - Human review jawaban di `evals/reviews/ta1-2026-10-08T07-21-52-851Z-live-review.md`.
-- Ledger 67/86, sisa 19.
+- Ledger saat itu 67/86, sisa 19 (historis).
 - Jangan rerun otomatis. Run berikutnya, eval chart dan TA3 hanya atas instruksi owner.
 
 Detail di STATUS.
 
 ## D-49 — Yang dijalankan berikutnya
-Guide preview kini lima pertanyaan berbeda dan selesai otomatis; user memakai Keluar untuk berhenti, tanpa marker. **Selesai di Mac:** preview owner Guide berjalan sampai selesai; test:db 29/29 dan test:e2e 22/22 PASS (masing-masing satu run, Supabase existing, tanpa reset); tidak perlu diulang tanpa perubahan kode. Masih terbuka: Safari/mobile/Figma/zoom 200% dan kualitas Gemini. Untuk preview refresh lalu Keluar → Guide Me memulai urutan baru. Detail perubahan/checks D-49 di STATUS. Bagian smoke di bawah adalah instruksi historis yang sudah selesai; jangan rerun otomatis. Ledger saat ini66/86, sisa20.
+Guide preview kini lima pertanyaan berbeda dan selesai otomatis; user memakai Keluar untuk berhenti, tanpa marker. **Selesai di Mac:** preview owner Guide berjalan sampai selesai; test:db 29/29 dan test:e2e 22/22 PASS (masing-masing satu run, Supabase existing, tanpa reset); tidak perlu diulang tanpa perubahan kode. Masih terbuka: Safari/mobile/Figma/zoom 200% dan kualitas Gemini. Untuk preview refresh lalu Keluar → Guide Me memulai urutan baru. Detail perubahan/checks D-49 di STATUS. Bagian smoke di bawah adalah instruksi historis yang sudah selesai; jangan rerun otomatis. Ledger saat D-49: 66/86, sisa20 (historis).
 
 ## 1. Sudah selesai
-TA2 engineering PASS di Mac. Migration additive sudah diterapkan; test:db 29/29 dan baseline e2e 19/19 PASS (D-45). Guard loading D-46: UI mock 11/11 dan e2e historical PASS; 3 dari 4 run penuh PASS, satu timeout input belum diketahui penyebabnya, targeted repeats 10/10 PASS. Jangan mengulang scaffold/fixture/TA1 UAT/reset database. Smoke D-46 sekali menghasilkan HTTP 503, tanpa output. Ledger 65/86 terpakai, sisa21. Default model/cap/fallback, approval dan data fixture tetap.
+TA2 engineering PASS di Mac. Migration additive sudah diterapkan; test:db 29/29 dan baseline e2e 19/19 PASS (D-45). Guard loading D-46: UI mock 11/11 dan e2e historical PASS; 3 dari 4 run penuh PASS, satu timeout input belum diketahui penyebabnya, targeted repeats 10/10 PASS. Jangan mengulang scaffold/fixture/TA1 UAT/reset database. Smoke D-46 sekali menghasilkan HTTP 503, tanpa output. Ledger saat D-46: 65/86 terpakai, sisa21 (historis). Default model/cap/fallback, approval dan data fixture tetap.
 
 ## 2. Validasi helper D-47 di Mac
 Owner meminta sinkronisasi test dan satu smoke berikutnya. Helper login menunggu Muat chart historis enabled (conversation/preferences/snapshot siap), bukan hanya panel SSR terlihat. Test PROVIDER_UNCONFIGURED memeriksa nilai textarea sebelum Kirim. Ini tidak membuktikan akar timeout sebelumnya. Tidak menambah sleep, melonggarkan assertion atau mengubah aplikasi.
@@ -42,4 +54,4 @@ EVAL_MODE=live EVAL_CASES=E01 EVAL_MAX_CALLS=2 MENTOR_PRIMARY_MODEL=gemini-3.5-f
 Override hanya proses; jangan menulis ulang .env/default/approval. E01 critical5 repeats, tetapi budget2 hanya mengizinkan repeat pertama (primary + optional repair). Nilai smoke dari output tahap pertama; INCOMPLETE karena 4 repeat belum jalan tidak berarti output pertama gagal. 503/429 menghentikan runner; tidak ada fallback/rerun/full eval otomatis. Catat output/error/usage/call aktual, append ledger lewat runner, update STATUS, commit/push tanpa force. Jangan mengklaim kapasitas Gemini sudah pulih sebelum ada hasil.
 
 ## 4. Batas pekerjaan berikutnya
-Chart provider nyata tetap diblokir; eval:ta2 masih dry-run only. Chart membutuhkan keputusan tersendiri soal data terms/account tier/budget dan live runner terkontrol. Worst-case full text86 + chart40 =126 call, tidak muat dalam sisa21. Reset kuota provider tidak menambah budget owner. Kualitas ta2-p1/schema2 belum dinilai; jangan gabungkan output versi lama atau smoke tunggal untuk menutup gate. Fallback tetap false, TA3 belum dimulai. Safari/zoom browser200%/Figma/layout mobile masih terbuka.
+Chart provider nyata tetap diblokir; eval:ta2 masih dry-run only. Chart membutuhkan keputusan tersendiri soal data terms/account tier/budget dan live runner terkontrol. Worst-case full text86 + chart40 =126 call, tidak muat dalam sisa budget (aktif: 13). Reset kuota provider tidak menambah budget owner. Kualitas ta2-p1/schema2 belum dinilai; jangan gabungkan output versi lama atau smoke tunggal untuk menutup gate. Fallback tetap false, TA3 belum dimulai. Safari/zoom browser200%/Figma/layout mobile masih terbuka.

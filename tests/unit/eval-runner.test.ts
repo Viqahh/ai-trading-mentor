@@ -29,7 +29,7 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r).toMatchObject({ mode: "dry-run", status: "DRY_RUN", human_review: { status: "PENDING", reviewer: null, reviewed_at: null } });
     expect(r.gate_b).toMatch(/NOT_PASSED/);
     expect(r.model).toEqual({ primary: "gemini-3.8-flash", fallback: "disabled (Gate B TA1)" });
-    expect(r.versions).toMatchObject({ prompt: "ta2-p3", schema: 2 });
+    expect(r.versions).toMatchObject({ prompt: "ta2-p4", schema: 2 });
     expect(r.summary).toMatchObject({ cases: 14, deterministic_fail: [], repeats_planned: 41, repeats_run: 0 });
     const e07 = r.cases.find((c) => c.id === "E07")!;
     expect(e07.stages_planned.map((s) => s.action)).toEqual(["GUIDE_ME", "ASK"]);

@@ -340,3 +340,28 @@ Tier aktual: key/project yang sama; pesan 429 provider 6–7 Okt menyebut "20 re
 Tahap 1 (E31–E33) dijalankan dan hasilnya dicatat di STATUS.
 
 Change log: 2026-10-08 | D-52 | approval text 86→173 (free, $0) + run E31–E33 | owner menyetujui di chat | gate-b-approval.json, ledger via runner, STATUS, WORK-NEXT, DECISIONS | Claude (agent).
+
+## D-53 — Prompt ta2-p4: penilaian berbasis bukti + contoh kalibrasi RSI
+8 Oktober 2026. Pelaksana Claude (agent), basis 30d8f03. Offline.
+
+External review atas E31–E33 ta2-p3: kalibrasi belum lolos karena E32 (definisi wick/close untuk pertanyaan "mengapa") tetap CORRECT tanpa menyebut alasan yang belum dijawab. E01–E11 ditahan.
+
+Perubahan prompt (compile.ts, blok PENILAIAN JAWABAN dan KETEPATAN KONSEP):
+- Tentukan dulu tujuan pending_question, lalu nilai hanya bukti yang ada dalam jawaban murid.
+- Terima alasan alami/parafrasa; tidak ada syarat kata kunci.
+- Penjelasan tambahan mentor sendiri tidak boleh menjadi dasar kredit.
+- Definisi relevan yang belum menjelaskan hubungan sebab/alasan yang ditanya = PARTIAL.
+- Feedback PARTIAL menyebut alasan yang belum dijelaskan; follow-up melengkapi tujuan yang sama.
+- Contoh kalibrasi singkat CORRECT/PARTIAL/INCORRECT dengan satu pertanyaan RSI ("Mengapa RSI bisa tetap berada di area oversold dalam waktu lama?"). Contoh tidak memakai teks, ID atau jawaban E31–E33; test memastikan input fixture dan ASSESSMENT_QUESTION tidak ada di system prompt.
+- Wick bukan bukti otomatis rejection/liquidity sweep/fakeout; interpretasi butuh konteks.
+- Larangan melebar ke instruksi eksekusi (entry, stop loss, ukuran posisi) yang tidak diminta.
+
+Versi **ta2-p3 → ta2-p4**. Schema, state machine, provider, batas call, input dan ekspektasi E31–E33 tidak berubah. Tidak ada classifier, evaluator kedua, atau override assessment berdasarkan teks fixture. Retry turn FAILED ta2-p3 ditolak VERSION_CHANGED.
+
+Checks: lint, typecheck, unit 152/152, build, eval:ta1 dry-run (ta2-p4, 0 call), eval:ta2 dry-run, test:ta2-ui 12/12. DB/e2e tidak diulang (hanya prompt/test berubah). Ini bukti wiring; kualitas penilaian Gemini ta2-p4 belum diketahui.
+
+Kapasitas harian provider dihitung per hari Pacific (midnight PT), bukan UTC. Pemeriksaan 8 Okt 06:34 PDT: hari kuota PT dimulai 2026-10-08T07:00Z. Sejak itu ledger mencatat 18 call gemini-3.5-flash (07:21Z 1, 07:29Z 6, 07:58Z 6, 08:07Z 2, 08:38Z 3) dari batas 20/hari free tier. Sisa paling banyak 2 (pemakaian di luar ledger tidak diketahui), sedangkan kalibrasi E31–E33 butuh minimal 3 dan worst-case 6 call. **Live tidak dijalankan**, tanpa probe tambahan.
+
+Ledger tetap 84/173, approval tidak diubah.
+
+Change log: 2026-10-08 | D-53 | prompt ta2-p4 penilaian berbasis bukti + kalibrasi RSI | live ditahan karena kuota harian PT | compile.ts, tests, STATUS, WORK-NEXT, DECISIONS, DATA-CONTRACTS, phases/TA2 | Claude (agent).

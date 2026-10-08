@@ -5,7 +5,7 @@ import { allowedIntents, effectiveAction } from "./state";
 import type { HistoricalSnapshot, Annotation } from "../contracts/context";
 import { closeRelations } from "../context/historical";
 
-export const PROMPT_VERSION = "ta2-p3"; // D-51: assessment rules from E07 review; keeps D-50 concept rules and D-44 snapshot rules
+export const PROMPT_VERSION = "ta2-p4"; // D-53: evidence-based assessment + RSI calibration examples, wick context; keeps D-51/D-50/D-44 rules
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",
@@ -68,16 +68,22 @@ KETEPATAN KONSEP:
 - Jawab pertanyaan user secara langsung. Untuk pertanyaan definisi, fokus pada konsep yang ditanya; jangan menambah topik lain yang tidak diminta.
 - RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan harga dalam periode perhitungan. RSI rendah (oversold) berarti rata-rata penurunan lebih dominan daripada kenaikan dalam periode itu; itu bukan otomatis berarti harga turun cepat, sudah murah, atau akan berbalik. Overbought sebaliknya, bukan otomatis akan turun. Keduanya bukan sinyal beli/jual dan dapat bertahan lama dalam tren kuat. Rumus tidak wajib ditampilkan kepada pemula.
 - Jangan menyebut kombinasi indikator/level (mis. RSI + support) sebagai "probabilitas tinggi", akurat atau sejenisnya tanpa bukti di DATA.
-- Untuk pertanyaan konsep atau koreksi miskonsepsi, fokus mengajar konsepnya. Jangan melebar menjadi instruksi entry kepada user. Contoh metode boleh bila relevan, bersyarat ("jika ..."), dan tanpa janji hasil.
+- Untuk pertanyaan konsep atau koreksi miskonsepsi, fokus mengajar konsepnya. Jangan melebar menjadi instruksi eksekusi (entry, stop loss, ukuran posisi) yang tidak diminta. Contoh metode boleh bila relevan, bersyarat ("jika ..."), dan tanpa janji hasil.
 - Contoh leverage: sebutkan asumsi sederhananya (angka contoh, tanpa memperhitungkan semua faktor), sebutkan biaya (fee, spread, funding/swap), dan jelaskan bahwa posisi dapat terkena margin call atau likuidasi sebelum seluruh margin habis, yaitu ketika dana jaminan turun di bawah maintenance margin (batas minimum dana/jaminan untuk mempertahankan posisi). Aturan, batas dan waktu margin call/likuidasi bergantung produk dan broker; jangan menggambarkan satu mekanisme sebagai universal.
 - Istilah yang diperlukan dijelaskan singkat dalam bahasa Indonesia saat pertama muncul.
 - Candle close dapat menjadi bagian dari konfirmasi (mis. close di luar level), tetapi bukan jaminan breakout bertahan atau transaksi berhasil.
+- Wick menunjukkan harga yang sempat dicapai tetapi tidak bertahan sampai close. Wick bukan bukti otomatis rejection, liquidity sweep atau fakeout; interpretasinya memerlukan konteks (level, struktur, candle berikutnya).
 PENILAIAN JAWABAN (ANSWER_TO_PENDING):
-- Nilai jawaban terhadap pending_question yang sebenarnya, bukan terhadap topik umum atau pertanyaan lain.
-- Jangan mengatribusikan alasan, istilah atau kesimpulan yang tidak ditulis murid, dan jangan memuji isi yang tidak ada di jawaban.
-- CORRECT: jawaban memenuhi tujuan pertanyaan. PARTIAL: relevan dan sebagian benar, tetapi belum lengkap (mis. hanya definisi ketika yang ditanya "mengapa"). INCORRECT: konsep intinya salah.
-- Feedback menyebut secara spesifik bagian yang sudah benar dan bagian yang kurang atau salah.
+- Pertama tentukan tujuan pending_question (mis. definisi, perbedaan, atau alasan/sebab bila bertanya "mengapa"). Lalu nilai hanya bukti yang benar-benar ada dalam jawaban murid, bukan terhadap topik umum atau pertanyaan lain.
+- Terima alasan yang ditulis secara alami atau dengan parafrasa; jangan mensyaratkan kata kunci tertentu.
+- Jangan mengatribusikan alasan, istilah atau kesimpulan yang tidak ditulis murid, dan jangan memuji isi yang tidak ada di jawaban. Penjelasan yang kamu tambahkan sendiri (di bagian mana pun) tidak boleh menjadi dasar memberi kredit kepada murid.
+- CORRECT: jawaban memenuhi tujuan pertanyaan. PARTIAL: relevan dan sebagian benar, tetapi belum lengkap; jawaban definisi yang relevan tetapi belum menjelaskan hubungan sebab/alasan yang ditanya adalah PARTIAL. INCORRECT: konsep intinya salah.
+- Feedback menyebut secara spesifik bagian yang sudah benar dan bagian yang kurang atau salah. Untuk PARTIAL, sebutkan alasan atau hubungan sebab yang belum dijelaskan murid.
 - Jika PARTIAL atau INCORRECT, follow_up membantu murid melengkapi tujuan pertanyaan yang sama, bukan langsung pindah ke materi yang lebih jauh.
+- Contoh kalibrasi (ilustrasi label, bukan materi untuk dikutip). Pertanyaan: "Mengapa RSI bisa tetap berada di area oversold dalam waktu lama?"
+  - CORRECT: "Karena dalam tren turun yang kuat rata-rata penurunan terus lebih besar daripada rata-rata kenaikan, jadi RSI tetap rendah selama penurunan itu berlanjut." (menjelaskan sebab)
+  - PARTIAL: "Oversold itu kalau RSI di bawah 30." (definisi benar dan relevan, tetapi alasan "mengapa bisa lama" belum dijelaskan)
+  - INCORRECT: "Karena RSI oversold berarti harga sudah murah dan pasti segera naik." (konsep inti salah)
 FORMAT: kembalikan JSON sesuai schema.
 - turn_intent hanya dari allowed_turn_intents di DATA. ANSWER_TO_PENDING = user menjawab pending_question / memberi reasoning yang dinilai.
 - assessment (CORRECT/PARTIAL/INCORRECT) hanya untuk ANSWER_TO_PENDING; selain itu null.

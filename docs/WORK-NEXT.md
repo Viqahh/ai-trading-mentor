@@ -1,8 +1,18 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 8 Oktober 2026 · D-52 approval 173 + E31–E33
+Updated: 8 Oktober 2026 · D-53 ta2-p4 offline
 
 ## Budget aktif
-Ledger **84/173 terpakai, sisa 89**, per 8 Oktober setelah E31–E33 ta2-p3. Approval diamandemen 86 → 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari tetap berlaku. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **84/173 terpakai, sisa 89**, per 8 Oktober (D-53 tidak memakai call). Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## D-53 — ta2-p4 offline selesai; kalibrasi live menunggu kuota
+Prompt **ta2-p4** memperjelas penilaian berbasis bukti dan menambah contoh kalibrasi RSI. Checks offline PASS (unit 152, dry-run ta2-p4). Input/ekspektasi E31–E33 tetap.
+
+Live ditahan: hari kuota PT 8 Okt sudah 18/20 call. Berikutnya, setelah 2026-10-09T07:00Z dan atas instruksi owner:
+```bash
+EVAL_CASES=E31,E32,E33 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1:preflight
+EVAL_MODE=live EVAL_CASES=E31,E32,E33 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
+```
+Satu proses; 429/503 menghentikan run, tanpa rerun. E01–E11 ditahan.
 
 ## D-52 — Tahap 1 E31–E33 ta2-p3 selesai
 Satu proses live (`ta1-2026-10-08T08-38-56-529Z-live`): **3/3 VALID**, 3 call, tanpa repair. Label vs ekspektasi spesifikasi:

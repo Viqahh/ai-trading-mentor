@@ -1,10 +1,10 @@
 # Status and handoff
-Updated: 8 Oktober 2026 · D-52 approval 173 · E31–E33 ta2-p3 3/3 VALID, label 2/3 sesuai ekspektasi (E32 over-credit tetap) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p3: E31–E33 teramati, E01–E11 belum; human review PENDING); ledger 84/173**
+Updated: 8 Oktober 2026 · D-53 prompt ta2-p4 (offline); kalibrasi live ditahan karena kuota harian PT · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4 0 teramati; E01–E11 ditahan; human review PENDING); ledger 84/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
 - Historical WETH/USDC 1h, 16 candle UTC, exact snapshot backend/user/conversation, immutable storage/RPC, snapshot API, evidence/price annotations, Explain/Guide/Check, source-bound history/retry/refresh sudah dibuat. Renderer lightweight-charts 5.2.1 + source/license/NOTICE. Detail kontrak D-44 dan TA2 spec.
-- Prompt **ta2-p3** (D-51; ta2-p2 D-50, ta2-p1 D-44), schema **2**, knowledge draft tetap. Older completed envelopes masih dapat replay; retry turn FAILED dari versi lama (ta1-p1/p2/p3, ta2-p1, ta2-p2) ditolak pada versi baru. Default Gemini/model/cap/fallback tidak diubah; chart provider nyata ditolak sebelum claim/quota karena approval chart belum ada. Fixture LOCAL_DEVELOPMENT_ONLY dan production blocked.
+- Prompt **ta2-p4** (D-53; ta2-p3 D-51, ta2-p2 D-50, ta2-p1 D-44), schema **2**, knowledge draft tetap. Older completed envelopes masih dapat replay; retry turn FAILED dari versi lama (ta1-p1/p2/p3, ta2-p1/p2/p3) ditolak pada versi baru. Default Gemini/model/cap/fallback tidak diubah; chart provider nyata ditolak sebelum claim/quota karena approval chart belum ada. Fixture LOCAL_DEVELOPMENT_ONLY dan production blocked.
 - Tasks implementasi/pemulihan 1–3 selesai; finalisasi mencakup checks, docs, verified diff, commit/push. Status commit final dapat diperiksa dari remote HEAD; tidak menganggap upload blob saja sebagai push selesai.
 
 ## Checks source pemulihan (hasil baru, bukan salinan run lama)
@@ -417,13 +417,42 @@ Label yang cocok belum membuktikan kualitas feedback. Human review **PENDING**. 
 
 **Ledger** (runner): run ke-13, 3 call. Sebelum 81 (sisa 92 dari 173), sesudah **84/173 (sisa 89)**.
 
+## D-53 — Prompt ta2-p4 offline; kalibrasi live ditahan (8 Oktober 2026)
+Pelaksana Claude (agent), basis 30d8f03.
+
+External review: kalibrasi ta2-p3 belum lolos (E32 tetap CORRECT). E01–E11 ditahan.
+
+**Perubahan (compile.ts saja):**
+- Penilaian dimulai dari tujuan pertanyaan, lalu hanya bukti dalam jawaban murid.
+- Parafrasa diterima; penjelasan mentor sendiri bukan dasar kredit.
+- Definisi tanpa sebab/alasan yang ditanya = PARTIAL; feedback PARTIAL menyebut alasan yang kurang.
+- Contoh kalibrasi RSI (satu pertanyaan, tiga label), tanpa teks fixture E31–E33.
+- Wick bukan bukti otomatis rejection/liquidity sweep.
+- Tanpa instruksi eksekusi yang tidak diminta.
+- Versi **ta2-p4**. Schema/state/provider/batas call, input dan ekspektasi E31–E33 tetap. Detail di DECISIONS D-53.
+
+**Checks**
+| Check | Hasil |
+| --- | --- |
+| lint, typecheck, build | PASS |
+| unit | 152/152 (termasuk cek fixture tidak bocor ke prompt) |
+| eval:ta1 dry-run | ta2-p4, 0 call |
+| eval:ta2 dry-run | PASS |
+| test:ta2-ui | 12/12 |
+
+DB/e2e tidak diulang (service/RPC/UI tidak berubah). Bukti wiring saja; kualitas penilaian Gemini ta2-p4 belum diketahui.
+
+**Live tidak dijalankan.** Kapasitas harian provider dihitung per hari Pacific (midnight PT), bukan UTC. Pemeriksaan 8 Okt 06:34 PDT: hari kuota PT dimulai 2026-10-08T07:00Z. Sejak itu ledger mencatat 18 call gemini-3.5-flash (07:21Z 1, 07:29Z 6, 07:58Z 6, 08:07Z 2, 08:38Z 3) dari batas 20/hari free tier. Sisa paling banyak 2 (pemakaian di luar ledger tidak diketahui), sedangkan kalibrasi E31–E33 butuh minimal 3 dan worst-case 6 call. **Live tidak dijalankan**, tanpa probe tambahan.
+
 ## Langkah berikutnya
-1. External/human review E31–E33. Temuan E32 (PARTIAL dinilai CORRECT) perlu keputusan sebelum tahap berikutnya: perbaikan prompt lagi (versi baru, rerun E31–E33) atau lanjut subset terarah ta2-p3 sesuai rencana D-51. Keduanya hanya atas instruksi owner.
-2. Sisa rencana D-51 pada ta2-p3: E02, E05, E07, E10 (worst-case 34) lalu sisa E01–E11 (52). Budget sisa 89 cukup untuk keduanya (86), tetapi kuota harian provider 20/hari membatasi per hari. Tidak ada rerun otomatis.
-3. Chart eval tidak termasuk approval ini. TA3 tidak dimulai.
+1. Setelah hari kuota Pacific berikutnya (mulai 2026-10-09T07:00Z = 00:00 PDT), bila owner meminta: preflight lalu satu proses E31–E33 pada ta2-p4, maksimal 6 call.
+   - `EVAL_CASES=E31,E32,E33 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`
+   - Pakai `npm run eval:ta1:preflight`, lalu `EVAL_MODE=live … npm run eval:ta1`.
+2. E01–E11 ditahan sampai kalibrasi ta2-p4 direview.
+3. Chart eval tidak termasuk approval. TA3 tidak dimulai.
 4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
 
-Budget owner **84/173 call terpakai, sisa 89**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+Budget owner **84/173 call terpakai, sisa 89**, free/$0 (D-53 tidak memakai call). Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

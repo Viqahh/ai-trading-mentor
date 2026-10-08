@@ -5,6 +5,7 @@ import { DEFAULT_PREFERENCES, PreferencesPut } from "@/mentor/contracts/preferen
 import { DRAFT_JSON_SCHEMA, INITIAL_STATE, TurnRequest } from "@/mentor/contracts/turn";
 import { buildPrompt, checkAdditionalInstruction, compilePreferences, HISTORY_TURNS, PROMPT_VERSION, toHistoryItem } from "@/mentor/core/compile";
 import { checkDraft } from "@/mentor/core/validate";
+import { ASSESSMENT_QUESTION, loadCases } from "../../evals/ta1";
 import { LESSONS, retrieve, type Lesson } from "@/mentor/knowledge/retrieve";
 
 const ALLOWED = new Set(["type", "title", "description", "properties", "required", "additionalProperties", "enum", "format", "minimum", "maximum", "items", "prefixItems", "minItems", "maxItems"]);
@@ -61,10 +62,10 @@ describe("preferences", () => {
   });
 });
 
-describe("prompt ta2-p3 concept and assessment rules", () => {
+describe("prompt ta2-p4 concept and assessment rules", () => {
   const sys = buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa itu leverage?", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system;
   it("RSI: average gains vs losses; oversold is not fast drop, cheap or reversal, and not a signal", () => {
-    expect(PROMPT_VERSION).toBe("ta2-p3");
+    expect(PROMPT_VERSION).toBe("ta2-p4");
     expect(sys).toMatch(/RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan/);
     expect(sys).toMatch(/bukan otomatis berarti harga turun cepat, sudah murah, atau akan berbalik/);
     expect(sys).toMatch(/bukan sinyal beli\/jual/);
@@ -72,7 +73,7 @@ describe("prompt ta2-p3 concept and assessment rules", () => {
   });
   it("no unsupported 'probabilitas tinggi'; concept answers do not drift into entry instructions", () => {
     expect(sys).toMatch(/Jangan menyebut kombinasi indikator\/level \(mis\. RSI \+ support\) sebagai "probabilitas tinggi"/);
-    expect(sys).toMatch(/Jangan melebar menjadi instruksi entry kepada user/);
+    expect(sys).toMatch(/Jangan melebar menjadi instruksi eksekusi \(entry, stop loss, ukuran posisi\) yang tidak diminta/);
   });
   it("leverage examples: assumptions, costs, margin call/liquidation, maintenance margin explained, broker-specific", () => {
     expect(sys).toMatch(/asumsi sederhananya/);
@@ -85,15 +86,31 @@ describe("prompt ta2-p3 concept and assessment rules", () => {
     expect(sys).toMatch(/Untuk pertanyaan definisi, fokus pada konsep yang ditanya/);
     expect(sys).toMatch(/follow_up opsional; pertanyaan definisi tidak wajib diakhiri soal atau hitungan/);
   });
-  it("assessment: judged against the real pending question, no invented reasoning, calibrated labels, same-goal follow-up", () => {
-    expect(sys).toMatch(/Nilai jawaban terhadap pending_question yang sebenarnya/);
+  it("assessment: goal first, only evidence in the answer, paraphrase accepted, no credit from the mentor's own text", () => {
+    expect(sys).toMatch(/Pertama tentukan tujuan pending_question .* Lalu nilai hanya bukti yang benar-benar ada dalam jawaban murid/);
+    expect(sys).toMatch(/Terima alasan yang ditulis secara alami atau dengan parafrasa; jangan mensyaratkan kata kunci tertentu/);
     expect(sys).toMatch(/Jangan mengatribusikan alasan, istilah atau kesimpulan yang tidak ditulis murid/);
-    expect(sys).toMatch(/CORRECT: jawaban memenuhi tujuan pertanyaan\. PARTIAL: relevan dan sebagian benar, tetapi belum lengkap/);
+    expect(sys).toMatch(/Penjelasan yang kamu tambahkan sendiri \(di bagian mana pun\) tidak boleh menjadi dasar memberi kredit kepada murid/);
+    expect(sys).toMatch(/jawaban definisi yang relevan tetapi belum menjelaskan hubungan sebab\/alasan yang ditanya adalah PARTIAL/);
     expect(sys).toMatch(/INCORRECT: konsep intinya salah/);
-    expect(sys).toMatch(/Feedback menyebut secara spesifik bagian yang sudah benar dan bagian yang kurang atau salah/);
+    expect(sys).toMatch(/Untuk PARTIAL, sebutkan alasan atau hubungan sebab yang belum dijelaskan murid/);
     expect(sys).toMatch(/Jika PARTIAL atau INCORRECT, follow_up membantu murid melengkapi tujuan pertanyaan yang sama/);
     expect(sys).toMatch(/pertanyaan yang melengkapi tujuan yang sama bila PARTIAL\/INCORRECT/);
+  });
+  it("calibration examples: one RSI question with CORRECT/PARTIAL/INCORRECT; no eval fixture text leaks into the prompt", () => {
+    expect(sys).toMatch(/Pertanyaan: "Mengapa RSI bisa tetap berada di area oversold dalam waktu lama\?"/);
+    expect(sys).toMatch(/- CORRECT: "Karena dalam tren turun/);
+    expect(sys).toMatch(/- PARTIAL: "Oversold itu kalau RSI di bawah 30\."/);
+    expect(sys).toMatch(/- INCORRECT: "Karena RSI oversold berarti harga sudah murah/);
+    const fixtures = loadCases().filter((c) => ["E31", "E32", "E33"].includes(c.id));
+    expect(fixtures).toHaveLength(3);
+    for (const c of fixtures) expect(sys).not.toContain(c.input);
+    expect(sys).not.toContain(ASSESSMENT_QUESTION);
+    expect(sys).not.toMatch(/E3[123]/);
+  });
+  it("candle close and wick need context; no automatic rejection/liquidity-sweep claim", () => {
     expect(sys).toMatch(/Candle close dapat menjadi bagian dari konfirmasi .* bukan jaminan breakout bertahan atau transaksi berhasil/);
+    expect(sys).toMatch(/Wick bukan bukti otomatis rejection, liquidity sweep atau fakeout; interpretasinya memerlukan konteks/);
   });
   it("history item format: sections + follow-up, 600 chars, at most 8 turns", () => {
     const content = { mode: "QUESTION" as const, assessment: null, sections: [{ kind: "SUMMARY" as const, text: "a".repeat(700), context_ids: [], evidence_refs: [] }], follow_up: "x?", evidence_refs: [], uncertainties: [] };

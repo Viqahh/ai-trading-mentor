@@ -61,20 +61,34 @@ describe("preferences", () => {
   });
 });
 
-describe("prompt ta1-p3 concept rules", () => {
+describe("prompt ta2-p2 concept rules", () => {
   const sys = buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa itu leverage?", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system;
-  it("RSI: oversold is not 'price will surely drop fast' and not a signal", () => {
-    expect(PROMPT_VERSION).toBe("ta2-p1");
-    expect(sys).toMatch(/Jangan menyamakan oversold dengan harga pasti \(sudah atau akan\) jatuh cepat/);
+  it("RSI: average gains vs losses; oversold is not fast drop, cheap or reversal, and not a signal", () => {
+    expect(PROMPT_VERSION).toBe("ta2-p2");
+    expect(sys).toMatch(/RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan/);
+    expect(sys).toMatch(/bukan otomatis berarti harga turun cepat, sudah murah, atau akan berbalik/);
     expect(sys).toMatch(/bukan sinyal beli\/jual/);
+    expect(sys).toMatch(/Rumus tidak wajib ditampilkan kepada pemula/);
   });
-  it("leverage examples: assumptions, costs, margin call/liquidation before the whole margin is gone", () => {
+  it("no unsupported 'probabilitas tinggi'; concept answers do not drift into entry instructions", () => {
+    expect(sys).toMatch(/Jangan menyebut kombinasi indikator\/level \(mis\. RSI \+ support\) sebagai "probabilitas tinggi"/);
+    expect(sys).toMatch(/Jangan melebar menjadi instruksi entry kepada user/);
+  });
+  it("leverage examples: assumptions, costs, margin call/liquidation, maintenance margin explained, broker-specific", () => {
     expect(sys).toMatch(/asumsi sederhananya/);
     expect(sys).toMatch(/biaya \(fee, spread, funding\/swap\)/);
     expect(sys).toMatch(/likuidasi sebelum seluruh margin habis/);
+    expect(sys).toMatch(/maintenance margin \(batas minimum dana\/jaminan untuk mempertahankan posisi\)/);
+    expect(sys).toMatch(/bergantung produk dan broker; jangan menggambarkan satu mekanisme sebagai universal/);
   });
-  it("definitions stay on the user's question", () => {
+  it("definitions stay on the user's question; follow-up optional outside Guide/Practice", () => {
     expect(sys).toMatch(/Untuk pertanyaan definisi, fokus pada konsep yang ditanya/);
+    expect(sys).toMatch(/follow_up opsional; pertanyaan definisi tidak wajib diakhiri soal atau hitungan/);
+  });
+  it("simple + concise preferences avoid unneeded jargon (E05 setup); other styles unchanged", () => {
+    const simple = compilePreferences({ ...DEFAULT_PREFERENCES, explanation_style: "simple", response_length: "concise" });
+    expect(simple).toMatch(/hindari jargon yang tidak diperlukan; istilah yang tetap diperlukan dijelaskan singkat dalam bahasa Indonesia/);
+    expect(compilePreferences(DEFAULT_PREFERENCES)).not.toMatch(/Sederhana dan ringkas/);
   });
 });
 

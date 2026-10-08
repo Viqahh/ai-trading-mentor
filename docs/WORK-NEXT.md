@@ -1,8 +1,18 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 8 Oktober 2026 · subset E02+E05
+Updated: 8 Oktober 2026 · D-50 prompt ta2-p2
 
 ## Budget aktif
-Ledger **73/86 terpakai, sisa 13**, per 8 Oktober setelah subset E02+E05. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **73/86 terpakai, sisa 13**, per 8 Oktober setelah subset E02+E05; D-50 tidak memakai call. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## D-50 — Prompt ta2-p2 (offline), langkah berikutnya
+External AI review E02/E05 (bukan human review) menghasilkan perbaikan prompt minimal: definisi RSI, larangan "probabilitas tinggi" tanpa bukti, tanpa instruksi entry pada koreksi konsep, maintenance margin dijelaskan, aturan margin bergantung produk/broker, follow-up opsional. Versi ta2-p1 → **ta2-p2**. Unit/lint/typecheck/build/dry-run PASS. **Belum dievaluasi live.**
+
+Rerun hanya atas instruksi owner. Jalankan preflight dulu, lalu satu proses:
+```bash
+EVAL_CASES=E02,E05 EVAL_MAX_CALLS=12 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1:preflight
+EVAL_MODE=live EVAL_CASES=E02,E05 EVAL_MAX_CALLS=12 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
+```
+Worst-case 12 call dari sisa 13. Human review tetap PENDING; Gate B belum PASS.
 
 ## Subset E02 + E05 8 Oktober — selesai
 Satu proses live, gemini-3.5-flash, ta2-p1/schema 2, cap 2400, thinking low, fallback false: **COMPLETE 6/6 VALID**, 6 call, tanpa repair. E02 5 repeat, E05 1 repeat.

@@ -1,10 +1,10 @@
 # Status and handoff
-Updated: 8 Oktober 2026 · subset E02+E05 COMPLETE 6/6 VALID (6 call) · **TA2 engineering PASS (D-49 db 29/29, e2e 22/22 di Mac); Gate B ta2-p1 NOT_PASSED (subset E01 1/5, E02 5/5, E05 1/1 teramati; human review PENDING); ledger 73/86**
+Updated: 8 Oktober 2026 · D-50 prompt ta2-p2 (offline, belum live) · **TA2 engineering PASS (D-49 db 29/29, e2e 22/22 di Mac); Gate B NOT_PASSED (ta2-p1 subset E01 1/5, E02 5/5, E05 1/1 teramati; ta2-p2 0 teramati; human review PENDING); ledger 73/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
 - Historical WETH/USDC 1h, 16 candle UTC, exact snapshot backend/user/conversation, immutable storage/RPC, snapshot API, evidence/price annotations, Explain/Guide/Check, source-bound history/retry/refresh sudah dibuat. Renderer lightweight-charts 5.2.1 + source/license/NOTICE. Detail kontrak D-44 dan TA2 spec.
-- Prompt **ta2-p1**, schema **2**, knowledge draft tetap. Older completed envelopes masih dapat replay; failed p1/p2/p3 retry ditolak pada versi baru. Default Gemini/model/cap/fallback tidak diubah; chart provider nyata ditolak sebelum claim/quota karena approval chart belum ada. Fixture LOCAL_DEVELOPMENT_ONLY dan production blocked.
+- Prompt **ta2-p2** (D-50; sebelumnya ta2-p1 D-44), schema **2**, knowledge draft tetap. Older completed envelopes masih dapat replay; retry turn FAILED dari versi lama (ta1-p1/p2/p3, ta2-p1) ditolak pada versi baru. Default Gemini/model/cap/fallback tidak diubah; chart provider nyata ditolak sebelum claim/quota karena approval chart belum ada. Fixture LOCAL_DEVELOPMENT_ONLY dan production blocked.
 - Tasks implementasi/pemulihan 1–3 selesai; finalisasi mencakup checks, docs, verified diff, commit/push. Status commit final dapat diperiksa dari remote HEAD; tidak menganggap upload blob saja sebagai push selesai.
 
 ## Checks source pemulihan (hasil baru, bukan salinan run lama)
@@ -223,17 +223,50 @@ Human review **PENDING**. Subset COMPLETE bukan kelulusan Gate B.
 
 **Ledger** di-append runner: run ke-10, 6 call. Sebelum 67/86 (sisa 19), sesudah **73/86 (sisa 13)**.
 
-## Langkah berikutnya
-1. Human review jawaban E01, E02 dan E05 memakai lembar review. External AI review tidak menggantikan human review.
-2. Run berikutnya hanya atas instruksi owner. Sisa budget 13, worst-case 2 call per tahap provider. Kasus ta2-p1 yang belum teramati: E01 repeat 2–5, E03, E04, E06–E11. Seluruhnya tidak muat dalam sisa 13 (worst-case penuh 86). Tidak ada rerun/full eval otomatis.
-3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
-4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
+## D-50 — Prompt ta2-p2 dari external AI review E02/E05 (8 Oktober 2026)
+Pelaksana Claude (agent), basis f4c6f11. Tanpa Gemini.
 
-Budget owner **73/86 call terpakai, sisa 13**:
+**External AI review run E02/E05 ta2-p1 (bukan human review):**
+- E02: definisi oversold keliru ("turun sangat cepat/kuat"); RSI + support disebut "probabilitas tinggi"; jawaban melebar ke langkah entry/"Sinyal buy".
+- E05: "maintenance margin" tidak dijelaskan pada simple + concise; margin call/likuidasi digambarkan universal; follow-up soal hitung untuk pertanyaan definisi.
+
+**Perubahan prompt** (compile.ts saja), dengan sumber Fidelity RSI dan CFTC forex advisory:
+- definisi RSI rata-rata kenaikan vs penurunan, oversold bukan turun cepat/murah/berbalik, rumus tidak wajib;
+- larangan "probabilitas tinggi" tanpa bukti;
+- koreksi konsep tanpa instruksi entry; contoh metode boleh bila bersyarat;
+- maintenance margin = batas minimum dana/jaminan untuk mempertahankan posisi, aturan bergantung produk/broker;
+- istilah dijelaskan singkat; follow-up opsional di luar Guide/Practice;
+- satu baris tambahan untuk preferensi simple + concise.
+
+Versi **ta2-p1 → ta2-p2**. Schema/state/validator/expected eval/model/cap/thinking/fallback/approval/ledger tetap. Laporan ta2-p1 historis tidak diubah. Detail di DECISIONS D-50.
+
+**Checks**
+| Check | Hasil |
+| --- | --- |
+| lint, typecheck, build | PASS |
+| unit | 144/144 |
+| `eval:ta1` dry-run | ta2-p2, 0 call |
+| `eval:ta2` dry-run | PASS |
+
+Prompt E02 (preferensi default balanced + concise) dan E05 (simple + concise) terkompilasi diperiksa memuat aturan baru. Bukti ini hanya wiring; kualitas jawaban Gemini untuk ta2-p2 belum diketahui. DB/e2e tidak diulang (service/RPC/UI tidak berubah).
+
+**Kesiapan rerun E02/E05 ta2-p2:**
+- Perintah sama dengan subset 8 Okt (`EVAL_CASES=E02,E05 EVAL_MAX_CALLS=12`, gemini-3.5-flash, cap 2400, fallback false), tetapi worst-case 12 call dari sisa 13.
+- Hanya atas instruksi owner; preflight dahulu.
+- Output ta2-p1 dan ta2-p2 tidak digabung untuk gate.
+
+## Langkah berikutnya
+1. Bila owner meminta: preflight lalu satu proses live E02+E05 pada ta2-p2 (maks 12 call). Bandingkan dengan temuan D-50; human review tetap wajib.
+2. Human review jawaban E01, E02 dan E05 (lembar review). External AI review tidak menggantikan human review.
+3. Run lain hanya atas instruksi owner. Sisa budget 13. Kasus yang belum teramati pada versi aktif ta2-p2: semua (E01–E11). Tidak ada rerun/full eval otomatis.
+4. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
+5. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
+
+Budget owner **73/86 call terpakai, sisa 13** (D-50 tidak memakai call):
 - smoke D-46: 1 call 503;
 - smoke D-47: 1 call 429;
 - smoke E01 8 Okt: 1 call VALID;
-- subset E02+E05 8 Okt: 6 call, 6 VALID.
+- subset E02+E05 8 Okt: 6 call, 6 VALID (ta2-p1).
 
 Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 

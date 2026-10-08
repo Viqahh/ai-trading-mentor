@@ -101,7 +101,7 @@ TA0 memakai persistence host jika cocok; jika host tidak tersedia, TA1 memakai S
 Tidak menyimpan inferred knowledge-gap profile. Reset defaults hanya preferences, tidak menghapus history. Hapus conversation tersedia; reset learning profile baru relevan jika TA6 adaptive memory dibangun.
 
 ## D-44 — Runtime TA2 (otoritas implementasi saat ini)
-Version 0.2; response_schema_version=2, prompt=ta2-p1. Bagian rencana TA1/TA3/TA4 di atas tetap historical/future sesuai fasenya. Schemas tunggal ada di src/mentor/contracts/context.ts dan turn.ts.
+Version 0.2; response_schema_version=2, prompt=ta2-p2 (D-50; ta2-p1 D-44). Bagian rencana TA1/TA3/TA4 di atas tetap historical/future sesuai fasenya. Schemas tunggal ada di src/mentor/contracts/context.ts dan turn.ts.
 
 - ContextSelector strict: TEXT_ONLY hanya source_type; PLATFORM_DATA hanya source_type/context_id/snapshot_id. contexts maksimum satu. OHLC/source metadata client ditolak; UPLOADED_IMAGE/attachment belum tersedia.
 - Snapshot backend: context + fixture_id/hash + provider/exchange + price_basis + volume_unit + cutoff + candles/range + visible_indicators=[] + reviewed educational reference + attribution/review_scope. Baseline WETH/USDC 1h UTC HISTORICAL, execution ratio, volume WETH. Maks 300 candle, IDs unik, finite positive OHLC/high-low valid, ascending numeric UTC/aligned hour, range dan market_time cocok, closed berdasarkan fixed cutoff. Reference price wajib sama dengan anchor open candle.

@@ -233,3 +233,36 @@ Test provider kini memakai lima pertanyaan berbeda yang tetap, lalu follow_up nu
 Checks dan batas bukti: lihat STATUS D-49. Build/lint/typecheck/unit dijalankan di Work; UI actual React dengan API mock, bukan Supabase/Safari/human eval. Full-stack Mac belum dijalankan untuk D-49; tidak menyalin PASS21 D-48 sebagai PASS22.
 
 Change log: 2026-10-07 | D-49 | default preview Guide tak lagi loop identik | finite demo + explicit repeat fixture + regression lifecycle | test-double, unit/UI/e2e, README/STATUS/WORK-NEXT/TA2/DECISIONS | Codex (agent, Ponytail full).
+
+## D-50 — Prompt ta2-p2: perbaikan temuan kualitas E02/E05
+8 Oktober 2026. Pelaksana Claude (agent) di Mac owner, basis f4c6f11. Tanpa panggilan Gemini.
+
+External AI review atas run `ta1-2026-10-08T07-29-18-123Z-live` (ta2-p1; E02 5 repeat, E05 1 repeat; semuanya VALID secara mekanis). Ini bukan human review. Temuannya:
+- E02:
+  - oversold dijelaskan sebagai momentum turun "sangat cepat/kuat/ekstrem", bukan dominasi rata-rata penurunan;
+  - kombinasi RSI + support disebut "skenario probabilitas tinggi" tanpa bukti;
+  - jawaban koreksi miskonsepsi melebar ke langkah "sebelum memutuskan entry" dan "Sinyal buy".
+- E05:
+  - pada simple + concise, jargon "maintenance margin" tidak dijelaskan;
+  - mekanisme margin call/likuidasi digambarkan seolah universal;
+  - follow-up berupa soal hitung untuk pertanyaan definisi.
+
+Perubahan prompt, minimal, hanya di `src/mentor/core/compile.ts`:
+- RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan. Oversold berarti penurunan rata-rata lebih dominan, bukan otomatis turun cepat, murah atau akan berbalik. Bukan sinyal; dapat bertahan lama dalam tren kuat. Rumus tidak wajib untuk pemula.
+- Larangan menyebut kombinasi indikator/level "probabilitas tinggi"/akurat tanpa bukti di DATA.
+- Pertanyaan konsep atau koreksi miskonsepsi fokus mengajar, tanpa instruksi entry. Contoh metode boleh bila relevan, bersyarat dan tanpa janji hasil.
+- Leverage: asumsi, biaya, dan margin call/likuidasi tetap. Maintenance margin dijelaskan sebagai batas minimum dana/jaminan untuk mempertahankan posisi. Aturan/batas/waktu bergantung produk dan broker, bukan mekanisme universal. Istilah yang diperlukan dijelaskan singkat.
+- Follow-up opsional di luar Guide/Practice; pertanyaan definisi tidak wajib diakhiri soal/hitungan.
+- Preferences simple + concise menambah satu baris: hindari jargon yang tidak perlu, jelaskan istilah yang tetap diperlukan. Preferensi lain tidak berubah; snapshot default tetap.
+
+Sumber verifikasi (dibaca 8 Okt):
+- Fidelity Learning Center, RSI: RSI membandingkan rata-rata kenaikan dan penurunan; dapat bertahan overbought/oversold selama tren kuat.
+- CFTC Customer Advisory forex: leverage memperbesar untung/rugi; bila pasar melawan, nasabah harus menambah dana atau posisi ditutup; persyaratan margin berbeda menurut dealer/produk.
+
+Versi: PROMPT_VERSION `ta2-p1` → **`ta2-p2`**. Schema 2, state machine, validator, expected eval, model/cap/thinking/fallback, approval dan ledger tidak berubah. Laporan historis ta2-p1 tetap apa adanya. Retry turn FAILED dari ta2-p1 kini ditolak VERSION_CHANGED, sesuai aturan versi yang sudah ada (ditambahkan ke test SQL).
+
+Checks: lint, typecheck, unit 144/144, build, `eval:ta1` dry-run (ta2-p2, 0 call) dan `eval:ta2` dry-run PASS. Prompt E02/E05 terkompilasi diperiksa: E02 memakai preferensi default (balanced, concise), E05 simple + concise. Ini hanya membuktikan wiring, bukan kualitas jawaban Gemini. DB/e2e tidak diulang (service/RPC/UI tidak berubah).
+
+ta2-p2 belum dievaluasi live; human review PENDING; Gate B belum PASS. Ledger tetap 73/86, sisa 13.
+
+Change log: 2026-10-08 | D-50 | prompt ta2-p2 dari external AI review E02/E05 | RSI definisi, tanpa drift entry, jargon simple+concise, margin bergantung broker, follow-up opsional | compile.ts, unit tests, STATUS, WORK-NEXT, DECISIONS, DATA-CONTRACTS, phases/TA2 | Claude (agent).

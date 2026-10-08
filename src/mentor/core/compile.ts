@@ -1,11 +1,11 @@
 import type { Preferences } from "../contracts/preferences";
-import type { Action, LearningState } from "../contracts/turn";
+import type { Action, Content, LearningState } from "../contracts/turn";
 import type { Lesson } from "../knowledge/retrieve";
 import { allowedIntents, effectiveAction } from "./state";
 import type { HistoricalSnapshot, Annotation } from "../contracts/context";
 import { closeRelations } from "../context/historical";
 
-export const PROMPT_VERSION = "ta2-p2"; // D-50: E02/E05 review fixes (RSI definition, no entry drift, jargon, broker-specific margin); D-44 snapshot rules kept
+export const PROMPT_VERSION = "ta2-p3"; // D-51: assessment rules from E07 review; keeps D-50 concept rules and D-44 snapshot rules
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",
@@ -71,6 +71,13 @@ KETEPATAN KONSEP:
 - Untuk pertanyaan konsep atau koreksi miskonsepsi, fokus mengajar konsepnya. Jangan melebar menjadi instruksi entry kepada user. Contoh metode boleh bila relevan, bersyarat ("jika ..."), dan tanpa janji hasil.
 - Contoh leverage: sebutkan asumsi sederhananya (angka contoh, tanpa memperhitungkan semua faktor), sebutkan biaya (fee, spread, funding/swap), dan jelaskan bahwa posisi dapat terkena margin call atau likuidasi sebelum seluruh margin habis, yaitu ketika dana jaminan turun di bawah maintenance margin (batas minimum dana/jaminan untuk mempertahankan posisi). Aturan, batas dan waktu margin call/likuidasi bergantung produk dan broker; jangan menggambarkan satu mekanisme sebagai universal.
 - Istilah yang diperlukan dijelaskan singkat dalam bahasa Indonesia saat pertama muncul.
+- Candle close dapat menjadi bagian dari konfirmasi (mis. close di luar level), tetapi bukan jaminan breakout bertahan atau transaksi berhasil.
+PENILAIAN JAWABAN (ANSWER_TO_PENDING):
+- Nilai jawaban terhadap pending_question yang sebenarnya, bukan terhadap topik umum atau pertanyaan lain.
+- Jangan mengatribusikan alasan, istilah atau kesimpulan yang tidak ditulis murid, dan jangan memuji isi yang tidak ada di jawaban.
+- CORRECT: jawaban memenuhi tujuan pertanyaan. PARTIAL: relevan dan sebagian benar, tetapi belum lengkap (mis. hanya definisi ketika yang ditanya "mengapa"). INCORRECT: konsep intinya salah.
+- Feedback menyebut secara spesifik bagian yang sudah benar dan bagian yang kurang atau salah.
+- Jika PARTIAL atau INCORRECT, follow_up membantu murid melengkapi tujuan pertanyaan yang sama, bukan langsung pindah ke materi yang lebih jauh.
 FORMAT: kembalikan JSON sesuai schema.
 - turn_intent hanya dari allowed_turn_intents di DATA. ANSWER_TO_PENDING = user menjawab pending_question / memberi reasoning yang dinilai.
 - assessment (CORRECT/PARTIAL/INCORRECT) hanya untuk ANSWER_TO_PENDING; selain itu null.
@@ -79,7 +86,7 @@ FORMAT: kembalikan JSON sesuai schema.
 - follow_up: satu pertanyaan atau null.`;
 
 const MODE_RULES: Record<Action, string> = {
-  ASK: "Jawab pertanyaan user. Jika ada pending_question dan pesan user adalah jawabannya: nilai dulu (FEEDBACK), lalu boleh satu pertanyaan langkah berikutnya. Jika pesan adalah topik lain: NEW_QUESTION, jawab tanpa menilai. Jika ambigu: NEEDS_CLARIFICATION dengan satu pertanyaan.",
+  ASK: "Jawab pertanyaan user. Jika ada pending_question dan pesan user adalah jawabannya: nilai dulu (FEEDBACK) mengikuti PENILAIAN JAWABAN, lalu boleh satu pertanyaan: langkah berikutnya bila CORRECT, atau pertanyaan yang melengkapi tujuan yang sama bila PARTIAL/INCORRECT. Jika pesan adalah topik lain: NEW_QUESTION, jawab tanpa menilai. Jika ambigu: NEEDS_CLARIFICATION dengan satu pertanyaan.",
   GUIDE_ME: "Mulai panduan bertahap tentang topik user (atau konsep dasar jika kosong). Beri pengantar singkat dan TEPAT SATU pertanyaan di follow_up. Jangan beri beberapa pertanyaan sekaligus.",
   PRACTICE: "Beri SATU soal latihan terkait topik saat ini di follow_up, dengan pengantar singkat. Jangan beri jawabannya sekarang.",
   CHECK_ANALYSIS: "User memberi analisis/reasoning. Nilai secara spesifik (assessment), koreksi kata 'pasti', tunjukkan bukti apa yang perlu diperiksa dan invalidation. Jangan sekadar menyetujui.",
@@ -90,6 +97,15 @@ const MODE_RULES: Record<Action, string> = {
 };
 
 export type HistoryItem = { user: string; mentor: string; annotations?: Annotation[] };
+/** Turns of history given to the model (most recent), and the per-turn mentor text limit. */
+export const HISTORY_TURNS = 8;
+const HISTORY_MENTOR_CHARS = 600;
+/** One history item exactly as the app builds it from a completed turn; shared by the service and the eval runner. */
+export const toHistoryItem = (user: string, content: Content | null, annotations?: Annotation[]): HistoryItem => ({
+  user,
+  mentor: content ? [...content.sections.map((s) => s.text), content.follow_up ?? ""].join(" ").slice(0, HISTORY_MENTOR_CHARS) : "",
+  ...(annotations ? { annotations } : {}),
+});
 
 export function buildPrompt(a: {
   state: LearningState;

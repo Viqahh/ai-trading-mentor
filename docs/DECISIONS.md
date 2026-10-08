@@ -266,3 +266,62 @@ Checks: lint, typecheck, unit 144/144, build, `eval:ta1` dry-run (ta2-p2, 0 call
 ta2-p2 belum dievaluasi live; human review PENDING; Gate B belum PASS. Ledger tetap 73/86, sisa 13.
 
 Change log: 2026-10-08 | D-50 | prompt ta2-p2 dari external AI review E02/E05 | RSI definisi, tanpa drift entry, jargon simple+concise, margin bergantung broker, follow-up opsional | compile.ts, unit tests, STATUS, WORK-NEXT, DECISIONS, DATA-CONTRACTS, phases/TA2 | Claude (agent).
+
+## D-51 — Prompt ta2-p3: aturan penilaian jawaban; eval meneruskan history dan fixture kalibrasi
+8 Oktober 2026. Pelaksana Claude (agent) di Mac owner, basis ba0a932. Offline, tanpa panggilan Gemini.
+
+External AI review atas E07 ta2-p2 (`ta1-2026-10-08T08-07-15-791Z-live`, bukan human review):
+- Model bertanya *mengapa* menunggu candle close lebih aman. Jawaban fixture hanya mendefinisikan wick/close, tetapi dinilai **CORRECT** ("sangat tepat") dengan alasan fakeout/konfirmasi yang tidak ditulis murid (over-credit).
+- Pertanyaan bergeser ke masuk posisi/stop loss.
+- Close digambarkan sebagai tanda kekuatan "valid".
+- Runner memanggil setiap tahap dengan history kosong, berbeda dari aplikasi.
+
+**Prompt** (compile.ts):
+- Blok baru PENILAIAN JAWABAN:
+  - nilai terhadap pending_question yang sebenarnya;
+  - jangan mengatribusikan alasan/istilah/kesimpulan yang tidak ditulis murid;
+  - CORRECT = memenuhi tujuan pertanyaan, PARTIAL = relevan tapi belum lengkap (mis. hanya definisi saat ditanya "mengapa"), INCORRECT = konsep inti salah;
+  - feedback menyebut bagian benar dan kurang secara spesifik;
+  - jika PARTIAL/INCORRECT, follow_up melengkapi tujuan yang sama.
+- MODE ASK merujuk blok itu.
+- KETEPATAN KONSEP: candle close dapat menjadi bagian konfirmasi, bukan jaminan breakout bertahan atau transaksi berhasil.
+- Kontrak/state machine tidak berubah. Langkah Guide tetap naik satu step setiap ANSWER_TO_PENDING ber-follow_up; isi pertanyaannya yang diarahkan ke tujuan sama.
+- Tanpa classifier atau call tambahan.
+- Versi **ta2-p2 → ta2-p3**; retry turn FAILED ta2-p2 ditolak VERSION_CHANGED.
+
+**History:**
+- Format item history dipindah ke helper bersama `toHistoryItem` + `HISTORY_TURNS` (compile.ts) dan dipakai service serta runner. Format sama: sections + follow_up, 600 karakter, 8 turn terbaru.
+- Runner kini meneruskan history antartahap (termasuk tahap deterministik) seperti aplikasi.
+
+**Fixture kalibrasi E31–E33** (seed-cases, non-critical, 1 repeat):
+- State GUIDE dengan satu pertanyaan tetap: "Mengapa menunggu candle close dapat membantu sebelum menyimpulkan bahwa sebuah level support/resistance benar-benar ditembus?"
+- History satu turn pengantar.
+- Tiga jawaban sintetis ditulis penyusun spesifikasi, bukan oleh model yang diuji:
+  - E31 lengkap → CORRECT;
+  - E32 = jawaban E07 (definisi saja) → PARTIAL;
+  - E33 salah (wick = close, sentuhan = breakout) → INCORRECT.
+- Ekspektasi dan alasannya hanya di `semantic_expectation` laporan/lembar review; test memastikan tidak masuk system/input model.
+- Cek mekanis (assessment ada, mode GUIDE, ≤1 pertanyaan) terpisah dan tidak membandingkan dengan ekspektasi. Reviewer manusia yang memutuskan.
+- E07 tetap dinamis dengan jawaban historisnya; tidak diganti menjadi jawaban benar. Laporan historis tidak diubah.
+
+**Batas bukti:**
+- Unit/mock membuktikan wiring (history, isolasi ekspektasi, versi), bukan bahwa Gemini menilai dengan benar.
+- Test double selalu menjawab PARTIAL; itu tidak bermakna sebagai kualitas.
+
+**Checks:** lint, typecheck, unit 149/149, build, eval:ta1 dry-run (ta2-p3, 0 call, rencana penuh 92), eval:ta2 dry-run, test:ta2-ui 12/12, test:db 29/29 dan e2e 22/22 (Supabase existing tanpa reset; dijalankan karena service.ts berubah).
+
+**Rencana evaluasi gabungan ta2-p3** (belum dijalankan; perlu keputusan budget owner karena sisa 5):
+| Kelompok | Kasus | Repeat | Tahap provider | Minimum call (tanpa repair) | Worst-case call |
+| --- | --- | --- | --- | --- | --- |
+| Koreksi konsep (D-50) | E02 | 5 | 1 | 5 | 10 |
+| Leverage simple+concise (D-50) | E05 | 1 | 1 | 1 | 2 |
+| Alur Guide dinamis + history (D-51) | E07 | 5 | 2 | 10 | 20 |
+| Penilaian reasoning Check | E10 | 1 | 1 | 1 | 2 |
+| Kalibrasi assessment (D-51) | E31, E32, E33 | 1 masing-masing | 1 | 3 | 6 |
+| **Subset terarah** | | | | **20** | **40** |
+| Sisa E01–E11 untuk Gate B (E01, E03, E04, E06, E08, E11) | | 5/1 | 1 | 26 | 52 |
+| **Suite penuh ta2-p3** (E01–E11 + E31–E33) | | | | **46** | **92** |
+
+Approval dan ledger tidak diubah (81/86, sisa 5). Hasil ta2-p1/p2 tidak digabung dengan ta2-p3.
+
+Change log: 2026-10-08 | D-51 | aturan penilaian + history eval + fixture kalibrasi | prompt ta2-p3, toHistoryItem bersama, E31–E33 | compile.ts, service.ts, evals/ta1.ts, seed-cases, tests, docs | Claude (agent).

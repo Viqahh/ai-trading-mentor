@@ -87,7 +87,7 @@ EXIT_GUIDE tetap boleh menghapus pending/suspended binding tanpa snapshot, sehin
 Tidak membuat tab switching; ini hanya proteksi binding snapshot. Respons in-flight mempertahankan source/metadata snapshot saat Send.
 
 ### 4.4 Schema/prompt versions
-Runtime kini melebarkan Envelope.contexts dan server-resolved annotations/evidence; response_schema_version=2, prompt=ta2-p2 (D-50, perbaikan teks E02/E05; ta2-p1 D-44). Knowledge version tetap draft sampai materi benar-benar approved.
+Runtime kini melebarkan Envelope.contexts dan server-resolved annotations/evidence; response_schema_version=2, prompt=ta2-p3 (D-51 aturan penilaian; ta2-p2 D-50 perbaikan teks E02/E05; ta2-p1 D-44). Knowledge version tetap draft sampai materi benar-benar approved.
 Perubahan response schema/prompt memerlukan rerun slice text kritis TA1 yang terdampak; PASS p3 tidak otomatis menjadi PASS ta2-p1. Catat gate/config yang benar-benar diuji, tanpa membuat Gate B lama seolah berlaku untuk prompt baru.
 Retry-version tests kini menolak ta1-p1/p2/p3 di versi baru. Kontrak runtime diselaraskan dengan DATA-CONTRACTS D-44.
 

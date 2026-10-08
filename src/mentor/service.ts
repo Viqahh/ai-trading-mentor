@@ -12,7 +12,7 @@ import {
   type Envelope,
   type LearningState,
 } from "./contracts/turn";
-import { buildPrompt, checkAdditionalInstruction, PROMPT_VERSION, type HistoryItem } from "./core/compile";
+import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "./core/compile";
 import type { MentorConfig } from "./core/config";
 import { generate, type CallRecord } from "./core/generate";
 import { checkRequest, deterministicOutcome, needsProvider, type Outcome } from "./core/state";
@@ -26,7 +26,6 @@ import { FIXTURE_ID, makeSnapshot, checkContextBinding, bindOutcomeState } from 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
 const LEASE_SECONDS = 45; // > 30s attempt deadline; an expired lease is recovered on the next claim
-const HISTORY_TURNS = 8;
 const pseudonym = (userId: string) => createHash("sha256").update(userId).digest("hex").slice(0, 12);
 
 async function rpc<T = Record<string, unknown>>(db: SupabaseClient, fn: string, args: object): Promise<T> {
@@ -337,11 +336,7 @@ async function history(db: SupabaseClient, userId: string, conversationId: strin
     .order("created_at", { ascending: false })
     .limit(HISTORY_TURNS);
   if (error) throw new Error(error.message);
-  return (data ?? []).reverse().filter(t => (t.envelope as Envelope)?.contexts?.some(c => snapshotId ? c.snapshot_id === snapshotId : c.source_type === "TEXT_ONLY")).map((t) => {
-    const c = (t.envelope as Envelope).content;
-    const text = c ? [...c.sections.map((s) => s.text), c.follow_up ?? ""].join(" ").slice(0, 600) : "";
-    return { user: t.user_message, mentor: text, annotations: (t.envelope as Envelope).annotations };
-  });
+  return (data ?? []).reverse().filter(t => (t.envelope as Envelope)?.contexts?.some(c => snapshotId ? c.snapshot_id === snapshotId : c.source_type === "TEXT_ONLY")).map((t) => toHistoryItem(t.user_message, (t.envelope as Envelope).content, (t.envelope as Envelope).annotations));
 }
 
 export async function getSnapshot(db: SupabaseClient, userId: string, id: string, conversationId?: string): Promise<HistoricalSnapshot> {

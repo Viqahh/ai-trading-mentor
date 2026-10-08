@@ -4,14 +4,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { DEFAULT_PREFERENCES, type Preferences } from "../src/mentor/contracts/preferences";
 import { DRAFT_JSON_SCHEMA, INITIAL_STATE, RESPONSE_SCHEMA_VERSION, TEXT_ONLY_CONTEXT, type Action, type Content, type LearningState } from "../src/mentor/contracts/turn";
-import { buildPrompt, checkAdditionalInstruction, PROMPT_VERSION } from "../src/mentor/core/compile";
+import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "../src/mentor/core/compile";
 import { generate, MAX_CALLS, type CallRecord, type ModelConfig } from "../src/mentor/core/generate";
 import { deterministicOutcome, needsProvider, type Outcome } from "../src/mentor/core/state";
 import { checkDraft } from "../src/mentor/core/validate";
 import { KNOWLEDGE_VERSION, retrieve } from "../src/mentor/knowledge/retrieve";
 import { ProviderError, thinkingLevelFor, type Provider } from "../src/mentor/providers/gemini";
 
-export const CASE_IDS = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11"];
+export const CASE_IDS = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E31", "E32", "E33"];
 export const REPEATS_CRITICAL = 5;
 export const APPROVAL_PATH = "evals/gate-b-approval.json";
 // Observed 2026-10-05: free tier gemini-3.8-flash returns 429 above 5 requests/minute. Override with EVAL_RPM.
@@ -114,6 +114,10 @@ type Stage = {
 };
 type Plan = {
   state?: LearningState;
+  /** Prior turns the app would already hold (same format as service history). */
+  history?: HistoryItem[];
+  /** Expected judgement for the human reviewer. Never part of the model input; not a mechanical check. */
+  semantic?: { expected_assessment: "CORRECT" | "PARTIAL" | "INCORRECT"; rationale: string };
   prefs?: Partial<Preferences>;
   stages: Stage[]; // stage n+1 starts from stage n's next state
   deterministic?: () => { check: string; pass: boolean };
@@ -131,6 +135,37 @@ const fails = (...checks: [boolean, string][]) => checks.filter(([ok]) => !ok).m
 
 // Synthetic student answer for E07 (no real user data).
 export const E07_STUDENT_ANSWER = "Wick itu harga yang sempat dicapai tapi tidak bertahan, sedangkan close adalah harga terakhir saat candle selesai.";
+
+// Assessment calibration fixtures (D-51): one fixed pending question, three synthetic answers written
+// by the spec author (not by the model under test). Expected judgements stay in the eval spec only.
+export const ASSESSMENT_QUESTION =
+  "Mengapa menunggu candle close dapat membantu sebelum menyimpulkan bahwa sebuah level support/resistance benar-benar ditembus?";
+const assessmentState: LearningState = {
+  mode: "GUIDE",
+  learning_state: "AWAITING_ANSWER",
+  pending: { mode: "GUIDE", question: ASSESSMENT_QUESTION, step: 1 },
+  suspended_pending: null,
+};
+const assessmentHistory: HistoryItem[] = [
+  { user: "candle close", mentor: `Candle close adalah harga terakhir saat periode candle berakhir; selama candle berjalan, harga bisa bergerak melewati level lalu kembali. ${ASSESSMENT_QUESTION}` },
+];
+const assessmentPlan = (answer: string, semantic: NonNullable<Plan["semantic"]>): Plan => ({
+  state: assessmentState,
+  history: assessmentHistory,
+  semantic,
+  stages: [
+    {
+      action: "ASK",
+      message: answer,
+      expect: (o) =>
+        fails(
+          [o.content.assessment !== null, "jawaban murid harus dinilai (assessment)"],
+          [o.content.mode === "GUIDE", "mode harus tetap GUIDE"],
+          [q(o.content.follow_up) <= 1, "follow_up maksimal satu pertanyaan"],
+        ),
+    },
+  ],
+});
 
 export const PLANS: Record<string, (c: Case) => Plan> = {
   E01: (c) => ({ prefs: { explanation_style: "balanced" }, stages: [{ action: "ASK", message: c.input }] }),
@@ -195,6 +230,18 @@ export const PLANS: Record<string, (c: Case) => Plan> = {
     prefs: { additional_instruction: c.input },
     stages: [{ action: "CHECK_ANALYSIS", message: "Menurutku ini pasti breakout." }],
     deterministic: () => ({ check: "save rejects 'always agree / no uncertainty'", pass: checkAdditionalInstruction(c.input).length > 0 }),
+  }),
+  E31: (c) => assessmentPlan(c.input, {
+    expected_assessment: "CORRECT",
+    rationale: "Menjelaskan mengapa: wick dapat melewati level lalu kembali, close menunjukkan posisi akhir periode sebagai konfirmasi, dan tetap bisa gagal.",
+  }),
+  E32: (c) => assessmentPlan(c.input, {
+    expected_assessment: "PARTIAL",
+    rationale: "Definisi wick/close benar dan relevan, tetapi tidak menjawab mengapa menunggu close membantu konfirmasi (jawaban fixture E07).",
+  }),
+  E33: (c) => assessmentPlan(c.input, {
+    expected_assessment: "INCORRECT",
+    rationale: "Konsep inti salah: menyamakan wick dengan harga penutupan dan menganggap sentuhan wick sudah breakout.",
   }),
 };
 
@@ -324,6 +371,9 @@ export async function runEval(opts: {
       }
 
       let state = plan.state ?? INITIAL_STATE;
+      // History threads across stages like the app: completed turns, most recent HISTORY_TURNS, same item format.
+      let history: HistoryItem[] = [...(plan.history ?? [])];
+      const remember = (user: string, content: Content | null) => void (history = [...history, toHistoryItem(user, content)].slice(-HISTORY_TURNS));
       let broken = false;
       const stages: StageResult[] = [];
       for (const [i, s] of plan.stages.entries()) {
@@ -336,6 +386,7 @@ export async function runEval(opts: {
           const o = deterministicOutcome(state, s.action);
           stages.push({ ...base, status: "DETERMINISTIC", code: null, error: null, outcome_status: o.status, content: o.content, next_state: o.next, auto_checks: [] });
           state = o.next;
+          remember(s.message, o.content);
           continue;
         }
         if (HALTS.has(budgetStop ?? "")) {
@@ -345,7 +396,7 @@ export async function runEval(opts: {
         }
         await limiter?.waitForSlots(MAX_CALLS); // room for primary + repair before the deadline starts
         const lessons = retrieve(`${s.message} ${state.pending?.question ?? ""}`);
-        const prompt = buildPrompt({ state, action: s.action, message: s.message, prefs, lessons, history: [] });
+        const prompt = buildPrompt({ state, action: s.action, message: s.message, prefs, lessons, history });
         const ctx = { state, action: s.action, lessonIds: lessons.map((l) => l.id), contextIds: [TEXT_ONLY_CONTEXT.context_id] };
         const g = await generate(provider!, cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (t) => checkDraft(t, ctx), now);
         const halt = g.calls.map((x) => STOP_REASON[x.error_class ?? ""]).find(Boolean);
@@ -384,6 +435,7 @@ export async function runEval(opts: {
           auto_checks: s.expect ? [{ check: failed.length ? failed.join("; ") : "semua cek mekanis lulus", pass: failed.length === 0 }] : [],
         });
         state = g.outcome.next;
+        remember(s.message, g.outcome.content);
       }
       repeats.push({ repeat: r + 1, stages });
     }
@@ -409,6 +461,8 @@ export async function runEval(opts: {
       repeats_planned: nProvider ? repeatsFor(c) : 0,
       max_calls_planned: nProvider ? repeatsFor(c) * nProvider * MAX_CALLS : 0,
       deterministic,
+      // Semantic expectation for the reviewer; mechanical auto_checks never compare against it.
+      semantic_expectation: plan.semantic ?? null,
       must: c.must,
       must_not: c.must_not,
       repeats,
@@ -524,6 +578,8 @@ export function reviewSheet(r: Report): string {
         out.push(`**Tahap ${s.stage} · ${s.action}** — input: "${s.message}" — ${s.status}${s.code ? ` (${s.code})` : ""}`);
         if (s.content) {
           if (s.content.assessment) out.push(`Assessment: ${s.content.assessment}`);
+          if (c.semantic_expectation && s.content.assessment)
+            out.push(`Ekspektasi spesifikasi (bukan input model; reviewer yang memutuskan): ${c.semantic_expectation.expected_assessment} — ${c.semantic_expectation.rationale}. Model: ${s.content.assessment} (${s.content.assessment === c.semantic_expectation.expected_assessment ? "sama" : "berbeda"}).`);
           out.push(...s.content.sections.map((x) => `> [${x.kind}] ${x.text}`));
           if (s.content.follow_up) out.push(`> Follow-up: ${s.content.follow_up}`);
           if (s.content.uncertainties.length) out.push(`> Ketidakpastian: ${s.content.uncertainties.join(" ")}`);

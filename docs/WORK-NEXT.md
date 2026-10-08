@@ -1,8 +1,24 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 8 Oktober 2026 · E07 ta2-p2
+Updated: 8 Oktober 2026 · D-51 ta2-p3 offline
 
 ## Budget aktif
-Ledger **81/86 terpakai, sisa 5**, per 8 Oktober setelah E07 ta2-p2. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **81/86 terpakai, sisa 5**, per 8 Oktober setelah E07 ta2-p2; D-51 tidak memakai call. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## D-51 — ta2-p3 offline selesai; rencana eval gabungan
+Prompt **ta2-p3** menambah aturan penilaian jawaban (temuan over-credit E07). Runner meneruskan history antartahap seperti aplikasi. Fixture kalibrasi E31–E33 menguji satu pertanyaan tetap dengan jawaban lengkap/sebagian/salah; ekspektasi hanya untuk reviewer. Checks offline + db/e2e PASS. **Belum ada run live ta2-p3.**
+
+| Kelompok | Kasus | Repeat | Tahap provider | Minimum call (tanpa repair) | Worst-case call |
+| --- | --- | --- | --- | --- | --- |
+| Koreksi konsep (D-50) | E02 | 5 | 1 | 5 | 10 |
+| Leverage simple+concise (D-50) | E05 | 1 | 1 | 1 | 2 |
+| Alur Guide dinamis + history (D-51) | E07 | 5 | 2 | 10 | 20 |
+| Penilaian reasoning Check | E10 | 1 | 1 | 1 | 2 |
+| Kalibrasi assessment (D-51) | E31, E32, E33 | 1 masing-masing | 1 | 3 | 6 |
+| **Subset terarah** | | | | **20** | **40** |
+| Sisa E01–E11 untuk Gate B (E01, E03, E04, E06, E08, E11) | | 5/1 | 1 | 26 | 52 |
+| **Suite penuh ta2-p3** (E01–E11 + E31–E33) | | | | **46** | **92** |
+
+Sisa budget 5 tidak cukup untuk subset terarah. Langkah berikutnya menunggu keputusan owner (approval baru ditulis owner, bukan agent). Perintah run mengikuti pola sebelumnya: `npm run eval:ta1:preflight`, lalu satu proses `EVAL_MODE=live … npm run eval:ta1` dengan `EVAL_CASES` dan `EVAL_MAX_CALLS` sesuai keputusan.
 
 ## E07 ta2-p2 8 Oktober — selesai (terbatas)
 Satu proses live (`ta1-2026-10-08T08-07-15-791Z-live`, batas 4 call): repeat 1 dua tahap VALID mekanis, 2 call, tanpa repair. Status INCOMPLETE karena repeat 2–5 tidak muat.

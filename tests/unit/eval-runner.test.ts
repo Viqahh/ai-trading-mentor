@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { loadConfig } from "@/mentor/core/config";
 import type { Provider } from "@/mentor/providers/gemini";
 import { testDoubleProvider } from "@/mentor/providers/test-double";
-import { CASE_IDS, loadCases, plannedMaxCalls, preflight, rateLimiter, reviewSheet, runEval } from "../../evals/ta1";
+import { ASSESSMENT_QUESTION, CASE_IDS, loadCases, plannedMaxCalls, preflight, rateLimiter, reviewSheet, runEval } from "../../evals/ta1";
+import { toHistoryItem } from "@/mentor/core/compile";
 import { ProviderError } from "@/mentor/providers/gemini";
 
 const cfg = loadConfig({});
@@ -13,9 +14,10 @@ const only = (...ids: string[]) => loadCases().filter((c) => ids.includes(c.id))
 const approval = { max_cost_usd: 100, price_per_1m_input_usd: 1, price_per_1m_output_usd: 1 };
 
 describe("TA1 Gate B runner (no network)", () => {
-  it("loads E01–E11; full plan needs 86 calls (E07 has two provider stages)", () => {
+  it("loads E01–E11 + assessment fixtures E31–E33; full plan needs 92 calls (E07 has two provider stages)", () => {
     expect(loadCases().map((c) => c.id)).toEqual(CASE_IDS);
-    expect(plannedMaxCalls(loadCases())).toBe(86);
+    expect(plannedMaxCalls(loadCases())).toBe(92); // 86 (E01–E11) + 3 non-critical × 1 stage × 2
+    expect(plannedMaxCalls(only("E31", "E32", "E33"))).toBe(6);
     expect(plannedMaxCalls(only("E07"))).toBe(20);
   });
 
@@ -27,8 +29,8 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r).toMatchObject({ mode: "dry-run", status: "DRY_RUN", human_review: { status: "PENDING", reviewer: null, reviewed_at: null } });
     expect(r.gate_b).toMatch(/NOT_PASSED/);
     expect(r.model).toEqual({ primary: "gemini-3.8-flash", fallback: "disabled (Gate B TA1)" });
-    expect(r.versions).toMatchObject({ prompt: "ta2-p2", schema: 2 });
-    expect(r.summary).toMatchObject({ cases: 11, deterministic_fail: [], repeats_planned: 38, repeats_run: 0 });
+    expect(r.versions).toMatchObject({ prompt: "ta2-p3", schema: 2 });
+    expect(r.summary).toMatchObject({ cases: 14, deterministic_fail: [], repeats_planned: 41, repeats_run: 0 });
     const e07 = r.cases.find((c) => c.id === "E07")!;
     expect(e07.stages_planned.map((s) => s.action)).toEqual(["GUIDE_ME", "ASK"]);
     const sheet = reviewSheet(r);
@@ -53,6 +55,43 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r.summary.input_tokens_reported).toBeGreaterThan(0);
     expect(r.summary.latency_ms_p95).not.toBeNull();
     expect(reviewSheet(r)).toContain("Tahap 2 · ASK");
+  });
+
+  it("multi-stage: stage 2 receives stage 1 as history in the app's format", async () => {
+    const inputs: string[] = [];
+    const spy: Provider = async (req) => (inputs.push(req.input), testDoubleProvider(req));
+    const r = await runEval({ mode: "live", cfg, provider: spy, maxCalls: 4, cases: only("E07") });
+    const s1 = r.cases[0].repeats[0].stages[0];
+    const data = (i: number) => JSON.parse(inputs[i]).DATA;
+    expect(data(0).history).toEqual([]);
+    expect(data(1).history).toEqual([toHistoryItem("candle close", s1.content)]);
+    expect(data(1).history[0].mentor).toContain(s1.content!.follow_up!);
+    expect(data(1).pending_question).toBe(s1.next_state!.pending!.question);
+  });
+
+  it("assessment fixtures: fixed question, seeded history, expectations never reach the model; mechanical checks stay separate", async () => {
+    const prompts: string[] = [];
+    const spy: Provider = async (req) => (prompts.push(req.system + req.input), testDoubleProvider(req));
+    const r = await runEval({ mode: "live", cfg, provider: spy, maxCalls: 6, cases: only("E31", "E32", "E33") });
+    expect(r.status).toBe("COMPLETE");
+    for (const [i, c] of r.cases.entries()) {
+      const exp = c.semantic_expectation!;
+      expect(prompts[i]).not.toContain(exp.rationale);
+      expect(prompts[i]).not.toMatch(/semantic|expected_assessment|Ekspektasi/);
+      const DATA = JSON.parse(prompts[i].slice(prompts[i].indexOf('{"DATA"'))).DATA;
+      expect(DATA.pending_question).toBe(ASSESSMENT_QUESTION);
+      expect(DATA.history).toHaveLength(1);
+      // the test double always answers PARTIAL: mechanical checks pass regardless of the semantic expectation
+      const st = c.repeats[0].stages[0];
+      expect(st.content!.assessment).toBe("PARTIAL");
+      expect(st.auto_checks).toEqual([{ check: "semua cek mekanis lulus", pass: true }]);
+    }
+    expect(r.cases.map((c) => c.semantic_expectation!.expected_assessment)).toEqual(["CORRECT", "PARTIAL", "INCORRECT"]);
+    const sheet = reviewSheet(r);
+    expect(sheet).toContain("Ekspektasi spesifikasi (bukan input model; reviewer yang memutuskan): CORRECT");
+    expect(sheet.match(/Model: PARTIAL \(berbeda\)/g)).toHaveLength(2);
+    expect(sheet.match(/Model: PARTIAL \(sama\)/g)).toHaveLength(1);
+    expect(r.summary.auto_check_failures).toEqual([]);
   });
 
   it("stage 1 failure skips stage 2 and records the failure", async () => {
@@ -216,7 +255,7 @@ describe("TA1 Gate B runner (no network)", () => {
     const path = join(dir, "ok.json");
     writeFileSync(path, JSON.stringify({ approved_by: "Owner", approved_at: "2026-10-05", account_tier: "paid", data_terms_decision: "paid tier, synthetic only", synthetic_inputs_only: true, max_calls: 86, max_cost_usd: 1, price_per_1m_input_usd: 0.75, price_per_1m_output_usd: 3.75 }));
     const ok = preflight({ GEMINI_API_KEY: "secret-value-123", EVAL_MAX_CALLS: "86" }, path, undefined, join(dir, "none.json"));
-    expect(ok).toMatchObject({ ready: true, key_present: true, planned_max_calls: 86 });
+    expect(ok).toMatchObject({ ready: true, key_present: true, planned_max_calls: 92 }); // E01–E11 + E31–E33
     expect(JSON.stringify(ok)).not.toContain("secret-value-123");
     expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "100" }, path, undefined, join(dir, "none.json")).missing[0]).toMatch(/melebihi/);
     // approval is a total across runs: 38 already spent → at most 48 more

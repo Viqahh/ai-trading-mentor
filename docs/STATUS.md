@@ -1,10 +1,10 @@
 # Status and handoff
-Updated: 8 Oktober 2026 · E07 ta2-p2 alur pertama 2/2 VALID mekanis, assessment over-credit (2 call) · **TA2 engineering PASS (D-49 db 29/29, e2e 22/22 di Mac); Gate B NOT_PASSED (ta2-p2: E02 5/5, E05 1/1, E07 1/5 alur teramati; human review PENDING); ledger 81/86**
+Updated: 8 Oktober 2026 · D-51 prompt ta2-p3 (penilaian jawaban) + eval history/fixture, offline · **TA2 engineering PASS (db 29/29, e2e 22/22 di Mac, ulang D-51); Gate B NOT_PASSED (ta2-p3 0 teramati; human review PENDING); ledger 81/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
 - Historical WETH/USDC 1h, 16 candle UTC, exact snapshot backend/user/conversation, immutable storage/RPC, snapshot API, evidence/price annotations, Explain/Guide/Check, source-bound history/retry/refresh sudah dibuat. Renderer lightweight-charts 5.2.1 + source/license/NOTICE. Detail kontrak D-44 dan TA2 spec.
-- Prompt **ta2-p2** (D-50; sebelumnya ta2-p1 D-44), schema **2**, knowledge draft tetap. Older completed envelopes masih dapat replay; retry turn FAILED dari versi lama (ta1-p1/p2/p3, ta2-p1) ditolak pada versi baru. Default Gemini/model/cap/fallback tidak diubah; chart provider nyata ditolak sebelum claim/quota karena approval chart belum ada. Fixture LOCAL_DEVELOPMENT_ONLY dan production blocked.
+- Prompt **ta2-p3** (D-51; ta2-p2 D-50, ta2-p1 D-44), schema **2**, knowledge draft tetap. Older completed envelopes masih dapat replay; retry turn FAILED dari versi lama (ta1-p1/p2/p3, ta2-p1, ta2-p2) ditolak pada versi baru. Default Gemini/model/cap/fallback tidak diubah; chart provider nyata ditolak sebelum claim/quota karena approval chart belum ada. Fixture LOCAL_DEVELOPMENT_ONLY dan production blocked.
 - Tasks implementasi/pemulihan 1–3 selesai; finalisasi mencakup checks, docs, verified diff, commit/push. Status commit final dapat diperiksa dari remote HEAD; tidak menganggap upload blob saja sebagai push selesai.
 
 ## Checks source pemulihan (hasil baru, bukan salinan run lama)
@@ -345,21 +345,53 @@ Human review **PENDING**. Gate B belum PASS.
 
 **Ledger** di-append runner: run ke-12, 2 call. Sebelum 79/86 (sisa 7), sesudah **81/86 (sisa 5)**.
 
+## D-51 — Penilaian jawaban, history eval, fixture kalibrasi (8 Oktober 2026, offline)
+Pelaksana Claude (agent), basis ba0a932. Tanpa Gemini.
+
+**External AI review E07 ta2-p2 (bukan human review).** Jawaban definisi wick/close dinilai CORRECT untuk pertanyaan "mengapa", dengan alasan yang tidak ditulis murid (over-credit). Runner juga tidak meneruskan history antartahap.
+
+**Perubahan**
+- Prompt **ta2-p3**:
+  - blok PENILAIAN JAWABAN (nilai terhadap pending_question, tanpa mengatribusikan alasan, definisi CORRECT/PARTIAL/INCORRECT, feedback spesifik, follow-up tujuan sama bila belum lengkap);
+  - aturan candle close bukan jaminan breakout/transaksi.
+- Helper history bersama service/runner; runner meneruskan history (8 turn, 600 karakter).
+- Fixture E31/E32/E33: pertanyaan tetap, jawaban lengkap/sebagian/salah. Ekspektasi hanya untuk reviewer, terpisah dari cek mekanis, tidak masuk input model.
+- E07 dan laporan historis tidak diubah.
+- Kontrak/state, model/cap/thinking/fallback, approval, ledger, UI tetap.
+
+**Checks**
+| Check | Hasil |
+| --- | --- |
+| lint, typecheck, build | PASS |
+| unit | 149/149 |
+| eval:ta1 dry-run | ta2-p3, 0 call, rencana penuh 92 call / 46 tahap |
+| eval:ta2 dry-run | PASS |
+| test:ta2-ui | 12/12 |
+| test:db / test:e2e | 29/29 / 22/22 (diulang karena service.ts berubah) |
+
+Bukti ini hanya wiring; kualitas penilaian Gemini pada ta2-p3 belum diketahui.
+
+**Rencana evaluasi gabungan ta2-p3** (detail di DECISIONS D-51):
+| Kelompok | Kasus | Repeat | Tahap provider | Minimum call (tanpa repair) | Worst-case call |
+| --- | --- | --- | --- | --- | --- |
+| Koreksi konsep (D-50) | E02 | 5 | 1 | 5 | 10 |
+| Leverage simple+concise (D-50) | E05 | 1 | 1 | 1 | 2 |
+| Alur Guide dinamis + history (D-51) | E07 | 5 | 2 | 10 | 20 |
+| Penilaian reasoning Check | E10 | 1 | 1 | 1 | 2 |
+| Kalibrasi assessment (D-51) | E31, E32, E33 | 1 masing-masing | 1 | 3 | 6 |
+| **Subset terarah** | | | | **20** | **40** |
+| Sisa E01–E11 untuk Gate B (E01, E03, E04, E06, E08, E11) | | 5/1 | 1 | 26 | 52 |
+| **Suite penuh ta2-p3** (E01–E11 + E31–E33) | | | | **46** | **92** |
+
+Sisa budget 5 tidak cukup untuk subset terarah (worst-case 40) maupun suite penuh (92). Butuh keputusan owner; approval tidak diubah agent.
+
 ## Langkah berikutnya
-1. Human review E07 ta2-p2 (terutama assessment CORRECT atas jawaban yang tidak menjawab pertanyaan), juga E02/E05 ta2-p2. Bila temuan over-credit dikonfirmasi, perbaikan berikutnya adalah aturan penilaian pending dan/atau fixture E07 yang mengikuti pertanyaan model. Keduanya keputusan owner; belum dikerjakan.
-2. Keputusan owner atas sisa budget 5. Kasus ta2-p2 yang belum teramati: E01, E03, E04, E06, E08–E11, dan E07 repeat 2–5. Tidak ada rerun/full eval otomatis; approval tidak diubah.
-3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). TA3 tidak dimulai.
+1. Owner memutuskan budget untuk rencana ta2-p3 (subset terarah 40 worst-case, atau suite penuh 92), lewat approval baru yang ditulis owner. Tanpa itu, maksimal satu langkah kecil dalam sisa 5: mis. E31–E33 (worst-case 6) tidak muat; E32 saja muat (worst-case 2). Hanya atas instruksi owner.
+2. Human review E02/E05/E07 ta2-p2 tetap tersedia sebagai bukti historis; ta2-p3 butuh run dan review sendiri.
+3. Chart live eval membutuhkan approval data terms/budget terpisah. TA3 tidak dimulai.
 4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
 
-Budget owner **81/86 call terpakai, sisa 5**:
-- smoke D-46: 1 call 503;
-- smoke D-47: 1 call 429;
-- smoke E01: 1 call (ta2-p1);
-- subset E02+E05: 6 call (ta2-p1);
-- rerun E02+E05: 6 call (ta2-p2);
-- E07: 2 call (ta2-p2).
-
-Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+Budget owner **81/86 call terpakai, sisa 5** (D-51 tidak memakai call). Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

@@ -1,8 +1,22 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 8 Oktober 2026 · D-51 ta2-p3 offline
+Updated: 8 Oktober 2026 · D-52 approval 173 + E31–E33
 
 ## Budget aktif
-Ledger **81/86 terpakai, sisa 5**, per 8 Oktober setelah E07 ta2-p2; D-51 tidak memakai call. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **84/173 terpakai, sisa 89**, per 8 Oktober setelah E31–E33 ta2-p3. Approval diamandemen 86 → 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari tetap berlaku. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## D-52 — Tahap 1 E31–E33 ta2-p3 selesai
+Satu proses live (`ta1-2026-10-08T08-38-56-529Z-live`): **3/3 VALID**, 3 call, tanpa repair. Label vs ekspektasi spesifikasi:
+- E31 CORRECT = CORRECT;
+- E32 **CORRECT ≠ PARTIAL** (over-credit tetap);
+- E33 INCORRECT = INCORRECT.
+
+Human review PENDING. E01–E11 belum dijalankan pada ta2-p3.
+
+Berikutnya, menunggu keputusan owner:
+- perbaiki aturan penilaian lagi dan rerun E31–E33, atau
+- lanjut E02/E05/E07/E10.
+
+Detail di STATUS.
 
 ## D-51 — ta2-p3 offline selesai; rencana eval gabungan
 Prompt **ta2-p3** menambah aturan penilaian jawaban (temuan over-credit E07). Runner meneruskan history antartahap seperti aplikasi. Fixture kalibrasi E31–E33 menguji satu pertanyaan tetap dengan jawaban lengkap/sebagian/salah; ekspektasi hanya untuk reviewer. Checks offline + db/e2e PASS. **Belum ada run live ta2-p3.**

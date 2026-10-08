@@ -325,3 +325,18 @@ External AI review atas E07 ta2-p2 (`ta1-2026-10-08T08-07-15-791Z-live`, bukan h
 Approval dan ledger tidak diubah (81/86, sisa 5). Hasil ta2-p1/p2 tidak digabung dengan ta2-p3.
 
 Change log: 2026-10-08 | D-51 | aturan penilaian + history eval + fixture kalibrasi | prompt ta2-p3, toHistoryItem bersama, E31–E33 | compile.ts, service.ts, evals/ta1.ts, seed-cases, tests, docs | Claude (agent).
+
+## D-52 — Amendemen approval eval text: 86 → 173 call; tahap 1 E31–E33 ta2-p3
+8 Oktober 2026. Instruksi owner di chat: batas total 173 call untuk evaluasi text sintetis ta2-p3, tetap free tier, biaya maksimal US$0, tidak mencakup eval chart.
+
+`evals/gate-b-approval.json` diperbarui oleh Claude (agent) atas instruksi tersebut:
+- `max_calls` 86 → **173**;
+- `approved_at` 2026-10-05 → **2026-10-08**.
+
+Identitas owner, `account_tier` free, `data_terms_decision`, `synthetic_inputs_only` true, `max_cost_usd` dan harga token 0 tidak berubah. Batas tetap total lintas run. Ledger tidak dihapus atau direset; 81 call terpakai sebelum amendemen tetap dihitung, sehingga sisa sesudah amendemen 92 (= 173 − 81). Approval ini tidak mencakup eval chart.
+
+Tier aktual: key/project yang sama; pesan 429 provider 6–7 Okt menyebut "20 requests per day on Free Tier". Tidak ada ketidaksesuaian tier yang ditemukan; billing tidak diaktifkan dan tidak berpindah key. Batas harian provider 20 request/hari untuk gemini-3.5-flash tetap berlaku terpisah dari ledger.
+
+Tahap 1 (E31–E33) dijalankan dan hasilnya dicatat di STATUS.
+
+Change log: 2026-10-08 | D-52 | approval text 86→173 (free, $0) + run E31–E33 | owner menyetujui di chat | gate-b-approval.json, ledger via runner, STATUS, WORK-NEXT, DECISIONS | Claude (agent).

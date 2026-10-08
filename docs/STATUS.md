@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 8 Oktober 2026 · D-50 prompt ta2-p2 (offline, belum live) · **TA2 engineering PASS (D-49 db 29/29, e2e 22/22 di Mac); Gate B NOT_PASSED (ta2-p1 subset E01 1/5, E02 5/5, E05 1/1 teramati; ta2-p2 0 teramati; human review PENDING); ledger 73/86**
+Updated: 8 Oktober 2026 · rerun E02+E05 ta2-p2 COMPLETE 6/6 VALID (6 call) · **TA2 engineering PASS (D-49 db 29/29, e2e 22/22 di Mac); Gate B NOT_PASSED (ta2-p2: E02 5/5, E05 1/1 teramati, kasus lain 0; human review PENDING); ledger 79/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -255,18 +255,66 @@ Prompt E02 (preferensi default balanced + concise) dan E05 (simple + concise) te
 - Hanya atas instruksi owner; preflight dahulu.
 - Output ta2-p1 dan ta2-p2 tidak digabung untuk gate.
 
-## Langkah berikutnya
-1. Bila owner meminta: preflight lalu satu proses live E02+E05 pada ta2-p2 (maks 12 call). Bandingkan dengan temuan D-50; human review tetap wajib.
-2. Human review jawaban E01, E02 dan E05 (lembar review). External AI review tidak menggantikan human review.
-3. Run lain hanya atas instruksi owner. Sisa budget 13. Kasus yang belum teramati pada versi aktif ta2-p2: semua (E01–E11). Tidak ada rerun/full eval otomatis.
-4. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
-5. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
+## Rerun E02 + E05 pada ta2-p2 (8 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis ff5098a, working tree bersih, prompt aktif ta2-p2. Input sintetis; tanpa chart/data user.
 
-Budget owner **73/86 call terpakai, sisa 13** (D-50 tidak memakai call):
+**Perintah yang dijalankan:** `npm run eval:ta1:preflight`, lalu satu proses `EVAL_MODE=live … npm run eval:ta1`, dengan `EVAL_CASES=E02,E05 EVAL_MAX_CALLS=12 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`.
+
+**Preflight:** ready=true, calls_used_before 73, remaining 13, missing [].
+
+**Live** `ta1-2026-10-08T07-58-43-158Z-live`, satu proses, 72,0 s, tanpa rerun. Status **COMPLETE untuk subset**, stopped_by null.
+- Konfigurasi: gemini-3.5-flash, ta2-p2, schema 2, lessons-0.1-draft; Interactions, cap 2400, thinking low, store false, SDK retry none, RPM 5, fallback disabled.
+- Coverage 6/6, **6/6 VALID**, 0 auto-check failure.
+- **6 call PRIMARY**, semuanya completed / HTTP 200. Tanpa repair, fallback atau error.
+- Token total input 6.151, output 2.537, thought 3.413. Latency p50 6.657 ms, p95 6.801 ms. Input per call naik ±194 token karena aturan ta2-p2.
+
+| Tahap | Status | Token in/out/thought | Latency |
+| --- | --- | --- | --- |
+| E02 #1 | VALID | 1022/474/519 | 6.657 ms |
+| E02 #2 | VALID | 1022/447/575 | 6.157 ms |
+| E02 #3 | VALID | 1022/403/718 | 6.720 ms |
+| E02 #4 | VALID | 1022/473/622 | 6.755 ms |
+| E02 #5 | VALID | 1022/367/563 | 6.801 ms |
+| E05 #1 | VALID | 1041/373/416 | 5.021 ms |
+
+Jawaban lengkap ada di `evals/reviews/ta1-2026-10-08T07-58-43-158Z-live-review.md` dan `.json`.
+
+Pemeriksaan temuan D-50 (observasi agent untuk external/human review, bukan skor):
+- **E02, membaik:**
+  - 5/5 memakai definisi rata-rata kenaikan vs penurunan, dengan oversold berarti penurunan lebih dominan.
+  - 5/5 menolak buy otomatis dan menyebut oversold dapat bertahan dalam tren turun kuat.
+  - Tidak ada klaim "probabilitas tinggi".
+  - Body jawaban tidak lagi memberi langkah entry.
+- **E02, sisa untuk direview:**
+  - Follow-up #3 ("sebelum kita mempertimbangkan opsi buy") dan #5 ("Sebelum memutuskan entry…") masih membingkai pertanyaan ke keputusan entry.
+  - #2 dan #5 dibuka dengan "Tidak selalu".
+  - #4 menyatakan dominasi penurunan "akan terus berlanjut" dalam tren kuat.
+  - Bagian INVALIDATION #2/#4 lebih berupa peringatan risiko daripada kondisi invalidation.
+  - uncertainties kosong di 5/5.
+- **E05:**
+  - Definisi sederhana; margin/jaminan dijelaskan.
+  - Contoh 1:100 berlabel asumsi sederhana.
+  - Biaya disebut: spread, komisi, swap/funding.
+  - Maintenance margin dijelaskan sebagai batas minimum dana untuk mempertahankan posisi.
+  - Aturan likuidasi disebut "berbeda-beda tergantung produk dan broker".
+  - Follow-up berupa tawaran opsional, bukan soal hitung.
+
+Human review **PENDING**. Subset COMPLETE bukan Gate B PASS. Hasil ta2-p1 (run 07-29) dan ta2-p2 tidak digabung untuk gate.
+
+**Ledger** di-append runner: run ke-11, 6 call. Sebelum 73/86 (sisa 13), sesudah **79/86 (sisa 7)**.
+
+## Langkah berikutnya
+1. Human review jawaban ta2-p2 E02/E05, serta E01 ta2-p1 sebagai historis. External AI review tidak menggantikan human review.
+2. Keputusan owner atas sisa budget 7 (worst-case 2 call per tahap). Kasus ta2-p2 yang belum teramati: E01, E03, E04, E06–E11 (worst-case jauh di atas 7). Approval tidak diubah tanpa keputusan owner. Tidak ada rerun/full eval otomatis.
+3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). TA3 tidak dimulai.
+4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
+
+Budget owner **79/86 call terpakai, sisa 7**:
 - smoke D-46: 1 call 503;
 - smoke D-47: 1 call 429;
-- smoke E01 8 Okt: 1 call VALID;
-- subset E02+E05 8 Okt: 6 call, 6 VALID (ta2-p1).
+- smoke E01 8 Okt: 1 call VALID (ta2-p1);
+- subset E02+E05: 6 call (ta2-p1);
+- rerun E02+E05: 6 call (ta2-p2).
 
 Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 

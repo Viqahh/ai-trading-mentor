@@ -1,5 +1,15 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 7 Oktober 2026 · D-49
+Updated: 8 Oktober 2026 · D-49 + smoke E01
+
+## Smoke E01 8 Oktober — selesai
+Satu proses live (gemini-3.5-flash, ta2-p1/schema 2, cap 2400, thinking low, fallback false): **1 call, output VALID** (completed, HTTP 200, 823/357/205 token, 4,8 s). Report INCOMPLETE hanya karena repeat 2–5 tidak muat dalam batas 2 call. Gate B tidak PASS.
+
+Berikutnya:
+- Human review jawaban di `evals/reviews/ta1-2026-10-08T07-21-52-851Z-live-review.md`.
+- Ledger 67/86, sisa 19.
+- Jangan rerun otomatis. Run berikutnya, eval chart dan TA3 hanya atas instruksi owner.
+
+Detail di STATUS.
 
 ## D-49 — Yang dijalankan berikutnya
 Guide preview kini lima pertanyaan berbeda dan selesai otomatis; user memakai Keluar untuk berhenti, tanpa marker. **Selesai di Mac:** preview owner Guide berjalan sampai selesai; test:db 29/29 dan test:e2e 22/22 PASS (masing-masing satu run, Supabase existing, tanpa reset); tidak perlu diulang tanpa perubahan kode. Masih terbuka: Safari/mobile/Figma/zoom 200% dan kualitas Gemini. Untuk preview refresh lalu Keluar → Guide Me memulai urutan baru. Detail perubahan/checks D-49 di STATUS. Bagian smoke di bawah adalah instruksi historis yang sudah selesai; jangan rerun otomatis. Ledger saat ini66/86, sisa20.

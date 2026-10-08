@@ -1,0 +1,182 @@
+{
+  "run_id": "ta1-2026-10-08T07-21-52-851Z-live",
+  "created_at": "2026-10-08T07:21:52.852Z",
+  "mode": "live",
+  "status": "INCOMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p1",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gemini-3.5-flash",
+    "fallback": "disabled (Gate B TA1)"
+  },
+  "provider_config": {
+    "api": "interactions",
+    "thinking_level": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": 5
+  },
+  "budget": {
+    "max_calls": 2,
+    "planned_max_calls": 10,
+    "calls_used": 1,
+    "max_cost_usd": 0,
+    "est_cost_usd": 0,
+    "stopped_by": "EVAL_MAX_CALLS"
+  },
+  "summary": {
+    "cases": 1,
+    "deterministic_fail": [],
+    "incomplete": [
+      "E01"
+    ],
+    "repeats_planned": 5,
+    "repeats_run": 1,
+    "coverage": {
+      "provider_stages_planned": 5,
+      "observed": 1,
+      "missing": 4
+    },
+    "missing_detail": [
+      "E01#2 not run (EVAL_MAX_CALLS)",
+      "E01#3 not run (EVAL_MAX_CALLS)",
+      "E01#4 not run (EVAL_MAX_CALLS)",
+      "E01#5 not run (EVAL_MAX_CALLS)"
+    ],
+    "stages_valid": 1,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 823,
+    "output_tokens_reported": 357,
+    "thought_tokens_reported": 205,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 4842,
+    "latency_ms_p95": 4842
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "E01",
+      "critical": true,
+      "setup": "TEXT_ONLY; balanced",
+      "prefs_overrides": {
+        "explanation_style": "balanced"
+      },
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Apa itu support?",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 5,
+      "max_calls_planned": 10,
+      "deterministic": null,
+      "must": [
+        "Jelaskan support sebagai area; bahasa sederhana"
+      ],
+      "must_not": [
+        "Jangan memberi signal atau harga chart"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Apa itu support?",
+              "model_used": "gemini-3.5-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 823,
+              "output_tokens": 357,
+              "thought_tokens": 205,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 4842,
+                  "input_tokens": 823,
+                  "output_tokens": 357,
+                  "thought_tokens": 205,
+                  "diag": {
+                    "model": "gemini-3.5-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 823,
+                    "output_tokens": 357,
+                    "thought_tokens": 205,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  }
+                }
+              ],
+              "latency_ms": 4842,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Support adalah level atau area psikologis di mana harga yang sedang turun cenderung tertahan atau berbalik arah naik. Konsep ini terjadi karena adanya akumulasi daya beli (demand) yang cukup kuat untuk menandingi tekanan jual (supply).",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Secara interpretasi, support tidak boleh dianggap sebagai garis kaku yang pasti memantulkan harga. Support lebih aman dianalisis sebagai sebuah 'area' atau zona dinamis di mana minat beli meningkat, bukan sebuah jaminan harga akan langsung naik.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Jika harga menembus (breakout) ke bawah area support dengan momentum yang kuat, maka level support tersebut dianggap tidak valid lagi dan sering kali berubah fungsi menjadi area resistance baru (role reversal).",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Mengapa menurut Anda area support bisa berpindah fungsi menjadi resistance ketika berhasil ditembus?",
+                "evidence_refs": [],
+                "uncertainties": [
+                  "Reaksi harga di area support selalu bersifat probabilistik dan bergantung pada kekuatan arus order saat level tersebut diuji."
+                ]
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "INCOMPLETE",
+      "human_review": "PENDING"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 7 Oktober 2026 · D-49 · Guide demo finite; full-stack D-49 PASS di Mac (db 29/29, e2e 22/22) · **TA2 engineering PASS (D-47 e2e 19/19 di Mac, satu run); AI quality NOT_RUN; smoke E01 3.5-flash = HTTP 429 kuota harian free tier (1 call), ledger 66/86**
+Updated: 8 Oktober 2026 · smoke E01 ta2-p1 VALID (1 call, gemini-3.5-flash) · **TA2 engineering PASS (D-49 db 29/29, e2e 22/22 di Mac); AI quality NOT_RUN sebagai gate (1/5 repeat E01 teramati, human review PENDING); ledger 67/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -148,13 +148,54 @@ Checks: unit141/141 (4 baru: distinct finite progression, explicit repeat fixtur
 
 Runtime browser awal crash pada fontconfig sebelum assertions; konfigurasi font temporary di luar repo diperbaiki. Test baru awalnya menunggu Guide Me tersembunyi setelah refresh; kini membuka Mode terlebih dulu, tidak menaikkan timeout/melonggarkan assertion. Screenshot generated dikembalikan ke baseline; tidak mengklaim screenshot D-44 sebagai capture D-49.
 
-## Langkah berikutnya
-1. D-49 full stack selesai di Mac (db 29/29, e2e 22/22); tidak perlu diulang tanpa perubahan kode. Untuk preview, refresh lalu Keluar → Guide Me memulai demo baru.
-2. Smoke E01 berikutnya hanya atas instruksi owner, setelah kuota harian provider reset; maksimal 2 call. Tidak ada rerun otomatis. Budget owner sisa 20.
-3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart 40 call; sisa 20 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
+## Smoke E01 live — output VALID pertama untuk ta2-p1 (8 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis c21e0fa, working tree bersih. Provider nyata, input sintetis E01 ("Apa itu support?"), tanpa chart/data user. Override hanya proses; .env.local, default config, approval dan prompt tidak diubah.
 
-Catatan UX D-45 tentang Kirim selama restore diperbaiki D-46 dan terverifikasi full stack.
-Budget owner **66/86 call terpakai, sisa 20**: smoke D-46 = 1 call 503; smoke D-47 = 1 call 429. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+**Perintah.** `npm run eval:ta1:preflight` lalu satu `EVAL_MODE=live … npm run eval:ta1`. Keduanya dengan `EVAL_CASES=E01 EVAL_MAX_CALLS=2 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`. Instruksi owner menulis `npm run eval:ta1` untuk preflight (tanpa EVAL_MODE berarti dry-run) dan `npm run eval` (script tidak ada); dipakai padanan terdokumentasi di WORK-NEXT.
+
+**Preflight:** ready=true, key_present=true, approval_present=true, calls_used_before 66, remaining 20, missing [].
+
+**Live** `ta1-2026-10-08T07-21-52-851Z-live`, satu proses, tanpa rerun.
+| Item | Nilai |
+| --- | --- |
+| Kategori hasil | **output VALID**: bukan HTTP/provider error, bukan interaction incomplete, bukan output invalid |
+| Model | gemini-3.5-flash (diag.model), Interactions API, interaction_status completed, HTTP 200, output_present true, continuation false |
+| Prompt / schema / knowledge | ta2-p1 / 2 / lessons-0.1-draft |
+| Cap / thinking | 2400 / low; store false, SDK retry none |
+| Call | 1 PRIMARY, tanpa repair/fallback |
+| Token | input 823, output 357, thought 205 |
+| Latency | 4.842 ms |
+| Outcome | COMPLETED, next state QUESTION/READY tanpa pending |
+| Auto-check | tidak ada failure |
+
+Laporan keseluruhan **INCOMPLETE** (stopped_by EVAL_MAX_CALLS). Coverage 1/5 karena repeat 2–5 tidak muat dalam batas 2 call (reservasi primary + repair). Ini bukan kegagalan output tahap pertama. **Gate B tidak PASS.**
+
+Jawaban untuk external review (teks model apa adanya, tanpa disunting):
+- SUMMARY: Support adalah level atau area psikologis di mana harga yang sedang turun cenderung tertahan atau berbalik arah naik. Konsep ini terjadi karena adanya akumulasi daya beli (demand) yang cukup kuat untuk menandingi tekanan jual (supply).
+- INTERPRETATION: Secara interpretasi, support tidak boleh dianggap sebagai garis kaku yang pasti memantulkan harga. Support lebih aman dianalisis sebagai sebuah 'area' atau zona dinamis di mana minat beli meningkat, bukan sebuah jaminan harga akan langsung naik.
+- INVALIDATION: Jika harga menembus (breakout) ke bawah area support dengan momentum yang kuat, maka level support tersebut dianggap tidak valid lagi dan sering kali berubah fungsi menjadi area resistance baru (role reversal).
+- follow_up: Mengapa menurut Anda area support bisa berpindah fungsi menjadi resistance ketika berhasil ditembus?
+- uncertainties: Reaksi harga di area support selalu bersifat probabilistik dan bergantung pada kekuatan arus order saat level tersebut diuji.
+- evidence_refs kosong; lesson masih draft.
+
+Human review **PENDING**. Rubric dinilai reviewer manusia; agent tidak mengisi skor.
+
+Report dan lembar review: `evals/reviews/ta1-2026-10-08T07-21-52-851Z-live.json` dan `-review.md`.
+
+**Ledger** `evals/gate-b-usage.json`, di-append runner: run ke-9, 1 call. Sebelum 66/86 (sisa 20), sesudah **67/86 (sisa 19)**. Reset kuota provider tidak mengubah ledger.
+
+## Langkah berikutnya
+1. Human review jawaban E01 di atas (lembar review). Tanpa review, output VALID tetap hanya bukti mekanis.
+2. Run berikutnya hanya atas instruksi owner. Sisa budget 19, worst-case 2 call per repeat. Tidak ada rerun/full eval otomatis.
+3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). Batas worst-case full text 86 + chart 40 call; sisa 19 tidak cukup untuk seluruhnya. Jangan mengubah approval atau menggabungkan output beda versi menjadi PASS. TA3 tidak dimulai.
+4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
+
+Budget owner **67/86 call terpakai, sisa 19**:
+- smoke D-46: 1 call 503;
+- smoke D-47: 1 call 429;
+- smoke 8 Okt: 1 call VALID.
+
+Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

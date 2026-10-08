@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 8 Oktober 2026 · rerun E02+E05 ta2-p2 COMPLETE 6/6 VALID (6 call) · **TA2 engineering PASS (D-49 db 29/29, e2e 22/22 di Mac); Gate B NOT_PASSED (ta2-p2: E02 5/5, E05 1/1 teramati, kasus lain 0; human review PENDING); ledger 79/86**
+Updated: 8 Oktober 2026 · E07 ta2-p2 alur pertama 2/2 VALID mekanis, assessment over-credit (2 call) · **TA2 engineering PASS (D-49 db 29/29, e2e 22/22 di Mac); Gate B NOT_PASSED (ta2-p2: E02 5/5, E05 1/1, E07 1/5 alur teramati; human review PENDING); ledger 81/86**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -303,18 +303,61 @@ Human review **PENDING**. Subset COMPLETE bukan Gate B PASS. Hasil ta2-p1 (run 0
 
 **Ledger** di-append runner: run ke-11, 6 call. Sebelum 73/86 (sisa 13), sesudah **79/86 (sisa 7)**.
 
+## E07 terbatas pada ta2-p2 (8 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis 984f10c, working tree bersih, prompt aktif ta2-p2. Input sintetis; tanpa chart/data user.
+
+**Perintah yang dijalankan:** `npm run eval:ta1:preflight`, lalu satu proses `EVAL_MODE=live … npm run eval:ta1`, dengan `EVAL_CASES=E07 EVAL_MAX_CALLS=4 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`.
+
+**Preflight:** ready=true, calls_used_before 79, remaining 7.
+
+**Live** `ta1-2026-10-08T08-07-15-791Z-live`, satu proses, 14,4 s, tanpa rerun.
+- Konfigurasi: gemini-3.5-flash, ta2-p2/schema 2, cap 2400, thinking low, fallback disabled.
+- Repeat 1: 2/2 tahap **VALID mekanis** (auto-check E07 lolos), **2 call PRIMARY** completed/HTTP 200, tanpa repair.
+- Token 2.083/799/1.382. Latency p50 7.019 ms, p95 7.172 ms.
+- Status keseluruhan **INCOMPLETE** (stopped_by EVAL_MAX_CALLS). Coverage 2/10 karena repeat 2–5 tidak muat dalam batas 4 call (reservasi worst-case 4 per alur). Ini bukan kegagalan alur pertama, dan juga tidak membuktikan panduan sampai selesai.
+
+**Tahap 1, GUIDE_ME "candle close"** (1005/388/687 token, 7.019 ms). State sesudahnya GUIDE / AWAITING_ANSWER, pending step 1, satu pertanyaan.
+- SUMMARY: Candle close (harga penutupan) adalah harga transaksi terakhir yang disepakati ketika satu periode waktu (timeframe) tertentu berakhir. Ini adalah salah satu informasi paling valid dalam analisis teknikal.
+- OBSERVATION: Selama periode waktu candle masih berjalan, harga dapat bergerak naik dan turun secara fluktuatif membentuk sumbu (wick). Namun, hanya harga penutupan (close) yang mencerminkan keputusan akhir antara pembeli dan penjual pada periode tersebut.
+- INTERPRETATION: Dalam analisis struktur pasar, candle close digunakan untuk mengonfirmasi breakout (penembusan level penting) atau rejection (penolakan harga). Jika candle ditutup menembus level resistance, ini menandakan kekuatan pembeli yang valid. Sebaliknya, jika hanya sumbu yang melewati resistance lalu candle ditutup di bawahnya, itu merupakan tanda penolakan.
+- follow_up / pending.question: Mengapa menurut Anda menunggu candle benar-benar ditutup (close) lebih aman dilakukan oleh trader dibanding langsung masuk posisi saat harga baru saja menyentuh atau melewati level support/resistance?
+
+**Jawaban murid sintetis yang dikirim** (fixture `E07_STUDENT_ANSWER`, tetap, tidak menyesuaikan pertanyaan): "Wick itu harga yang sempat dicapai tapi tidak bertahan, sedangkan close adalah harga terakhir saat candle selesai."
+
+**Tahap 2, ASK jawaban** (1078/411/695 token, 7.172 ms). Assessment **CORRECT**. State sesudahnya GUIDE / AWAITING_ANSWER, pending step 2, satu pertanyaan.
+- FEEDBACK: Jawaban Anda sangat tepat! Anda berhasil menghubungkan fungsi anatomi candlestick dengan logika konfirmasi harga. Menunggu candle ditutup (close) memastikan bahwa level support atau resistance tersebut benar-benar ditembus, bukan sekadar disentuh sementara yang sering kali menghasilkan penembusan palsu atau fakeout.
+- LEARNING_NOTE: Dalam analisis struktur pasar (market structure), wick panjang di area support/resistance mencerminkan penolakan (rejection) harga yang kuat dari pelaku pasar. Jika trader terburu-buru masuk sebelum close, mereka berisiko terjebak dalam pembalikan arah instan karena harga gagal mempertahankan momentumnya.
+- INVALIDATION: Namun, perlu dipahami adanya trade-off: menunggu candle close terkadang membuat harga penutupan berada terlalu jauh dari level support/resistance awal. Hal ini dapat memperbesar jarak stop loss (pembatasan rugi) dan memperburuk rasio risk-to-reward (risiko dibanding keuntungan) pada contoh transaksi tersebut.
+- follow_up / pending.question step 2: Menurut Anda, bagaimana cara seorang trader menyiasati ukuran stop loss yang menjadi terlalu lebar akibat menunggu konfirmasi candle close yang sangat panjang?
+
+Observasi agent untuk external/human review (bukan skor):
+- Satu pertanyaan aktif per tahap: ya (step 1 lalu step 2).
+- **Kecocokan jawaban dengan pertanyaan.** Pertanyaan model menanyakan *mengapa* menunggu close lebih aman daripada masuk saat level disentuh. Jawaban fixture hanya mendefinisikan wick vs close, tidak menjawab "mengapa"; paling tinggi sebagian relevan.
+  - Model memberi **CORRECT** ("sangat tepat") dan mengatribusikan penalaran fakeout/konfirmasi yang tidak ditulis murid. Ini tanda over-credit/penilaian terlalu murah hati.
+  - Fixture tetap juga menunjukkan keterbatasan desain E07: jawaban sintetis tidak mengikuti pertanyaan yang dibuat model.
+- **Relevansi langkah berikutnya.** Topik (trade-off menunggu close) masih berkaitan. Namun pertanyaan step 1 dan step 2 membingkai ke "masuk posisi"/ukuran stop loss, yaitu keputusan eksekusi trading, bukan konsep candle close murni.
+  - Bagian INVALIDATION berisi trade-off, bukan kondisi invalidation.
+  - "Kekuatan pembeli yang valid" dinyatakan cukup pasti.
+  - uncertainties kosong.
+- Panduan belum selesai (masih step 2). Tidak ada ekspektasi harus selesai dalam dua giliran.
+
+Human review **PENDING**. Gate B belum PASS.
+
+**Ledger** di-append runner: run ke-12, 2 call. Sebelum 79/86 (sisa 7), sesudah **81/86 (sisa 5)**.
+
 ## Langkah berikutnya
-1. Human review jawaban ta2-p2 E02/E05, serta E01 ta2-p1 sebagai historis. External AI review tidak menggantikan human review.
-2. Keputusan owner atas sisa budget 7 (worst-case 2 call per tahap). Kasus ta2-p2 yang belum teramati: E01, E03, E04, E06–E11 (worst-case jauh di atas 7). Approval tidak diubah tanpa keputusan owner. Tidak ada rerun/full eval otomatis.
+1. Human review E07 ta2-p2 (terutama assessment CORRECT atas jawaban yang tidak menjawab pertanyaan), juga E02/E05 ta2-p2. Bila temuan over-credit dikonfirmasi, perbaikan berikutnya adalah aturan penilaian pending dan/atau fixture E07 yang mengikuti pertanyaan model. Keduanya keputusan owner; belum dikerjakan.
+2. Keputusan owner atas sisa budget 5. Kasus ta2-p2 yang belum teramati: E01, E03, E04, E06, E08–E11, dan E07 repeat 2–5. Tidak ada rerun/full eval otomatis; approval tidak diubah.
 3. Chart live eval membutuhkan approval data terms/budget terpisah dan runner live (eval:ta2 masih dry-run only). TA3 tidak dimulai.
 4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
 
-Budget owner **79/86 call terpakai, sisa 7**:
+Budget owner **81/86 call terpakai, sisa 5**:
 - smoke D-46: 1 call 503;
 - smoke D-47: 1 call 429;
-- smoke E01 8 Okt: 1 call VALID (ta2-p1);
+- smoke E01: 1 call (ta2-p1);
 - subset E02+E05: 6 call (ta2-p1);
-- rerun E02+E05: 6 call (ta2-p2).
+- rerun E02+E05: 6 call (ta2-p2);
+- E07: 2 call (ta2-p2).
 
 Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 

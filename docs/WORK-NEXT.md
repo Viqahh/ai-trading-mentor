@@ -1,8 +1,21 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 8 Oktober 2026 · rerun E02+E05 ta2-p2
+Updated: 8 Oktober 2026 · E07 ta2-p2
 
 ## Budget aktif
-Ledger **79/86 terpakai, sisa 7**, per 8 Oktober setelah rerun E02+E05 ta2-p2. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **81/86 terpakai, sisa 5**, per 8 Oktober setelah E07 ta2-p2. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## E07 ta2-p2 8 Oktober — selesai (terbatas)
+Satu proses live (`ta1-2026-10-08T08-07-15-791Z-live`, batas 4 call): repeat 1 dua tahap VALID mekanis, 2 call, tanpa repair. Status INCOMPLETE karena repeat 2–5 tidak muat.
+
+Temuan untuk review: tahap 2 menilai **CORRECT** jawaban fixture yang hanya mendefinisikan wick/close, padahal pertanyaan model menanyakan *mengapa* menunggu close lebih aman (indikasi over-credit). Pertanyaan step 1/2 membingkai ke masuk posisi/stop loss. Panduan masih di step 2.
+
+Berikutnya:
+- Human review.
+- Keputusan owner soal aturan penilaian dan fixture E07.
+- Sisa budget 5.
+- Tidak ada rerun otomatis.
+
+Detail di STATUS.
 
 ## Rerun E02 + E05 ta2-p2 8 Oktober — selesai
 Satu proses live (`ta1-2026-10-08T07-58-43-158Z-live`): **COMPLETE 6/6 VALID**, 6 call, tanpa repair. gemini-3.5-flash, ta2-p2/schema 2, cap 2400, thinking low, fallback false.

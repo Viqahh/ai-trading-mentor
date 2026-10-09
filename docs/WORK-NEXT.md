@@ -1,8 +1,19 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 9 Oktober 2026 · kalibrasi E31–E33 ta2-p4
+Updated: 9 Oktober 2026 · batch E02/E05/E09/E10 ta2-p4
 
 ## Budget aktif
-Ledger **87/173 terpakai, sisa 86**, per 9 Oktober setelah kalibrasi E31–E33 ta2-p4. Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **94/173 terpakai, sisa 79**, per 9 Oktober setelah batch E02/E05/E09/E10 ta2-p4. Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## Batch E02/E05/E09/E10 ta2-p4 9 Oktober — selesai
+External AI review menerima kalibrasi E31–E33 untuk melanjutkan; ini bukan human review dan bukan Gate B PASS. Prompt/fixture dibekukan.
+
+Satu proses live (`ta1-2026-10-09T10-42-48-533Z-live`): **COMPLETE, 7/7 VALID**, E09 deterministik PASS, 7 call, tanpa repair.
+
+Catatan review:
+- Sebagian follow-up/scenario E02 dan E10 masih membingkai ke entry/buy/pembatasan kerugian.
+- Temuan state machine: CHECK_ANALYSIS saat prompt Check aktif menyimpan prompt yang sudah dijawab di suspended_pending.
+
+Human review PENDING. Berikutnya (hanya atas instruksi owner): E07, lalu sisa E01–E11. Detail di STATUS.
 
 ## Kalibrasi E31–E33 ta2-p4 9 Oktober — selesai
 Satu proses live (`ta1-2026-10-09T10-27-03-749Z-live`): **3/3 VALID**, 3 call, tanpa repair. Label sesuai ekspektasi: E31 CORRECT, E32 **PARTIAL** (sebelumnya CORRECT pada ta2-p3), E33 INCORRECT.

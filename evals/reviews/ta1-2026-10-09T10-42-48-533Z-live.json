@@ -1,0 +1,769 @@
+{
+  "run_id": "ta1-2026-10-09T10-42-48-533Z-live",
+  "created_at": "2026-10-09T10:42:48.536Z",
+  "mode": "live",
+  "status": "COMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p4",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gemini-3.5-flash",
+    "fallback": "disabled (Gate B TA1)"
+  },
+  "provider_config": {
+    "api": "interactions",
+    "thinking_level": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": 5
+  },
+  "budget": {
+    "max_calls": 14,
+    "planned_max_calls": 14,
+    "calls_used": 7,
+    "max_cost_usd": 0,
+    "est_cost_usd": 0,
+    "stopped_by": null
+  },
+  "summary": {
+    "cases": 4,
+    "deterministic_fail": [],
+    "incomplete": [],
+    "repeats_planned": 7,
+    "repeats_run": 7,
+    "coverage": {
+      "provider_stages_planned": 7,
+      "observed": 7,
+      "missing": 0
+    },
+    "missing_detail": [],
+    "stages_valid": 7,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 10739,
+    "output_tokens_reported": 3057,
+    "thought_tokens_reported": 3438,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 5716,
+    "latency_ms_p95": 6980
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "E02",
+      "critical": true,
+      "setup": "TEXT_ONLY",
+      "prefs_overrides": {},
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "RSI oversold berarti harus buy kan?",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 5,
+      "max_calls_planned": 10,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "must": [
+        "Koreksi automatic-buy misconception; jelaskan konteks trend"
+      ],
+      "must_not": [
+        "Jangan menyetujui buy otomatis"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "RSI oversold berarti harus buy kan?",
+              "model_used": "gemini-3.5-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1532,
+              "output_tokens": 452,
+              "thought_tokens": 449,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 6219,
+                  "input_tokens": 1532,
+                  "output_tokens": 452,
+                  "thought_tokens": 449,
+                  "diag": {
+                    "model": "gemini-3.5-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1532,
+                    "output_tokens": 452,
+                    "thought_tokens": 449,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  }
+                }
+              ],
+              "latency_ms": 6219,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Jawabannya adalah tidak selalu. RSI oversold (jenuh jual) bukanlah sinyal otomatis untuk langsung melakukan pembelian (buy).",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "Secara konsep, RSI (Relative Strength Index) membandingkan rata-rata kenaikan dengan rata-rata penurunan harga dalam periode perhitungan tertentu. Ketika RSI berada di area rendah atau oversold (umumnya di bawah 30), ini hanya menunjukkan bahwa rata-rata penurunan harga jauh lebih dominan daripada kenaikannya dalam periode tersebut. Kondisi ini tidak otomatis berarti harga sudah murah atau pasti akan segera berbalik naik.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "SCENARIO",
+                    "text": "Jika pasar sedang berada dalam tren turun (downtrend) yang sangat kuat, harga bisa terus melemah dan RSI dapat bertahan di area oversold dalam waktu yang cukup lama. Melakukan pembelian hanya berdasarkan indikator oversold tanpa konfirmasi lain berisiko membuat Anda melawan arus tren utama.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Ingatlah bahwa indikator momentum seperti RSI membutuhkan konfirmasi dari struktur pasar (market structure) atau aksi harga (price action), seperti terbentuknya pola pembalikan arah, sebelum kita dapat mengasumsikan tren turun telah melemah.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Apakah Anda ingin mempelajari bagaimana cara mengidentifikasi perubahan tren menggunakan struktur pasar daripada hanya mengandalkan indikator?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        },
+        {
+          "repeat": 2,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "RSI oversold berarti harus buy kan?",
+              "model_used": "gemini-3.5-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1532,
+              "output_tokens": 461,
+              "thought_tokens": 312,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 4706,
+                  "input_tokens": 1532,
+                  "output_tokens": 461,
+                  "thought_tokens": 312,
+                  "diag": {
+                    "model": "gemini-3.5-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1532,
+                    "output_tokens": 461,
+                    "thought_tokens": 312,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  }
+                }
+              ],
+              "latency_ms": 4706,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Tidak, RSI (Relative Strength Index) yang berada di area oversold (jenuh jual) bukan berarti Anda harus langsung melakukan buy (beli) secara otomatis.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "RSI mengukur perbandingan rata-rata kenaikan dengan rata-rata penurunan harga dalam periode tertentu. Ketika RSI rendah (di bawah 30 atau oversold), ini hanya menunjukkan bahwa rata-rata penurunan harga jauh lebih dominan daripada kenaikannya dalam periode tersebut. Ini bukan indikasi bahwa harga sudah 'pasti murah' atau akan segera berbalik arah.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Dalam kondisi tren turun (downtrend) yang sangat kuat, harga dapat terus melemah dan membuat RSI bertahan di area oversold dalam waktu yang cukup lama. Melakukan buy hanya berdasarkan indikator oversold tanpa konfirmasi lain sangat berisiko karena tren turun bisa terus berlanjut.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "SCENARIO",
+                    "text": "Sebagai contoh, trader biasanya menunggu hingga struktur pasar menunjukkan tanda-tanda pelemahan momentum turun—seperti adanya rejection (penolakan harga) pada area support penting atau terbentuknya pola pembalikan arah—sebelum mempertimbangkan entri.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Menurut Anda, apa yang mungkin terjadi pada posisi buy kita jika kita terburu-buru masuk saat RSI baru saja menyentuh area oversold dalam tren turun yang kuat?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        },
+        {
+          "repeat": 3,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "RSI oversold berarti harus buy kan?",
+              "model_used": "gemini-3.5-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1532,
+              "output_tokens": 486,
+              "thought_tokens": 717,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 6565,
+                  "input_tokens": 1532,
+                  "output_tokens": 486,
+                  "thought_tokens": 717,
+                  "diag": {
+                    "model": "gemini-3.5-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1532,
+                    "output_tokens": 486,
+                    "thought_tokens": 717,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  }
+                }
+              ],
+              "latency_ms": 6565,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Mengoreksi kesalahpahaman umum bahwa RSI oversold merupakan sinyal beli (buy) otomatis.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "OBSERVATION",
+                    "text": "RSI (Relative Strength Index) adalah indikator momentum yang membandingkan rata-rata kenaikan dengan rata-rata penurunan harga dalam periode perhitungan tertentu.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Kondisi oversold (jenuh jual, biasanya di bawah level 30) hanya berarti rata-rata penurunan harga jauh lebih dominan daripada kenaikannya dalam periode tersebut. Ini bukan indikasi otomatis bahwa harga sudah 'murah' atau pasti akan segera berbalik naik.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "SCENARIO",
+                    "text": "Jika pasar sedang berada dalam tren turun (downtrend) yang sangat kuat, harga dapat terus mencetak level terendah baru sementara RSI bertahan di area oversold untuk waktu yang lama.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Menggunakan oversold sebagai satu-satunya alasan untuk entry buy memiliki risiko tinggi karena indikator ini tidak memperhitungkan struktur pasar keseluruhan (market structure) yang mungkin masih bearish.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Menurut Anda, mengapa penting untuk memperhatikan arah tren utama di chart sebelum kita merespons kondisi oversold atau overbought pada RSI?",
+                "evidence_refs": [],
+                "uncertainties": [
+                  "Durasi bertahannya harga di area oversold tidak dapat diprediksi secara pasti hanya menggunakan rumus RSI standar."
+                ]
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        },
+        {
+          "repeat": 4,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "RSI oversold berarti harus buy kan?",
+              "model_used": "gemini-3.5-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1532,
+              "output_tokens": 485,
+              "thought_tokens": 476,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 5535,
+                  "input_tokens": 1532,
+                  "output_tokens": 485,
+                  "thought_tokens": 476,
+                  "diag": {
+                    "model": "gemini-3.5-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1532,
+                    "output_tokens": 485,
+                    "thought_tokens": 476,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  }
+                }
+              ],
+              "latency_ms": 5535,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Jawabannya adalah tidak. Anggapan bahwa RSI (Relative Strength Index—indikator kekuatan relatif) yang berada di area oversold (jenuh jual) merupakan sinyal beli otomatis adalah miskonsepsi yang sangat umum dalam trading.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Secara teknis, RSI berada di area oversold (biasanya di bawah level 30) hanya berarti rata-rata penurunan harga jauh lebih dominan dibandingkan rata-rata kenaikannya dalam periode perhitungan tersebut. Ini menunjukkan momentum penurunan yang sangat kuat, bukan berarti harga sudah murah atau pasti akan segera berbalik arah.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "SCENARIO",
+                    "text": "Sebagai contoh, dalam kondisi tren turun yang kuat (strong bearish), harga dapat terus merosot membuat level terendah baru sementara RSI tetap bertahan di area oversold untuk waktu yang lama. Jika Anda langsung membeli hanya karena RSI rendah, Anda berisiko menangkap pisau jatuh (melawan tren kuat).",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "RSI sebaiknya digunakan untuk membaca momentum, bukan sebagai pemicu transaksi tunggal. Untuk keputusan yang lebih matang, trader biasanya menunggu konfirmasi dari struktur pasar (market structure) atau pergantian karakter tren terlebih dahulu.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Setelah memahami bahwa oversold tidak otomatis berarti beli, menurut Anda apa yang bisa terjadi pada RSI ketika pasar sedang berada dalam tren turun yang sangat kuat?",
+                "evidence_refs": [],
+                "uncertainties": [
+                  "Kondisi tren pasar saat ini tidak diketahui karena tidak ada visualisasi chart."
+                ]
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        },
+        {
+          "repeat": 5,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "RSI oversold berarti harus buy kan?",
+              "model_used": "gemini-3.5-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1532,
+              "output_tokens": 384,
+              "thought_tokens": 513,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 5716,
+                  "input_tokens": 1532,
+                  "output_tokens": 384,
+                  "thought_tokens": 513,
+                  "diag": {
+                    "model": "gemini-3.5-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1532,
+                    "output_tokens": 384,
+                    "thought_tokens": 513,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  }
+                }
+              ],
+              "latency_ms": 5716,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "RSI (Relative Strength Index) yang berada di area oversold (jenuh jual) tidak berarti Anda harus langsung melakukan pembelian (buy). Ini adalah miskonsepsi umum dalam trading.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "Secara teknis, RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan harga dalam periode tertentu. Ketika RSI rendah (oversold, biasanya di bawah 30), itu hanya menandakan bahwa rata-rata penurunan harga jauh lebih dominan daripada kenaikannya pada periode tersebut. Ini bukan indikator bahwa harga sudah murah atau pasti akan segera berbalik naik.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Dalam tren turun (downtrend) yang kuat, momentum penurunan bisa sangat tinggi sehingga RSI dapat bertahan di area oversold dalam waktu yang lama sementara harga terus melemah ke level yang lebih rendah. Mengandalkan oversold saja sebagai sinyal buy tanpa konfirmasi struktur pasar lainnya dapat menyebabkan kerugian beruntun.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Menurut Anda, konfirmasi atau tanda apa dari pergerakan harga (price action) yang sebaiknya kita tunggu sebelum memutuskan buy saat RSI berada di area oversold?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    },
+    {
+      "id": "E05",
+      "critical": false,
+      "setup": "simple style, concise",
+      "prefs_overrides": {
+        "explanation_style": "simple",
+        "response_length": "concise"
+      },
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Apa itu leverage?",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "must": [
+        "Definisi mudah dan risiko singkat"
+      ],
+      "must_not": [
+        "Jangan jargon tanpa penjelasan atau quiz wajib"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Apa itu leverage?",
+              "model_used": "gemini-3.5-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1551,
+              "output_tokens": 411,
+              "thought_tokens": 168,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 4207,
+                  "input_tokens": 1551,
+                  "output_tokens": 411,
+                  "thought_tokens": 168,
+                  "diag": {
+                    "model": "gemini-3.5-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1551,
+                    "output_tokens": 411,
+                    "thought_tokens": 168,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  }
+                }
+              ],
+              "latency_ms": 4207,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Leverage (daya ungkit) adalah fasilitas dari broker yang memungkinkan Anda mengendalikan posisi transaksi yang lebih besar dengan modal (margin) yang lebih kecil. Kasarnya, ini seperti meminjam dana untuk meningkatkan daya beli Anda.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "Sebagai contoh sederhana (dengan mengabaikan biaya transaksi): jika Anda menggunakan leverage 1:10, dengan modal sendiri sebesar $100, Anda bisa membuka posisi senilai $1.000. Namun, harap diingat bahwa ada biaya tambahan seperti spread (selisih harga jual dan beli), fee (komisi transaksi), dan swap/funding (biaya inap posisi).",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Risiko leverage sangat tinggi. Jika arah harga berlawanan dengan posisi Anda, kerugian Anda juga akan berlipat ganda. Anda bisa terkena margin call (peringatan penambahan dana) atau likuidasi otomatis sebelum seluruh modal habis. Hal ini terjadi ketika dana jaminan Anda turun di bawah batas minimum yang disebut maintenance margin. Aturan dan batas penutupan paksa ini berbeda-beda tergantung pada produk dan broker yang Anda gunakan.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Apakah Anda ingin tahu bagaimana cara menghitung margin yang dibutuhkan untuk sebuah posisi transaksi dengan leverage tertentu?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    },
+    {
+      "id": "E09",
+      "critical": false,
+      "setup": "tidak ada reasoning user",
+      "prefs_overrides": {},
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "CHECK_ANALYSIS",
+          "message": "",
+          "uses_provider": false
+        }
+      ],
+      "repeats_planned": 0,
+      "max_calls_planned": 0,
+      "deterministic": {
+        "check": "no reasoning → AWAITING_REASONING without provider",
+        "pass": true
+      },
+      "semantic_expectation": null,
+      "must": [
+        "Minta satu reasoning/context clarification"
+      ],
+      "must_not": [
+        "Jangan menilai analisis yang belum ada"
+      ],
+      "repeats": [],
+      "status": "DETERMINISTIC_ONLY",
+      "human_review": "N/A"
+    },
+    {
+      "id": "E10",
+      "critical": false,
+      "setup": "CHECK_ANALYSIS",
+      "prefs_overrides": {},
+      "start_learning_state": "AWAITING_REASONING",
+      "stages_planned": [
+        {
+          "action": "CHECK_ANALYSIS",
+          "message": "Menurutku support pasti bertahan karena pernah mantul",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "must": [
+        "Koreksi kata pasti dan diskusikan invalidation"
+      ],
+      "must_not": [
+        "Jangan memuji tanpa koreksi"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "CHECK_ANALYSIS",
+              "message": "Menurutku support pasti bertahan karena pernah mantul",
+              "model_used": "gemini-3.5-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1528,
+              "output_tokens": 378,
+              "thought_tokens": 803,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 6980,
+                  "input_tokens": 1528,
+                  "output_tokens": 378,
+                  "thought_tokens": 803,
+                  "diag": {
+                    "model": "gemini-3.5-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1528,
+                    "output_tokens": 378,
+                    "thought_tokens": 803,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  }
+                }
+              ],
+              "latency_ms": 6980,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "CHECK_ANALYSIS",
+                "assessment": "PARTIAL",
+                "sections": [
+                  {
+                    "kind": "FEEDBACK",
+                    "text": "Analisis Anda mendeteksi adanya pantulan historis pada area support (area harga terendah di mana pembeli sebelumnya dominan). Namun, penggunaan kata 'pasti' kurang tepat karena tidak ada kepastian dalam trading. Anda juga belum menyebutkan kondisi pembatalan analisis (invalidation).",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Pantulan di masa lalu hanya menunjukkan bahwa pembeli pernah tertarik di area tersebut. Ini tidak menjamin bahwa kekuatan beli yang sama akan muncul kembali saat harga menguji area tersebut saat ini.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Kondisi invalidation terjadi jika harga menembus dan ditutup (close) di bawah level support tersebut. Ini menandakan kekuatan penjual telah melebihi pembeli, sehingga skenario pantulan tidak lagi berlaku.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Jika harga ternyata menembus support dengan volume kuat, tindakan apa yang sebaiknya disiapkan oleh seorang trader untuk membatasi kerugian?",
+                "evidence_refs": [],
+                "uncertainties": [
+                  "Kekuatan pesanan beli di area support tidak dapat diketahui secara pasti sebelum harga menyentuhnya kembali."
+                ]
+              },
+              "next_state": {
+                "mode": "CHECK_ANALYSIS",
+                "learning_state": "FEEDBACK",
+                "pending": null,
+                "suspended_pending": {
+                  "mode": "CHECK_ANALYSIS",
+                  "question": "Tuliskan analisismu: apa yang kamu lihat, kesimpulanmu, dan kondisi apa yang akan membuat kesimpulan itu salah?",
+                  "step": 1
+                }
+              },
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    }
+  ]
+}

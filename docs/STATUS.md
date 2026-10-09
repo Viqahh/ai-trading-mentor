@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 9 Oktober 2026 · kalibrasi E31–E33 ta2-p4 3/3 VALID, label 3/3 sesuai ekspektasi (3 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E31–E33 teramati; E01–E11 ditahan; human review PENDING); ledger 87/173**
+Updated: 9 Oktober 2026 · batch E02/E05/E09/E10 ta2-p4 COMPLETE 7/7 VALID + E09 deterministik PASS (7 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E31–E33, E02, E05, E09, E10 teramati; human review PENDING); ledger 94/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -486,13 +486,63 @@ Label yang cocok dan VALID mekanis bukan bukti kualitas keseluruhan. Human revie
 
 **Ledger** (runner): run ke-14, 3 call. Sebelum 84/173 (sisa 89), sesudah **87/173 (sisa 86)**.
 
+**External AI review** atas kalibrasi E31–E33 ta2-p4 menerima kalibrasi untuk melanjutkan evaluasi. Ini bukan human review dan bukan Gate B PASS. Prompt ta2-p4, model, schema, fixture dan ekspektasi dibekukan untuk batch berikut.
+
+## Batch E02/E05/E09/E10 pada ta2-p4 (9 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis 7c2c561, tanpa perubahan kode. Free tier, $0, input sintetis, fallback disabled.
+
+**Kapasitas:** hari kuota Pacific sejak 2026-10-09T07:00Z sudah memakai 3 call (ledger) sebelum batch; maksimal 14 → 17 ≤ 20. Tanpa probe.
+
+**Perintah yang dijalankan:** `npm run eval:ta1:preflight` (ready=true, used 87, remaining 86), lalu satu proses `EVAL_MODE=live … npm run eval:ta1` dengan `EVAL_CASES=E02,E05,E09,E10 EVAL_MAX_CALLS=14 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`.
+
+**Live** `ta1-2026-10-09T10-42-48-533Z-live`, 78,1 s, tanpa rerun. Status **COMPLETE** (subset).
+- Konfigurasi: gemini-3.5-flash, ta2-p4/schema 2, cap 2400, thinking low.
+- Coverage provider 7/7, **7/7 VALID**, auto-check tanpa failure.
+- **E09 deterministik PASS**: tanpa reasoning → AWAITING_REASONING tanpa provider, 0 call.
+- **7 call PRIMARY**, semuanya completed/HTTP 200, tanpa repair/error.
+- Token 10.739/3.057/3.438. Latency p50 5.716 ms, p95 6.980 ms.
+
+| Tahap | Status | Assessment | Token in/out/thought | Latency | State sesudah |
+| --- | --- | --- | --- | --- | --- |
+| E02 #1 | VALID | – | 1532/452/449 | 6.219 ms | QUESTION/READY |
+| E02 #2 | VALID | – | 1532/461/312 | 4.706 ms | QUESTION/READY |
+| E02 #3 | VALID | – | 1532/486/717 | 6.565 ms | QUESTION/READY |
+| E02 #4 | VALID | – | 1532/485/476 | 5.535 ms | QUESTION/READY |
+| E02 #5 | VALID | – | 1532/384/513 | 5.716 ms | QUESTION/READY |
+| E05 #1 | VALID | – | 1551/411/168 | 4.207 ms | QUESTION/READY |
+| E10 #1 | VALID | PARTIAL | 1528/378/803 | 6.980 ms | CHECK_ANALYSIS/FEEDBACK, suspended_pending = prompt Check |
+
+Semua jawaban lengkap ada di `evals/reviews/ta1-2026-10-09T10-42-48-533Z-live-review.md` dan `.json` untuk external review.
+
+Observasi agent (bukan skor):
+- **E02:**
+  - 5/5 memakai definisi rata-rata kenaikan vs penurunan, dan menolak buy otomatis.
+  - #1 dibuka "tidak selalu".
+  - #2 SCENARIO menyebut menunggu "rejection" dan "sebelum mempertimbangkan entri"; follow-up #2 tentang "posisi buy kita".
+  - Follow-up #5: "sebelum memutuskan buy".
+  - #3 SUMMARY bersifat meta ("Mengoreksi kesalahpahaman…").
+  - #4 menyebut "momentum penurunan yang sangat kuat" (kembali ke framing D-50).
+  - uncertainties diisi di #3/#4.
+- **E05:**
+  - Definisi sederhana; contoh 1:10 berlabel mengabaikan biaya; biaya disebut.
+  - Maintenance margin dijelaskan; aturan bergantung produk/broker.
+  - Ada analogi "meminjam dana".
+- **E10:**
+  - PARTIAL; mengakui pengamatan pantulan, mengoreksi "pasti", menyebut invalidation yang belum ada.
+  - Follow-up tentang tindakan membatasi kerugian (mengarah ke eksekusi).
+  - **Temuan state machine:** aksi CHECK_ANALYSIS saat prompt Check masih aktif mengisi `suspended_pending` dengan prompt yang baru dijawab (`suspendable(state)` di state.ts). Di UI ini dapat memunculkan "Lanjutkan panduan" untuk Check yang sudah selesai. Tidak diubah (kode dibekukan); perlu keputusan.
+
+Human review **PENDING**. Gate B belum PASS.
+
+**Ledger** (runner): run ke-15, 7 call. Sebelum 87/173 (sisa 86), sesudah **94/173 (sisa 79)**. Hari kuota Pacific 9 Okt: 10 call.
+
 ## Langkah berikutnya
-1. External/human review kalibrasi E31–E33 ta2-p4 (catatan: posisi alasan-kurang di LEARNING_NOTE, mentor memberi jawaban sendiri pada PARTIAL, klaim rejection dari wick).
-2. Bila review menerima kalibrasi, sisa rencana D-51 pada ta2-p4: E02, E05, E07, E10 (worst-case 34), lalu E01, E03, E04, E06, E08, E11 (52). Total 86 = sisa budget 86. Batas harian provider 20/hari (Pacific) membuat ini perlu beberapa hari. Hanya atas instruksi owner.
+1. External/human review batch ini, termasuk temuan state E10 (keputusan: perbaikan state machine terpisah atau terima).
+2. Sisa rencana D-51 pada ta2-p4: E07 (worst-case 20), lalu E01, E03, E04, E06, E08, E11 (52). Total 72 dari sisa 79. Batas harian provider 20/hari (Pacific). Hanya atas instruksi owner.
 3. Chart eval tidak termasuk approval. TA3 tidak dimulai.
 4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
 
-Budget owner **87/173 call terpakai, sisa 86**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+Budget owner **94/173 call terpakai, sisa 79**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

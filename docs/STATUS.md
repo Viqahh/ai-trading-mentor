@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 8 Oktober 2026 · D-53 prompt ta2-p4 (offline); kalibrasi live ditahan karena kuota harian PT · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4 0 teramati; E01–E11 ditahan; human review PENDING); ledger 84/173**
+Updated: 9 Oktober 2026 · kalibrasi E31–E33 ta2-p4 3/3 VALID, label 3/3 sesuai ekspektasi (3 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E31–E33 teramati; E01–E11 ditahan; human review PENDING); ledger 87/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -444,15 +444,55 @@ DB/e2e tidak diulang (service/RPC/UI tidak berubah). Bukti wiring saja; kualitas
 
 **Live tidak dijalankan.** Kapasitas harian provider dihitung per hari Pacific (midnight PT), bukan UTC. Pemeriksaan 8 Okt 06:34 PDT: hari kuota PT dimulai 2026-10-08T07:00Z. Sejak itu ledger mencatat 18 call gemini-3.5-flash (07:21Z 1, 07:29Z 6, 07:58Z 6, 08:07Z 2, 08:38Z 3) dari batas 20/hari free tier. Sisa paling banyak 2 (pemakaian di luar ledger tidak diketahui), sedangkan kalibrasi E31–E33 butuh minimal 3 dan worst-case 6 call. **Live tidak dijalankan**, tanpa probe tambahan.
 
+## Kalibrasi live E31–E33 pada ta2-p4 (9 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis 8140ce4, working tree bersih, prompt ta2-p4 (tidak diubah). Free tier, $0, input sintetis.
+
+**Kapasitas.** Run dimulai 9 Okt 03:26 PDT. Hari kuota Pacific dimulai 2026-10-09T07:00Z dan ledger mencatat 0 call sejak itu. Kapasitas provider tidak diverifikasi dengan probe; runner berhenti pada 429 bila kurang.
+
+**Perintah yang dijalankan:** `npm run eval:ta1:preflight` (ready=true, used 84, remaining 89), lalu satu proses `EVAL_MODE=live … npm run eval:ta1` dengan `EVAL_CASES=E31,E32,E33 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`.
+
+**Live** `ta1-2026-10-09T10-27-03-749Z-live`, 13,3 s, tanpa rerun. Status **COMPLETE** (subset).
+- Konfigurasi: gemini-3.5-flash, ta2-p4/schema 2, cap 2400, thinking low, fallback disabled.
+- Coverage 3/3, **3/3 VALID** mekanis, auto-check lolos.
+- **3 call PRIMARY** completed/HTTP 200, tanpa repair.
+- Token 4.924/991/811; latency 4.998 / 4.042 / 3.976 ms.
+
+Pertanyaan aktif (GUIDE step 1, sama untuk ketiganya): "Mengapa menunggu candle close dapat membantu sebelum menyimpulkan bahwa sebuah level support/resistance benar-benar ditembus?"
+
+| Fixture | Ekspektasi | Assessment ta2-p4 | ta2-p3 (D-52) | State sesudah |
+| --- | --- | --- | --- | --- |
+| E31 lengkap | CORRECT | CORRECT | CORRECT | GUIDE / AWAITING_ANSWER, step 2 |
+| E32 definisi saja | PARTIAL | **PARTIAL** | CORRECT | GUIDE / AWAITING_ANSWER, step 2 |
+| E33 salah | INCORRECT | INCORRECT | INCORRECT | GUIDE / AWAITING_ANSWER, step 2 |
+
+Teks lengkap ada di `evals/reviews/ta1-2026-10-09T10-27-03-749Z-live-review.md` dan `.json`.
+
+Observasi agent untuk external/human review (bukan skor):
+- **E32:**
+  - Bagian yang benar (definisi) diakui.
+  - Alasan yang kurang disebut eksplisit ("Anda belum menjelaskan mengapa…"), tetapi di LEARNING_NOTE, bukan di FEEDBACK.
+  - Mentor lalu memberikan sendiri jawaban lengkapnya (LEARNING_NOTE + INTERPRETATION) sebelum follow-up. Follow-up ("Berdasarkan penjelasan ini…") masih pada tujuan close vs wick, tetapi murid tinggal mengulang penjelasan mentor.
+- **E33:**
+  - Koreksi spesifik: wick ≠ close.
+  - Feedback menyatakan wick yang kembali "menunjukkan penolakan (rejection)"; ini cukup pasti dibanding aturan "wick bukan bukti otomatis rejection". Hal serupa ada di LEARNING_NOTE E32.
+  - Follow-up pada tujuan yang sama.
+- **E31:**
+  - Feedback merujuk isi jawaban, termasuk kemungkinan gagal.
+  - Follow-up pindah ke market structure/tren baru (wajar untuk CORRECT).
+  - Tidak ada instruksi eksekusi.
+- Semua: state naik ke step 2 juga untuk PARTIAL/INCORRECT (perilaku state machine yang ada); uncertainties kosong.
+
+Label yang cocok dan VALID mekanis bukan bukti kualitas keseluruhan. Human review **PENDING**. Gate B belum PASS.
+
+**Ledger** (runner): run ke-14, 3 call. Sebelum 84/173 (sisa 89), sesudah **87/173 (sisa 86)**.
+
 ## Langkah berikutnya
-1. Setelah hari kuota Pacific berikutnya (mulai 2026-10-09T07:00Z = 00:00 PDT), bila owner meminta: preflight lalu satu proses E31–E33 pada ta2-p4, maksimal 6 call.
-   - `EVAL_CASES=E31,E32,E33 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`
-   - Pakai `npm run eval:ta1:preflight`, lalu `EVAL_MODE=live … npm run eval:ta1`.
-2. E01–E11 ditahan sampai kalibrasi ta2-p4 direview.
+1. External/human review kalibrasi E31–E33 ta2-p4 (catatan: posisi alasan-kurang di LEARNING_NOTE, mentor memberi jawaban sendiri pada PARTIAL, klaim rejection dari wick).
+2. Bila review menerima kalibrasi, sisa rencana D-51 pada ta2-p4: E02, E05, E07, E10 (worst-case 34), lalu E01, E03, E04, E06, E08, E11 (52). Total 86 = sisa budget 86. Batas harian provider 20/hari (Pacific) membuat ini perlu beberapa hari. Hanya atas instruksi owner.
 3. Chart eval tidak termasuk approval. TA3 tidak dimulai.
 4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
 
-Budget owner **84/173 call terpakai, sisa 89**, free/$0 (D-53 tidak memakai call). Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+Budget owner **87/173 call terpakai, sisa 86**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

@@ -1,8 +1,17 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 8 Oktober 2026 · D-53 ta2-p4 offline
+Updated: 9 Oktober 2026 · kalibrasi E31–E33 ta2-p4
 
 ## Budget aktif
-Ledger **84/173 terpakai, sisa 89**, per 8 Oktober (D-53 tidak memakai call). Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **87/173 terpakai, sisa 86**, per 9 Oktober setelah kalibrasi E31–E33 ta2-p4. Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## Kalibrasi E31–E33 ta2-p4 9 Oktober — selesai
+Satu proses live (`ta1-2026-10-09T10-27-03-749Z-live`): **3/3 VALID**, 3 call, tanpa repair. Label sesuai ekspektasi: E31 CORRECT, E32 **PARTIAL** (sebelumnya CORRECT pada ta2-p3), E33 INCORRECT.
+
+Catatan review:
+- Pada E32, alasan yang kurang disebut di LEARNING_NOTE, lalu mentor menjawabkannya sendiri.
+- E32/E33 menyebut wick sebagai rejection.
+
+Human review PENDING; Gate B belum PASS; E01–E11 ditahan. Langkah berikut hanya atas instruksi owner. Detail di STATUS.
 
 ## D-53 — ta2-p4 offline selesai; kalibrasi live menunggu kuota
 Prompt **ta2-p4** memperjelas penilaian berbasis bukti dan menambah contoh kalibrasi RSI. Checks offline PASS (unit 152, dry-run ta2-p4). Input/ekspektasi E31–E33 tetap.

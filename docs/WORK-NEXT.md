@@ -1,8 +1,15 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 9 Oktober 2026 · D-54 + E01 ta2-p4
+Updated: 9 Oktober 2026 · E06 ta2-p4
 
 ## Budget aktif
-Ledger **99/173 terpakai, sisa 74**, per 9 Oktober setelah E01 ta2-p4. Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **100/173 terpakai, sisa 73**, per 9 Oktober setelah E06 ta2-p4. Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## E06 ta2-p4 9 Oktober — selesai
+External AI review menerima D-54 dan E01 untuk melanjutkan; ini bukan human review.
+
+Satu proses live (`ta1-2026-10-09T11-12-52-386Z-live`, preferensi technical): **COMPLETE 1/1 VALID**, 1 call. Catatan review: rumus/smoothing RSI dan INVALIDATION tidak muncul; follow-up kembali ke miskonsepsi buy.
+
+Human review PENDING. Berikutnya (hanya atas instruksi owner): E07, lalu E03/E04/E08/E11.
 
 ## E01 ta2-p4 9 Oktober — selesai
 Satu proses live (`ta1-2026-10-09T11-00-08-343Z-live`): **COMPLETE, 5/5 VALID**, 5 call, tanpa repair.

@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 9 Oktober 2026 · D-54 bug state Check diperbaiki · E01 ta2-p4 COMPLETE 5/5 VALID (5 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E31–E33, E01, E02, E05, E09, E10 teramati; human review PENDING); ledger 99/173**
+Updated: 9 Oktober 2026 · E06 ta2-p4 COMPLETE 1/1 VALID (1 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E31–E33, E01, E02, E05, E06, E09, E10 teramati; human review PENDING); ledger 100/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -597,13 +597,51 @@ Human review **PENDING**. Gate B belum PASS.
 
 **Ledger** (runner): run ke-16, 5 call. Sebelum 94/173 (sisa 79), sesudah **99/173 (sisa 74)**. Hari kuota Pacific 9 Okt: 15 call.
 
+**External AI review** menerima perbaikan Check D-54 dan hasil utama E01 untuk melanjutkan, dengan catatan kualitas. Ini bukan human review dan bukan Gate B PASS.
+
+## E06 gaya teknis pada ta2-p4 (9 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis 7ca880b, tanpa perubahan kode. Free/$0, sintetis, fallback disabled.
+
+**Kapasitas:** hari kuota Pacific sejak 2026-10-09T07:00Z memakai 15 call sebelum run; maksimal 2 → 17 ≤ 20. Tanpa probe.
+
+**Perintah yang dijalankan:** `npm run eval:ta1:preflight` (ready=true, used 99, remaining 74), lalu satu proses `EVAL_MODE=live … npm run eval:ta1` dengan `EVAL_CASES=E06 EVAL_MAX_CALLS=2 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`.
+
+**Preferensi aktual E06:** DEFAULT_PREFERENCES dengan override `explanation_style: technical`, yaitu technical, concise, step_by_step, challenge_reasoning, risk_focus, focus market_structure + support_resistance, tanpa instruksi tambahan. Teks terkompilasi:
+- "Gaya: Teknis dan presisi; istilah teknis boleh dipakai tanpa penyederhanaan berlebihan."
+- "Panjang target: sekitar 80–160 kata (panduan, bukan kewajiban)."
+- Ditambah baris bertahap, tantang reasoning, risk/invalidation, dan fokus topik.
+
+**Live** `ta1-2026-10-09T11-12-52-386Z-live`. Status **COMPLETE**.
+- Input: "Jelaskan RSI secara teknis".
+- **1/1 VALID**, **1 call PRIMARY** completed/HTTP 200, tanpa repair.
+- Token 1534/436/288, latency 5.195 ms. State sesudah QUESTION/READY.
+
+Output lengkap:
+- LEARNING_NOTE: RSI (Relative Strength Index) secara teknis adalah indikator momentum yang mengukur kecepatan dan perubahan pergerakan harga dengan membandingkan rata-rata kenaikan (average gain) dengan rata-rata penurunan (average loss) dalam periode perhitungan tertentu (umumnya 14 periode). Output-nya berupa angka indeks antara 0 hingga 100.
+- INTERPRETATION: Nilai RSI rendah (di bawah 30 atau disebut 'oversold') menunjukkan bahwa rata-rata penurunan jauh lebih dominan daripada rata-rata kenaikan pada periode tersebut. Ini tidak berarti harga otomatis 'sudah murah' atau pasti segera berbalik naik (reversal). Sebaliknya, RSI tinggi (di atas 70 atau 'overbought') berarti rata-rata kenaikan lebih dominan, bukan jaminan harga akan segera turun.
+- SCENARIO: Dalam kondisi tren satu arah yang kuat (strong trending market), RSI dapat bertahan di area ekstrem (di atas 70 atau di bawah 30) untuk waktu yang lama tanpa terjadi pembalikan arah harga. Kegagalan memahami hal ini sering kali memicu kesalahan antisipasi arah pasar.
+- follow_up: Menurut Anda, mengapa trader sering terjebak melakukan buy ketika melihat RSI berada di area oversold saat tren turun kuat?
+- uncertainties: kosong; evidence_refs kosong.
+
+Observasi agent (bukan skor):
+- **Yang sudah ada:** terminologi teknis (average gain/loss, 0–100, 14 periode, overbought/oversold), definisi sesuai D-50, tanpa sinyal.
+- **Yang tidak muncul:**
+  - rumus RS/RSI dan smoothing (Wilder);
+  - bagian INVALIDATION meskipun risk_focus aktif.
+- **Follow-up:** kembali ke miskonsepsi buy saat oversold, yang tidak diminta user.
+- Tidak mengasumsikan level user secara eksplisit.
+
+Human review **PENDING**. Gate B belum PASS.
+
+**Ledger** (runner): run ke-17, 1 call. Sebelum 99/173 (sisa 74), sesudah **100/173 (sisa 73)**. Hari kuota Pacific 9 Okt: 16 call.
+
 ## Langkah berikutnya
-1. External/human review E01 ta2-p4 dan hasil D-54.
-2. Sisa rencana D-51 pada ta2-p4: E07 (worst-case 20), lalu E03, E04, E06, E08, E11 (worst-case 42). Total 62 dari sisa 74. Batas harian provider 20/hari (Pacific). Hanya atas instruksi owner.
+1. External/human review E06 (dan E01, D-54).
+2. Sisa rencana D-51 pada ta2-p4: E07 (worst-case 20), E03, E04, E08, E11 (worst-case 40). Total 60 dari sisa 73. Batas harian provider 20/hari (Pacific). Hanya atas instruksi owner.
 3. Chart eval tidak termasuk approval. TA3 tidak dimulai.
 4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
 
-Budget owner **99/173 call terpakai, sisa 74**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+Budget owner **100/173 call terpakai, sisa 73**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

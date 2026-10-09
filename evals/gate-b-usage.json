@@ -189,6 +189,16 @@
       "calls": 5,
       "status": "COMPLETE",
       "stopped_by": null
+    },
+    {
+      "run_id": "ta1-2026-10-09T11-12-52-386Z-live",
+      "at": "2026-10-09T11:12:52.386Z",
+      "cases": [
+        "E06"
+      ],
+      "calls": 1,
+      "status": "COMPLETE",
+      "stopped_by": null
     }
   ]
 }

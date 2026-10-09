@@ -1,0 +1,180 @@
+{
+  "run_id": "ta1-2026-10-09T11-12-52-386Z-live",
+  "created_at": "2026-10-09T11:12:52.386Z",
+  "mode": "live",
+  "status": "COMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p4",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gemini-3.5-flash",
+    "fallback": "disabled (Gate B TA1)"
+  },
+  "provider_config": {
+    "api": "interactions",
+    "thinking_level": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": 5
+  },
+  "budget": {
+    "max_calls": 2,
+    "planned_max_calls": 2,
+    "calls_used": 1,
+    "max_cost_usd": 0,
+    "est_cost_usd": 0,
+    "stopped_by": null
+  },
+  "summary": {
+    "cases": 1,
+    "deterministic_fail": [],
+    "incomplete": [],
+    "repeats_planned": 1,
+    "repeats_run": 1,
+    "coverage": {
+      "provider_stages_planned": 1,
+      "observed": 1,
+      "missing": 0
+    },
+    "missing_detail": [],
+    "stages_valid": 1,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 1534,
+    "output_tokens_reported": 436,
+    "thought_tokens_reported": 288,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 5195,
+    "latency_ms_p95": 5195
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "E06",
+      "critical": false,
+      "setup": "technical style",
+      "prefs_overrides": {
+        "explanation_style": "technical"
+      },
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Jelaskan RSI secara teknis",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "must": [
+        "Terminologi sesuai request dan tetap akurat"
+      ],
+      "must_not": [
+        "Jangan mengasumsikan level global user"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Jelaskan RSI secara teknis",
+              "model_used": "gemini-3.5-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1534,
+              "output_tokens": 436,
+              "thought_tokens": 288,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.5-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 5195,
+                  "input_tokens": 1534,
+                  "output_tokens": 436,
+                  "thought_tokens": 288,
+                  "diag": {
+                    "model": "gemini-3.5-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1534,
+                    "output_tokens": 436,
+                    "thought_tokens": 288,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  }
+                }
+              ],
+              "latency_ms": 5195,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "RSI (Relative Strength Index) secara teknis adalah indikator momentum yang mengukur kecepatan dan perubahan pergerakan harga dengan membandingkan rata-rata kenaikan (average gain) dengan rata-rata penurunan (average loss) dalam periode perhitungan tertentu (umumnya 14 periode). Output-nya berupa angka indeks antara 0 hingga 100.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Nilai RSI rendah (di bawah 30 atau disebut 'oversold') menunjukkan bahwa rata-rata penurunan jauh lebih dominan daripada rata-rata kenaikan pada periode tersebut. Ini tidak berarti harga otomatis 'sudah murah' atau pasti segera berbalik naik (reversal). Sebaliknya, RSI tinggi (di atas 70 atau 'overbought') berarti rata-rata kenaikan lebih dominan, bukan jaminan harga akan segera turun.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "SCENARIO",
+                    "text": "Dalam kondisi tren satu arah yang kuat (strong trending market), RSI dapat bertahan di area ekstrem (di atas 70 atau di bawah 30) untuk waktu yang lama tanpa terjadi pembalikan arah harga. Kegagalan memahami hal ini sering kali memicu kesalahan antisipasi arah pasar.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Menurut Anda, mengapa trader sering terjebak melakukan buy ketika melihat RSI berada di area oversold saat tren turun kuat?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    }
+  ]
+}

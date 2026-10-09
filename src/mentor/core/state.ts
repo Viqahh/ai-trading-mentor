@@ -8,6 +8,11 @@ export type Outcome = { status: Exclude<TurnStatus, "FAILED">; content: Content;
 
 /** Clarification questions are never suspended or resumed; only real lesson questions are. */
 const suspendable = (s: LearningState) => (s.pending && s.pending.kind !== "CLARIFICATION" ? s.pending : s.suspended_pending);
+/**
+ * What stays suspended when a CHECK_ANALYSIS action runs. The Check question that this action answers
+ * or restarts is never re-suspended; an earlier Guide/Practice question that was suspended stays.
+ */
+const suspendedForCheck = (s: LearningState) => (s.pending?.mode === "CHECK_ANALYSIS" ? s.suspended_pending : suspendable(s));
 
 /** A reply to a clarification continues the mode that asked for it (Guide/Practice/Check). */
 export function effectiveAction(state: LearningState, action: Action): Action {
@@ -89,7 +94,7 @@ export function deterministicOutcome(state: LearningState, action: Action): Outc
           mode: "CHECK_ANALYSIS",
           learning_state: "AWAITING_REASONING",
           pending: p,
-          suspended_pending: suspendable(state),
+          suspended_pending: suspendedForCheck(state),
         },
       };
     }
@@ -128,7 +133,7 @@ export function applyDraft(
   if (countQuestions(d.follow_up) > 1) errors.push("follow_up maksimal satu pertanyaan");
   if (errors.length) return { ok: false, errors };
 
-  const keepSuspended = suspendable(state);
+  const keepSuspended = action === "CHECK_ANALYSIS" ? suspendedForCheck(state) : suspendable(state);
   const content = (mode: Mode): Content => ({
     mode,
     assessment: d.assessment,

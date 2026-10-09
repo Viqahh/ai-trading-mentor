@@ -132,3 +132,49 @@ describe("state machine (backend-owned)", () => {
     expect(() => checkRequest(INITIAL_STATE, "RESUME_GUIDE", "")).toThrow();
   });
 });
+
+describe("Check state: the active Check question is never re-suspended (E10 finding, D-54)", () => {
+  const checkPending = deterministicOutcome(INITIAL_STATE, "CHECK_ANALYSIS").next.pending!;
+  const guide = guiding.pending!;
+  // Check started while a Guide question was pending: the Guide is the legitimately suspended question.
+  const checkOverGuide = deterministicOutcome(guiding, "CHECK_ANALYSIS").next;
+  const checkAlone = deterministicOutcome(INITIAL_STATE, "CHECK_ANALYSIS").next;
+  const answer = draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "PARTIAL" });
+
+  it("starting Check during a Guide suspends the Guide (unchanged behaviour)", () => {
+    expect(checkOverGuide).toMatchObject({ learning_state: "AWAITING_REASONING", pending: checkPending, suspended_pending: guide });
+  });
+
+  it("reasoning via ASK and via the CHECK_ANALYSIS button give the same state; the answered Check is not suspended", () => {
+    for (const start of [checkAlone, checkOverGuide]) {
+      const viaAsk = ok(applyDraft(start, "ASK", answer)).next;
+      const viaButton = ok(applyDraft(start, "CHECK_ANALYSIS", answer)).next;
+      expect(viaButton).toEqual(viaAsk);
+      expect(viaButton).toMatchObject({ mode: "CHECK_ANALYSIS", learning_state: "FEEDBACK", pending: null });
+      expect(viaButton.suspended_pending).toEqual(start.suspended_pending); // null alone, the Guide when one was suspended
+    }
+  });
+
+  it("repeating an empty Check while the Check question is active does not duplicate it as suspended", () => {
+    expect(deterministicOutcome(checkAlone, "CHECK_ANALYSIS").next).toMatchObject({ pending: checkPending, suspended_pending: null });
+    expect(deterministicOutcome(checkOverGuide, "CHECK_ANALYSIS").next).toMatchObject({ pending: checkPending, suspended_pending: guide });
+  });
+
+  it("a clarification asked while the Check question is active keeps only the earlier suspended question", () => {
+    const clar = draft({ turn_intent: "NEEDS_CLARIFICATION", follow_up: "Timeframe apa yang kamu pakai?" });
+    expect(ok(applyDraft(checkAlone, "CHECK_ANALYSIS", clar)).next).toMatchObject({ pending: { kind: "CLARIFICATION" }, suspended_pending: null });
+    expect(ok(applyDraft(checkOverGuide, "CHECK_ANALYSIS", clar)).next).toMatchObject({ pending: { kind: "CLARIFICATION" }, suspended_pending: guide });
+  });
+
+  it("a suspended Guide stays resumable after the Check completes", () => {
+    const after = ok(applyDraft(checkOverGuide, "CHECK_ANALYSIS", answer)).next;
+    expect(() => checkRequest(after, "RESUME_GUIDE", "")).not.toThrow();
+    expect(deterministicOutcome(after, "RESUME_GUIDE").next).toMatchObject({ mode: "GUIDE", pending: guide, suspended_pending: null });
+    const alone = ok(applyDraft(checkAlone, "CHECK_ANALYSIS", answer)).next;
+    expect(() => checkRequest(alone, "RESUME_GUIDE", "")).toThrow(); // nothing to resume
+  });
+
+  it("an off-topic question during an active Check still suspends that Check (legitimate suspension)", () => {
+    expect(ok(applyDraft(checkAlone, "ASK", draft({ turn_intent: "NEW_QUESTION" }))).next).toMatchObject({ pending: null, suspended_pending: checkPending });
+  });
+});

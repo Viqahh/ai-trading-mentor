@@ -365,3 +365,40 @@ Kapasitas harian provider dihitung per hari Pacific (midnight PT), bukan UTC. Pe
 Ledger tetap 84/173, approval tidak diubah.
 
 Change log: 2026-10-08 | D-53 | prompt ta2-p4 penilaian berbasis bukti + kalibrasi RSI | live ditahan karena kuota harian PT | compile.ts, tests, STATUS, WORK-NEXT, DECISIONS, DATA-CONTRACTS, phases/TA2 | Claude (agent).
+
+## D-54 — Perbaikan state Check: pertanyaan Check aktif tidak disimpan ulang sebagai tertunda
+9 Oktober 2026. Pelaksana Claude (agent), basis 376174c. Tanpa API nyata.
+
+External AI review (bukan human review) menerima hasil utama E02/E05/E09/E10 ta2-p4 untuk melanjutkan evaluasi, dengan catatan bahasa dan satu bug backend. Bug: pada run `ta1-2026-10-09T10-42-48-533Z-live`, E10 (aksi CHECK_ANALYSIS saat prompt Check aktif) menghasilkan `suspended_pending` = prompt Check yang baru dijawab. Laporan live itu tidak diubah; state E10 di sana adalah bukti sebelum perbaikan.
+
+Penelusuran jalur Check di `state.ts`:
+| Jalur | Perilaku lama |
+| --- | --- |
+| Check kosong (deterministik) | `suspendable(state)`; Check kosong diulang saat Check aktif menyimpan prompt Check itu sendiri |
+| Reasoning lewat ASK (ANSWER_TO_PENDING, mode Check) | Sudah benar, `state.suspended_pending` |
+| Reasoning lewat tombol CHECK_ANALYSIS | `keepSuspended = suspendable(state)` → prompt Check yang dijawab ikut disimpan |
+| Klarifikasi diminta model saat Check aktif | Sama seperti tombol (bug) |
+| Balasan klarifikasi Check lewat ASK | Sudah benar; pending bertanda CLARIFICATION |
+
+Perbaikan minimal: helper `suspendedForCheck`. Bila pending yang aktif adalah Check, aksi CHECK_ANALYSIS (deterministik maupun via model) mempertahankan `state.suspended_pending`; selain itu memakai `suspendable` seperti sebelumnya. Akibatnya:
+- Guide/Practice yang memang ditangguhkan tetap tersimpan dan dapat dilanjutkan.
+- Pertanyaan lain saat Check aktif (NEW_QUESTION) tetap menangguhkan Check, karena itu penangguhan yang sah.
+- Tidak menghapus semua suspended_pending dan tidak menyembunyikan tombol UI.
+- Prompt ta2-p4, schema, provider, fixture dan ekspektasi eval tetap.
+
+Bukti:
+- Unit (tests/unit/state.test.ts, 6 kasus):
+  - ASK vs tombol Check menghasilkan state identik;
+  - Check selesai tanpa/ dengan Guide tertunda;
+  - Check kosong diulang;
+  - klarifikasi;
+  - Guide tetap dapat dilanjutkan;
+  - pertanyaan lain tetap menangguhkan Check.
+  - 4 gagal pada kode lama.
+- E2e (2 kasus):
+  - Check selesai lewat tombol dan composer tanpa Guide lama: tidak ada "Lanjutkan panduan", juga setelah reload;
+  - Guide → Check (tombol) → reasoning (tombol): "Lanjutkan panduan (langkah 1)" mengembalikan pertanyaan Guide asli.
+  - Keduanya gagal pada state.ts lama (tombol muncul; resume membuka prompt Check).
+- Checks: lint, typecheck, unit 158/158, build, test:ta2-ui 12/12, test:db 29/29, e2e 24/24 (Supabase existing, tanpa reset), eval:ta1 dry-run. Provider tiruan saja.
+
+Change log: 2026-10-09 | D-54 | suspended_pending tidak menyimpan prompt Check yang dijawab/diulang | state.ts helper + regression unit/e2e | state.ts, tests, e2e, STATUS, WORK-NEXT, DECISIONS | Claude (agent).

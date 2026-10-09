@@ -530,14 +530,40 @@ Observasi agent (bukan skor):
 - **E10:**
   - PARTIAL; mengakui pengamatan pantulan, mengoreksi "pasti", menyebut invalidation yang belum ada.
   - Follow-up tentang tindakan membatasi kerugian (mengarah ke eksekusi).
-  - **Temuan state machine:** aksi CHECK_ANALYSIS saat prompt Check masih aktif mengisi `suspended_pending` dengan prompt yang baru dijawab (`suspendable(state)` di state.ts). Di UI ini dapat memunculkan "Lanjutkan panduan" untuk Check yang sudah selesai. Tidak diubah (kode dibekukan); perlu keputusan.
+  - **Temuan state machine:** aksi CHECK_ANALYSIS saat prompt Check masih aktif mengisi `suspended_pending` dengan prompt yang baru dijawab (`suspendable(state)` di state.ts). Di UI ini dapat memunculkan "Lanjutkan panduan" untuk Check yang sudah selesai. Tidak diubah (kode dibekukan); perlu keputusan. → **Diperbaiki D-54.** State E10 di laporan run ini adalah bukti sebelum perbaikan; laporan tidak diubah.
 
 Human review **PENDING**. Gate B belum PASS.
 
 **Ledger** (runner): run ke-15, 7 call. Sebelum 87/173 (sisa 86), sesudah **94/173 (sisa 79)**. Hari kuota Pacific 9 Okt: 10 call.
 
+**External AI review** atas batch E02/E05/E09/E10 ta2-p4 menerima hasil utama untuk melanjutkan, dengan catatan bahasa dan satu bug backend E10. Ini bukan human review dan bukan Gate B PASS.
+
+## D-54 — Perbaikan state Check (9 Oktober 2026, tanpa API)
+Pelaksana Claude (agent), basis 376174c.
+
+**Perbaikan.** Aksi CHECK_ANALYSIS (Check kosong diulang, reasoning lewat tombol Check, atau klarifikasi saat Check aktif) tidak lagi menyimpan prompt Check aktif ke `suspended_pending`. Guide/Practice yang memang tertunda tetap tersimpan dan dapat dilanjutkan. Jalur ASK sudah benar dan tidak berubah. Detail jalur di DECISIONS D-54.
+
+**Regression**
+- Unit: 6 kasus state; 4 gagal pada kode lama.
+- E2e: 2 kasus UI.
+  - Check selesai tanpa Guide lama tidak menawarkan "Lanjutkan panduan" (tombol dan composer, juga setelah reload).
+  - Guide lama tetap dapat dilanjutkan setelah Check.
+  - Keduanya gagal pada state.ts lama.
+
+**Checks**
+| Check | Hasil |
+| --- | --- |
+| lint, typecheck, build | PASS |
+| unit | 158/158 |
+| test:ta2-ui | 12/12 |
+| test:db | 29/29 |
+| test:e2e | **24/24** |
+| eval:ta1 dry-run | PASS |
+
+Provider tiruan, Supabase existing tanpa reset. Prompt ta2-p4/schema/fixture/ekspektasi tetap.
+
 ## Langkah berikutnya
-1. External/human review batch ini, termasuk temuan state E10 (keputusan: perbaikan state machine terpisah atau terima).
+1. Human review batch ini. Temuan state E10 sudah diperbaiki (D-54).
 2. Sisa rencana D-51 pada ta2-p4: E07 (worst-case 20), lalu E01, E03, E04, E06, E08, E11 (52). Total 72 dari sisa 79. Batas harian provider 20/hari (Pacific). Hanya atas instruksi owner.
 3. Chart eval tidak termasuk approval. TA3 tidak dimulai.
 4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.

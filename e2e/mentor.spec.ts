@@ -400,3 +400,52 @@ test("active question shown once: practice + exit, check, clarification", async 
   expect(await shown(page, T)).toBe(1); // clarification bubble back in history
   expect(await shown(page, "Menurutmu, apa bedanya wick dan close?")).toBe(1);
 });
+
+// D-54: answering the Check question (composer ASK or the Check button) must not leave it as a resumable "guide".
+const checkButton = async (page: Page) => {
+  const modes = panel(page).locator(".modes");
+  if (!(await modes.evaluate((d) => (d as HTMLDetailsElement).open))) await modes.locator("summary").click();
+  await modes.getByRole("button", { name: "Check My Analysis" }).click();
+};
+const reasoning = "Menurutku support pasti bertahan karena pernah mantul.";
+
+test("Check completed without an earlier guide offers no 'Lanjutkan panduan' (button and composer paths)", async ({ page }) => {
+  await login(page);
+  const card = page.getByLabel("Pertanyaan aktif");
+  for (const via of ["button", "composer"] as const) {
+    await freshConversation(page);
+    await panel(page).getByRole("button", { name: "Check My Analysis" }).click();
+    await expect(card).toContainText("Tuliskan analisismu");
+    await page.getByLabel("Pesan").fill(reasoning);
+    if (via === "button") await checkButton(page);
+    else await page.getByRole("button", { name: "Kirim" }).click();
+    await expect(page.getByText("Sebagian tepat", { exact: true })).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Lanjutkan panduan/ })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("Sebagian tepat", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Lanjutkan panduan/ })).toHaveCount(0);
+  }
+});
+
+test("Check during a Guide keeps the Guide resumable after the Check is answered with the Check button", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  const card = page.getByLabel("Pertanyaan aktif");
+  await panel(page).getByRole("button", { name: "Guide Me" }).click();
+  await expect(card.getByText("Langkah 1")).toBeVisible();
+  const guideQuestion = (await card.locator("p").first().textContent())!;
+  await checkButton(page); // empty draft: deterministic Check prompt, Guide suspended
+  await expect(card).toContainText("Tuliskan analisismu");
+  await page.getByLabel("Pesan").fill(reasoning);
+  await checkButton(page);
+  await expect(page.getByText("Sebagian tepat", { exact: true })).toBeVisible();
+  const resume = page.getByRole("button", { name: "Lanjutkan panduan (langkah 1)" });
+  await expect(resume).toBeVisible();
+  await page.reload();
+  await expect(resume).toBeVisible();
+  await resume.click();
+  await expect(card.getByText("Langkah 1")).toBeVisible();
+  await expect(card.locator("p").first()).toHaveText(guideQuestion);
+  await expect(page.getByRole("button", { name: /Lanjutkan panduan/ })).toHaveCount(0);
+});

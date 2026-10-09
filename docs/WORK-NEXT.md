@@ -4,6 +4,11 @@ Updated: 9 Oktober 2026 · batch E02/E05/E09/E10 ta2-p4
 ## Budget aktif
 Ledger **94/173 terpakai, sisa 79**, per 9 Oktober setelah batch E02/E05/E09/E10 ta2-p4. Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
 
+## D-54 — Bug state Check diperbaiki (tanpa API)
+External AI review menerima hasil utama E02/E05/E09/E10 untuk melanjutkan; ini bukan human review.
+
+Bug E10 diperbaiki: CHECK_ANALYSIS tidak lagi menyimpan prompt Check aktif sebagai tertunda; Guide tertunda tetap dapat dilanjutkan. Regression unit + e2e; unit 158, e2e 24/24, db 29 PASS. State E10 di laporan 10-42-48 adalah bukti sebelum perbaikan.
+
 ## Batch E02/E05/E09/E10 ta2-p4 9 Oktober — selesai
 External AI review menerima kalibrasi E31–E33 untuk melanjutkan; ini bukan human review dan bukan Gate B PASS. Prompt/fixture dibekukan.
 

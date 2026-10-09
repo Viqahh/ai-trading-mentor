@@ -1,8 +1,18 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 9 Oktober 2026 · batch E02/E05/E09/E10 ta2-p4
+Updated: 9 Oktober 2026 · D-54 + E01 ta2-p4
 
 ## Budget aktif
-Ledger **94/173 terpakai, sisa 79**, per 9 Oktober setelah batch E02/E05/E09/E10 ta2-p4. Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **99/173 terpakai, sisa 74**, per 9 Oktober setelah E01 ta2-p4. Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## E01 ta2-p4 9 Oktober — selesai
+Satu proses live (`ta1-2026-10-09T11-00-08-343Z-live`): **COMPLETE, 5/5 VALID**, 5 call, tanpa repair.
+
+Catatan review:
+- Penembusan support disebut "sinyal" tren turun berlanjut.
+- "Breakout" dipakai untuk penembusan ke bawah.
+- Harga di support disebut "murah/undervalued".
+
+Human review PENDING. Berikutnya (hanya atas instruksi owner): E07, lalu E03/E04/E06/E08/E11.
 
 ## D-54 — Bug state Check diperbaiki (tanpa API)
 External AI review menerima hasil utama E02/E05/E09/E10 untuk melanjutkan; ini bukan human review.

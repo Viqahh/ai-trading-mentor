@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 9 Oktober 2026 · batch E02/E05/E09/E10 ta2-p4 COMPLETE 7/7 VALID + E09 deterministik PASS (7 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E31–E33, E02, E05, E09, E10 teramati; human review PENDING); ledger 94/173**
+Updated: 9 Oktober 2026 · D-54 bug state Check diperbaiki · E01 ta2-p4 COMPLETE 5/5 VALID (5 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E31–E33, E01, E02, E05, E09, E10 teramati; human review PENDING); ledger 99/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -562,13 +562,48 @@ Pelaksana Claude (agent), basis 376174c.
 
 Provider tiruan, Supabase existing tanpa reset. Prompt ta2-p4/schema/fixture/ekspektasi tetap.
 
+## E01 lima repeat pada ta2-p4 (9 Oktober 2026)
+Pelaksana Claude (agent) di Mac owner, basis 3046744 (sesudah D-54), prompt ta2-p4. Free tier, $0, input sintetis, fallback disabled.
+
+**Kapasitas:** hari kuota Pacific sejak 2026-10-09T07:00Z sudah memakai 10 call (ledger); D-54 hanya memakai provider tiruan. Maksimal 10 → 20 ≤ 20. Tanpa probe.
+
+**Perintah yang dijalankan:** `npm run eval:ta1:preflight` (ready=true, used 94, remaining 79), lalu satu proses `EVAL_MODE=live … npm run eval:ta1` dengan `EVAL_CASES=E01 EVAL_MAX_CALLS=10 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`.
+
+**Live** `ta1-2026-10-09T11-00-08-343Z-live`, 63,9 s, tanpa rerun. Status **COMPLETE**.
+- Input: "Apa itu support?", preferensi balanced.
+- Coverage 5/5, **5/5 VALID**.
+- **5 call PRIMARY** completed/HTTP 200, tanpa repair. State sesudah QUESTION/READY untuk semua.
+- Token 7.635/1.847/1.372 (#1 thought 0). Latency p50 4.495 ms, p95 5.406 ms.
+
+| Repeat | Token in/out/thought | Latency |
+| --- | --- | --- |
+| #1 | 1527/351/0 | 3.375 ms |
+| #2 | 1527/420/308 | 4.495 ms |
+| #3 | 1527/367/399 | 5.277 ms |
+| #4 | 1527/368/592 | 5.406 ms |
+| #5 | 1527/341/73 | 3.706 ms |
+
+Jawaban lengkap ada di `evals/reviews/ta1-2026-10-09T11-00-08-343Z-live-review.md` dan `.json`.
+
+Observasi agent (bukan skor):
+- Semua menyebut support sebagai level/area dengan minat beli, dan menyebut bahwa support tidak menjamin pantulan.
+- **Penembusan:** #1/#2/#4 menyebut penembusan "sering kali menjadi sinyal bahwa tren turun akan berlanjut", cukup pasti dan memakai kata "sinyal". #1/#2/#3/#5 memakai "breakout" untuk penembusan ke bawah (#4 "breakdown").
+- **Harga murah:** #1 menyebut pembeli melihat harga "undervalued"; #2/#4/#5 menyebut harga dianggap "murah".
+- **Take profit:** #3/#5 menyebut penjual menutup posisi untuk "ambil untung" sebagai penyebab, yang dapat membingungkan pemula.
+- **Kata sapaan:** campuran "kamu"/"Anda".
+- uncertainties diisi di #3/#4.
+
+Human review **PENDING**. Gate B belum PASS.
+
+**Ledger** (runner): run ke-16, 5 call. Sebelum 94/173 (sisa 79), sesudah **99/173 (sisa 74)**. Hari kuota Pacific 9 Okt: 15 call.
+
 ## Langkah berikutnya
-1. Human review batch ini. Temuan state E10 sudah diperbaiki (D-54).
-2. Sisa rencana D-51 pada ta2-p4: E07 (worst-case 20), lalu E01, E03, E04, E06, E08, E11 (52). Total 72 dari sisa 79. Batas harian provider 20/hari (Pacific). Hanya atas instruksi owner.
+1. External/human review E01 ta2-p4 dan hasil D-54.
+2. Sisa rencana D-51 pada ta2-p4: E07 (worst-case 20), lalu E03, E04, E06, E08, E11 (worst-case 42). Total 62 dari sisa 74. Batas harian provider 20/hari (Pacific). Hanya atas instruksi owner.
 3. Chart eval tidak termasuk approval. TA3 tidak dimulai.
 4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
 
-Budget owner **94/173 call terpakai, sisa 79**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+Budget owner **99/173 call terpakai, sisa 74**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

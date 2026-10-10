@@ -57,10 +57,10 @@ const STOP_REASON: Record<string, string> = {
   TRANSIENT_RATE: "RATE_LIMITED",
   QUOTA_OR_BILLING: "RATE_LIMITED",
   TRANSIENT_UNAVAILABLE: "PROVIDER_UNAVAILABLE_503",
+  // provider reported a different model than requested (e.g. 3.5 routed to 3.6); evidence must not mix models
+  MODEL_MISMATCH: "MODEL_MISMATCH",
 };
-// Also halts: the provider reports a different model than requested (e.g. 3.5 routed to 3.6); evidence must not mix models.
-const MODEL_MISMATCH = "MODEL_MISMATCH";
-const HALTS = new Set([...Object.values(STOP_REASON), MODEL_MISMATCH]);
+const HALTS = new Set(Object.values(STOP_REASON));
 // Provider errors mean "no observation" (coverage gap), unlike OUTPUT_INVALID which is a model result.
 /** A stage is observed only if the model actually returned output (valid or invalid); errors/INCOMPLETE/skips are gaps. */
 const observedStage = (st: { status: string; call_records: { outcome: string }[] }) =>
@@ -345,7 +345,7 @@ export async function runEval(opts: {
   const limiter = opts.rpm ? rateLimiter(opts.rpm, now, opts.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)))) : null;
   const provider = opts.provider && limiter ? limiter.wrap(opts.provider) : opts.provider;
   if (opts.mode === "live" && (!opts.provider || !opts.maxCalls)) throw new Error("live butuh provider dan maxCalls");
-  const cfg: ModelConfig = { ...opts.cfg, fallbackEnabled: false, fallbackModel: null }; // Gate B TA1: primary only
+  const cfg: ModelConfig = { ...opts.cfg, fallbackEnabled: false, fallbackModel: null, requireResolvedModel: true }; // Gate B TA1: primary only
   const cases = opts.cases ?? loadCases();
   const price = opts.approval;
   // Thought tokens are billed as output (docs/thinking). Unknown usage contributes 0 here and is flagged in the summary.
@@ -407,7 +407,6 @@ export async function runEval(opts: {
         const g = await generate(provider!, cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (t) => checkDraft(t, ctx), now);
         const halt = g.calls.map((x) => STOP_REASON[x.error_class ?? ""]).find(Boolean);
         if (halt) budgetStop = halt; // stop the whole eval, no retry
-        else if (g.modelResolved && g.modelResolved !== cfg.primaryModel) budgetStop = MODEL_MISMATCH;
         const sum = (k: "input_tokens" | "output_tokens" | "thought_tokens") =>
           g.calls.some((x) => x[k] === null) ? null : g.calls.reduce((n, x) => n + (x[k] as number), 0);
         const known = (k: "input_tokens" | "output_tokens" | "thought_tokens") => g.calls.reduce((n, x) => n + (x[k] ?? 0), 0);

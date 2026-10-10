@@ -30,6 +30,49 @@ function scripted(...steps: (string | ProviderError)[]) {
 }
 const e503 = () => new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503);
 
+describe("requireResolvedModel: provider-reported model checked per response (eval guard)", () => {
+  // Scripted provider that also reports which model answered each call (null = provider did not say).
+  const reporting = (...steps: [string, string | null][]) => {
+    let n = 0;
+    const p: Provider = async () => {
+      const [text, model] = steps[n++] ?? (() => { throw new Error("unexpected extra call"); })();
+      return { text, inputTokens: 10, outputTokens: 5, diag: { model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 10, output_tokens: 5, thought_tokens: 0, output_present: true, continuation_token_present: false } };
+    };
+    return { p, calls: () => n };
+  };
+  const strict = { ...cfg, fallbackEnabled: true, requireResolvedModel: true };
+
+  it("primary reports another model with invalid output: exactly 1 call, no repair/fallback, MODEL_MISMATCH kept with diagnostics", async () => {
+    const { p, calls } = reporting(["not-valid", "other-m"]);
+    const r = await generate(p, strict, req, check);
+    expect(calls()).toBe(1);
+    expect(r).toMatchObject({ ok: false, code: "PROVIDER_UNAVAILABLE", retryable: false, modelResolved: "other-m", fallbackReason: null });
+    expect(r.calls).toEqual([expect.objectContaining({ purpose: "PRIMARY", model: "primary-m", outcome: "ERROR", error_class: "MODEL_MISMATCH", input_tokens: 10, diag: expect.objectContaining({ model: "other-m" }) })]);
+  });
+
+  it("a valid output from another model is not accepted either", async () => {
+    const { p, calls } = reporting([VALID, "other-m"]);
+    const r = await generate(p, strict, req, check);
+    expect(calls()).toBe(1);
+    expect(r).toMatchObject({ ok: false, calls: [expect.objectContaining({ error_class: "MODEL_MISMATCH" })] });
+  });
+
+  it("repair response from another model stops the attempt (the first call is not masked by the second)", async () => {
+    const { p, calls } = reporting(["not-valid", "primary-m"], [VALID, "other-m"]);
+    const r = await generate(p, strict, req, check);
+    expect(calls()).toBe(2);
+    expect(r).toMatchObject({ ok: false, modelResolved: "other-m" });
+    expect(r.calls.map((c) => [c.purpose, c.outcome, c.error_class])).toEqual([["PRIMARY", "INVALID", null], ["REPAIR", "ERROR", "MODEL_MISMATCH"]]);
+  });
+
+  it("null reported model is not a mismatch; the guard is off unless requested (app behaviour unchanged)", async () => {
+    const unknown = reporting([VALID, null]);
+    expect(await generate(unknown.p, strict, req, check)).toMatchObject({ ok: true, modelResolved: null });
+    const off = reporting([VALID, "other-m"]);
+    expect(await generate(off.p, { ...cfg, requireResolvedModel: undefined }, req, check)).toMatchObject({ ok: true, modelResolved: "other-m" });
+  });
+});
+
 describe("fallback mechanics (mock; proves mechanics, not model quality)", () => {
   it("primary success: 1 call, no fallback", async () => {
     const { p } = scripted(VALID);

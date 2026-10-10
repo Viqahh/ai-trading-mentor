@@ -10,6 +10,7 @@ export type ErrorClass =
   | "INVALID_REQUEST"
   | "POLICY_BLOCK"
   | "INCOMPLETE" // interaction ended without a full answer (e.g. max_output_tokens incl. thinking); never repaired/continued
+  | "MODEL_MISMATCH" // provider reported a different model than requested (only when ModelConfig.requireResolvedModel); never repaired/fallen back
   | "UNKNOWN";
 
 export const FALLBACK_ELIGIBLE: ReadonlySet<ErrorClass> = new Set([

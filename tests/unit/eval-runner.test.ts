@@ -100,14 +100,26 @@ describe("TA1 Gate B runner (no network)", () => {
     diag: { model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 1, output_tokens: 1, thought_tokens: 0, output_present: true, continuation_token_present: false },
   });
 
-  it("requested vs resolved model: both recorded; a different resolved model halts the run (no mixed evidence)", async () => {
+  it("requested vs resolved model: a different resolved model halts the run before any further call (no mixed evidence)", async () => {
     const r = await runEval({ mode: "live", cfg: { ...cfg, primaryModel: "gemini-3.5-flash" }, provider: reporting("gemini-3.6-flash"), maxCalls: 10, cases: only("E01") });
     const st = r.cases[0].repeats[0].stages[0];
-    expect(st).toMatchObject({ status: "VALID", model_requested: "gemini-3.5-flash", model_resolved: "gemini-3.6-flash" });
+    expect(st).toMatchObject({ status: "FAILED", calls: 1, content: null, model_requested: "gemini-3.5-flash", model_resolved: "gemini-3.6-flash" });
+    expect(st.call_records[0]).toMatchObject({ error_class: "MODEL_MISMATCH", diag: expect.objectContaining({ model: "gemini-3.6-flash" }) });
     expect(r.model).toMatchObject({ primary: "gemini-3.5-flash", resolved: ["gemini-3.6-flash"] });
-    expect(r).toMatchObject({ status: "INCOMPLETE", budget: { stopped_by: "MODEL_MISMATCH", calls_used: 1 } });
+    expect(r).toMatchObject({ status: "INCOMPLETE", budget: { stopped_by: "MODEL_MISMATCH", calls_used: 1 }, summary: { coverage: { observed: 0 } } });
     expect(r.cases[0].repeats).toHaveLength(1);
-    expect(reviewSheet(r)).toContain("model diminta gemini-3.5-flash, dilaporkan provider gemini-3.6-flash");
+  });
+
+  it("regression: primary from another model with invalid output → exactly 1 call, no repair, stopped by MODEL_MISMATCH", async () => {
+    let n = 0;
+    const p: Provider = async () => (n++, {
+      text: "not json", inputTokens: 1, outputTokens: 1,
+      diag: { model: "gemini-3.6-flash", interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 1, output_tokens: 1, thought_tokens: 0, output_present: true, continuation_token_present: false },
+    });
+    const r = await runEval({ mode: "live", cfg: { ...cfg, primaryModel: "gemini-3.5-flash" }, provider: p, maxCalls: 10, cases: only("E01") });
+    expect(n).toBe(1);
+    expect(r.cases[0].repeats[0].stages[0].call_records.map((c) => c.purpose)).toEqual(["PRIMARY"]);
+    expect(r.budget).toMatchObject({ stopped_by: "MODEL_MISMATCH", calls_used: 1 });
   });
 
   it("resolved model equal to the request does not halt; unknown resolved model stays null", async () => {

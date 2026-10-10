@@ -9,6 +9,8 @@ export type ModelConfig = {
   primaryTimeoutMs: number; // < deadline so a second call still fits
   minSecondCallMs: number; // no repair/fallback with less time left
   maxOutputTokens: number;
+  /** Eval only: a response whose provider-reported model differs from the request ends the attempt (null model is not a mismatch). */
+  requireResolvedModel?: boolean;
 };
 
 export type CallRecord = {
@@ -57,11 +59,13 @@ export async function generate<T>(
     const t0 = now();
     try {
       const r = await provider({ model, system: req.system, input, jsonSchema: req.jsonSchema, maxOutputTokens: cfg.maxOutputTokens, timeoutMs });
+      const actual = r.diag?.model ?? null;
+      const mismatch = cfg.requireResolvedModel && actual !== null && actual !== model;
       const rec: CallRecord = {
         purpose,
         model,
-        outcome: "OK",
-        error_class: null,
+        outcome: mismatch ? "ERROR" : "OK",
+        error_class: mismatch ? "MODEL_MISMATCH" : null,
         latency_ms: now() - t0,
         input_tokens: r.inputTokens,
         output_tokens: r.outputTokens,
@@ -69,6 +73,8 @@ export async function generate<T>(
         diag: r.diag ?? null,
       };
       calls.push(rec);
+      // Checked per response, before any repair/fallback is allowed; diagnostics and usage stay on the record.
+      if (mismatch) return { ok: false as const, cls: "MODEL_MISMATCH" as const, message: `model diminta ${model}, provider melaporkan ${actual}` };
       return { ok: true as const, text: r.text, rec };
     } catch (e) {
       const cls = e instanceof ProviderError ? e.cls : "UNKNOWN";
@@ -92,7 +98,7 @@ export async function generate<T>(
   // modelUsed = model requested; modelResolved = model the provider reported for the last output (null = unknown/no output).
   const resolved = () => {
     const last = calls.at(-1);
-    return last && last.outcome !== "ERROR" ? (last.diag?.model ?? null) : null;
+    return last && (last.outcome !== "ERROR" || last.error_class === "MODEL_MISMATCH") ? (last.diag?.model ?? null) : null;
   };
   const fail = (code: ErrorCode, retryable: boolean, message: string, modelUsed: string | null) =>
     ({ ok: false as const, code, retryable, message, calls, modelUsed, modelResolved: resolved(), fallbackReason });

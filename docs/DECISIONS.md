@@ -459,3 +459,10 @@ Rencana Gate B ta2-p4 (butuh keputusan owner):
 - Human review semua output tetap wajib. External AI review bukan human review.
 
 Change log: 2026-10-10 | D-55 | model requested vs resolved + EVAL_REPEATS + 3.6 thinking low; E07 r4–5 503 | generate.ts, gemini.ts, service.ts, evals/ta1*.ts, tests, docs | Claude (agent).
+
+Addendum D-55 (10 Oktober 2026, offline). External review: guard MODEL_MISMATCH di runner diperiksa setelah generate() selesai, sehingga primary dari model lain dengan output invalid masih bisa memicu repair, dan mismatch call pertama bisa tertutup hasil call kedua. Perbaikan:
+- Pengecekan pindah ke setiap response di `generate()` (flag `requireResolvedModel`, hanya dinyalakan runner eval; aplikasi tidak berubah). Model yang dilaporkan berbeda dari request → call dicatat ERROR/`MODEL_MISMATCH` dengan diag dan usage tetap. Attempt berakhir tanpa repair/fallback.
+- Model null bukan mismatch.
+- Runner berhenti lewat STOP_REASON yang sama; tahap tersebut tidak dihitung sebagai observasi.
+- Regression (gagal pada kode sebelumnya): primary model lain + output invalid → tepat 1 call, tanpa repair, stopped_by MODEL_MISMATCH; output valid dari model lain tidak diterima; mismatch pada repair menghentikan attempt; null/flag mati tidak terpengaruh.
+- Checks: lint, typecheck, unit 168/168, build, test:db 29/29, eval:ta1 dry-run. Tanpa live API.

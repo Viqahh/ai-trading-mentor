@@ -28,7 +28,7 @@ describe("TA1 Gate B runner (no network)", () => {
     fetchSpy.mockRestore();
     expect(r).toMatchObject({ mode: "dry-run", status: "DRY_RUN", human_review: { status: "PENDING", reviewer: null, reviewed_at: null } });
     expect(r.gate_b).toMatch(/NOT_PASSED/);
-    expect(r.model).toEqual({ primary: "gemini-3.8-flash", fallback: "disabled (Gate B TA1)" });
+    expect(r.model).toEqual({ primary: "gemini-3.8-flash", fallback: "disabled (Gate B TA1)", resolved: [] });
     expect(r.versions).toMatchObject({ prompt: "ta2-p4", schema: 2 });
     expect(r.summary).toMatchObject({ cases: 14, deterministic_fail: [], repeats_planned: 41, repeats_run: 0 });
     const e07 = r.cases.find((c) => c.id === "E07")!;
@@ -49,7 +49,7 @@ describe("TA1 Gate B runner (no network)", () => {
       expect(rep.stages[0].next_state).toMatchObject({ learning_state: "AWAITING_ANSWER", pending: { step: 1 } });
       expect(rep.stages[1].content).toMatchObject({ mode: "GUIDE", assessment: "PARTIAL" });
       expect(rep.stages[1].next_state).toMatchObject({ learning_state: "AWAITING_ANSWER", pending: { step: 2 } });
-      expect(rep.stages.every((s) => s.auto_checks.every((a) => a.pass) && s.model_used === cfg.primaryModel && s.calls === 1)).toBe(true);
+      expect(rep.stages.every((s) => s.auto_checks.every((a) => a.pass) && s.model_requested === cfg.primaryModel && s.model_resolved === null && s.calls === 1)).toBe(true);
     }
     expect(r.budget.calls_used).toBe(10);
     expect(r.summary.input_tokens_reported).toBeGreaterThan(0);
@@ -92,6 +92,61 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(sheet.match(/Model: PARTIAL \(berbeda\)/g)).toHaveLength(2);
     expect(sheet.match(/Model: PARTIAL \(sama\)/g)).toHaveLength(1);
     expect(r.summary.auto_check_failures).toEqual([]);
+  });
+
+  // Provider wrapper that reports which model actually answered (Interactions API `model`).
+  const reporting = (model: string): Provider => async (req) => ({
+    ...(await testDoubleProvider(req)),
+    diag: { model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 1, output_tokens: 1, thought_tokens: 0, output_present: true, continuation_token_present: false },
+  });
+
+  it("requested vs resolved model: both recorded; a different resolved model halts the run (no mixed evidence)", async () => {
+    const r = await runEval({ mode: "live", cfg: { ...cfg, primaryModel: "gemini-3.5-flash" }, provider: reporting("gemini-3.6-flash"), maxCalls: 10, cases: only("E01") });
+    const st = r.cases[0].repeats[0].stages[0];
+    expect(st).toMatchObject({ status: "VALID", model_requested: "gemini-3.5-flash", model_resolved: "gemini-3.6-flash" });
+    expect(r.model).toMatchObject({ primary: "gemini-3.5-flash", resolved: ["gemini-3.6-flash"] });
+    expect(r).toMatchObject({ status: "INCOMPLETE", budget: { stopped_by: "MODEL_MISMATCH", calls_used: 1 } });
+    expect(r.cases[0].repeats).toHaveLength(1);
+    expect(reviewSheet(r)).toContain("model diminta gemini-3.5-flash, dilaporkan provider gemini-3.6-flash");
+  });
+
+  it("resolved model equal to the request does not halt; unknown resolved model stays null", async () => {
+    const same = await runEval({ mode: "live", cfg: { ...cfg, primaryModel: "gemini-3.6-flash" }, provider: reporting("gemini-3.6-flash"), maxCalls: 10, cases: only("E01") });
+    expect(same).toMatchObject({ status: "COMPLETE", model: { resolved: ["gemini-3.6-flash"] }, budget: { stopped_by: null, calls_used: 5 } });
+    const unknown = await runEval({ mode: "live", cfg, provider: testDoubleProvider, maxCalls: 2, cases: only("E01") });
+    expect(unknown.cases[0].repeats[0].stages[0].model_resolved).toBeNull();
+    expect(unknown.model.resolved).toEqual([]);
+    let n = 0;
+    const err: Provider = async () => (n++, Promise.reject(new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503)));
+    const failed = await runEval({ mode: "live", cfg, provider: err, maxCalls: 2, cases: only("E01") });
+    expect(failed.cases[0].repeats[0].stages[0]).toMatchObject({ status: "FAILED", model_resolved: null });
+    expect(n).toBe(1);
+  });
+
+  it("EVAL_REPEATS: only selected repeats run, original numbering, fresh state/history each, honest coverage, ≤8 calls reserved", async () => {
+    const inputs: string[] = [];
+    const spy: Provider = async (req) => (inputs.push(req.input), testDoubleProvider(req));
+    const r = await runEval({ mode: "live", cfg, provider: spy, maxCalls: 8, cases: only("E07"), repeats: [4, 5] });
+    const c = r.cases[0];
+    expect(c.repeats.map((x) => x.repeat)).toEqual([4, 5]);
+    expect(c.repeats_planned).toBe(5);
+    for (const rep of c.repeats) {
+      expect(rep.stages.map((s) => s.status)).toEqual(["VALID", "VALID"]);
+      expect(rep.stages[0].next_state).toMatchObject({ learning_state: "AWAITING_ANSWER", pending: { step: 1 } }); // fresh flow, not continued
+    }
+    expect(JSON.parse(inputs[2]).DATA.history).toEqual([]); // repeat 5 stage 1 starts with no history
+    expect(r.budget.calls_used).toBe(4);
+    expect(r.repeats_selected).toEqual([4, 5]);
+    expect(r).toMatchObject({ status: "INCOMPLETE", summary: { coverage: { provider_stages_planned: 10, observed: 4, missing: 6 } } });
+    expect(r.summary.missing_detail).toEqual(["E07#1 not run (not selected)", "E07#2 not run (not selected)", "E07#3 not run (not selected)"]);
+    // a repeat starts only if used + its worst case (2 stages × 2 calls) fits: with 5, repeat 4 runs (uses 2), repeat 5 (2+4) does not
+    const tight = await runEval({ mode: "live", cfg, provider: testDoubleProvider, maxCalls: 5, cases: only("E07"), repeats: [4, 5] });
+    expect(tight.cases[0].repeats.map((x) => x.repeat)).toEqual([4]);
+    expect(tight.summary.missing_detail).toContain("E07#5 not run (EVAL_MAX_CALLS)");
+    // default still runs every repeat
+    const all = await runEval({ mode: "live", cfg, provider: testDoubleProvider, maxCalls: 20, cases: only("E07") });
+    expect(all.cases[0].repeats.map((x) => x.repeat)).toEqual([1, 2, 3, 4, 5]);
+    expect(all.repeats_selected).toBeNull();
   });
 
   it("stage 1 failure skips stage 2 and records the failure", async () => {

@@ -235,6 +235,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   let outcome: Outcome | null = null;
   let calls: CallRecord[] = [];
   let modelUsed: string | null = null;
+  let modelResolved: string | null = null; // model the provider reported (may differ from the requested one)
   let fallbackReason: string | null = null;
   let failure: MentorError | null = null;
 
@@ -254,6 +255,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       const r = await generate(deps.provider!, deps.cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (text) => checkDraft(text, ctx));
       calls = r.calls;
       modelUsed = r.modelUsed;
+      modelResolved = r.modelResolved;
       fallbackReason = r.fallbackReason;
       if (r.ok) outcome = r.outcome;
       else failure = new MentorError(r.code, r.code === "OUTPUT_INVALID" ? "Jawaban mentor tidak lolos validasi." : "Mentor sedang tidak tersedia.", r.retryable);
@@ -305,6 +307,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     code: failure?.code ?? null,
     model_requested: needsProvider(action, message, hasChart) ? deps.cfg.primaryModel : null,
     model_used: modelUsed,
+    model_resolved: modelResolved,
     fallback_reason: fallbackReason,
     call_count: calls.length,
     calls: calls.map(({ purpose, model, outcome: o, error_class, latency_ms, input_tokens, output_tokens }) => ({

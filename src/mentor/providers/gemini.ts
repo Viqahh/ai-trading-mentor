@@ -75,7 +75,8 @@ export type ProviderResult = {
 export type Provider = (req: ProviderRequest) => Promise<ProviderResult>;
 
 // Explicit thinking level per model (default would be "medium"); max_output_tokens covers thinking + answer.
-const THINKING_LEVEL: Record<string, "low"> = { "gemini-3.5-flash": "low", "gemini-3.8-flash": "low" };
+// gemini-3.5-flash is routed to gemini-3.6-flash by the provider (docs/models/gemini-3.5-flash); 3.6 supports "low".
+const THINKING_LEVEL: Record<string, "low"> = { "gemini-3.5-flash": "low", "gemini-3.6-flash": "low", "gemini-3.8-flash": "low" };
 export const thinkingLevelFor = (model: string) => THINKING_LEVEL[model] ?? null;
 
 /** Fail-closed: anything not clearly transient is not eligible for fallback. */

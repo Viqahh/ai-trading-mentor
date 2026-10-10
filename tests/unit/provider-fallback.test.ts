@@ -230,7 +230,19 @@ describe("GeminiProvider: SDK retries disabled (HTTP request count)", () => {
     expect((await sentBody(f)).generation_config).toEqual({ max_output_tokens: 2400, thinking_level: "low" });
   });
 
-  it.each(["gemini-3.5-flash", "gemini-3.8-flash"])("%s gets thinking_level=low; other models keep provider default", async (model) => {
+  it("gemini-3.6-flash (explicit eval model): cap 2400, thinking low, store=false, one HTTP request on 503 (retries none)", async () => {
+    const f = reply(interaction({ model: "gemini-3.6-flash" }));
+    vi.stubGlobal("fetch", f);
+    const r = await geminiProvider("k")({ model: "gemini-3.6-flash", system: "s", input: "i", jsonSchema: {}, maxOutputTokens: 2400, timeoutMs: 5000 });
+    expect(await sentBody(f)).toMatchObject({ model: "gemini-3.6-flash", store: false, generation_config: { max_output_tokens: 2400, thinking_level: "low" } });
+    expect(r.diag?.model).toBe("gemini-3.6-flash");
+    const e = reply({ error: { code: 503, message: "high demand" } }, 503);
+    vi.stubGlobal("fetch", e);
+    await expect(geminiProvider("k")({ model: "gemini-3.6-flash", system: "s", input: "i", jsonSchema: {}, maxOutputTokens: 2400, timeoutMs: 5000 })).rejects.toThrow();
+    expect(e).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash"])("%s gets thinking_level=low; other models keep provider default", async (model) => {
     const f = reply(interaction({ model }));
     vi.stubGlobal("fetch", f);
     await call(model);

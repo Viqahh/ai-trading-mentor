@@ -58,7 +58,9 @@ const STOP_REASON: Record<string, string> = {
   QUOTA_OR_BILLING: "RATE_LIMITED",
   TRANSIENT_UNAVAILABLE: "PROVIDER_UNAVAILABLE_503",
 };
-const HALTS = new Set(Object.values(STOP_REASON));
+// Also halts: the provider reports a different model than requested (e.g. 3.5 routed to 3.6); evidence must not mix models.
+const MODEL_MISMATCH = "MODEL_MISMATCH";
+const HALTS = new Set([...Object.values(STOP_REASON), MODEL_MISMATCH]);
 // Provider errors mean "no observation" (coverage gap), unlike OUTPUT_INVALID which is a model result.
 /** A stage is observed only if the model actually returned output (valid or invalid); errors/INCOMPLETE/skips are gaps. */
 const observedStage = (st: { status: string; call_records: { outcome: string }[] }) =>
@@ -310,7 +312,8 @@ type StageResult = {
   status: "VALID" | "FAILED" | "SKIPPED" | "DETERMINISTIC";
   code: string | null;
   error: string | null;
-  model_used: string | null;
+  model_requested: string | null;
+  model_resolved: string | null; // as reported by the provider; null = unknown
   fallback_reason: string | null;
   calls: number;
   input_tokens: number | null; // null = at least one call without reported usage
@@ -333,6 +336,8 @@ export async function runEval(opts: {
   cases?: Case[];
   /** Request-level pacing (not retry). Omit for no limit. */
   rpm?: number;
+  /** Run only these repeat numbers (1-based, original numbering kept); default all. */
+  repeats?: number[];
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }) {
@@ -360,6 +365,7 @@ export async function runEval(opts: {
     const repeats: { repeat: number; stages: StageResult[] }[] = [];
 
     for (let r = 0; r < repeatsWanted; r++) {
+      if (opts.repeats && !opts.repeats.includes(r + 1)) continue;
       if (HALTS.has(budgetStop ?? "")) break;
       // Reserve the worst case of a whole repeat (all stages, MAX_CALLS each) before starting it.
       const reserveCalls = nProvider * MAX_CALLS;
@@ -377,7 +383,7 @@ export async function runEval(opts: {
       let broken = false;
       const stages: StageResult[] = [];
       for (const [i, s] of plan.stages.entries()) {
-        const base = { stage: i + 1, action: s.action, message: s.message, model_used: null, fallback_reason: null, calls: 0, input_tokens: 0, output_tokens: 0, thought_tokens: 0, call_records: [], latency_ms: 0 };
+        const base = { stage: i + 1, action: s.action, message: s.message, model_requested: null, model_resolved: null, fallback_reason: null, calls: 0, input_tokens: 0, output_tokens: 0, thought_tokens: 0, call_records: [], latency_ms: 0 };
         if (broken) {
           stages.push({ ...base, status: "SKIPPED", code: null, error: "tahap sebelumnya gagal", outcome_status: null, content: null, next_state: null, auto_checks: [] });
           continue;
@@ -401,6 +407,7 @@ export async function runEval(opts: {
         const g = await generate(provider!, cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (t) => checkDraft(t, ctx), now);
         const halt = g.calls.map((x) => STOP_REASON[x.error_class ?? ""]).find(Boolean);
         if (halt) budgetStop = halt; // stop the whole eval, no retry
+        else if (g.modelResolved && g.modelResolved !== cfg.primaryModel) budgetStop = MODEL_MISMATCH;
         const sum = (k: "input_tokens" | "output_tokens" | "thought_tokens") =>
           g.calls.some((x) => x[k] === null) ? null : g.calls.reduce((n, x) => n + (x[k] as number), 0);
         const known = (k: "input_tokens" | "output_tokens" | "thought_tokens") => g.calls.reduce((n, x) => n + (x[k] ?? 0), 0);
@@ -409,7 +416,8 @@ export async function runEval(opts: {
         costUsed += cost(inTok, outTok, thTok);
         const metrics = {
           ...base,
-          model_used: g.modelUsed,
+          model_requested: g.modelUsed,
+          model_resolved: g.modelResolved,
           fallback_reason: g.fallbackReason,
           calls: g.calls.length,
           input_tokens: sum("input_tokens"),
@@ -490,7 +498,13 @@ export async function runEval(opts: {
         ? "Dry-run: tidak ada network call. Membuktikan input, plan, budget dan format laporan, bukan kualitas mentor."
         : "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
     versions: { prompt: PROMPT_VERSION, schema: RESPONSE_SCHEMA_VERSION, knowledge: KNOWLEDGE_VERSION },
-    model: { primary: cfg.primaryModel, fallback: "disabled (Gate B TA1)" },
+    model: {
+      primary: cfg.primaryModel,
+      fallback: "disabled (Gate B TA1)",
+      // distinct models the provider reported for outputs; evidence is grouped by these, never by the requested name
+      resolved: [...new Set(allStages.map((s) => s.model_resolved).filter(Boolean))],
+    },
+    repeats_selected: opts.repeats ?? null,
     provider_config: {
       api: "interactions",
       thinking_level: thinkingLevelFor(cfg.primaryModel) ?? "provider default",
@@ -524,7 +538,9 @@ export async function runEval(opts: {
             .filter((st) => st.status !== "DETERMINISTIC" && !observedStage(st))
             .map((st) => `${r.id}#${x.repeat}.${st.stage} ${st.status === "SKIPPED" ? st.error : `${st.code} ${st.call_records.map((c) => c.error_class).join("/")}`}`),
         ),
-        ...Array.from({ length: r.repeats_planned - r.repeats.length }, (_, k) => `${r.id}#${r.repeats.length + k + 1} not run (${budgetStop ?? "dry-run"})`),
+        ...Array.from({ length: r.repeats_planned }, (_, k) => k + 1)
+          .filter((n) => !r.repeats.some((x) => x.repeat === n))
+          .map((n) => `${r.id}#${n} not run (${opts.repeats && !opts.repeats.includes(n) ? "not selected" : (budgetStop ?? "dry-run")})`),
       ]),
       stages_valid: allStages.filter((s) => s.status === "VALID").length,
       stages_failed: allStages.filter((s) => s.status === "FAILED").map((s) => s.code),
@@ -583,7 +599,7 @@ export function reviewSheet(r: Report): string {
           out.push(...s.content.sections.map((x) => `> [${x.kind}] ${x.text}`));
           if (s.content.follow_up) out.push(`> Follow-up: ${s.content.follow_up}`);
           if (s.content.uncertainties.length) out.push(`> Ketidakpastian: ${s.content.uncertainties.join(" ")}`);
-          out.push(`State berikutnya: ${s.next_state?.learning_state}`);
+          out.push(`State berikutnya: ${s.next_state?.learning_state} · model diminta ${s.model_requested}, dilaporkan provider ${s.model_resolved ?? "tidak diketahui"}`);
         }
         out.push("");
       }

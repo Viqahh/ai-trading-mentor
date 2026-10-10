@@ -26,8 +26,8 @@ export type CallRecord = {
 type Check<T> = (text: string) => { ok: true; outcome: T } | { ok: false; errors: string[] };
 
 export type GenerateResult<T> =
-  | { ok: true; outcome: T; calls: CallRecord[]; modelUsed: string; fallbackReason: ErrorClass | null }
-  | { ok: false; code: ErrorCode; retryable: boolean; message: string; calls: CallRecord[]; modelUsed: string | null; fallbackReason: ErrorClass | null };
+  | { ok: true; outcome: T; calls: CallRecord[]; modelUsed: string; modelResolved: string | null; fallbackReason: ErrorClass | null }
+  | { ok: false; code: ErrorCode; retryable: boolean; message: string; calls: CallRecord[]; modelUsed: string | null; modelResolved: string | null; fallbackReason: ErrorClass | null };
 
 export const MAX_CALLS = 2;
 
@@ -89,8 +89,13 @@ export async function generate<T>(
     }
   };
   const remaining = () => deadline - now();
+  // modelUsed = model requested; modelResolved = model the provider reported for the last output (null = unknown/no output).
+  const resolved = () => {
+    const last = calls.at(-1);
+    return last && last.outcome !== "ERROR" ? (last.diag?.model ?? null) : null;
+  };
   const fail = (code: ErrorCode, retryable: boolean, message: string, modelUsed: string | null) =>
-    ({ ok: false as const, code, retryable, message, calls, modelUsed, fallbackReason });
+    ({ ok: false as const, code, retryable, message, calls, modelUsed, modelResolved: resolved(), fallbackReason });
 
   const first = await call("PRIMARY", cfg.primaryModel, req.input, Math.min(cfg.primaryTimeoutMs, remaining()));
   if (!first.ok) {
@@ -107,13 +112,13 @@ export async function generate<T>(
       return fail(code, retryable, second.message, null);
     }
     const c = check(second.text);
-    if (c.ok) return { ok: true, outcome: c.outcome, calls, modelUsed: cfg.fallbackModel!, fallbackReason };
+    if (c.ok) return { ok: true, outcome: c.outcome, calls, modelUsed: cfg.fallbackModel!, modelResolved: resolved(), fallbackReason };
     second.rec.outcome = "INVALID";
     return fail("OUTPUT_INVALID", true, c.errors.join("; "), cfg.fallbackModel); // budget used: no repair after fallback
   }
 
   const c1 = check(first.text);
-  if (c1.ok) return { ok: true, outcome: c1.outcome, calls, modelUsed: cfg.primaryModel, fallbackReason };
+  if (c1.ok) return { ok: true, outcome: c1.outcome, calls, modelUsed: cfg.primaryModel, modelResolved: resolved(), fallbackReason };
   first.rec.outcome = "INVALID";
   if (remaining() < cfg.minSecondCallMs) return fail("OUTPUT_INVALID", true, c1.errors.join("; "), cfg.primaryModel);
 
@@ -124,7 +129,7 @@ export async function generate<T>(
     return fail(code, retryable, second.message, cfg.primaryModel);
   }
   const c2 = check(second.text);
-  if (c2.ok) return { ok: true, outcome: c2.outcome, calls, modelUsed: cfg.primaryModel, fallbackReason };
+  if (c2.ok) return { ok: true, outcome: c2.outcome, calls, modelUsed: cfg.primaryModel, modelResolved: resolved(), fallbackReason };
   second.rec.outcome = "INVALID";
   return fail("OUTPUT_INVALID", true, c2.errors.join("; "), cfg.primaryModel);
 }

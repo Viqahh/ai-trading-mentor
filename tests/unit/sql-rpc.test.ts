@@ -1,5 +1,6 @@
 // Executes the real migration on PGlite (in-process Postgres) with a stubbed auth schema.
 // Covers SQL logic without Docker; tests/db covers the full Supabase stack (PostgREST, Auth).
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -231,5 +232,243 @@ describe('TA2 snapshot SQL',()=> {
     expect((await one<{n:number}>('select count(*)::int n from mentor_snapshots where id=$1',[s.context.snapshot_id])).n).toBe(0);
     expect((await one<{n:number}>('select count(*)::int n from mentor_turns where conversation_id=$1',[conv])).n).toBe(0);
     expect((await one<{n:number}>('select count(*)::int n from mentor_snapshots where id=$1',[kept.context.snapshot_id])).n).toBe(1);
+  });
+});
+
+describe("TA3 image SQL (PGlite)", () => {
+  const OBS = { observer_version: "ta3-o1", observation_schema_version: 1, model_requested: "m1" };
+  const newUser = async () => (await one<{ id: string }>("insert into auth.users values (gen_random_uuid()) returning id")).id;
+  const draft = async (owner: string, conv: string, size = 100, caps: { user?: number; global?: number; daily?: number } = {}) =>
+    (await one<{ r: Rec }>("select public.mentor_put_draft($1,$2,$3,'image/png',10,10,$4,$5,$6,86400) as r",
+      [owner, conv, Buffer.alloc(size, 7).toString("base64"), caps.user ?? 1e9, caps.global ?? 1e12, caps.daily ?? 100])).r;
+  const imgClaim = async (o: Rec) =>
+    (await one<{ r: Rec }>(
+      `select public.mentor_claim_turn($1,$2,$3,$4,$5,'m',$6::jsonb,$7,$8,'k','p',1,$9,100,75,$10::jsonb) as r`,
+      [o.owner, o.conv, o.id ?? uuid(), o.hash ?? "h", o.action ?? "ASK", JSON.stringify([{ source_type: "UPLOADED_IMAGE", snapshot_id: o.att }]),
+        o.sv ?? 0, o.rev ?? 0, o.needs ?? true,
+        JSON.stringify({ attachment_id: o.att, user_claimed: o.claimed ?? { symbol: "BTCUSDT", timeframe: null }, observer: o.observer ?? OBS, daily_image_limit: o.imgLimit ?? 10 })],
+    )).r;
+  const att = async (id: string) => one<Rec>("select status, sent_at, expires_at, bytes is not null as has_bytes from mentor_attachments where id=$1", [id]);
+  const snapCount = async (id: string) => (await one<{ n: number }>("select count(*)::int n from mentor_snapshots where id=$1", [id])).n;
+  const quota = async (owner: string) => (await one<Rec>("select turns, images, uploads from mentor_usage_daily where user_id=$1", [owner])) ?? null;
+  const save = async (o: Rec) =>
+    (await one<{ r: Rec }>("select public.mentor_save_observation($1,$2,$3,$4,$5::jsonb,'{\"quality\":\"CLEAR\"}'::jsonb) as r",
+      [o.owner, o.turn, o.token, o.snap, JSON.stringify({ ...OBS, model_resolved: "m1", ...o.identity })])).r;
+  const del = async (owner: string, id: string) => (await one<{ r: Rec }>("select public.mentor_delete_attachment($1,$2) as r", [owner, id])).r;
+  const expire = async () => (await one<{ r: Rec }>("select public.mentor_expire_attachments() as r")).r;
+  const ago = (id: string) => pg.query("update mentor_attachments set expires_at = now() - interval '1 second' where id=$1", [id]);
+
+  it("put_draft: one draft per conversation, sha computed in SQL, browser roles denied", async () => {
+    const u = await newUser(), conv = await newConv(u);
+    const d = await draft(u, conv, 64);
+    expect(d.outcome).toBe("OK");
+    expect(d.attachment.sha256).toBe(createHash("sha256").update(Buffer.alloc(64, 7)).digest("hex"));
+    expect(d.attachment.bytes).toBeUndefined();
+    const d2 = await draft(u, conv, 80);
+    expect((await one<{ n: number }>("select count(*)::int n from mentor_attachments where conversation_id=$1", [conv])).n).toBe(1);
+    expect((await att(d2.attachment.id)).status).toBe("DRAFT");
+    expect((await draft(B, conv)).outcome).toBe("NOT_FOUND");
+    for (const role of ["anon", "authenticated"]) {
+      await pg.exec(`set role ${role}`);
+      await expect(pg.query("select * from mentor_attachments")).rejects.toThrow(/permission denied/);
+      await expect(pg.query("select public.mentor_expire_attachments()")).rejects.toThrow(/permission denied/);
+      await pg.exec("reset role");
+    }
+  });
+
+  it("put_draft caps: per user, global, replacement counted after the old draft is removed, daily uploads", async () => {
+    const u = await newUser(), c1 = await newConv(u), c2 = await newConv(u), c3 = await newConv(u);
+    expect((await draft(u, c1, 100, { user: 250 })).outcome).toBe("OK");
+    expect((await draft(u, c2, 100, { user: 250 })).outcome).toBe("OK");
+    expect((await draft(u, c3, 100, { user: 250 })).outcome).toBe("STORAGE_FULL");
+    expect((await draft(u, c1, 150, { user: 250 })).outcome).toBe("OK"); // 100 (c2) + 150 replaces c1's 100
+    expect((await draft(u, c1, 151, { user: 250 })).outcome).toBe("STORAGE_FULL");
+    const global = (await one<{ n: number }>("select coalesce(sum(byte_size),0)::int n from mentor_attachments where bytes is not null")).n;
+    const v = await newUser(), cv = await newConv(v);
+    expect((await draft(v, cv, 100, { global: global + 99 })).outcome).toBe("STORAGE_FULL");
+    expect((await draft(v, cv, 100, { global: global + 100 })).outcome).toBe("OK");
+    const before = await quota(u);
+    expect((await draft(u, c3, 10, { daily: before.uploads })).outcome).toBe("RATE_LIMITED");
+    expect(await quota(u)).toEqual(before);
+  });
+
+  it("first Send: snapshot + SENT + quota in one claim; payload satisfies the snapshot constraint", async () => {
+    const u = await newUser(), conv = await newConv(u);
+    const a = (await draft(u, conv)).attachment;
+    const c = await imgClaim({ owner: u, conv, att: a.id });
+    expect(c.outcome).toBe("CLAIMED");
+    const snap = await one<Rec>("select * from mentor_snapshots where id=$1", [a.id]);
+    expect(snap.fixture_id).toBe(`upload:${a.id}`);
+    expect(snap.fixture_hash).toBe(a.sha256);
+    expect(snap.payload.context).toMatchObject({ context_id: `ctx_img_${a.id.slice(0, 8)}`, snapshot_id: a.id, source_type: "UPLOADED_IMAGE",
+      symbol: null, timeframe: null, market_time: null, timezone: null, data_status: "UNKNOWN" });
+    expect(snap.payload.context.captured_at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    expect(snap.payload.user_claimed).toEqual({ symbol: "BTCUSDT", timeframe: null });
+    expect(c.turn.context_refs).toEqual([snap.payload.context]);
+    expect(c.turn.snapshot_id).toBe(a.id);
+    expect(c.turn.observer_config).toEqual(OBS);
+    const s = await att(a.id);
+    expect(s.status).toBe("SENT");
+    expect(new Date(s.expires_at).getTime() - Date.now()).toBeGreaterThan(29 * 86400e3);
+    expect(await quota(u)).toMatchObject({ turns: 1, images: 1 });
+    await finish({ owner: u, turn: c.turn.id, token: c.turn.attempt_token });
+
+    // Follow-up on the same image: existing snapshot, claims from the first Send stay frozen.
+    const f = await imgClaim({ owner: u, conv, att: a.id, sv: 1, claimed: { symbol: "ETHUSDT", timeframe: "1h" } });
+    expect(f.outcome).toBe("CLAIMED");
+    expect(f.turn.context_refs).toEqual([snap.payload.context]);
+    expect((await one<Rec>("select payload from mentor_snapshots where id=$1", [a.id])).payload.user_claimed.symbol).toBe("BTCUSDT");
+    expect(await quota(u)).toMatchObject({ turns: 2, images: 2 });
+  });
+
+  it("failed claims and replay create no snapshot, mark nothing SENT and use no quota", async () => {
+    const u = await newUser(), conv = await newConv(u);
+    const a = (await draft(u, conv)).attachment;
+    const busy = await claim({ owner: u, conv, id: uuid() }); // text turn holds the conversation
+    const unchanged = async () => {
+      expect(await snapCount(a.id)).toBe(0);
+      expect((await att(a.id)).status).toBe("DRAFT");
+      expect(await quota(u)).toMatchObject({ turns: 1, images: 0 });
+    };
+    expect((await imgClaim({ owner: u, conv, att: a.id })).outcome).toBe("TURN_ACTIVE");
+    await unchanged();
+    await finish({ owner: u, turn: busy.turn.id, token: busy.turn.attempt_token });
+    expect((await imgClaim({ owner: u, conv, att: a.id, sv: 1, rev: 5 })).outcome).toBe("PREFERENCES_CONFLICT");
+    expect((await imgClaim({ owner: u, conv, att: a.id, sv: 0 })).outcome).toBe("STATE_CONFLICT");
+    expect((await imgClaim({ owner: u, conv, att: a.id, sv: 1, id: busy.turn.client_turn_id, hash: "other" })).outcome).toBe("IDEMPOTENCY_CONFLICT");
+    expect((await imgClaim({ owner: u, conv, att: a.id, sv: 1, id: busy.turn.client_turn_id })).outcome).toBe("REPLAY");
+    await pg.query("update mentor_usage_daily set images = 3 where user_id=$1", [u]);
+    expect((await imgClaim({ owner: u, conv, att: a.id, sv: 1, imgLimit: 3 })).outcome).toBe("RATE_LIMITED");
+    await pg.query("update mentor_usage_daily set images = 0 where user_id=$1", [u]);
+    const other = uuid();
+    await pg.query(`update mentor_conversations set state=$2::jsonb where id=$1`,
+      [conv, JSON.stringify({ pending: { context_binding: { context_id: `ctx_img_${other.slice(0, 8)}`, snapshot_id: other } }, suspended_pending: null })]);
+    expect((await imgClaim({ owner: u, conv, att: a.id, sv: 1 })).outcome).toBe("CONTEXT_CHANGED");
+    await unchanged();
+  });
+
+  it("ownership and availability: foreign/other-conversation attachment → NOT_FOUND; expired/deleted → CONTEXT_UNAVAILABLE", async () => {
+    const u = await newUser(), v = await newUser(), conv = await newConv(u), conv2 = await newConv(u), vconv = await newConv(v);
+    const foreign = (await draft(v, vconv)).attachment;
+    const elsewhere = (await draft(u, conv2)).attachment;
+    expect((await imgClaim({ owner: u, conv, att: foreign.id })).outcome).toBe("NOT_FOUND");
+    expect((await imgClaim({ owner: u, conv, att: elsewhere.id })).outcome).toBe("NOT_FOUND");
+    expect((await imgClaim({ owner: u, conv, att: uuid() })).outcome).toBe("NOT_FOUND");
+    const a = (await draft(u, conv)).attachment;
+    await ago(a.id);
+    expect((await imgClaim({ owner: u, conv, att: a.id })).outcome).toBe("CONTEXT_UNAVAILABLE");
+    expect(await snapCount(a.id)).toBe(0);
+    expect(await quota(u)).toMatchObject({ turns: 0, images: 0 });
+  });
+
+  it("retry: expired image → CONTEXT_UNAVAILABLE without claim; observer config change → VERSION_CHANGED; else re-claim without quota", async () => {
+    const u = await newUser(), conv = await newConv(u);
+    const a = (await draft(u, conv)).attachment;
+    const id = uuid();
+    const c = await imgClaim({ owner: u, conv, att: a.id, id });
+    await finish({ owner: u, turn: c.turn.id, token: c.turn.attempt_token, status: "FAILED", error: { code: "PROVIDER_TIMEOUT", retryable: true } });
+    const keep = (await att(a.id)).expires_at;
+    await ago(a.id);
+    expect((await imgClaim({ owner: u, conv, att: a.id, id })).outcome).toBe("CONTEXT_UNAVAILABLE");
+    expect((await one<Rec>("select status, attempt_count from mentor_turns where id=$1", [c.turn.id]))).toEqual({ status: "FAILED", attempt_count: 1 });
+    await pg.query("update mentor_attachments set expires_at=$2 where id=$1", [a.id, keep]);
+    expect((await imgClaim({ owner: u, conv, att: a.id, id, observer: { ...OBS, model_requested: "m2" } })).outcome).toBe("VERSION_CHANGED");
+    expect((await imgClaim({ owner: u, conv, att: a.id, id, observer: { ...OBS, observer_version: "ta3-o2" } })).outcome).toBe("VERSION_CHANGED");
+    const r = await imgClaim({ owner: u, conv, att: a.id, id, claimed: { symbol: "XRP", timeframe: null } }); // claims frozen; hash is the guard
+    expect(r.outcome).toBe("CLAIMED");
+    expect(r.turn.attempt_count).toBe(2);
+    expect(await quota(u)).toMatchObject({ turns: 1, images: 1 });
+    expect(await snapCount(a.id)).toBe(1);
+  });
+
+  it("snapshot constraint rejects inconsistent image payloads and still accepts TA2 snapshots", async () => {
+    const u = await newUser(), conv = await newConv(u);
+    const id = uuid();
+    const ctx = { context_id: `ctx_img_${id.slice(0, 8)}`, snapshot_id: id, source_type: "UPLOADED_IMAGE", symbol: null, timeframe: null,
+      captured_at: "2026-10-10T00:00:00.000Z", market_time: null, timezone: null, data_status: "UNKNOWN" };
+    const ins = (p: Rec, fixture = `upload:${id}`) =>
+      pg.query("insert into mentor_snapshots (id, owner_id, conversation_id, context_id, fixture_id, fixture_hash, payload) values ($1,$2,$3,$4,$5,'h',$6::jsonb)",
+        [id, u, conv, ctx.context_id, fixture, JSON.stringify({ context: ctx, fixture_id: fixture, fixture_hash: "h", attachment_id: id, ...p })]);
+    await expect(ins({ context: { ...ctx, symbol: "BTCUSDT" } })).rejects.toThrow(/check constraint/);
+    await expect(ins({ context: { ...ctx, data_status: "HISTORICAL" } })).rejects.toThrow(/check constraint/);
+    await expect(ins({ attachment_id: uuid() })).rejects.toThrow(/check constraint/);
+    await expect(ins({}, "upload:other")).rejects.toThrow(/check constraint/);
+    await ins({});
+    expect((await insertSnapshot(await newConv())).context.source_type).toBe("PLATFORM_DATA");
+  });
+
+  it("delete and replacement vs Send, both orders", async () => {
+    const u = await newUser(), conv = await newConv(u);
+    // DELETE first: the claim no longer finds the draft.
+    const a = (await draft(u, conv)).attachment;
+    expect((await del(u, a.id)).status).toBe("REMOVED");
+    expect((await imgClaim({ owner: u, conv, att: a.id })).outcome).toBe("NOT_FOUND");
+    // Replacement first: the old draft id is gone.
+    const b = (await draft(u, conv)).attachment;
+    await draft(u, conv);
+    expect((await imgClaim({ owner: u, conv, att: b.id })).outcome).toBe("NOT_FOUND");
+    // Send first: DELETE waits for the turn, replacement only adds a new DRAFT.
+    const c = (await one<Rec>("select id from mentor_attachments where conversation_id=$1 and status='DRAFT'", [conv]));
+    const t = await imgClaim({ owner: u, conv, att: c.id });
+    expect(t.outcome).toBe("CLAIMED");
+    expect((await del(u, c.id)).outcome).toBe("TURN_ACTIVE");
+    expect((await draft(u, conv)).outcome).toBe("OK");
+    expect((await att(c.id)).status).toBe("SENT");
+    expect((await del(B, c.id)).outcome).toBe("NOT_FOUND");
+    expect((await save({ owner: u, turn: t.turn.id, token: t.turn.attempt_token, snap: c.id })).outcome).toBe("OK");
+    await finish({ owner: u, turn: t.turn.id, token: t.turn.attempt_token });
+    expect((await del(u, c.id)).status).toBe("DELETED");
+    expect(await att(c.id)).toMatchObject({ status: "DELETED", has_bytes: false });
+    expect(await snapCount(c.id)).toBe(1); // history keeps the snapshot without bytes
+    expect((await one<{ n: number }>("select count(*)::int n from mentor_image_observations where snapshot_id=$1", [c.id])).n).toBe(0);
+    expect((await del(u, c.id)).outcome).toBe("NOT_FOUND");
+    expect((await imgClaim({ owner: u, conv, att: c.id, sv: 1 })).outcome).toBe("CONTEXT_UNAVAILABLE");
+  });
+
+  it("cleanup: expired drafts removed, expired SENT → EXPIRED, image of a live PENDING turn skipped; idempotent", async () => {
+    const u = await newUser(), c1 = await newConv(u), c2 = await newConv(u), c3 = await newConv(u);
+    await expire(); // settle rows left by earlier tests
+    const d = (await draft(u, c1)).attachment;
+    const s = (await draft(u, c2)).attachment;
+    const done = await imgClaim({ owner: u, conv: c2, att: s.id });
+    await save({ owner: u, turn: done.turn.id, token: done.turn.attempt_token, snap: s.id });
+    await finish({ owner: u, turn: done.turn.id, token: done.turn.attempt_token });
+    const p = (await draft(u, c3)).attachment;
+    await imgClaim({ owner: u, conv: c3, att: p.id }); // stays PENDING
+    for (const id of [d.id, s.id, p.id]) await ago(id);
+    expect(await expire()).toEqual({ outcome: "OK", drafts_removed: 1, sent_expired: 1 });
+    expect(await one("select 1 from mentor_attachments where id=$1", [d.id])).toBeUndefined();
+    expect(await att(s.id)).toMatchObject({ status: "EXPIRED", has_bytes: false });
+    expect((await one<{ n: number }>("select count(*)::int n from mentor_image_observations where snapshot_id=$1", [s.id])).n).toBe(0);
+    expect((await att(p.id)).status).toBe("SENT");
+    expect(await expire()).toEqual({ outcome: "OK", drafts_removed: 0, sent_expired: 0 });
+  });
+
+  it("observation save is fenced: stale token, other snapshot, model mismatch, config change, deleted image; same identity → one row", async () => {
+    const u = await newUser(), conv = await newConv(u);
+    const a = (await draft(u, conv)).attachment;
+    const id = uuid();
+    const old = await imgClaim({ owner: u, conv, att: a.id, id });
+    await pg.query("update mentor_turns set lease_expires_at = now() - interval '1 second' where id=$1", [old.turn.id]);
+    const cur = await imgClaim({ owner: u, conv, att: a.id, id }); // lease recovered → attempt 2
+    const count = async () => (await one<{ n: number }>("select count(*)::int n from mentor_image_observations where snapshot_id=$1", [a.id])).n;
+    expect((await save({ owner: u, turn: old.turn.id, token: old.turn.attempt_token, snap: a.id })).outcome).toBe("STALE_ATTEMPT");
+    expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: uuid() })).outcome).toBe("STALE_ATTEMPT");
+    expect((await save({ owner: B, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id })).outcome).toBe("STALE_ATTEMPT");
+    expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id, identity: { model_resolved: "m9" } })).outcome).toBe("MODEL_MISMATCH");
+    expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id, identity: { model_requested: "m2", model_resolved: "m2" } })).outcome).toBe("VERSION_CHANGED");
+    expect(await count()).toBe(0);
+    const first = await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id });
+    const second = await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id });
+    expect(first.outcome).toBe("OK");
+    expect(second.observation.id).toBe(first.observation.id);
+    expect(first.observation.image_sha256).toBe(a.sha256);
+    expect(await count()).toBe(1);
+    await expect(pg.query("update mentor_image_observations set payload='{}' where id=$1", [first.observation.id])).rejects.toThrow(/immutable/);
+    // Worker whose lease ran out: the image can be deleted, and its late save must not re-insert.
+    await pg.query("update mentor_turns set lease_expires_at = now() - interval '1 second' where id=$1", [cur.turn.id]);
+    expect((await del(u, a.id)).status).toBe("DELETED");
+    expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id })).outcome).toBe("CONTEXT_UNAVAILABLE");
+    expect(await count()).toBe(0);
   });
 });

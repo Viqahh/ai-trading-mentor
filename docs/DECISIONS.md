@@ -510,3 +510,32 @@ Keputusan desain (berlaku saat TA3 diimplementasikan):
 - **Flag dan approval:** fitur dibatasi `MENTOR_IMAGE_ENABLED`. Approval text 173 call tidak mencakup image.
 
 Change log: 2026-10-10 | D-56 | spec TA3 PROPOSED; revisi review: claim/snapshot image, lifecycle atomik, observasi berpagar, klarifikasi metadata, budget bersama, koreksi research | docs/phases/TA3.md, DATA-CONTRACTS (pointer), STATUS, WORK-NEXT, DECISIONS | Claude (agent).
+
+## D-57 — TA3 bagian 1: fondasi upload, penyimpanan, lifecycle, claim image
+10 Oktober 2026. Pelaksana Claude (agent), basis 22dd640. Atas instruksi owner: implementasi bagian pertama TA3 plus tiga koreksi review spec D-56. Tanpa API call, tanpa perubahan prompt (ta2-p4 tetap), approval, ledger, model default atau VSignal. Migration additive diterapkan ke Supabase lokal tanpa reset.
+
+Koreksi spec (menggantikan bagian D-56 yang bertentangan):
+- **Batas global bytes:** lock per owner tidak menjamin 2 GiB saat user berbeda upload bersamaan. `mentor_put_draft` mengambil lock conversation lalu **satu advisory lock global**, yang menyerialkan cek dan penambahan bytes. Total dihitung setelah replacement. Urutan lock konsisten: conversation → lock global; jalur lain tidak mengambil lock global.
+- **Idempotensi RESOLVE_IMAGE_METADATA:**
+  - Hash mencakup resolusi kanonik (urut field, unik), `observation_id` dan fingerprint `conflicts` pending; `client_turn_id` sama dengan pilihan lain → IDEMPOTENCY_CONFLICT.
+  - Resolusi ditulis di claim turn RESOLVE dan berlaku hanya setelah turn COMPLETED. Replay tidak menulis; retry memakai baris turn itu.
+  - Implementasi alur ditunda ke bagian observer/tutor (TA3 §4.6).
+- **Versi/model pada retry:**
+  - Konfigurasi observer `{observer_version, observation_schema_version, model_requested}` disimpan di `mentor_turns.observer_config`.
+  - Retry dengan konfigurasi lain → VERSION_CHANGED → STATE_CONFLICT 409 non-retryable sebelum provider. Ini mengganti aturan D-56 "CONTEXT_CHANGED".
+  - Turn baru boleh memakai konfigurasi dan observasi baru.
+- **Contoh deadline:** observer selesai pada 50 s menyisakan 10 s (≥8 s), jadi tutor berjalan dengan timeout 10 s; batas penolakan dicontohkan pada 53 s (sisa 7 s).
+
+Implementasi (detail TA3 §10, DATA-CONTRACTS §D-57):
+- **Migration** `20261010000001_ta3_attachments.sql`:
+  - tabel attachments, observations, resolutions;
+  - constraint snapshot gabungan TA2 + image;
+  - kolom usage `images`/`uploads` dan turn `observer_config`;
+  - RPC put_draft, delete, expire, save_observation; claim diperluas `p_image default null`. Fungsi 15 argumen di-drop agar tidak ada overload ambigu; panggilan lama tetap valid.
+- **Validasi image** dengan sharp 0.35.5 (kini dependency langsung, versi sama dengan bawaan Next): signature, decode berbatas, animasi/dimensi, re-encode PNG tanpa metadata.
+- **Handler** `accept:"image"` dan tiga route. Content/DELETE tidak di-flag supaya user tetap bisa melihat/menghapus datanya saat rollback.
+- **`runTurn` belum memakai claim image:** selector image valid → FEATURE_UNAVAILABLE sampai observer/tutor ada. Alasannya, turn image tanpa observer akan memakai snapshot/kuota tanpa jawaban. State/action METADATA tidak diaktifkan.
+- **Origin:** lokal `http://127.0.0.1:3000` (README), e2e `http://127.0.0.1:3100`; environment lain belum ada.
+- **Flag:** `MENTOR_IMAGE_ENABLED` default false; hanya server e2e yang mengaktifkannya untuk tes API upload.
+
+Change log: 2026-10-10 | D-57 | TA3 bagian 1 (upload/storage/lifecycle/claim image) + koreksi spec (lock global, idempotensi RESOLVE, observer_config retry, contoh deadline) | migration, image.ts, handler, routes, service, contracts, cleanup script, tests, docs | Claude (agent).

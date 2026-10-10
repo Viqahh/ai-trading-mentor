@@ -22,6 +22,7 @@ import type { Provider } from "./providers/gemini";
 import { z } from "zod";
 import { HistoricalSnapshot, type ContextRef } from "./contracts/context";
 import { FIXTURE_ID, makeSnapshot, checkContextBinding, bindOutcomeState } from "./context/historical";
+import { processImage } from "./context/image";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
@@ -165,6 +166,18 @@ const CLAIM_ERRORS: Record<string, [ErrorCode, string, boolean?]> = {
   CONTEXT_UNAVAILABLE: ["CONTEXT_UNAVAILABLE", "Snapshot tidak cocok atau tidak tersedia.", false],
 };
 
+/**
+ * Idempotency hash of the bound input. TEXT/PLATFORM keep the exact pre-TA3 encoding so stored turns still match.
+ * Image selectors hash attachment, claims and confirmed labels (unique, sorted) — TA3 §4.1.
+ */
+export function requestHashOf(req: Pick<TurnRequest, "action" | "message" | "contexts">): string {
+  return createHash("sha256").update(JSON.stringify([req.action, req.message, req.contexts.map(c =>
+    c.source_type === "PLATFORM_DATA" ? { source_type: c.source_type, context_id: c.context_id, snapshot_id: c.snapshot_id }
+    : c.source_type === "UPLOADED_IMAGE" ? { source_type: c.source_type, attachment_id: c.attachment_id, user_symbol: c.user_symbol, user_timeframe: c.user_timeframe,
+        confirmed: c.confirmed && { observation_id: c.confirmed.observation_id, label_ids: [...new Set(c.confirmed.label_ids)].sort() } }
+    : c.source_type)])).digest("hex");
+}
+
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void };
 
 export async function runTurn(db: SupabaseClient, userId: string, conversationId: string, body: unknown, deps: TurnDeps): Promise<Envelope> {
@@ -186,7 +199,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     .eq("client_turn_id", req.client_turn_id)
     .maybeSingle();
   if (existingErr) throw new Error(existingErr.message);
-  const requestHash = createHash("sha256").update(JSON.stringify([req.action, req.message, req.contexts.map(c => c.source_type === "PLATFORM_DATA" ? { source_type: c.source_type, context_id: c.context_id, snapshot_id: c.snapshot_id } : c.source_type)])).digest("hex");
+  const requestHash = requestHashOf(req);
   if (existing && existing.request_hash !== requestHash) throw new MentorError("IDEMPOTENCY_CONFLICT", "client_turn_id sudah dipakai untuk pesan lain.");
   const selected = req.contexts.find(c => c.source_type === "PLATFORM_DATA");
   let snapshot: HistoricalSnapshot | null = null;
@@ -368,4 +381,48 @@ export async function createSnapshot(db: SupabaseClient, userId: string, body: u
   if (error?.code === "23503") throw new MentorError("NOT_FOUND", "Percakapan tidak ditemukan.");
   if (error) throw new Error(error.message);
   return HistoricalSnapshot.parse(data.payload);
+}
+
+// TA3 §3.1–§3.6: image drafts and retained bytes. Bytes are never selected by list/history queries.
+export const IMAGE_LIMITS = {
+  userBytes: 100 * 1024 * 1024,
+  globalBytes: 2 * 1024 ** 3,
+  dailyUploads: 20,
+  draftTtlSeconds: 24 * 3600,
+};
+
+export async function uploadAttachment(db: SupabaseClient, userId: string, conversationId: string, body: { mime: string; data: Buffer }, limits = IMAGE_LIMITS) {
+  await ownedConversation(db, userId, conversationId); // 404 before any decode work
+  const img = await processImage(body.mime, body.data);
+  const r = await rpc<{ outcome: string; attachment?: Record<string, unknown> }>(db, "mentor_put_draft", {
+    p_owner: userId, p_conversation: conversationId, p_data: img.data.toString("base64"), p_mime: img.mime,
+    p_width: img.width, p_height: img.height, p_user_cap: limits.userBytes, p_global_cap: limits.globalBytes,
+    p_daily_uploads: limits.dailyUploads, p_ttl_seconds: limits.draftTtlSeconds,
+  });
+  if (r.outcome === "NOT_FOUND") throw new MentorError("NOT_FOUND", "Percakapan tidak ditemukan.");
+  if (r.outcome === "STORAGE_FULL") throw new MentorError("IMAGE_STORAGE_FULL", "Penyimpanan gambar penuh. Hapus gambar lama lalu coba lagi.");
+  if (r.outcome === "RATE_LIMITED") throw new MentorError("RATE_LIMITED", "Batas upload gambar harian tercapai.");
+  const a = r.attachment!;
+  return { attachment_id: a.id as string, status: "DRAFT" as const, mime: a.mime as string, byte_size: a.byte_size as number,
+    width: a.width as number, height: a.height as number, expires_at: a.expires_at as string };
+}
+
+export async function getAttachmentContent(db: SupabaseClient, userId: string, id: string): Promise<Response> {
+  const missing = new MentorError("NOT_FOUND", "Gambar tidak ditemukan.");
+  if (!z.uuid().safeParse(id).success) throw missing;
+  const { data, error } = await db.from("mentor_attachments").select("mime, bytes, expires_at")
+    .eq("id", id).eq("owner_id", userId).in("status", ["DRAFT", "SENT"]).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data?.bytes) throw missing;
+  return new Response(Buffer.from((data.bytes as string).slice(2), "hex"), { headers: {
+    "Content-Type": data.mime, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store", "Content-Disposition": "inline",
+  } });
+}
+
+export async function deleteAttachment(db: SupabaseClient, userId: string, id: string) {
+  if (!z.uuid().safeParse(id).success) throw new MentorError("NOT_FOUND", "Gambar tidak ditemukan.");
+  const r = await rpc<{ outcome: string; status?: string }>(db, "mentor_delete_attachment", { p_owner: userId, p_attachment: id });
+  if (r.outcome === "NOT_FOUND") throw new MentorError("NOT_FOUND", "Gambar tidak ditemukan.");
+  if (r.outcome === "TURN_ACTIVE") throw new MentorError("TURN_ACTIVE", "Gambar sedang dipakai pesan yang diproses.");
+  return { deleted: true, status: r.status as "REMOVED" | "DELETED" };
 }

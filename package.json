@@ -18,7 +18,8 @@
     "eval:ta1": "vitest run evals/ta1.eval.ts",
     "eval:ta1:preflight": "EVAL_MODE=preflight vitest run evals/ta1.eval.ts --silent=false",
     "test:ta2-ui": "vitest run tests/ui/historical.test.ts",
-    "eval:ta2": "vitest run evals/ta2.eval.ts"
+    "eval:ta2": "vitest run evals/ta2.eval.ts",
+    "cleanup:attachments": "node scripts/cleanup-attachments.ts"
   },
   "dependencies": {
     "@google/genai": "2.27.0",
@@ -28,6 +29,7 @@
     "next": "16.3.8",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "sharp": "0.35.5",
     "zod": "4.6.5"
   },
   "devDependencies": {

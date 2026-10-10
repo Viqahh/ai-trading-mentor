@@ -6,7 +6,17 @@ export type SnapshotBinding = z.infer<typeof SnapshotBinding>;
 export const ContextSelector = z.discriminatedUnion("source_type", [
   z.object({ source_type: z.literal("TEXT_ONLY") }).strict(),
   SnapshotBinding.extend({ source_type: z.literal("PLATFORM_DATA") }).strict(),
-  z.object({ source_type: z.literal("UPLOADED_IMAGE") }).loose(),
+  // TA3 §4.1. user_* claims are frozen on the first Send only; confirmed labels are bound to one observation.
+  z.object({
+    source_type: z.literal("UPLOADED_IMAGE"),
+    attachment_id: z.uuid(),
+    user_symbol: z.string().regex(/^[A-Za-z0-9./:_-]{1,20}$/).nullable().default(null),
+    user_timeframe: z.string().regex(/^[A-Za-z0-9]{1,6}$/).nullable().default(null),
+    confirmed: z.object({
+      observation_id: z.uuid(),
+      label_ids: z.array(z.string().regex(/^lbl-\d{1,3}$/)).min(1).max(20),
+    }).strict().nullable().default(null),
+  }).strict(),
 ]);
 export type ContextSelector = z.infer<typeof ContextSelector>;
 export const HistoricalContext = SnapshotBinding.extend({
@@ -14,6 +24,38 @@ export const HistoricalContext = SnapshotBinding.extend({
   captured_at: UTC, market_time: UTC, timezone: z.literal("UTC"), data_status: z.literal("HISTORICAL"),
 }).strict();
 export type HistoricalContext = z.infer<typeof HistoricalContext>;
+export const ImageContext = SnapshotBinding.extend({
+  context_id: z.string().regex(/^ctx_img_[0-9a-f]{8}$/), source_type: z.literal("UPLOADED_IMAGE"),
+  symbol: z.null(), timeframe: z.null(), captured_at: UTC, market_time: z.null(), timezone: z.null(), data_status: z.literal("UNKNOWN"),
+}).strict();
+export type ImageContext = z.infer<typeof ImageContext>;
+
+// Observer output (TA3 §4.2). Labels/observations are untrusted image readings, never context metadata.
+const Region = z.object({ x: z.number().min(0), y: z.number().min(0), w: z.number().gt(0), h: z.number().gt(0) }).strict()
+  .refine(r => r.x + r.w <= 1 && r.y + r.h <= 1, "region harus di dalam gambar (x+w≤1, y+h≤1)").nullable();
+export const ImageObservation = z.object({
+  quality: z.enum(["CLEAR", "PARTIAL", "UNREADABLE", "NOT_A_CHART"]),
+  symbol_label: z.string().regex(/^lbl-\d{1,3}$/).nullable(),
+  timeframe_label: z.string().regex(/^lbl-\d{1,3}$/).nullable(),
+  observations: z.array(z.object({ id: z.string().regex(/^obs-\d{1,3}$/), description: z.string().min(1).max(300), region: Region }).strict()).max(12),
+  readable_labels: z.array(z.object({
+    id: z.string().regex(/^lbl-\d{1,3}$/), text: z.string().min(1).max(80),
+    kind: z.enum(["PRICE_AXIS", "PRICE_TAG", "TIME_AXIS", "SYMBOL", "TIMEFRAME", "INDICATOR", "OTHER"]), region: Region,
+  }).strict()).max(30),
+  uncertainties: z.array(z.string().min(1).max(300)).max(5),
+  needs_clarification: z.boolean(),
+}).strict().superRefine((o, ctx) => {
+  const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+  const seq = (ids: string[], prefix: string) => ids.every((id, i) => id === `${prefix}-${i + 1}`);
+  if (!seq(o.observations.map(x => x.id), "obs") || !seq(o.readable_labels.map(x => x.id), "lbl")) fail("id harus unik dan berurutan");
+  const ids = new Set(o.readable_labels.map(l => l.id));
+  if ((o.symbol_label && !ids.has(o.symbol_label)) || (o.timeframe_label && !ids.has(o.timeframe_label))) fail("label symbol/timeframe tidak ada");
+  if (o.quality === "NOT_A_CHART" && (o.observations.length || o.readable_labels.length)) fail("NOT_A_CHART tanpa observasi/label");
+  if (o.quality === "UNREADABLE" && o.readable_labels.some(l => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG")) fail("UNREADABLE tanpa label numerik");
+  if (o.needs_clarification && !o.uncertainties.length) fail("needs_clarification memerlukan uncertainty");
+});
+export type ImageObservation = z.infer<typeof ImageObservation>;
+
 export type TextContext = { context_id: "ctx_text"; snapshot_id: null; source_type: "TEXT_ONLY";
   symbol: null; timeframe: null; captured_at: null; market_time: null; timezone: null; data_status: null };
 export type ContextRef = HistoricalContext | TextContext;

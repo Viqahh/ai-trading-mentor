@@ -1,7 +1,7 @@
 # TA3 — Uploaded chart + two-stage analysis
-Updated: 10 Oktober 2026 · D-56 (revisi review) · **SPEC (PROPOSED) — belum diimplementasikan; tidak ada kode, migration, dependency atau API call TA3**
+Updated: 10 Oktober 2026 · D-56 (revisi review), D-57 (bagian 1) · **Bagian 1 (fondasi upload/penyimpanan/lifecycle/claim) DIIMPLEMENTASIKAN (D-57); observer/tutor/UI/prompt ta3-p1 belum. Engineering TA3 OPEN; Gate kualitas belum.** Checklist §10.
 Otoritas: PRD FR-09/FR-13; DATA-CONTRACTS §1/§3/§5/§6; SECURITY-AND-OPERATIONS (Upload, Retention); ARCHITECTURE (image baseline); ROADMAP TA3.
-Kontrak runtime aktif tetap TA2 (prompt **ta2-p4**, schema 2; DATA-CONTRACTS §D-44). Semua perubahan kontrak di bawah berstatus **PROPOSED** sampai implementasi TA3 diminta dan lulus gate engineering.
+Kontrak runtime turn tetap TA2 (prompt **ta2-p4**, schema 2; DATA-CONTRACTS §D-44). Bagian yang sudah aktif ditandai di §10 dan DATA-CONTRACTS §D-57; selebihnya tetap **PROPOSED** sampai diimplementasikan dan lulus gate engineering.
 
 ## 1. Goal, scope, pengecualian
 User belajar dari screenshot chart sendiri tanpa mentor mengarang angka:
@@ -68,10 +68,12 @@ Supabase Storage lokal dimatikan (`supabase/config.toml [storage] enabled=false`
   1. Magic bytes (JPEG `FF D8 FF`, PNG `89 50 4E 47 0D 0A 1A 0A`, WebP `RIFF....WEBP`) harus cocok dengan Content-Type, bila tidak → 415.
   2. `sharp` decode (`limitInputPixels: 16_777_216`, `failOn: "error"`). Lebih dari satu halaman atau animasi, dimensi di luar batas, atau bytes rusak → IMAGE_UNREADABLE 422.
   3. Re-encode `.rotate()` lalu PNG (kandidat; ukur), tanpa metadata. Hasil >5 MiB → 413.
-- **Penyimpanan** lewat RPC `mentor_put_draft(owner, conversation, bytes, meta)` dalam satu transaksi:
+- **Penyimpanan** lewat RPC `mentor_put_draft(owner, conversation, data, mime, width, height, caps…)` dalam satu transaksi:
   - lock conversation `FOR UPDATE` (urutan lock sama dengan claim);
-  - `pg_advisory_xact_lock` per owner untuk batas bytes;
-  - cek batas user, global dan upload harian;
+  - lalu **satu advisory lock global** `pg_advisory_xact_lock(hashtext('mentor_image_bytes'))`. Lock per owner tidak cukup: dua user berbeda bisa lolos cek global bersamaan. Lock global menyerialkan cek dan penambahan bytes semua upload; urutan selalu conversation → lock global, dan tidak ada jalur lain yang mengambil lock global (DELETE/cleanup hanya mengurangi bytes). ponytail: satu lock global untuk prototype; counter per shard bila throughput upload penting;
+  - total user dan global dihitung **setelah replacement**: bytes DRAFT lama conversation itu tidak dihitung;
+  - cek batas user, global dan upload harian (`mentor_usage_daily.uploads`); semua cek sebelum tulis;
+  - `byte_size` dan `sha256` dihitung di SQL dari bytes, bukan dari client;
   - hapus DRAFT lama conversation itu (replacement), lalu insert DRAFT baru `expires_at = now()+24 jam`.
 - **Respons:** `{attachment_id, status:"DRAFT", mime, byte_size, width, height, expires_at}`. Tanpa provider call.
 - **Dependency:** `sharp@0.35.5` sudah terpasang lewat Next 16.3.8; dijadikan dependency langsung versi sama saat implementasi. Decode hanya di server.
@@ -116,12 +118,13 @@ check (coalesce(
 - **Klaim user:** `user_claimed` dibekukan dari selector Send pertama. Klaim yang berbeda pada turn berikutnya diabaikan. Koreksi metadata memakai alur resolusi §4.6, bukan upload ulang.
 
 ### 3.4 Claim RPC: turn baru, retry, Send pertama (atomik)
-`mentor_claim_turn` mendapat parameter tambahan `p_image jsonb` (null untuk TEXT/PLATFORM): `{attachment_id, user_claimed}`. Service mengirim `p_context_refs` image sebagai selector minimal `[{source_type:"UPLOADED_IMAGE", snapshot_id, context_id}]`; RPC menggantinya dengan `payload->'context'` snapshot sebelum menyimpan turn.
+`mentor_claim_turn` mendapat parameter tambahan `p_image jsonb default null` (null untuk TEXT/PLATFORM): `{attachment_id, user_claimed, observer, daily_image_limit}`. Service mengirim `p_context_refs` image sebagai selector minimal `[{source_type:"UPLOADED_IMAGE", snapshot_id, context_id}]`; RPC menggantinya dengan `payload->'context'` snapshot sebelum menyimpan turn.
 
 Satu transaksi, urutan lock tetap (conversation → turn → attachment → snapshot):
 1. Lock conversation `FOR UPDATE`, lalu recovery lease kedaluwarsa (perilaku lama).
 2. **Turn existing** (client_turn_id sama):
    - IDEMPOTENCY_CONFLICT / REPLAY / TURN_ACTIVE / NOT_RETRYABLE / STALE / VERSION_CHANGED seperti sekarang, **sebelum** sentuhan attachment apa pun. Replay tidak mengubah attachment, snapshot atau kuota.
+   - VERSION_CHANGED juga mencakup **konfigurasi observer yang terikat turn** (`mentor_turns.observer_config` = `{observer_version, observation_schema_version, model_requested}` dari `p_image.observer` saat turn dibuat). Retry dengan konfigurasi lain → `VERSION_CHANGED` → STATE_CONFLICT 409 non-retryable, sebelum provider (§5.3).
    - Retry image: lock attachment `FOR UPDATE`; harus SENT, bytes non-null, `expires_at > now()`, owner/conversation sama → kalau tidak, `CONTEXT_UNAVAILABLE`.
    - Snapshot turn harus ada dan cocok. Binding pending/suspended dicek seperti TA2.
    - Retry tidak memakai kuota (perilaku lama).
@@ -150,7 +153,8 @@ RPC `mentor_save_observation(p_owner, p_turn, p_attempt_token, p_snapshot, p_ide
   - Tidak ada, milik user lain, EXPIRED/DELETED, atau `expires_at < now()` → 404 `NOT_FOUND`.
 - **`DELETE /api/mentor/attachments/:id`** (JSON route; RPC `mentor_delete_attachment`, lock conversation → attachment):
   - DRAFT → row dihapus.
-  - SENT dengan turn PENDING yang memakai snapshot-nya → `TURN_ACTIVE` 409.
+  - SENT dengan turn PENDING (lease masih hidup) yang memakai snapshot-nya → `TURN_ACTIVE` 409. Lease kedaluwarsa tidak menahan DELETE; save observasi worker lama lalu ditolak (§3.5).
+  - Sudah EXPIRED/DELETED atau tidak ada → `NOT_FOUND`.
   - SENT lainnya → `status = DELETED`, `bytes = null`, observasi dan resolusi gambar dihapus. Snapshot (tanpa bytes) dan envelope tutor tetap untuk riwayat.
 - **Send vs replacement/DELETE bersamaan:** keduanya mengambil lock conversation lebih dulu, jadi berjalan serial.
   - Bila replacement/DELETE menang, claim melihat attachment hilang → `NOT_FOUND`.
@@ -203,7 +207,9 @@ Observer mengembalikan `{quality, symbol_label, timeframe_label, observations[],
 - Immutable (trigger no-update).
 - **Identitas cache:** `unique (snapshot_id, image_sha256, observer_version, observation_schema_version, model_requested)`.
 - **Kompatibel untuk dipakai ulang** hanya bila kelima nilai sama dengan konfigurasi attempt saat ini dan attachment masih SENT dan belum expired.
-- Ganti model observer, versi observer atau schema → observasi baru (observer dipanggil). Observasi lama tetap ada tetapi tidak dipakai untuk turn baru.
+- **Turn baru** dengan model observer, versi observer atau schema lain → observasi baru (observer dipanggil). Observasi lama tetap ada tetapi tidak dipakai untuk turn baru.
+- **Retry** tidak pernah berganti konfigurasi: konfigurasi observer terikat turn (§3.4), sehingga perubahan → STATE_CONFLICT (§5.3), bukan observasi baru.
+- `mentor_save_observation` menolak identitas yang berbeda dari `observer_config` turn (`VERSION_CHANGED`) dan `model_resolved ≠ model_requested` (`MODEL_MISMATCH`), tanpa insert.
 - Satu observasi dipakai bersama oleh semua turn pada snapshot yang sama.
 
 ### 4.4 Tutor dan validator image
@@ -248,6 +254,16 @@ Kontrak aktual:
    - Snapshot tetap immutable; `context.symbol/timeframe` tetap null; nilai resolusi tampil sebagai fakta berprovenance.
    - "UNKNOWN" → tutor menyebut metadata tidak diketahui.
 4. EXIT_GUIDE melepas pending METADATA, seperti binding lain. Upload ulang tidak diperlukan.
+
+**Idempotensi, penyimpanan, replay dan retry RESOLVE_IMAGE_METADATA** (PROPOSED; implementasi bersama observer/tutor):
+- **Request hash** = sha256 dari `[action, message, attachment_id/snapshot_id, observation_id pending, fingerprint pending, resolution kanonik]`:
+  - fingerprint pending = sha256 dari `conflicts` pending METADATA yang dikanonisasi (urut `field`; tiap item `{field, claimed, label_id, observation_id}`);
+  - resolusi kanonik = daftar `{field, choice}` diurutkan `field`, satu entri per field, tanpa duplikat (duplikat → INVALID_INPUT).
+- `client_turn_id` sama dengan pilihan, pending atau observasi berbeda → **IDEMPOTENCY_CONFLICT** 409.
+- **Penyimpanan:** baris `mentor_image_resolutions` ditulis di dalam claim turn RESOLVE (transaksi yang sama dengan insert turn), `unique (turn_id, field)`, immutable. `value` dibekukan saat itu dari label observasi (LABEL), klaim snapshot (CLAIM) atau null (UNKNOWN). Claim memvalidasi bahwa pending aktif adalah METADATA dengan fingerprint dan `observation_id` yang sama; bila tidak → CONTEXT_CHANGED tanpa tulis.
+- **Berlaku** untuk turn berikutnya hanya bila turn RESOLVE berstatus COMPLETED; resolusi terbaru per field per snapshot.
+- **Replay:** envelope tersimpan, 0 call, tanpa baris baru.
+- **Retry** (FAILED retryable): memakai baris resolusi milik turn itu; tidak menulis ulang, dan pilihan baru hanya lewat `client_turn_id` baru.
 
 **`needs_clarification` dari observer** (tanpa konflik metadata):
 - `quality` UNREADABLE/NOT_A_CHART → envelope **NEEDS_CONTEXT** deterministik (uncertainty + satu arahan), tanpa tutor.
@@ -309,8 +325,8 @@ Kontrak aktual:
   - selector/snapshot/konfirmasi terikat turn;
   - attachment harus tersedia (bila tidak, CONTEXT_UNAVAILABLE);
   - observasi kompatibel dipakai ulang;
-  - versi prompt/observer/schema berubah → **STATE_CONFLICT 409 non-retryable** (outcome internal `VERSION_CHANGED`).
-  - Model observer berubah → observasi lama tidak kompatibel; konfirmasi turn itu tidak lagi cocok → CONTEXT_CHANGED.
+  - versi prompt/knowledge/schema tutor **atau konfigurasi observer** (versi, schema observasi, model) berubah → **STATE_CONFLICT 409 non-retryable** (outcome internal `VERSION_CHANGED`), sebelum provider. Konfigurasi observer terikat turn, jadi retry tidak pernah diam-diam memakai model/versi baru.
+  - Turn **baru** boleh memakai konfigurasi baru dan menghasilkan observasi baru (§4.3); konfirmasi dari observasi lama pada turn baru → CONTEXT_CHANGED (§4.5).
 
 ### 5.4 Versi
 - Observer `ta3-o1`, schema observasi 1.
@@ -347,7 +363,7 @@ Kontrak aktual:
 4. **Fixture gambar reviewed** (usul: dirender dari fixture WETH/USDC TA2 agar ground truth harga diketahui).
 5. **Biaya, latency dan token image** belum diukur.
 6. **Gambar user nyata** untuk pilot: keputusan owner atas terms penggunaan data.
-7. **`MENTOR_APP_ORIGIN`** perlu ditetapkan per environment saat implementasi (perubahan config ber-izin).
+7. **`MENTOR_APP_ORIGIN`**: lokal dan e2e sudah ditetapkan (D-57, §10). Environment lain belum ada; nilainya wajib ditetapkan saat dibuat.
 
 ## 8. File dan urutan implementasi (saat TA3 diminta)
 | Langkah | File | Isi |
@@ -378,7 +394,7 @@ Kontrak aktual:
 | Upload rejection | SVG/HTML/GIF dan WebP animasi; polyglot; Content-Type ≠ magic; >5 MiB dengan header benar, tanpa header, dan header berbohong (stream dihentikan di 5 MiB); 4097 px; >16 MP; bytes rusak; decompression bomb. Tanpa row DRAFT. |
 | Re-encode | EXIF/GPS hilang; orientasi diterapkan; sha256 = bytes tersimpan |
 | CSRF/auth | tanpa Origin, Origin lain, `MENTOR_APP_ORIGIN` kosong → 403; `text/plain`/multipart → 415; tanpa session → 401; route JSON lain tetap menolak non-JSON |
-| Storage cap | upload yang melewati 100 MiB/user atau 2 GiB global → IMAGE_STORAGE_FULL; dua upload paralel tidak melewati batas (advisory lock); replacement menghapus draft lama |
+| Storage cap | upload yang melewati 100 MiB/user atau 2 GiB global → IMAGE_STORAGE_FULL; dua user berbeda upload paralel di dekat batas global → total tidak melewati batas (lock global); replacement dihitung setelah draft lama diganti |
 | Ownership | user B: content/DELETE/selector attachment, `observation_id` dan resolusi milik A → 404; attachment conversation lain → 404 |
 | Claim image | Send pertama: snapshot + SENT + kuota images dalam satu claim. Replay, IDEMPOTENCY_CONFLICT, TURN_ACTIVE, PREFERENCES/STATE_CONFLICT, CONTEXT_CHANGED dan RATE_LIMITED **tanpa** snapshot, tanpa SENT, tanpa kuota. Follow-up memakai snapshot yang sama. Retry: attachment expired → CONTEXT_UNAVAILABLE tanpa claim. Constraint `mentor_snapshots` menolak payload image yang tidak konsisten dan tetap menerima snapshot TA2. |
 | Konkurensi | Send vs DELETE draft (dua urutan); Send vs replacement; DELETE saat PENDING → TURN_ACTIVE; cleanup `SKIP LOCKED` tidak menyentuh attachment turn PENDING; tidak ada deadlock (urutan lock) |
@@ -387,8 +403,9 @@ Kontrak aktual:
 | Konfirmasi | label dari observasi yang benar → valid; `observation_id` lama/lain/cross-snapshot, `label_id` asing → CONTEXT_CHANGED sebelum provider; region melanggar `x+w≤1`/`y+h≤1` → observasi invalid |
 | Klarifikasi metadata | konflik → COMPLETED + pending METADATA, tanpa tutor; RESOLVE LABEL/CLAIM/UNKNOWN → resolusi tersimpan + tutor jalan dengan aksi asal, observer 0 call; resolusi tidak cocok dengan conflicts → INVALID_INPUT; EXIT melepas pending; snapshot tidak berubah |
 | Observer clarify | NOT_A_CHART/UNREADABLE → NEEDS_CONTEXT tanpa tutor; `needs_clarification` + Guide → pending CLARIFICATION; + ASK → satu pertanyaan tanpa pending |
-| Deadline/budget | observer memakai 2 call → tutor hanya 1 tanpa repair; observer selesai di 50 s → tutor ditolak bila sisa <8 s (deadline tidak reset); total tidak pernah >3 |
-| Versi | retry setelah versi berubah → STATE_CONFLICT 409 non-retryable |
+| Deadline/budget | observer memakai 2 call → tutor hanya 1 tanpa repair; observer selesai di 50 s → sisa 10 s ≥ 8 s, tutor jalan dengan timeout 10 s (bukan 20 s); observer selesai di 53 s → sisa 7 s < 8 s, tutor ditolak (deadline tidak reset); total tidak pernah >3 |
+| Versi | retry setelah versi tutor atau konfigurasi observer (versi/schema/model) berubah → STATE_CONFLICT 409 non-retryable, observer 0 call; turn baru dengan model lain → observasi baru |
+| Resolusi | RESOLVE dengan `client_turn_id` sama dan pilihan/pending/observasi berbeda → IDEMPOTENCY_CONFLICT; replay tanpa baris baru; retry memakai baris resolusi turn itu |
 | Replay/retry | replay 0 call; retry setelah tutor gagal → observer 0 call |
 | Lease/fencing | lease 75 s; finish dengan token lama ditolak; satu PENDING |
 | Snapshot switch | guide terikat gambar lalu snapshot historis → CONTEXT_CHANGED; history tidak mencampur |
@@ -399,3 +416,21 @@ Kontrak aktual:
 Fixture eval kualitas (bukan mock):
 - **Gambar:** clear, blurred labels, cropped axis, not-chart, injection overlay, klaim bertentangan, tanggal lama (E22–E26).
 - **Spesifikasi:** expected `quality`/label disimpan di spesifikasi eval, tidak bocor ke input.
+
+## 10. Checklist implementasi (hasil aktual)
+**Bagian 1 — fondasi (D-57, selesai; engineering TA3 tetap OPEN):**
+- [x] Migration additive `20261010000001_ta3_attachments.sql` (diterapkan ke Supabase lokal tanpa reset): `mentor_attachments` (+partial unique DRAFT, check bytes/status/dimensi), `mentor_image_observations` (identitas unik, `model_resolved = model_requested`, immutable), `mentor_image_resolutions` (tabel saja; immutable), constraint `mentor_snapshots_payload_check` (TA2 tetap diterima), `mentor_usage_daily.images/uploads`, `mentor_turns.observer_config`.
+- [x] RPC `mentor_put_draft` (lock global, total setelah replacement), `mentor_delete_attachment`, `mentor_expire_attachments` (SKIP LOCKED), `mentor_save_observation` (berpagar), `mentor_claim_turn` + `p_image` (turn baru/retry, Send pertama atomik, kuota images, observer_config terikat). Hanya service_role.
+- [x] Kontrak: selector image strict, `ImageContext`, `ImageObservation` (region, konsistensi), error FILE_TOO_LARGE/UNSUPPORTED_MEDIA/IMAGE_STORAGE_FULL, `requestHashOf` (encoding TEXT/PLATFORM tidak berubah).
+- [x] `src/mentor/context/image.ts`: stream cap 5 MiB, signature, sharp decode (`limitInputPixels`, `failOn`), animasi/dimensi, `autoOrient` + re-encode PNG tanpa metadata. `sharp@0.35.5` dependency langsung.
+- [x] Handler `accept:"image"` (Origin = `MENTOR_APP_ORIGIN`, flag, Content-Type tepat, precheck + stream cap); route `POST conversations/:id/attachments`, `GET attachments/:id/content`, `DELETE attachments/:id`. Content/DELETE tidak di-flag agar data tetap bisa dilihat/dihapus saat rollback.
+- [x] `npm run cleanup:attachments`; `.env.example` mendokumentasikan `MENTOR_IMAGE_ENABLED=false` dan `MENTOR_APP_ORIGIN`.
+- [x] Tes: `tests/unit/image.test.ts`, blok TA3 di `tests/unit/sql-rpc.test.ts` (PGlite), `tests/db/attachments.test.ts` (konkurensi nyata). Tes paralel batas global terbukti gagal bila lock global dicopot (uji mutasi lokal, fungsi dipulihkan).
+
+**Belum (bagian berikut):**
+- [ ] `runTurn` belum memakai claim image: selector image valid tetap → FEATURE_UNAVAILABLE sampai observer/tutor ada (tanpa snapshot/kuota). Lease 75 s dan polling 80 s ikut bagian ini.
+- [ ] Observer/tutor, `budget {deadline, callsLeft}`, input image adapter, prompt `ta3-o1`/`ta3-p1`, validator `img:`, konfirmasi label, alur METADATA/RESOLVE (state/action belum diaktifkan), restore history image di GET conversation.
+- [ ] UI upload/preview/chip/resolusi; e2e image.
+- [ ] `evals/ta3*`; Gate kualitas (blockers §7).
+
+**Origin per environment:** lokal `http://127.0.0.1:3000` (alamat dev server di README; `localhost:3000` adalah origin lain dan ditolak), e2e `http://127.0.0.1:3100` (playwright). Environment lain belum ada; nilainya ditetapkan saat environment itu dibuat.

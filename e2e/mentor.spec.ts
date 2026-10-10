@@ -449,3 +449,26 @@ test("Check during a Guide keeps the Guide resumable after the Check is answered
   await expect(card.locator("p").first()).toHaveText(guideQuestion);
   await expect(page.getByRole("button", { name: /Lanjutkan panduan/ })).toHaveCount(0);
 });
+
+test("TA3 upload API (no UI yet): origin/type rules, DRAFT, private content, delete", async ({ page }) => {
+  const sharp = (await import("sharp")).default;
+  await login(page);
+  const host = new URL(page.url()).origin;
+  const conv = await (await page.request.post("/api/mentor/conversations", { headers: { origin: host, "content-type": "application/json" }, data: {} })).json();
+  const url = `/api/mentor/conversations/${conv.conversation_id}/attachments`;
+  const png = await sharp({ create: { width: 30, height: 20, channels: 3, background: "#246" } }).png().toBuffer();
+  expect((await page.request.post(url, { headers: { origin: "https://evil.example", "content-type": "image/png" }, data: png })).status()).toBe(403);
+  expect((await page.request.post(url, { headers: { origin: host, "content-type": "text/plain" }, data: png })).status()).toBe(415);
+  expect((await page.request.post(url, { headers: { origin: host, "content-type": "image/jpeg" }, data: png })).status()).toBe(415);
+  const up = await page.request.post(url, { headers: { origin: host, "content-type": "image/png" }, data: png });
+  expect(up.status()).toBe(200);
+  const draft = await up.json();
+  expect(draft).toMatchObject({ status: "DRAFT", mime: "image/png", width: 30, height: 20 });
+  const content = await page.request.get(`/api/mentor/attachments/${draft.attachment_id}/content`);
+  expect(content.headers()["content-type"]).toBe("image/png");
+  expect(content.headers()["x-content-type-options"]).toBe("nosniff");
+  expect((await content.body()).subarray(1, 4).toString()).toBe("PNG");
+  const del = await page.request.delete(`/api/mentor/attachments/${draft.attachment_id}`, { headers: { origin: host } });
+  expect(await del.json()).toEqual({ deleted: true, status: "REMOVED" });
+  expect((await page.request.get(`/api/mentor/attachments/${draft.attachment_id}/content`)).status()).toBe(404);
+});

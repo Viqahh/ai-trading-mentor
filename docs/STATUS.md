@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 10 Oktober 2026 · D-55 model diminta vs dilaporkan dibedakan; E07 r4–5 pada gemini-3.6-flash berhenti 503 (1 call) · **TA2 engineering PASS; Gate B NOT_PASSED (bukti ta2-p4 terpisah per model: 3.5 E01/E02/E05/E06/E10/E31–E33; 3.6 E07 3/5; human review PENDING); ledger 108/173**
+Updated: 10 Oktober 2026 · D-57 TA3 bagian 1 (fondasi upload/storage/lifecycle/claim image) selesai; **TA3 engineering OPEN** (observer/tutor/UI belum), Gate kualitas TA3 belum · D-55 model diminta vs dilaporkan dibedakan · **TA2 engineering PASS; Gate B NOT_PASSED (bukti ta2-p4 terpisah per model: 3.5 E01/E02/E05/E06/E10/E31–E33; 3.6 E07 3/5; human review PENDING); ledger 108/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -740,13 +740,37 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 - satu deadline/budget 60 s/3 call;
 - tes dan blockers.
 
-**TA3 belum diimplementasikan**; kontrak aktif tetap TA2/ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
+**Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
+
+## D-57 — TA3 bagian 1 (10 Oktober 2026)
+Selesai:
+- **Migration additive** `20261010000001_ta3_attachments.sql`, diterapkan ke Supabase lokal tanpa reset.
+- **RPC:** upload/replacement dengan lock global bytes, delete, cleanup SKIP LOCKED, save observasi berpagar, claim image untuk turn baru/retry dengan Send pertama atomik dan observer_config terikat.
+- **Kontrak:** selector image strict, observasi, error 413/415/429.
+- **Validasi** sharp 0.35.5.
+- **Route** upload/content/delete dengan Origin = `MENTOR_APP_ORIGIN` dan flag.
+- **`npm run cleanup:attachments`.**
+- **Koreksi spec:** lock global, idempotensi RESOLVE, retry observer_config → STATE_CONFLICT, contoh deadline 50 s.
+
+Checks pada working tree sebelum commit D-57:
+- lint PASS, typecheck PASS, build PASS;
+- unit 191/191 (baru: `image.test.ts` 13, TA3 PGlite 10);
+- test:db 34/34 (baru: `attachments.test.ts` 5: dua user paralel di dekat batas global ×3 ronde, Send vs DELETE paralel ×4, mix paralel tanpa deadlock);
+- e2e 25/25 (baru: API upload pada server e2e dengan flag aktif).
+- Uji mutasi lokal: tes batas global gagal saat lock global dicopot; fungsi asli dipulihkan dan diverifikasi.
+
+Belum:
+- `runTurn` belum memakai claim image; selector image → FEATURE_UNAVAILABLE.
+- Observer/tutor, budget bersama, prompt ta3-o1/ta3-p1, validator `img:`, konfirmasi, alur METADATA/RESOLVE, restore history image.
+- UI upload; eval image.
+- Prompt aktif tetap ta2-p4; `MENTOR_IMAGE_ENABLED` default false.
+- Gate kualitas TA3 belum (blockers TA3 §7).
 
 ## Langkah berikutnya
 1. Owner menentukan model target Gate B (3.6 vs lainnya) dan apakah E07 r1–3 dihitung sebagai bukti 3.6.
 2. Bila lanjut 3.6: E07 repeat 4–5 (`EVAL_REPEATS=4,5`, maks 8), lalu kasus lain sesuai keputusan. Kuota harian 20/hari Pacific, 503 berulang. Tanpa rerun otomatis.
 3. Human review semua output.
-4. Chart eval di luar approval. Implementasi TA3 belum dimulai (spec D-56 tersedia). Safari/mobile/Figma/zoom 200% belum diverifikasi.
+4. Chart eval di luar approval. TA3 bagian 1 selesai (D-57); bagian berikut (observer/tutor + wiring runTurn, lalu UI) hanya atas instruksi owner. Safari/mobile/Figma/zoom 200% belum diverifikasi.
 
 Budget owner **108/173 call terpakai, sisa 65**, free/$0. Tidak ada VSignal, merge atau deploy.
 

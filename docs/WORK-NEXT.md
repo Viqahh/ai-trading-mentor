@@ -1,11 +1,18 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 10 Oktober 2026 · D-55 + spec TA3 (D-56)
+Updated: 10 Oktober 2026 · D-55 + TA3 bagian 1 (D-57)
 
 ## Budget aktif
 Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
 
-## Spec TA3 (D-56) — siap direview, belum implementasi
-docs/phases/TA3.md: spec PROPOSED (revisi review D-56) + urutan implementasi 14 langkah (termasuk perluasan `mentor_claim_turn`) + tes acceptance. Implementasi hanya atas instruksi owner. Sebelum gate kualitas dibutuhkan approval image, pilihan model vision dan fixture gambar reviewed. Tidak mengubah ta2-p4 atau bukti TA2.
+## TA3 — bagian 1 selesai (D-57), engineering OPEN
+- **Selesai:** fondasi upload/penyimpanan/lifecycle/claim image (checklist docs/phases/TA3.md §10).
+- **Berikutnya, atas instruksi owner:**
+  1. observer/tutor + wiring `runTurn` (lease 75 s, budget bersama, ta3-o1/ta3-p1, validator `img:`, konfirmasi, METADATA/RESOLVE);
+  2. UI upload;
+  3. `evals/ta3*`.
+- **Sebelum gate kualitas:** approval image, pilihan model vision, fixture gambar reviewed.
+- Tidak mengubah ta2-p4 atau bukti TA2.
+- `MENTOR_IMAGE_ENABLED` default false.
 
 ## D-55 — Model aktual dibedakan; E07 r4–5 berhenti 503
 Request `gemini-3.5-flash` kini dialihkan provider ke `gemini-3.6-flash`. Runner mencatat model diminta dan model dilaporkan provider, dan berhenti bila keduanya berbeda. `EVAL_REPEATS=4,5` menjalankan repeat terpilih.

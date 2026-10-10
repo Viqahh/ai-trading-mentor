@@ -56,8 +56,9 @@ Path ini contract awal; sesuaikan base path host di TA0 dan dokumentasikan satu 
 | POST /api/mentor/conversations/:id/turns | client_turn_id, expected_state_version, action, message, context refs, preferences_revision (attachment_id ditolak FEATURE_UNAVAILABLE di TA1) | envelope |
 | GET /api/mentor/preferences | — | config + revision (0 = default, belum pernah disimpan) |
 | PUT /api/mentor/preferences | config + expected_revision | config + revision baru |
-| POST /api/mentor/attachments | multipart image | attachment_id dan preview metadata — **PROPOSED TA3 (D-56): diganti `POST /api/mentor/conversations/:id/attachments` dengan body image mentah; snapshot/claim/klarifikasi image di docs/phases/TA3.md** |
-| DELETE /api/mentor/attachments/:id | id | konfirmasi deletion |
+| POST /api/mentor/conversations/:id/attachments | body image mentah (D-56/D-57; menggantikan rencana multipart `POST /api/mentor/attachments`) | DRAFT: attachment_id dan metadata preview — lihat §D-57 |
+| GET /api/mentor/attachments/:id/content | id | bytes gambar milik session (D-57) |
+| DELETE /api/mentor/attachments/:id | id | `{deleted, status: REMOVED\|DELETED}` (D-57) |
 | DELETE /api/mentor/conversations/:id | id | deletion conversation + referensi file |
 History page 25 pesan, maksimum 100 per read. User ID berasal dari session, tidak dari payload.
 Context ref harus dimiliki/diakses session; backend resolve content dari adapter, bukan percaya arbitrary OHLC body client.
@@ -81,6 +82,9 @@ Body {code, message, retryable, request_id}; jangan expose secrets/provider raw 
 | CONTEXT_UNAVAILABLE | 422 | false |
 | CONTEXT_CHANGED | 409 | false — pulihkan snapshot terikat atau keluar panduan; kirim turn baru |
 | IMAGE_UNREADABLE | 422 | false (TA3) |
+| FILE_TOO_LARGE | 413 | false — gambar >5 MiB (header, stream atau hasil re-encode) (TA3, D-57) |
+| UNSUPPORTED_MEDIA | 415 | false — bukan JPEG/PNG/WebP atau Content-Type ≠ magic bytes (TA3, D-57) |
+| IMAGE_STORAGE_FULL | 429 | false — batas bytes gambar user/global; hapus gambar lama (TA3, D-57) |
 | PREFERENCES_CONFLICT | 409 | true (reload revision) |
 | PREFERENCES_UNSUPPORTED | 422 | false — additional_instruction meminta override invariant; message menyebut alasannya (D-20) |
 | STATE_CONFLICT | 409 | true untuk state_version usang; false untuk retry stale/tidak eligible |
@@ -112,3 +116,24 @@ Version 0.2; response_schema_version=2, prompt=ta2-p4 (D-53; ta2-p3 D-51, ta2-p2
 - OBSERVATION wajib context_id dan chart ref valid. Unknown/cross-snapshot/ref null ditolak. Pemeriksaan numeric provenance dan relasi close/reference terbatas; SCENARIO/INVALIDATION bersyarat tidak disamakan dengan fakta candle kini. Contoh hipotetis hanya SCENARIO/LEARNING_NOTE terisolasi dengan label 'contoh hipotetis', tanpa context/evidence chart. Validasi ini bukan pengganti eval isi/review.
 - Pending/suspended pending optional context_binding {context_id,snapshot_id}. ASK/EXPLAIN_DIRECTLY/RESUME harus binding cocok; EXIT selalu dapat melepas binding. CONTEXT_CHANGED 409 retryable=false, sebelum provider/quota/state. Retry tetap memakai ref lama dan hanya pada versi yang sama; replay envelope lama tetap bisa dibaca. History query contains(context_refs,snapshot_id) atau TEXT_ONLY dilakukan sebelum order/limit8. Annotation bernomor ikut history tepat snapshot; jika nomor belum tersedia model harus clarify.
 - GET conversation juga mengembalikan contexts per turn PENDING/FAILED agar refresh/retry mempertahankan selector. Envelope schema1 history masih dibaca; turn gagal pada ta1-p1/p2/p3 tidak boleh retry di ta2-p1/schema2.
+
+## D-57 — TA3 bagian 1: upload, penyimpanan, lifecycle, claim image (aktif)
+Detail dan alasan: docs/phases/TA3.md §3–§4 dan §10. Turn runtime tetap §D-44 (prompt ta2-p4).
+- **Flag** `MENTOR_IMAGE_ENABLED` (default false): upload → FEATURE_UNAVAILABLE. Selector image di turn → FEATURE_UNAVAILABLE apa pun nilai flag sampai observer/tutor tersedia; tidak ada claim, snapshot atau kuota.
+- **ContextSelector UPLOADED_IMAGE strict:** `{source_type, attachment_id: uuid, user_symbol|null, user_timeframe|null, confirmed: {observation_id, label_ids[1..20]}|null}`; key lain → INVALID_INPUT. `attachment_id` di root body tetap FEATURE_UNAVAILABLE. Request hash image mencakup attachment, klaim dan label terkonfirmasi (unik, terurut); hash TEXT/PLATFORM tidak berubah.
+- **Upload** `POST /api/mentor/conversations/:id/attachments`:
+  - Origin wajib sama persis dengan `MENTOR_APP_ORIGIN` (403); Content-Type tepat `image/jpeg|png|webp` (415);
+  - >5 MiB dari header atau stream terhitung (413);
+  - magic bytes = Content-Type (415); sharp decode, satu halaman, ≤4096 px dan ≤16 MP (422);
+  - re-encode PNG tanpa metadata, orientasi diterapkan.
+  - Respons `{attachment_id, status:"DRAFT", mime, byte_size, width, height, expires_at}`; tanpa provider.
+- **Penyimpanan** `mentor_attachments` (bytea, service_role only): satu DRAFT per conversation, draft 24 jam, SENT 30 hari. Batas bytes 100 MiB/user dan 2 GiB global dihitung setelah replacement di bawah lock global; 20 upload/user/hari.
+- **Content** `GET /api/mentor/attachments/:id/content`: owner, DRAFT/SENT belum expired; `nosniff`, `private, no-store`, `inline`; lainnya 404.
+- **DELETE:** DRAFT dihapus (REMOVED); SENT → DELETED (bytes null, observasi/resolusi dihapus, snapshot dan riwayat tetap); TURN_ACTIVE selama turn PENDING dengan lease hidup.
+- **Cleanup** `npm run cleanup:attachments` (`mentor_expire_attachments`, SKIP LOCKED, melewati gambar turn PENDING).
+- **Snapshot image:** `snapshot_id = attachment_id`, `context_id = ctx_img_<8 hex>`, `fixture_id = upload:<id>`, `fixture_hash = sha256`, `data_status UNKNOWN`, symbol/timeframe/market_time null, `user_claimed` beku dari Send pertama. Constraint `mentor_snapshots_payload_check` menerima TA2 dan image konsisten saja.
+- **Claim** `mentor_claim_turn(..., p_image)`:
+  - Send pertama atomik (snapshot + SENT + kuota turns/images) hanya setelah semua cek;
+  - follow-up memakai snapshot yang sama;
+  - retry: attachment harus SENT/tersedia (CONTEXT_UNAVAILABLE), dan `observer_config` turn harus sama (VERSION_CHANGED → STATE_CONFLICT).
+- **Observasi:** `mentor_save_observation` berpagar attempt_token/snapshot/status attachment; identitas unik `(snapshot_id, image_sha256, observer_version, observation_schema_version, model_requested)`; `model_resolved = model_requested`; immutable.

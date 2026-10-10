@@ -56,7 +56,7 @@ Path ini contract awal; sesuaikan base path host di TA0 dan dokumentasikan satu 
 | POST /api/mentor/conversations/:id/turns | client_turn_id, expected_state_version, action, message, context refs, preferences_revision (attachment_id ditolak FEATURE_UNAVAILABLE di TA1) | envelope |
 | GET /api/mentor/preferences | — | config + revision (0 = default, belum pernah disimpan) |
 | PUT /api/mentor/preferences | config + expected_revision | config + revision baru |
-| POST /api/mentor/attachments | multipart image | attachment_id dan preview metadata |
+| POST /api/mentor/attachments | multipart image | attachment_id dan preview metadata — **PROPOSED TA3 (D-56): diganti `POST /api/mentor/conversations/:id/attachments` dengan body image mentah; lihat docs/phases/TA3.md** |
 | DELETE /api/mentor/attachments/:id | id | konfirmasi deletion |
 | DELETE /api/mentor/conversations/:id | id | deletion conversation + referensi file |
 History page 25 pesan, maksimum 100 per read. User ID berasal dari session, tidak dari payload.

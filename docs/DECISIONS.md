@@ -402,3 +402,60 @@ Bukti:
 - Checks: lint, typecheck, unit 158/158, build, test:ta2-ui 12/12, test:db 29/29, e2e 24/24 (Supabase existing, tanpa reset), eval:ta1 dry-run. Provider tiruan saja.
 
 Change log: 2026-10-09 | D-54 | suspended_pending tidak menyimpan prompt Check yang dijawab/diulang | state.ts helper + regression unit/e2e | state.ts, tests, e2e, STATUS, WORK-NEXT, DECISIONS | Claude (agent).
+
+## D-55 — Model diminta vs model aktual; EVAL_REPEATS; E07 repeat 4–5 pada gemini-3.6-flash
+10 Oktober 2026. Pelaksana Claude (agent), basis db9f88f.
+
+**Temuan external AI review** (bukan human review):
+- E07 repeat 1–3 selesai; assessment PARTIAL/PARTIAL/CORRECT sesuai pertanyaan masing-masing.
+- Repeat 4 gagal 503; repeat 5 belum dijalankan.
+- Keenam output sukses mencatat `diag.model=gemini-3.6-flash`, sedangkan `model_used` menulis gemini-3.5-flash.
+- Dokumentasi resmi (https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash): "All requests to `gemini-3.5-flash` are automatically routed to `gemini-3.6-flash`."
+
+**Perubahan kode** (commit 3889c80, ditambah perbaikan model_requested pada tahap gagal):
+- `generate()` mengembalikan `modelResolved`: model yang dilaporkan provider untuk output terakhir; null bila tidak diketahui/error. `modelUsed` tetap model yang diminta. Log service menambah `model_resolved`; DB tidak berubah, karena provider_calls sudah memuat diag.
+- Runner mencatat `model_requested` dan `model_resolved` per tahap, serta `model.resolved` per laporan.
+- Model aktual yang berbeda dari permintaan menghentikan run (`MODEL_MISMATCH`), supaya bukti tidak tercampur.
+- `EVAL_REPEATS=4,5` menjalankan repeat terpilih dengan nomor asli dan state/history baru per alur; default tetap semua repeat.
+  - missing_detail menyebut "not selected" atau alasan stop sebenarnya per nomor repeat.
+  - Coverage tetap dihitung terhadap rencana penuh.
+  - Ledger mencatat repeats dan models_resolved.
+- `thinkingLevelFor("gemini-3.6-flash") = low`. Dukungan diverifikasi dari dokumentasi thinking (3.6-flash: minimal/low/medium/high, default medium) dan tipe SDK (`Model_2` memuat gemini-3.6-flash; `ThinkingLevel` memuat "low").
+- Regression unit (semua gagal pada kode lama):
+  - requested ≠ resolved dan halt;
+  - resolved null bila tidak diketahui/error;
+  - pemilihan repeat, penomoran, coverage dan reservasi per repeat (worst-case 4 call per alur E07; maks 8 untuk dua alur);
+  - bentuk request 3.6 (cap 2400, thinking low, store=false, satu HTTP request saat 503).
+- Checks: lint, typecheck, unit 163/163, build, test:ta2-ui 12/12, test:db 29/29, e2e 24/24, dry-run (termasuk EVAL_REPEATS). Prompt ta2-p4, fixture, ekspektasi dan aturan kelulusan tidak berubah. Laporan historis tidak diubah.
+
+**Run live E07 repeat 4–5** `ta1-2026-10-10T12-33-10-762Z-live`:
+- Konfigurasi: model diminta eksplisit **gemini-3.6-flash** (hanya proses eval), thinking low, cap 2400, store false, retry none, fallback false, RPM 5, maks 8 call.
+- Kuota: hari Pacific sejak 2026-10-10T07:00Z memakai 7 call (termasuk request 3.5 yang dialihkan ke 3.6); maksimal 8 → 15 ≤ 20.
+- Hasil: **1 call → HTTP 503** "gemini-3.6-flash is currently experiencing high demand…". Tanpa output, model aktual tidak diketahui (null). Tahap 2 SKIPPED, repeat 5 tidak dijalankan, tanpa rerun.
+- Ledger 107 → **108/173**.
+
+**Audit coverage ta2-p4 per model aktual:**
+| Kasus | Model diminta | Model dilaporkan provider (diag.model) | Tahap teramati (VALID) | Run |
+| --- | --- | --- | --- | --- |
+| E31, E32, E33 | gemini-3.5-flash | gemini-3.5-flash | 3/3 | 09 Okt 10:27Z |
+| E02 ×5, E05, E10 (+E09 deterministik) | gemini-3.5-flash | gemini-3.5-flash | 7/7 | 09 Okt 10:42Z |
+| E01 ×5 | gemini-3.5-flash | gemini-3.5-flash | 5/5 | 09 Okt 11:00Z |
+| E06 | gemini-3.5-flash | gemini-3.5-flash | 1/1 | 09 Okt 11:12Z |
+| E07 repeat 1–3 | gemini-3.5-flash | **gemini-3.6-flash** | 6/6 (repeat 4 tahap 1: 503) | 10 Okt 12:04Z |
+| E07 repeat 4 | gemini-3.6-flash | – (503, tanpa output) | 0/2 | 10 Okt 12:33Z |
+
+Ringkasan per model aktual:
+- **gemini-3.5-flash** (resolved): E01 5/5, E02 5/5, E05 1/1, E06 1/1, E10 1/1, E31–E33 3/3, plus E09 deterministik.
+- **gemini-3.6-flash** (resolved): E07 3/5 alur (repeat 1–3).
+
+Bukti dua model ini **tidak digabung** untuk gate.
+
+Rencana Gate B ta2-p4 (butuh keputusan owner):
+- Model target. Sejak sekitar 10 Okt, request `gemini-3.5-flash` dialihkan ke `gemini-3.6-flash`, jadi bukti baru untuk "3.5" tidak bisa lagi didapat. Default aplikasi tetap `gemini-3.8-flash` (tidak diuji pada ta2-p4).
+- Bila target gemini-3.6-flash, suite penuh 46 tahap provider (worst-case 92 call):
+  - Bila E07 repeat 1–3 (diminta 3.5, dilaporkan 3.6, konfigurasi kirim sama: thinking low, cap 2400) diterima sebagai bukti 3.6, sisa 40 tahap (worst-case 80).
+  - Bila tidak, 46 tahap (worst-case 92).
+- Budget sisa 65 cukup untuk minimum tanpa repair (40 call) tetapi tidak untuk worst-case 80/92. Kuota harian 20/hari (Pacific); 503 berulang pada 3.6.
+- Human review semua output tetap wajib. External AI review bukan human review.
+
+Change log: 2026-10-10 | D-55 | model requested vs resolved + EVAL_REPEATS + 3.6 thinking low; E07 r4–5 503 | generate.ts, gemini.ts, service.ts, evals/ta1*.ts, tests, docs | Claude (agent).

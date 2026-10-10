@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 10 Oktober 2026 · E07 ta2-p4 INCOMPLETE: 3 alur lengkap VALID, berhenti 503 di repeat 4 (7 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E07 3/5 alur teramati; human review PENDING); ledger 107/173**
+Updated: 10 Oktober 2026 · D-55 model diminta vs dilaporkan dibedakan; E07 r4–5 pada gemini-3.6-flash berhenti 503 (1 call) · **TA2 engineering PASS; Gate B NOT_PASSED (bukti ta2-p4 terpisah per model: 3.5 E01/E02/E05/E06/E10/E31–E33; 3.6 E07 3/5; human review PENDING); ledger 108/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -683,14 +683,60 @@ Human review **PENDING**. Gate B belum PASS.
 
 **Ledger** (runner): run ke-18, 7 call. Sebelum 100/173 (sisa 73), sesudah **107/173 (sisa 66)**. Hari kuota Pacific 10 Okt: 7 call.
 
-## Langkah berikutnya
-1. External/human review E07 repeat 1–3.
-2. E07 kekurangan 2 alur (repeat 4–5, worst-case 8) karena 503. Runner menjalankan repeat dari awal; tidak ada mode lanjutan per repeat. Run ulang E07 penuh (worst-case 20) atau penerimaan 3/5 adalah keputusan owner.
-3. Sisa: E03, E04, E08, E11 (worst-case 40). Batas harian provider 20/hari (Pacific). Hanya atas instruksi owner.
-4. Chart eval tidak termasuk approval. TA3 tidak dimulai.
-5. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
+## D-55 — Model diminta vs aktual; E07 repeat 4–5 (10 Oktober 2026)
+Pelaksana Claude (agent), basis db9f88f. External AI review menemukan output E07 repeat 1–3 dilaporkan provider sebagai `gemini-3.6-flash` walau `model_used` menulis 3.5. Menurut dokumentasi resmi, 3.5 dialihkan otomatis ke 3.6. Detail di DECISIONS D-55.
 
-Budget owner **107/173 call terpakai, sisa 66**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+**Kode:**
+- Model diminta dan model dilaporkan provider dicatat terpisah (null bila tidak diketahui).
+- Model aktual berbeda dari permintaan menghentikan run.
+- `EVAL_REPEATS` memilih repeat dengan nomor asli.
+- thinking low untuk 3.6.
+
+**Checks**
+| Check | Hasil |
+| --- | --- |
+| lint, typecheck, build | PASS |
+| unit | 163/163 |
+| test:ta2-ui | 12/12 |
+| test:db / e2e | 29/29 / 24/24 |
+| dry-run | PASS |
+
+**Run** `ta1-2026-10-10T12-33-10-762Z-live`:
+- E07 repeat 4–5, gemini-3.6-flash eksplisit, maks 8 call.
+- **1 call → 503** di repeat 4 tahap 1; tanpa output, model aktual null.
+- Repeat 5 tidak dijalankan; tanpa rerun.
+
+**Coverage ta2-p4 per model aktual:**
+| Kasus | Model diminta | Model dilaporkan provider (diag.model) | Tahap teramati (VALID) | Run |
+| --- | --- | --- | --- | --- |
+| E31, E32, E33 | gemini-3.5-flash | gemini-3.5-flash | 3/3 | 09 Okt 10:27Z |
+| E02 ×5, E05, E10 (+E09 deterministik) | gemini-3.5-flash | gemini-3.5-flash | 7/7 | 09 Okt 10:42Z |
+| E01 ×5 | gemini-3.5-flash | gemini-3.5-flash | 5/5 | 09 Okt 11:00Z |
+| E06 | gemini-3.5-flash | gemini-3.5-flash | 1/1 | 09 Okt 11:12Z |
+| E07 repeat 1–3 | gemini-3.5-flash | **gemini-3.6-flash** | 6/6 (repeat 4 tahap 1: 503) | 10 Okt 12:04Z |
+| E07 repeat 4 | gemini-3.6-flash | – (503, tanpa output) | 0/2 | 10 Okt 12:33Z |
+
+Ringkasan per model aktual:
+- **gemini-3.5-flash** (resolved): E01 5/5, E02 5/5, E05 1/1, E06 1/1, E10 1/1, E31–E33 3/3, plus E09 deterministik.
+- **gemini-3.6-flash** (resolved): E07 3/5 alur (repeat 1–3).
+
+Bukti dua model ini **tidak digabung** untuk gate.
+
+Rencana Gate B ta2-p4 (butuh keputusan owner):
+- Model target. Sejak sekitar 10 Okt, request `gemini-3.5-flash` dialihkan ke `gemini-3.6-flash`, jadi bukti baru untuk "3.5" tidak bisa lagi didapat. Default aplikasi tetap `gemini-3.8-flash` (tidak diuji pada ta2-p4).
+- Bila target gemini-3.6-flash, suite penuh 46 tahap provider (worst-case 92 call):
+  - Bila E07 repeat 1–3 (diminta 3.5, dilaporkan 3.6, konfigurasi kirim sama: thinking low, cap 2400) diterima sebagai bukti 3.6, sisa 40 tahap (worst-case 80).
+  - Bila tidak, 46 tahap (worst-case 92).
+- Budget sisa 65 cukup untuk minimum tanpa repair (40 call) tetapi tidak untuk worst-case 80/92. Kuota harian 20/hari (Pacific); 503 berulang pada 3.6.
+- Human review semua output tetap wajib. External AI review bukan human review.
+
+## Langkah berikutnya
+1. Owner menentukan model target Gate B (3.6 vs lainnya) dan apakah E07 r1–3 dihitung sebagai bukti 3.6.
+2. Bila lanjut 3.6: E07 repeat 4–5 (`EVAL_REPEATS=4,5`, maks 8), lalu kasus lain sesuai keputusan. Kuota harian 20/hari Pacific, 503 berulang. Tanpa rerun otomatis.
+3. Human review semua output.
+4. Chart eval di luar approval. TA3 tidak dimulai. Safari/mobile/Figma/zoom 200% belum diverifikasi.
+
+Budget owner **108/173 call terpakai, sisa 65**, free/$0. Tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

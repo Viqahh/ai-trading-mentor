@@ -119,7 +119,7 @@ describe("TA1 Gate B runner (no network)", () => {
     let n = 0;
     const err: Provider = async () => (n++, Promise.reject(new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503)));
     const failed = await runEval({ mode: "live", cfg, provider: err, maxCalls: 2, cases: only("E01") });
-    expect(failed.cases[0].repeats[0].stages[0]).toMatchObject({ status: "FAILED", model_resolved: null });
+    expect(failed.cases[0].repeats[0].stages[0]).toMatchObject({ status: "FAILED", model_requested: cfg.primaryModel, model_resolved: null });
     expect(n).toBe(1);
   });
 

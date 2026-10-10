@@ -1,8 +1,22 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 10 Oktober 2026 · E07 ta2-p4 (503)
+Updated: 10 Oktober 2026 · D-55 model aktual + E07 r4–5
 
 ## Budget aktif
-Ledger **107/173 terpakai, sisa 66**, per 10 Oktober setelah E07 ta2-p4. Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+
+## D-55 — Model aktual dibedakan; E07 r4–5 berhenti 503
+Request `gemini-3.5-flash` kini dialihkan provider ke `gemini-3.6-flash`. Runner mencatat model diminta dan model dilaporkan provider, dan berhenti bila keduanya berbeda. `EVAL_REPEATS=4,5` menjalankan repeat terpilih.
+
+E07 r4–5 dengan gemini-3.6-flash eksplisit: 1 call → 503, tanpa output, tanpa rerun.
+
+Bukti ta2-p4 per model aktual: 3.5 = E01/E02/E05/E06/E10/E31–E33; 3.6 = E07 r1–3. Tidak digabung.
+
+Perintah untuk melanjutkan (hanya atas instruksi owner, setelah cek kuota Pacific):
+```bash
+EVAL_CASES=E07 EVAL_REPEATS=4,5 EVAL_MAX_CALLS=8 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1:preflight
+EVAL_MODE=live EVAL_CASES=E07 EVAL_REPEATS=4,5 EVAL_MAX_CALLS=8 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
+```
+Rencana Gate B dan keputusan model target ada di STATUS/DECISIONS D-55.
 
 ## E07 ta2-p4 10 Oktober — INCOMPLETE (503)
 External AI review menerima E06 untuk melanjutkan; ini bukan human review.

@@ -209,6 +209,21 @@
       "calls": 7,
       "status": "INCOMPLETE",
       "stopped_by": "PROVIDER_UNAVAILABLE_503"
+    },
+    {
+      "run_id": "ta1-2026-10-10T12-33-10-762Z-live",
+      "at": "2026-10-10T12:33:10.763Z",
+      "cases": [
+        "E07"
+      ],
+      "repeats": [
+        4,
+        5
+      ],
+      "calls": 1,
+      "status": "INCOMPLETE",
+      "stopped_by": "PROVIDER_UNAVAILABLE_503",
+      "models_resolved": []
     }
   ]
 }

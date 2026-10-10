@@ -416,7 +416,7 @@ export async function runEval(opts: {
         costUsed += cost(inTok, outTok, thTok);
         const metrics = {
           ...base,
-          model_requested: g.modelUsed,
+          model_requested: g.calls.at(-1)?.model ?? null, // the model asked for, also when the call failed
           model_resolved: g.modelResolved,
           fallback_reason: g.fallbackReason,
           calls: g.calls.length,

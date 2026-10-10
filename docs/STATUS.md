@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 10 Oktober 2026 · D-57 TA3 bagian 1 (fondasi upload/storage/lifecycle/claim image) selesai; **TA3 engineering OPEN** (observer/tutor/UI belum), Gate kualitas TA3 belum · D-55 model diminta vs dilaporkan dibedakan · **TA2 engineering PASS; Gate B NOT_PASSED (bukti ta2-p4 terpisah per model: 3.5 E01/E02/E05/E06/E10/E31–E33; 3.6 E07 3/5; human review PENDING); ledger 108/173**
+Updated: 11 Oktober 2026 · D-58 TA3 bagian 2 (backend observer→tutor, provider tiruan) selesai di atas D-57; **TA3 engineering OPEN** (UI upload, runner eval image belum), kualitas AI TA3 belum dinilai · D-55 model diminta vs dilaporkan dibedakan · **TA2 engineering PASS; Gate B NOT_PASSED (bukti ta2-p4 terpisah per model: 3.5 E01/E02/E05/E06/E10/E31–E33; 3.6 E07 3/5; human review PENDING); ledger 108/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -742,6 +742,29 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 
 **Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
 
+## D-58 — TA3 bagian 2: backend observer → tutor (11 Oktober 2026)
+Selesai (detail TA3 §10):
+- `runTurn` image dengan claim lease 75 s, cache observasi, save berpagar, quality gate, METADATA/RESOLVE (LABEL/CLAIM/UNKNOWN), konfirmasi terikat observasi, tutor `ta3-p1`, dan finish berpagar.
+- Budget bersama 60 s / 3 call / 1 repair.
+- Adapter image bertipe SDK; observer `ta3-o1`; validator `img:`; restore `images[]`/`draft` di GET conversation.
+- Migration additive `20261011000002_ta3_resolution.sql`, diterapkan lokal tanpa reset.
+- Turn text/TA2 tetap ta2-p4 tanpa perubahan prompt.
+- Turn image dengan provider nyata diblokir sampai approval image.
+
+Checks (sekali pada kode final; lint dan unit diulang sekali setelah perbaikan warning di file tes):
+- lint, typecheck, build PASS;
+- unit 202/202 (baru: `image-turn.test.ts` 9);
+- test:db 52/52 (baru: `image-turns.test.ts` 18 lewat service nyata);
+- e2e 25/25;
+- `eval:ta1` dan `eval:ta2` dry-run PASS (0 call, ta2-p4); ledger/approval tidak berubah.
+- Uji mutasi lokal: budget 4 call dan cek konfirmasi pre-claim yang dicopot sama-sama tertangkap tes; source dipulihkan.
+
+Belum:
+- UI upload/preview/chip/resolusi dan e2e image.
+- `evals/ta3*`.
+- Approval/smoke image dan pilihan model vision.
+- Kualitas ta3-o1/ta3-p1 belum dinilai; bukti ta2-p4 tidak berlaku untuknya.
+
 ## D-57 — TA3 bagian 1 (10 Oktober 2026)
 Selesai:
 - **Migration additive** `20261010000001_ta3_attachments.sql`, diterapkan ke Supabase lokal tanpa reset.
@@ -776,7 +799,7 @@ Belum:
 1. Owner menentukan model target Gate B (3.6 vs lainnya) dan apakah E07 r1–3 dihitung sebagai bukti 3.6.
 2. Bila lanjut 3.6: E07 repeat 4–5 (`EVAL_REPEATS=4,5`, maks 8), lalu kasus lain sesuai keputusan. Kuota harian 20/hari Pacific, 503 berulang. Tanpa rerun otomatis.
 3. Human review semua output.
-4. Chart eval di luar approval. TA3 bagian 1 selesai (D-57); bagian berikut (observer/tutor + wiring runTurn, lalu UI) hanya atas instruksi owner. Safari/mobile/Figma/zoom 200% belum diverifikasi.
+4. Chart eval di luar approval. TA3 bagian 1–2 selesai (D-57, D-58); UI upload dan runner eval image hanya atas instruksi owner. Safari/mobile/Figma/zoom 200% belum diverifikasi.
 
 Budget owner **108/173 call terpakai, sisa 65**, free/$0. Tidak ada VSignal, merge atau deploy.
 

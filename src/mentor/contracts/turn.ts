@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ContextSelector, SnapshotBinding, type ContextRef, type Annotation, type EvidenceFact } from "./context";
+import { ContextSelector, SnapshotBinding, type ContextRef, type Annotation, type EvidenceFact, type ImageTurnInfo } from "./context";
 
 export const ACTIONS = [
   "ASK",
@@ -10,6 +10,7 @@ export const ACTIONS = [
   "EXPLAIN_DIRECTLY",
   "EXIT_GUIDE",
   "RESUME_GUIDE",
+  "RESOLVE_IMAGE_METADATA", // TA3 §4.6: answers a METADATA pending; the tutor then runs the original action
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -27,16 +28,32 @@ export const LEARNING_STATES = [
 
 export const SOURCE_TYPES = ["TEXT_ONLY", "PLATFORM_DATA", "UPLOADED_IMAGE"] as const;
 
+export const METADATA_FIELDS = ["symbol", "timeframe"] as const;
+export const MetadataConflict = z.object({
+  field: z.enum(METADATA_FIELDS), claimed: z.string().min(1).max(20), label_id: z.string().regex(/^lbl-\d{1,3}$/),
+  label_text: z.string().min(1).max(80), observation_id: z.uuid(),
+}).strict();
+export type MetadataConflict = z.infer<typeof MetadataConflict>;
 const Pending = z
   .object({
-    mode: z.enum(["GUIDE", "PRACTICE", "CHECK_ANALYSIS"]),
+    mode: z.enum(MODES),
     question: z.string().min(1),
     step: z.number().int().min(0), // 0 = clarification before step 1
     // CLARIFICATION: a question about what the user wants before the requested mode starts; never graded.
-    kind: z.enum(["QUESTION", "CLARIFICATION"]).optional(),
+    // METADATA (TA3): user claim ≠ label read from the image; answered only by RESOLVE_IMAGE_METADATA or EXIT_GUIDE.
+    kind: z.enum(["QUESTION", "CLARIFICATION", "METADATA"]).optional(),
     context_binding: SnapshotBinding.optional(),
+    origin: z.object({ action: z.enum(ACTIONS), message: z.string().max(4000) }).strict().optional(),
+    conflicts: z.array(MetadataConflict).min(1).max(2).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((p, ctx) => {
+    const metadata = p.kind === "METADATA";
+    if (metadata !== Boolean(p.origin && p.conflicts && p.context_binding))
+      ctx.addIssue({ code: "custom", message: "origin/conflicts/context_binding hanya dan wajib untuk pending METADATA" });
+    if (!metadata && !["GUIDE", "PRACTICE", "CHECK_ANALYSIS"].includes(p.mode))
+      ctx.addIssue({ code: "custom", message: "mode QUESTION/EXPLAIN_CHART hanya untuk pending METADATA" });
+  });
 export type Pending = z.infer<typeof Pending>;
 
 export const LearningState = z
@@ -77,6 +94,11 @@ export const TurnRequest = z
     message: z.string().max(4000),
     contexts: z.array(ContextSelector).max(1).default([]),
     preferences_revision: z.number().int().min(0),
+    // RESOLVE_IMAGE_METADATA only. observation_id + fields identify the pending conflict (snapshot/observation are immutable).
+    resolution: z.object({
+      observation_id: z.uuid(),
+      choices: z.array(z.object({ field: z.enum(METADATA_FIELDS), choice: z.enum(["LABEL", "CLAIM", "UNKNOWN"]) }).strict()).min(1).max(2),
+    }).strict().nullable().default(null),
   })
   .strict();
 export type TurnRequest = z.infer<typeof TurnRequest>;
@@ -146,6 +168,7 @@ export type Envelope = {
   content: Content | null;
   annotations: Annotation[];
   evidence?: EvidenceFact[];
+  image?: ImageTurnInfo;
   state: LearningState;
   state_version: number;
   error: null | { code: string; message: string; retryable: boolean };

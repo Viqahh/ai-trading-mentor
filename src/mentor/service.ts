@@ -12,10 +12,11 @@ import {
   type Envelope,
   type LearningState,
 } from "./contracts/turn";
-import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "./core/compile";
+import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, IMAGE_PROMPT_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "./core/compile";
+import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observerConfig, runImageAttempt } from "./image-turn";
 import type { MentorConfig } from "./core/config";
 import { generate, type CallRecord } from "./core/generate";
-import { checkRequest, deterministicOutcome, needsProvider, type Outcome } from "./core/state";
+import { checkRequest, deterministicOutcome, needsProvider, type ImageOutcome } from "./core/state";
 import { checkDraft } from "./core/validate";
 import { KNOWLEDGE_VERSION, retrieve } from "./knowledge/retrieve";
 import type { Provider } from "./providers/gemini";
@@ -23,17 +24,13 @@ import { z } from "zod";
 import { HistoricalSnapshot, type ContextRef } from "./contracts/context";
 import { FIXTURE_ID, makeSnapshot, checkContextBinding, bindOutcomeState } from "./context/historical";
 import { processImage } from "./context/image";
+import { rpc } from "./storage/rpc";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
 const LEASE_SECONDS = 45; // > 30s attempt deadline; an expired lease is recovered on the next claim
 const pseudonym = (userId: string) => createHash("sha256").update(userId).digest("hex").slice(0, 12);
 
-async function rpc<T = Record<string, unknown>>(db: SupabaseClient, fn: string, args: object): Promise<T> {
-  const { data, error } = await db.rpc(fn, args);
-  if (error) throw new Error(`${fn}: ${error.message}`);
-  return data as T;
-}
 
 async function ownedConversation(db: SupabaseClient, userId: string, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new MentorError("NOT_FOUND", "Percakapan tidak ditemukan.");
@@ -99,6 +96,47 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
       };
     }),
     next_cursor: rows.length === limit ? rows[0].created_at : null,
+    ...(await imageRestore(db, userId, id)),
+  };
+}
+
+/**
+ * TA3 restore without bytes: every image of the conversation with attachment status, frozen context/claims,
+ * observations and resolutions (effective = its RESOLVE turn completed). `draft` = the unsent preview, if any.
+ */
+async function imageRestore(db: SupabaseClient, userId: string, conversationId: string) {
+  const q = async <T>(p: PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
+    const { data, error } = await p;
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  };
+  const atts = await q(db.from("mentor_attachments").select("id, status, mime, byte_size, width, height, created_at, sent_at, expires_at")
+    .eq("conversation_id", conversationId).eq("owner_id", userId).order("created_at"));
+  const now = Date.now();
+  const view = (a: (typeof atts)[number]) => ({ attachment_id: a.id, status: a.status, mime: a.mime, byte_size: a.byte_size, width: a.width, height: a.height,
+    created_at: a.created_at, sent_at: a.sent_at, expires_at: a.expires_at,
+    available: ["DRAFT", "SENT"].includes(a.status) && new Date(a.expires_at).getTime() > now }); // false → label "kedaluwarsa/dihapus"
+  const draft = atts.find((a) => a.status === "DRAFT");
+  const sentIds = atts.filter((a) => a.status !== "DRAFT").map((a) => a.id);
+  if (!sentIds.length) return { images: [], draft: draft ? view(draft) : null };
+  const [snaps, obs, res] = await Promise.all([
+    q(db.from("mentor_snapshots").select("id, payload").eq("owner_id", userId).in("id", sentIds)),
+    q(db.from("mentor_image_observations").select("id, snapshot_id, payload, observer_version, observation_schema_version, model_requested, created_at")
+      .eq("owner_id", userId).in("snapshot_id", sentIds).order("created_at")),
+    q(db.from("mentor_image_resolutions").select("snapshot_id, observation_id, turn_id, field, choice, value, created_at, mentor_turns!inner(status)")
+      .eq("owner_id", userId).in("snapshot_id", sentIds).order("created_at")),
+  ]);
+  return {
+    draft: draft ? view(draft) : null,
+    images: atts.filter((a) => a.status !== "DRAFT").map((a) => {
+      const s = snaps.find((x) => x.id === a.id)?.payload;
+      return {
+        snapshot_id: a.id, attachment: view(a), context: s?.context ?? null, user_claimed: s?.user_claimed ?? null,
+        observations: obs.filter((o) => o.snapshot_id === a.id),
+        resolutions: res.filter((r) => r.snapshot_id === a.id).map(({ mentor_turns, ...r }) =>
+          ({ ...r, effective: [mentor_turns].flat()[0]?.status === "COMPLETED" })), // many-to-one embed: object at runtime
+      };
+    }),
   };
 }
 
@@ -150,6 +188,7 @@ type TurnRow = {
   attempt_count: number;
   envelope: Envelope | null;
   context_refs: ContextRef[];
+  prompt_version: string;
 };
 
 const CLAIM_ERRORS: Record<string, [ErrorCode, string, boolean?]> = {
@@ -170,15 +209,18 @@ const CLAIM_ERRORS: Record<string, [ErrorCode, string, boolean?]> = {
  * Idempotency hash of the bound input. TEXT/PLATFORM keep the exact pre-TA3 encoding so stored turns still match.
  * Image selectors hash attachment, claims and confirmed labels (unique, sorted) — TA3 §4.1.
  */
-export function requestHashOf(req: Pick<TurnRequest, "action" | "message" | "contexts">): string {
+export function requestHashOf(req: Pick<TurnRequest, "action" | "message" | "contexts"> & { resolution?: TurnRequest["resolution"] }): string {
+  // RESOLVE: observation_id + the sorted fields identify the pending conflict (snapshot and observation are immutable).
+  const resolution = req.resolution && { observation_id: req.resolution.observation_id,
+    choices: [...req.resolution.choices].sort((a, b) => a.field.localeCompare(b.field)).map(({ field, choice }) => ({ field, choice })) };
   return createHash("sha256").update(JSON.stringify([req.action, req.message, req.contexts.map(c =>
     c.source_type === "PLATFORM_DATA" ? { source_type: c.source_type, context_id: c.context_id, snapshot_id: c.snapshot_id }
     : c.source_type === "UPLOADED_IMAGE" ? { source_type: c.source_type, attachment_id: c.attachment_id, user_symbol: c.user_symbol, user_timeframe: c.user_timeframe,
         confirmed: c.confirmed && { observation_id: c.confirmed.observation_id, label_ids: [...new Set(c.confirmed.label_ids)].sort() } }
-    : c.source_type)])).digest("hex");
+    : c.source_type), ...(resolution ? [resolution] : [])])).digest("hex");
 }
 
-export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void };
+export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number };
 
 export async function runTurn(db: SupabaseClient, userId: string, conversationId: string, body: unknown, deps: TurnDeps): Promise<Envelope> {
   if (body && typeof body === "object" && "attachment_id" in body)
@@ -186,8 +228,11 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   const parsed = TurnRequest.safeParse(body);
   if (!parsed.success) throw new MentorError("INVALID_INPUT", parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
   const req = parsed.data;
-  if (req.contexts.some((c) => c.source_type === "UPLOADED_IMAGE"))
-    throw new MentorError("FEATURE_UNAVAILABLE", "Upload gambar belum tersedia di tahap ini.");
+  const imageSel = req.contexts.find((c) => c.source_type === "UPLOADED_IMAGE");
+  const isResolve = req.action === "RESOLVE_IMAGE_METADATA";
+  if ((imageSel || isResolve) && !deps.cfg.imageEnabled) throw new MentorError("FEATURE_UNAVAILABLE", "Analisis gambar belum tersedia.");
+  if (isResolve !== Boolean(req.resolution) || (isResolve && !imageSel))
+    throw new MentorError("INVALID_INPUT", "resolution hanya untuk RESOLVE_IMAGE_METADATA, bersama selector gambar.");
 
   // 1. ownership, 2. resolve existing turn before revision/state checks.
   const conv = await ownedConversation(db, userId, conversationId);
@@ -209,11 +254,20 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     if (snapshot.context.context_id !== selected.context_id) throw new MentorError("CONTEXT_UNAVAILABLE", "Identitas snapshot tidak cocok.");
     contexts = [snapshot.context];
   }
-  const hasChart = contexts.some(c => c.source_type === "PLATFORM_DATA");
-  if (!existing) checkContextBinding(conv.state, req.action, snapshot?.context ?? null);
+  const binding = imageSel ? imageBinding(imageSel.attachment_id) : (snapshot?.context ?? null);
+  const hasChart = Boolean(imageSel) || contexts.some(c => c.source_type === "PLATFORM_DATA");
+  if (!existing) checkContextBinding(conv.state, req.action, binding);
   if (!existing) checkRequest(conv.state, req.action, req.message);
+  if (!existing && isResolve) checkResolution(conv.state, req.resolution!);
+  // Confirmed labels must belong to the observation the next attempt will use; checked before claim/quota (TA3 §4.5).
+  if (!existing && imageSel?.confirmed) {
+    const { data: snapRow } = await db.from("mentor_snapshots").select("fixture_hash").eq("id", imageSel.attachment_id).eq("owner_id", userId).eq("conversation_id", conversationId).maybeSingle();
+    checkConfirmation(imageSel, snapRow ? await compatibleObservation(db, userId, imageSel.attachment_id, observerConfig(deps.cfg), snapRow.fixture_hash) : null);
+  }
   if ((!existing || existing.status === "FAILED") && hasChart && needsProvider(req.action, req.message, hasChart) && !deps.cfg.useTestProvider)
-    throw new MentorError("FEATURE_UNAVAILABLE", "Evaluasi chart dengan model nyata belum memiliki persetujuan data terms/budget. Gunakan provider tiruan lokal.");
+    throw new MentorError("FEATURE_UNAVAILABLE", imageSel
+      ? "Analisis gambar dengan model nyata belum memiliki persetujuan (data terms, model, budget). Gunakan provider tiruan lokal."
+      : "Evaluasi chart dengan model nyata belum memiliki persetujuan data terms/budget. Gunakan provider tiruan lokal.");
   if ((!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart) && !deps.provider)
     throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI belum dikonfigurasi di server (GEMINI_API_KEY kosong).");
 
@@ -224,15 +278,18 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     p_request_hash: requestHash,
     p_action: req.action,
     p_message: req.message,
-    p_context_refs: contexts,
+    // Image: minimal selector; the claim RPC replaces it with the snapshot context it creates or finds.
+    p_context_refs: imageSel ? [{ source_type: "UPLOADED_IMAGE", ...binding }] : contexts,
     p_expected_state_version: req.expected_state_version,
     p_preferences_revision: req.preferences_revision,
     p_knowledge_version: KNOWLEDGE_VERSION,
-    p_prompt_version: PROMPT_VERSION,
+    p_prompt_version: imageSel ? IMAGE_PROMPT_VERSION : PROMPT_VERSION,
     p_schema_version: RESPONSE_SCHEMA_VERSION,
     p_needs_provider: needsProvider(req.action, req.message, hasChart),
     p_daily_limit: deps.cfg.dailyTurnLimit,
-    p_lease_seconds: LEASE_SECONDS,
+    p_lease_seconds: imageSel ? IMAGE_LEASE_SECONDS : LEASE_SECONDS,
+    ...(imageSel ? { p_image: { attachment_id: imageSel.attachment_id, user_claimed: { symbol: imageSel.user_symbol, timeframe: imageSel.user_timeframe },
+      observer: observerConfig(deps.cfg), daily_image_limit: deps.cfg.dailyImageLimit } } : {}),
   });
   if (claim.outcome === "REPLAY") return claim.turn!.envelope!; // no provider call, no quota
   if (claim.outcome !== "CLAIMED") {
@@ -245,7 +302,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   const state = claim.state!;
   const action = turn.action;
   const message = turn.user_message;
-  let outcome: Outcome | null = null;
+  let outcome: ImageOutcome | null = null;
   let calls: CallRecord[] = [];
   let modelUsed: string | null = null;
   let modelResolved: string | null = null; // model the provider reported (may differ from the requested one)
@@ -253,25 +310,42 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   let failure: MentorError | null = null;
 
   try {
-    const bound = turn.context_refs.find(c => c.source_type === "PLATFORM_DATA");
-    if (bound) snapshot = await getSnapshot(db, userId, bound.snapshot_id!, conversationId);
-    checkContextBinding(state, action, snapshot?.context ?? null);
-    if (turn.attempt_count === 1) checkRequest(state, action, message); // state may have moved since the pre-read
-    if (!needsProvider(action, message, Boolean(snapshot))) {
-      outcome = deterministicOutcome(state, action);
-      outcome.next = bindOutcomeState(state, outcome.next, snapshot?.context ?? null);
+    const imageRef = turn.context_refs.find(c => c.source_type === "UPLOADED_IMAGE");
+    if (imageRef) {
+      checkContextBinding(state, action, imageBinding(imageRef.snapshot_id));
+      if (turn.attempt_count === 1) checkRequest(state, action, message);
+      if (!needsProvider(action, message, true)) {
+        outcome = deterministicOutcome(state, action);
+      } else {
+        const r = await runImageAttempt({
+          db, userId, conversationId, turn, snapshotId: imageRef.snapshot_id, state, selector: imageSel!, resolution: req.resolution,
+          provider: deps.provider!, cfg: deps.cfg, now: deps.now ?? Date.now,
+          prefs: () => preferencesAt(db, userId, turn.preferences_revision),
+          history: () => history(db, userId, conversationId, imageRef.snapshot_id),
+        });
+        ({ calls, modelUsed, modelResolved, outcome, failure } = r);
+      }
     } else {
-      const prefs = await preferencesAt(db, userId, turn.preferences_revision);
-      const lessons = retrieve(`${message} ${state.pending?.question ?? ""}`);
-      const prompt = buildPrompt({ state, action, message, prefs, lessons, snapshot, history: await history(db, userId, conversationId, snapshot?.context.snapshot_id ?? null) });
-      const ctx = { state, action, lessonIds: lessons.map((l) => l.id), contextIds: [snapshot?.context.context_id ?? TEXT_ONLY_CONTEXT.context_id], snapshot };
-      const r = await generate(deps.provider!, deps.cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (text) => checkDraft(text, ctx));
-      calls = r.calls;
-      modelUsed = r.modelUsed;
-      modelResolved = r.modelResolved;
-      fallbackReason = r.fallbackReason;
-      if (r.ok) outcome = r.outcome;
-      else failure = new MentorError(r.code, r.code === "OUTPUT_INVALID" ? "Jawaban mentor tidak lolos validasi." : "Mentor sedang tidak tersedia.", r.retryable);
+      const bound = turn.context_refs.find(c => c.source_type === "PLATFORM_DATA");
+      if (bound) snapshot = await getSnapshot(db, userId, bound.snapshot_id!, conversationId);
+      checkContextBinding(state, action, snapshot?.context ?? null);
+      if (turn.attempt_count === 1) checkRequest(state, action, message); // state may have moved since the pre-read
+      if (!needsProvider(action, message, Boolean(snapshot))) {
+        outcome = deterministicOutcome(state, action);
+        outcome.next = bindOutcomeState(state, outcome.next, snapshot?.context ?? null);
+      } else {
+        const prefs = await preferencesAt(db, userId, turn.preferences_revision);
+        const lessons = retrieve(`${message} ${state.pending?.question ?? ""}`);
+        const prompt = buildPrompt({ state, action, message, prefs, lessons, snapshot, history: await history(db, userId, conversationId, snapshot?.context.snapshot_id ?? null) });
+        const ctx = { state, action, lessonIds: lessons.map((l) => l.id), contextIds: [snapshot?.context.context_id ?? TEXT_ONLY_CONTEXT.context_id], snapshot };
+        const r = await generate(deps.provider!, deps.cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (text) => checkDraft(text, ctx));
+        calls = r.calls;
+        modelUsed = r.modelUsed;
+        modelResolved = r.modelResolved;
+        fallbackReason = r.fallbackReason;
+        if (r.ok) outcome = r.outcome;
+        else failure = new MentorError(r.code, r.code === "OUTPUT_INVALID" ? "Jawaban mentor tidak lolos validasi." : "Mentor sedang tidak tersedia.", r.retryable);
+      }
     }
   } catch (e) {
     // Any post-claim error must release the turn (FAILED), not leave it PENDING until the lease expires.
@@ -292,6 +366,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     content: outcome.content,
     annotations: outcome.annotations ?? [],
     ...(outcome.evidence ? { evidence: outcome.evidence } : {}),
+    ...(outcome.image ? { image: outcome.image } : {}),
     state: outcome.next,
     state_version: -1, // set atomically by mentor_finish_turn
     error: null,
@@ -328,7 +403,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     })),
     preferences_revision: turn.preferences_revision,
     knowledge_version: KNOWLEDGE_VERSION,
-    prompt_version: PROMPT_VERSION,
+    prompt_version: turn.prompt_version,
     schema_version: RESPONSE_SCHEMA_VERSION,
   });
 

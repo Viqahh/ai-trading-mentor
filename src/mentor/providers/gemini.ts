@@ -65,6 +65,8 @@ export type ProviderRequest = {
   jsonSchema: unknown;
   maxOutputTokens: number;
   timeoutMs: number;
+  /** TA3 observer only: base64 image sent inline next to the text input. Never logged or stored with call records. */
+  image?: { mime: string; data: string };
 };
 export type ProviderResult = {
   text: string;
@@ -111,6 +113,7 @@ function toProviderError(e: unknown, timedOut: boolean): ProviderError {
 // Non-streaming interaction (the overload union also contains a Stream type without `status`).
 type Interaction = Extract<Awaited<ReturnType<GoogleGenAI["interactions"]["create"]>>, { status: unknown }>;
 type CreateOptions = NonNullable<Parameters<GoogleGenAI["interactions"]["create"]>[1]>;
+type CreateInput = Parameters<GoogleGenAI["interactions"]["create"]>[0]["input"];
 
 const num = (v: unknown) => (typeof v === "number" ? v : null);
 
@@ -132,7 +135,8 @@ export function diagnose(it: Interaction): ProviderDiag {
 
 export function geminiProvider(apiKey: string): Provider {
   const client = new GoogleGenAI({ apiKey });
-  return async ({ model, system, input, jsonSchema, maxOutputTokens, timeoutMs }) => {
+  return async ({ model, system, input, jsonSchema, maxOutputTokens, timeoutMs, image }) => {
+    const content: CreateInput = image ? [{ type: "text", text: input }, { type: "image", data: image.data, mime_type: image.mime }] : input;
     const signal = AbortSignal.timeout(timeoutMs);
     const thinking = thinkingLevelFor(model);
     // One call = one HTTP request: SDK retries off; timeout + abort signal bound the call.
@@ -143,7 +147,7 @@ export function geminiProvider(apiKey: string): Provider {
         {
           model,
           system_instruction: system,
-          input,
+          input: content,
           response_format: { type: "text", mime_type: "application/json", schema: jsonSchema as Record<string, unknown> },
           store: false,
           generation_config: { max_output_tokens: maxOutputTokens, ...(thinking ? { thinking_level: thinking } : {}) },

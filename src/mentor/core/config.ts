@@ -3,7 +3,7 @@ import { geminiProvider, type Provider } from "../providers/gemini";
 import { testDoubleProvider } from "../providers/test-double";
 import type { ModelConfig } from "./generate";
 
-export type MentorConfig = ModelConfig & { apiKey: string | null; useTestProvider: boolean; dailyTurnLimit: number };
+export type MentorConfig = ModelConfig & { apiKey: string | null; useTestProvider: boolean; dailyTurnLimit: number; imageEnabled: boolean; dailyImageLimit: number };
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): MentorConfig {
   const primaryModel = env.MENTOR_PRIMARY_MODEL || "gemini-3.8-flash";
@@ -23,6 +23,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     // Deterministic double for automated tests only; never in production builds.
     useTestProvider: env.MENTOR_TEST_PROVIDER === "1" && env.NODE_ENV !== "production",
     dailyTurnLimit: Number(env.MENTOR_DAILY_TURN_LIMIT) || 30,
+    imageEnabled: env.MENTOR_IMAGE_ENABLED === "true", // TA3; default off
+    dailyImageLimit: Number(env.MENTOR_DAILY_IMAGE_LIMIT) || 10, // candidate (TA3 §3.1)
     primaryModel,
     fallbackModel,
     fallbackEnabled,

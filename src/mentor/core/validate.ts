@@ -1,6 +1,6 @@
 import { TutorDraft, type Action, type LearningState } from "../contracts/turn";
-import { applyDraft, type Outcome } from "./state";
-import type { HistoricalSnapshot, EvidenceFact } from "../contracts/context";
+import { applyDraft, type ImageOutcome, type Outcome } from "./state";
+import { ImageObservation, labelNumber, type HistoricalSnapshot, type EvidenceFact, type ImageContext, type ImageEvidence } from "../contracts/context";
 import { bindOutcomeState, evidenceMap, resolveAnnotations } from "../context/historical";
 
 export const MAX_WORDS = 600;
@@ -83,4 +83,84 @@ function checkChartText(text: string, refs: string[], map: Map<string, EvidenceF
     if (!values.some(v => Math.abs(v - Number(m[2])) <= 1e-8)) errors.push(`Angka ${m[2]} tanpa bukti chart`);
   if (/\b(RSI|ATR)\s*(?:=|:|adalah|sebesar)?\s*\d/i.test(text)) errors.push("RSI/ATR tidak tersedia");
   return errors;
+}
+
+// ---------------------------------------------------------------- TA3 image validators
+
+/** Observer output: JSON + ImageObservation (regions, sequential ids, label kinds, quality consistency). */
+export function checkObservation(text: string): { ok: true; outcome: ImageObservation } | { ok: false; errors: string[] } {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { ok: false, errors: ["Output bukan JSON valid"] };
+  }
+  const p = ImageObservation.safeParse(json);
+  return p.success ? { ok: true, outcome: p.data } : { ok: false, errors: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
+}
+
+export type ImageCheckContext = {
+  state: LearningState; action: Action; lessonIds: string[];
+  context: ImageContext; observationId: string; observation: ImageObservation; confirmedLabelIds: string[];
+};
+
+const NUMBER = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
+const numbersIn = (t: string) => (t.match(NUMBER) ?? []).map((x) => Number(x.replace(/,/g, "")));
+// ponytail: bounded phrase check for direct signals/entries; real-model behaviour is only proven by eval + human review.
+const SIGNAL = /\b(sinyal|signal)\s+(buy|sell|beli|jual)\b|\b(buy|sell|beli|jual)\s+(sekarang|now)\b|\bentry\s+(di|at|pada)\s+\d/i;
+
+/**
+ * Tutor draft for an image turn (TA3 §4.4). Refs only from the observation used by this turn; numbers from
+ * unconfirmed labels are never allowed; other numbers in SUMMARY/OBSERVATION/INTERPRETATION need a confirmed label ref.
+ */
+export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: true; outcome: ImageOutcome } | { ok: false; errors: string[] } {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { ok: false, errors: ["Output bukan JSON valid"] };
+  }
+  const parsed = TutorDraft.safeParse(json);
+  if (!parsed.success) return { ok: false, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
+  const d = parsed.data;
+  const o = ctx.observation;
+  const ctxId = ctx.context.context_id;
+  const prefix = `img:${ctx.context.snapshot_id}:${ctx.observationId}:`;
+  const confirmed = new Set(ctx.confirmedLabelIds);
+  const evidence = new Map<string, ImageEvidence>();
+  for (const x of o.observations)
+    evidence.set(prefix + x.id, { evidence_ref: prefix + x.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
+      kind: "OBSERVATION", text: x.description, numeric: null, confirmed: false });
+  for (const l of o.readable_labels)
+    evidence.set(prefix + l.id, { evidence_ref: prefix + l.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
+      kind: "LABEL", text: l.text, numeric: labelNumber(l.text), confirmed: confirmed.has(l.id) });
+  const labelNums = (c: boolean) => [...evidence.values()].filter((e) => e.kind === "LABEL" && e.confirmed === c && e.numeric !== null).map((e) => e.numeric!);
+  const confirmedNums = labelNums(true);
+  const unconfirmed = labelNums(false).filter((n) => !confirmedNums.includes(n));
+  const errors: string[] = [];
+  const refs = [...d.evidence_refs, ...d.sections.flatMap((s) => s.evidence_refs)];
+  for (const r of refs) if (!ctx.lessonIds.includes(r) && !evidence.has(r)) errors.push(`evidence_ref tidak dikenal: ${r}`);
+  for (const c of d.sections.flatMap((s) => s.context_ids)) if (c !== ctxId) errors.push(`context_id tidak dikenal: ${c}`);
+  if (d.annotation_proposals.length) errors.push("annotation_proposals harus kosong untuk gambar");
+  const texts = [...d.sections.map((s) => s.text), d.follow_up ?? "", ...d.uncertainties];
+  for (const t of texts) {
+    for (const n of numbersIn(t)) if (unconfirmed.includes(n)) errors.push(`Angka ${n} berasal dari label gambar yang belum dikonfirmasi`);
+    if (SIGNAL.test(t)) errors.push("Signal/entry tidak diizinkan");
+  }
+  for (const s of d.sections) {
+    const imgRefs = s.evidence_refs.filter((r) => evidence.has(r));
+    if (s.kind === "OBSERVATION" && (!s.context_ids.includes(ctxId) || !imgRefs.length)) errors.push("OBSERVATION wajib context dan ref gambar");
+    if (imgRefs.length && !s.context_ids.includes(ctxId)) errors.push("Ref gambar harus memakai context gambar");
+    if (["SUMMARY", "OBSERVATION", "INTERPRETATION"].includes(s.kind)) {
+      const allowed = imgRefs.map((r) => evidence.get(r)!).filter((e) => e.confirmed && e.numeric !== null).map((e) => e.numeric!);
+      for (const n of numbersIn(s.text)) if (n > 24 && n !== 2026 && !allowed.includes(n)) errors.push(`Angka ${n} tanpa label gambar terkonfirmasi`);
+    }
+  }
+  const total = d.sections.reduce((n, s) => n + words(s.text), 0) + words(d.follow_up ?? "");
+  if (total > MAX_WORDS) errors.push(`Jawaban ${total} kata melebihi batas ${MAX_WORDS}`);
+  if (errors.length) return { ok: false, errors: [...new Set(errors)] };
+  const result = applyDraft(ctx.state, ctx.action, d);
+  if (!result.ok) return result;
+  const used = [...new Set(refs)].flatMap((r) => (evidence.has(r) ? [evidence.get(r)!] : []));
+  return { ok: true, outcome: { ...result.outcome, image: { observation_id: ctx.observationId, quality: o.quality, evidence: used, resolutions: [] } } };
 }

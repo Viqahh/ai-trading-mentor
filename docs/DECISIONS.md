@@ -543,3 +543,19 @@ Addendum review ac747a3 (11 Oktober 2026):
 - **Label:** `symbol_label`/`timeframe_label` non-null wajib menunjuk label kind SYMBOL/TIMEFRAME.
 
 Change log: 2026-10-10 | D-57 | TA3 bagian 1 (upload/storage/lifecycle/claim image) + koreksi spec (lock global, idempotensi RESOLVE, observer_config retry, contoh deadline) | migration, image.ts, handler, routes, service, contracts, cleanup script, tests, docs | Claude (agent).
+
+## D-58 — TA3 bagian 2: backend observer → tutor
+11 Oktober 2026. Pelaksana Claude (agent), basis 5e5242b. Atas instruksi owner. Tanpa API call; approval, ledger, billing, fallback, model default dan VSignal tidak diubah. Satu migration additive (`20261011000002_ta3_resolution.sql`) diterapkan lokal tanpa reset.
+
+Keputusan:
+- **Versi prompt dipisah per jenis turn:**
+  - Turn image memakai tutor `ta3-p1` dan observer `ta3-o1`; turn text/TA2 tetap `ta2-p4` tanpa perubahan teks prompt (`RESOLVE` tidak pernah menjadi mode tutor). Karena itu rerun slice text tidak diperlukan.
+  - Bukti ta2-p4 tidak boleh dipakai untuk kualitas ta3-p1/ta3-o1, yang belum dinilai sama sekali.
+- **Model observer = `MENTOR_PRIMARY_MODEL`** (belum ada keputusan model vision, blocker TA3 §7). `observer_config` terikat turn. Observasi disimpan hanya bila model yang dilaporkan provider sama dengan yang diminta; null atau berbeda → FAILED tanpa observasi.
+- **Budget bersama:** satu objek `Budget` per attempt dipakai observer dan tutor (60 s, 3 call, 1 repair; call kedua/ketiga butuh ≥8 s). Fallback dimatikan untuk image. Text/TA2 tidak memakai budget, jadi perilakunya tetap.
+- **Resolusi:** ditulis lewat RPC berpagar setelah claim, bukan di dalam claim. Ini mengoreksi D-57; alasannya, claim tidak perlu dibuat ulang, dan nilai yang deterministik plus `unique(turn_id, field)` membuat retry idempoten. Hash RESOLVE memakai `observation_id` + pilihan kanonik: snapshot/observasi immutable, sehingga identitas pending tetap terikat tanpa bergantung pada state saat replay.
+- **Base state RESOLVE:** aksi asal dijalankan pada state dengan pending METADATA dilepas dan suspended dipertahankan. ponytail: jawaban Guide yang sempat memicu konflik dinilai sebagai pertanyaan baru, bukan jawaban langkah; simpan pending asal di METADATA bila hal itu ternyata penting.
+- **Guard provider nyata:** turn image hanya berjalan dengan provider tiruan (sama seperti chart TA2) sampai approval image (data terms, model, budget) dan smoke runtime image + `response_format`.
+- **Restore:** GET conversation mengembalikan metadata image tanpa bytes; UI belum memakainya.
+
+Change log: 2026-10-11 | D-58 | TA3 backend observer→tutor, budget bersama, METADATA/RESOLVE, konfirmasi, validator img, restore; text tetap ta2-p4 | image-turn.ts, service, generate, gemini, compile, validate, state, contracts, test double, migration resolution, tests, docs | Claude (agent).

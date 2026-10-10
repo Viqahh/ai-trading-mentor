@@ -65,7 +65,7 @@ export function resolveAnnotations(s: HistoricalSnapshot, proposals: TutorDraft[
 }
 
 export function checkContextBinding(state: LearningState, action: Action, binding: SnapshotBinding | null) {
-  const p = action === "RESUME_GUIDE" ? state.suspended_pending : ["ASK", "EXPLAIN_DIRECTLY"].includes(action) ? state.pending : null;
+  const p = action === "RESUME_GUIDE" ? state.suspended_pending : ["ASK", "EXPLAIN_DIRECTLY", "RESOLVE_IMAGE_METADATA"].includes(action) ? state.pending : null;
   if (action !== "EXIT_GUIDE" && p?.context_binding &&
     (p.context_binding.snapshot_id !== binding?.snapshot_id || p.context_binding.context_id !== binding?.context_id))
     throw new MentorError("CONTEXT_CHANGED", "Pertanyaan ini memakai snapshot lama. Pulihkan chart tersebut atau keluar dari panduan.", false);

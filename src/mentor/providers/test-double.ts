@@ -12,7 +12,22 @@ const GUIDE_QUESTIONS = [
 
 // Deterministic provider for automated tests (MENTOR_TEST_PROVIDER=1, non-production only).
 // It proves app mechanics, not mentor quality. Markers in the user message force failures.
-export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
+// TA3 observer double: a fixed clear chart reading; the requested model is reported back (no MODEL_MISMATCH).
+const TEST_OBSERVATION = {
+  quality: "CLEAR", symbol_label: "lbl-1", timeframe_label: "lbl-2",
+  observations: [{ id: "obs-1", description: "[TEST PROVIDER] Candle terakhir lebih tinggi dari candle sebelumnya.", region: null }],
+  readable_labels: [
+    { id: "lbl-1", text: "BTCUSDT", kind: "SYMBOL", region: null },
+    { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null },
+    { id: "lbl-3", text: "64,250.5", kind: "PRICE_AXIS", region: null },
+  ],
+  uncertainties: [], needs_clarification: false,
+};
+const diagFor = (model: string) => ({ model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: null,
+  output_tokens: null, thought_tokens: null, output_present: true, continuation_token_present: false });
+
+export const testDoubleProvider: Provider = async ({ input, timeoutMs, image, model }) => {
+  if (image) return { text: JSON.stringify(TEST_OBSERVATION), inputTokens: null, outputTokens: 50, diag: diagFor(model) };
   const isRepair = input.includes("\n\nOUTPUT SEBELUMNYA TIDAK VALID");
   const { DATA } = JSON.parse(input.split("\n\nOUTPUT SEBELUMNYA")[0]);
   const msg: string = DATA.user_message ?? "";
@@ -34,6 +49,10 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs }) => {
     uncertainties: [],
   });
   const out = (d: ReturnType<typeof draft>) => {
+    if (DATA.image && d.turn_intent !== "OUT_OF_SCOPE" && d.turn_intent !== "NEEDS_CLARIFICATION") {
+      const ref = DATA.image.image_observation_untrusted.observations[0]?.evidence_ref;
+      if (ref) d.sections.push({ kind: "OBSERVATION", text: "[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.", context_ids: [DATA.image.context.context_id], evidence_refs: [ref] });
+    }
     if (DATA.snapshot && d.turn_intent !== "OUT_OF_SCOPE" && d.turn_intent !== "NEEDS_CLARIFICATION") {
       const s = DATA.snapshot;
       const c = s.candles.find((c: { time: string }) => c.time.includes("T10:00:00"));

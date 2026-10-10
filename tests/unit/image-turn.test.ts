@@ -1,0 +1,159 @@
+// TA3 observer → tutor units: shared budget, SDK request shape (fetch mock), image validator, METADATA state, RESOLVE hash.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ImageContext } from "@/mentor/contracts/context";
+import { INITIAL_STATE, LearningState, TurnRequest } from "@/mentor/contracts/turn";
+import { buildImagePrompt, OBSERVATION_JSON_SCHEMA, PROMPT_VERSION } from "@/mentor/core/compile";
+import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
+import { loadConfig } from "@/mentor/core/config";
+import { generate, newImageBudget } from "@/mentor/core/generate";
+import { checkRequest, metadataOutcome, resolvedBaseState } from "@/mentor/core/state";
+import { checkImageDraft, checkObservation } from "@/mentor/core/validate";
+import { geminiProvider, type Provider, type ProviderRequest } from "@/mentor/providers/gemini";
+import { requestHashOf } from "@/mentor/service";
+
+const SNAP = "11111111-1111-4111-8111-111111111111";
+const OBS = "22222222-2222-4222-8222-222222222222";
+const context = ImageContext.parse({ context_id: "ctx_img_11111111", snapshot_id: SNAP, source_type: "UPLOADED_IMAGE", symbol: null, timeframe: null,
+  captured_at: "2026-10-11T00:00:00.000Z", market_time: null, timezone: null, data_status: "UNKNOWN" });
+const observation = checkObservation(JSON.stringify({
+  quality: "CLEAR", symbol_label: "lbl-1", timeframe_label: null,
+  observations: [{ id: "obs-1", description: "Harga naik.", region: null }],
+  readable_labels: [{ id: "lbl-1", text: "BTCUSDT", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "64,250.5", kind: "PRICE_AXIS", region: null },
+    { id: "lbl-3", text: "63,900", kind: "PRICE_AXIS", region: null }],
+  uncertainties: [], needs_clarification: false,
+}));
+if (!observation.ok) throw new Error("fixture");
+const ref = (id: string, obs = OBS, snap = SNAP) => `img:${snap}:${obs}:${id}`;
+const draft = (sections: object[], o: object = {}) => JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, sections, follow_up: null, evidence_refs: [], annotation_proposals: [], uncertainties: [], ...o });
+const sec = (text: string, refs: string[] = [ref("obs-1")], kind = "OBSERVATION", ctx = ["ctx_img_11111111"]) => ({ kind, text, context_ids: ctx, evidence_refs: refs });
+const check = (text: string, confirmed: string[] = []) =>
+  checkImageDraft(text, { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId: OBS, observation: observation.outcome, confirmedLabelIds: confirmed });
+const errs = (r: ReturnType<typeof check>) => (r.ok ? [] : r.errors);
+
+describe("shared image budget (generate)", () => {
+  const cfg = { ...loadConfig({}), primaryTimeoutMs: 20_000, minSecondCallMs: 8_000 };
+  const ok = (): Provider => async () => ({ text: "{}", inputTokens: 1, outputTokens: 1 });
+  const pass = () => ({ ok: true as const, outcome: 1 });
+
+  it("deadline is absolute: 50 s used → next call timeout 10 s; 53 s used → no call", async () => {
+    for (const [used, expected] of [[50_000, 10_000], [53_000, null]] as const) {
+      let t = 0;
+      const b = newImageBudget(t);
+      const seen: ProviderRequest[] = [];
+      const p: Provider = async (r) => (seen.push(r), { text: "{}", inputTokens: 1, outputTokens: 1 });
+      await generate(p, cfg, { system: "s", input: "i", jsonSchema: {}, budget: b }, pass, () => t);
+      t = used;
+      const r = await generate(p, cfg, { system: "s", input: "i", jsonSchema: {}, budget: b }, pass, () => t);
+      if (expected) expect([r.ok, seen[1].timeoutMs]).toEqual([true, expected]);
+      else expect([r.ok, seen.length, !r.ok && r.code]).toEqual([false, 1, "PROVIDER_TIMEOUT"]);
+    }
+  });
+
+  it("at most 3 calls and one repair per attempt across observer and tutor", async () => {
+    const b = newImageBudget(0);
+    let n = 0;
+    const p: Provider = async () => (n++, { text: "{}", inputTokens: 1, outputTokens: 1 });
+    const bad = () => ({ ok: false as const, errors: ["x"] });
+    const first = await generate(p, cfg, { system: "s", input: "i", jsonSchema: {}, budget: b }, () => (n === 1 ? bad() : pass()), () => 0);
+    expect([first.ok, n]).toEqual([true, 2]); // primary + the attempt's only repair
+    const second = await generate(p, cfg, { system: "s", input: "i", jsonSchema: {}, budget: b }, bad, () => 0);
+    expect([second.ok, n]).toEqual([false, 3]); // no second repair
+    const third = await generate(ok(), cfg, { system: "s", input: "i", jsonSchema: {}, budget: b }, pass, () => 0);
+    expect([third.ok, !third.ok && third.code, b.callsLeft]).toEqual([false, "PROVIDER_TIMEOUT", 0]);
+  });
+
+  it("text turns without a budget keep the 2-call/30 s behaviour", async () => {
+    let n = 0;
+    const p: Provider = async () => (n++, { text: "{}", inputTokens: 1, outputTokens: 1 });
+    const r = await generate(p, { ...loadConfig({}) }, { system: "s", input: "i", jsonSchema: {} }, () => ({ ok: false as const, errors: ["x"] }), () => 0);
+    expect([r.ok, n]).toEqual([false, 2]);
+    expect(PROMPT_VERSION).toBe("ta2-p4");
+  });
+});
+
+describe("Gemini adapter: image + structured output request (fetch mock)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("one HTTP request with [text, image] input, response_format schema, store=false, no SDK retry; base64 not in errors", async () => {
+    const f = vi.fn<(url: unknown, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({
+      id: "v1", model: "gemini-3.8-flash", status: "completed", created: "2026-10-11T00:00:00Z", updated: "2026-10-11T00:00:01Z",
+      steps: [{ type: "model_output", content: [{ type: "text", text: "{}" }] }], usage: { total_input_tokens: 300, total_output_tokens: 20 },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", f);
+    const data = Buffer.from("not-really-a-png").toString("base64");
+    const r = await geminiProvider("test-key-not-real")({ model: "gemini-3.8-flash", system: "s", input: "baca", jsonSchema: OBSERVATION_JSON_SCHEMA, maxOutputTokens: 1500, timeoutMs: 25_000, image: { mime: "image/png", data } });
+    expect(f).toHaveBeenCalledTimes(1);
+    const [arg0, init] = f.mock.calls[0];
+    const sent = JSON.parse(await (init?.body !== undefined ? new Response(init.body).text() : (arg0 as Request).text()));
+    expect(sent).toMatchObject({
+      model: "gemini-3.8-flash", store: false,
+      input: [{ type: "text", text: "baca" }, { type: "image", data, mime_type: "image/png" }],
+      response_format: { type: "text", mime_type: "application/json", schema: OBSERVATION_JSON_SCHEMA },
+      generation_config: { max_output_tokens: 1500, thinking_level: "low" },
+    });
+    expect(r.diag).toMatchObject({ model: "gemini-3.8-flash", input_tokens: 300 });
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { code: 503, message: "unavailable" } }), { status: 503, headers: { "content-type": "application/json" } })));
+    const err = await geminiProvider("k")({ model: "m", system: "s", input: "i", jsonSchema: {}, maxOutputTokens: 10, timeoutMs: 5000, image: { mime: "image/png", data } }).catch((e) => e);
+    expect(String(err.message) + JSON.stringify(err.diag)).not.toContain(data);
+  });
+});
+
+describe("image tutor validator (img refs, numeric provenance)", () => {
+  it("accepts an observation citing this observation; rejects foreign/cross-snapshot refs, other contexts and annotations", () => {
+    expect(check(draft([sec("Harga naik bertahap.")])).ok).toBe(true);
+    expect(errs(check(draft([sec("x", [ref("obs-1", "33333333-3333-4333-8333-333333333333")])])))).toContain("OBSERVATION wajib context dan ref gambar");
+    expect(errs(check(draft([sec("x", [ref("obs-1", OBS, "44444444-4444-4444-8444-444444444444")])]))).join()).toMatch(/evidence_ref tidak dikenal/);
+    expect(errs(check(draft([sec("x", [ref("obs-9")])]))).join()).toMatch(/evidence_ref tidak dikenal/);
+    expect(errs(check(draft([sec("x", [ref("obs-1")], "OBSERVATION", ["ctx_text"])]))).join()).toMatch(/context_id tidak dikenal/);
+    expect(errs(check(draft([sec("x", ["ohlc:abc:c1:close"])]))).join()).toMatch(/evidence_ref tidak dikenal/);
+    expect(errs(check(draft([sec("x")], { annotation_proposals: [{ evidence_ref: ref("obs-1"), label: "a" }] })))).toContain("annotation_proposals harus kosong untuk gambar");
+  });
+
+  it("unconfirmed label numbers are rejected everywhere; confirmed ones need their label ref", () => {
+    expect(errs(check(draft([sec("Sumbu harga 64,250.5.")]))).join()).toMatch(/belum dikonfirmasi/);
+    expect(errs(check(draft([sec("Ringkas.")], { follow_up: "Apa arti 63,900?" }))).join()).toMatch(/belum dikonfirmasi/);
+    expect(errs(check(draft([sec("Sumbu harga 64,250.5.")]), ["lbl-2"])).join()).toMatch(/tanpa label gambar terkonfirmasi/);
+    expect(check(draft([sec("Sumbu harga 64,250.5.", [ref("obs-1"), ref("lbl-2")])]), ["lbl-2"]).ok).toBe(true);
+    expect(errs(check(draft([sec("Harga 70000 di atas.")]))).join()).toMatch(/tanpa label gambar/);
+    expect(errs(check(draft([sec("Ini sinyal beli.")]))).join()).toMatch(/Signal/);
+  });
+
+  it("tutor prompt: observation as untrusted data with refs; confirmed labels carry a deterministic value; no bytes", () => {
+    const p = buildImagePrompt({ state: INITIAL_STATE, action: "ASK", message: "m", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
+      userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: ["lbl-2"], resolutions: [] });
+    const d = JSON.parse(p.input).DATA.image;
+    expect(d.confirmed_labels).toEqual([{ evidence_ref: ref("lbl-2"), text: "64,250.5", kind: "PRICE_AXIS", value: 64250.5, provenance: "image_label + user_confirmed" }]);
+    expect(d.image_observation_untrusted.readable_labels[2]).toEqual({ evidence_ref: ref("lbl-3"), text: "63,900", kind: "PRICE_AXIS", confirmed_by_user: false });
+    expect(p.system).toContain("bukan ground truth");
+    expect(p.system).not.toContain("Tidak ada chart pada percakapan ini");
+  });
+});
+
+describe("METADATA state and RESOLVE request", () => {
+  const conflicts = [{ field: "symbol" as const, claimed: "ETHUSDT", label_id: "lbl-1", label_text: "BTCUSDT", observation_id: OBS }];
+  const binding = { snapshot_id: SNAP, context_id: "ctx_img_11111111" };
+
+  it("conflict suspends a lesson question, stores origin, and only RESOLVE/EXIT may follow", () => {
+    const guide: LearningState = { mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { mode: "GUIDE", question: "Q?", step: 2 }, suspended_pending: null };
+    const o = metadataOutcome(guide, { action: "ASK", message: "apa ini?" }, conflicts, binding);
+    expect(LearningState.safeParse(o.next).success).toBe(true);
+    expect(o.next).toMatchObject({ mode: "QUESTION", learning_state: "NEEDS_CONTEXT", pending: { kind: "METADATA", mode: "QUESTION", origin: { action: "ASK" } }, suspended_pending: guide.pending });
+    expect(() => checkRequest(o.next, "ASK", "x")).toThrow(/metadata/);
+    expect(() => checkRequest(o.next, "EXIT_GUIDE", "")).not.toThrow();
+    expect(() => checkRequest(INITIAL_STATE, "RESOLVE_IMAGE_METADATA", "")).toThrow();
+    expect(resolvedBaseState(o.next)).toEqual({ mode: "QUESTION", learning_state: "READY", pending: null, suspended_pending: guide.pending });
+    // QUESTION/EXPLAIN_CHART modes and origin/conflicts are METADATA-only.
+    expect(LearningState.safeParse({ ...o.next, pending: { mode: "QUESTION", question: "q", step: 0 } }).success).toBe(false);
+  });
+
+  it("RESOLVE hash: canonical order; another choice or observation is a different request; text hash unchanged", () => {
+    const base = { client_turn_id: crypto.randomUUID(), expected_state_version: 0, action: "RESOLVE_IMAGE_METADATA", message: "", preferences_revision: 0,
+      contexts: [{ source_type: "UPLOADED_IMAGE", attachment_id: SNAP }] };
+    const h = (choices: object[], observation_id = OBS) => requestHashOf(TurnRequest.parse({ ...base, resolution: { observation_id, choices } }));
+    const two = [{ field: "timeframe", choice: "UNKNOWN" }, { field: "symbol", choice: "LABEL" }];
+    expect(h(two)).toBe(h([...two].reverse()));
+    expect(h([{ field: "symbol", choice: "LABEL" }])).not.toBe(h([{ field: "symbol", choice: "CLAIM" }]));
+    expect(h([{ field: "symbol", choice: "LABEL" }])).not.toBe(h([{ field: "symbol", choice: "LABEL" }], SNAP));
+    expect(requestHashOf(TurnRequest.parse({ ...base, action: "ASK", message: "m", contexts: [] }))).toBe(requestHashOf({ action: "ASK", message: "m", contexts: [] }));
+  });
+});

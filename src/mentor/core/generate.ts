@@ -15,6 +15,7 @@ export type ModelConfig = {
 
 export type CallRecord = {
   purpose: "PRIMARY" | "REPAIR" | "FALLBACK";
+  stage?: "OBSERVER" | "TUTOR"; // image turns only
   model: string;
   outcome: "OK" | "INVALID" | "ERROR";
   error_class: ErrorClass | null;
@@ -24,6 +25,14 @@ export type CallRecord = {
   thought_tokens: number | null;
   diag: ProviderDiag | null;
 };
+
+/**
+ * Shared per-attempt budget for image turns (TA3 §5.2): one absolute deadline and one call count for observer
+ * and tutor together, at most one repair. Mutated by each generate() call. Text/TA2 turns pass none and keep
+ * their own 30 s / 2-call attempt.
+ */
+export type Budget = { deadline: number; callsLeft: number; repairsLeft: number; started: boolean };
+export const newImageBudget = (now: number, ms = 60_000): Budget => ({ deadline: now + ms, callsLeft: 3, repairsLeft: 1, started: false });
 
 type Check<T> = (text: string) => { ok: true; outcome: T } | { ok: false; errors: string[] };
 
@@ -47,18 +56,19 @@ function errorFor(cls: ErrorClass): { code: ErrorCode; retryable: boolean } {
 export async function generate<T>(
   provider: Provider,
   cfg: ModelConfig,
-  req: { system: string; input: string; jsonSchema: unknown },
+  req: { system: string; input: string; jsonSchema: unknown; image?: { mime: string; data: string }; budget?: Budget },
   check: Check<T>,
   now: () => number = Date.now,
 ): Promise<GenerateResult<T>> {
-  const deadline = now() + cfg.attemptDeadlineMs;
+  const b = req.budget;
+  const deadline = b?.deadline ?? now() + cfg.attemptDeadlineMs;
   const calls: CallRecord[] = [];
   let fallbackReason: ErrorClass | null = null;
 
   const call = async (purpose: CallRecord["purpose"], model: string, input: string, timeoutMs: number) => {
     const t0 = now();
     try {
-      const r = await provider({ model, system: req.system, input, jsonSchema: req.jsonSchema, maxOutputTokens: cfg.maxOutputTokens, timeoutMs });
+      const r = await provider({ model, system: req.system, input, jsonSchema: req.jsonSchema, maxOutputTokens: cfg.maxOutputTokens, timeoutMs, ...(req.image ? { image: req.image } : {}) });
       const actual = r.diag?.model ?? null;
       const mismatch = cfg.requireResolvedModel && actual !== null && actual !== model;
       const rec: CallRecord = {
@@ -95,6 +105,16 @@ export async function generate<T>(
     }
   };
   const remaining = () => deadline - now();
+  /** With a shared budget: a call needs calls left, a repair needs the repair left, and any call after the attempt's first needs ≥ minSecondCallMs. */
+  const take = (repair: boolean) => {
+    if (!b) return true;
+    if (b.callsLeft <= 0 || (repair && b.repairsLeft <= 0) || remaining() <= 0 || (b.started && remaining() < cfg.minSecondCallMs)) return false;
+    b.callsLeft--;
+    if (repair) b.repairsLeft--;
+    b.started = true;
+    return true;
+  };
+  const timeout = () => (b ? Math.min(cfg.primaryTimeoutMs, remaining()) : remaining()); // per-call cap only with a budget
   // modelUsed = model requested; modelResolved = model the provider reported for the last output (null = unknown/no output).
   const resolved = () => {
     const last = calls.at(-1);
@@ -103,16 +123,17 @@ export async function generate<T>(
   const fail = (code: ErrorCode, retryable: boolean, message: string, modelUsed: string | null) =>
     ({ ok: false as const, code, retryable, message, calls, modelUsed, modelResolved: resolved(), fallbackReason });
 
+  if (!take(false)) return fail("PROVIDER_TIMEOUT", true, "Sisa waktu/call attempt tidak cukup; provider tidak dipanggil.", null);
   const first = await call("PRIMARY", cfg.primaryModel, req.input, Math.min(cfg.primaryTimeoutMs, remaining()));
   if (!first.ok) {
     const canFallback =
-      cfg.fallbackEnabled && cfg.fallbackModel && FALLBACK_ELIGIBLE.has(first.cls) && remaining() >= cfg.minSecondCallMs;
+      cfg.fallbackEnabled && cfg.fallbackModel && FALLBACK_ELIGIBLE.has(first.cls) && remaining() >= cfg.minSecondCallMs && take(true);
     if (!canFallback) {
       const { code, retryable } = errorFor(first.cls);
       return fail(code, retryable, first.message, null);
     }
     fallbackReason = first.cls;
-    const second = await call("FALLBACK", cfg.fallbackModel!, req.input, remaining());
+    const second = await call("FALLBACK", cfg.fallbackModel!, req.input, timeout());
     if (!second.ok) {
       const { code, retryable } = errorFor(second.cls);
       return fail(code, retryable, second.message, null);
@@ -126,10 +147,10 @@ export async function generate<T>(
   const c1 = check(first.text);
   if (c1.ok) return { ok: true, outcome: c1.outcome, calls, modelUsed: cfg.primaryModel, modelResolved: resolved(), fallbackReason };
   first.rec.outcome = "INVALID";
-  if (remaining() < cfg.minSecondCallMs) return fail("OUTPUT_INVALID", true, c1.errors.join("; "), cfg.primaryModel);
+  if (remaining() < cfg.minSecondCallMs || !take(true)) return fail("OUTPUT_INVALID", true, c1.errors.join("; "), cfg.primaryModel);
 
   const repairInput = `${req.input}\n\nOUTPUT SEBELUMNYA TIDAK VALID. Perbaiki dan kembalikan JSON lengkap. Kesalahan:\n- ${c1.errors.join("\n- ")}`;
-  const second = await call("REPAIR", cfg.primaryModel, repairInput, remaining());
+  const second = await call("REPAIR", cfg.primaryModel, repairInput, timeout());
   if (!second.ok) {
     const { code, retryable } = errorFor(second.cls);
     return fail(code, retryable, second.message, cfg.primaryModel);

@@ -32,6 +32,7 @@ const ACTION_LABEL: Record<Action, string> = {
   EXPLAIN_DIRECTLY: "Jelaskan saja",
   EXIT_GUIDE: "Keluar dari panduan",
   RESUME_GUIDE: "Lanjutkan panduan",
+  RESOLVE_IMAGE_METADATA: "Pilih metadata gambar", // TA3: no image UI yet
 };
 const ASSESSMENT = { CORRECT: "Tepat", PARTIAL: "Sebagian tepat", INCORRECT: "Belum tepat" };
 const ERROR_TEXT: Record<string, string> = {
@@ -327,7 +328,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             )}
             {(awaiting || clarifying) && (
               <div className="guide" aria-label="Pertanyaan aktif">
-                <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode]}` : `Langkah ${s!.pending!.step}`}</span>
+                <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode === "QUESTION" ? "ASK" : s!.pending!.mode]}` : `Langkah ${s!.pending!.step}`}</span>
                 <p>{s!.pending!.question}</p>
                 {mismatch && <p role="alert">Pertanyaan memakai snapshot lama. <button type="button" disabled={blocked} onClick={()=>showSnapshot(pendingBinding!.snapshot_id)}>Pulihkan chart panduan</button></p>}
                 <div className="row">

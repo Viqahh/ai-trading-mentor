@@ -29,6 +29,13 @@ export const ImageContext = SnapshotBinding.extend({
   symbol: z.null(), timeframe: z.null(), captured_at: UTC, market_time: z.null(), timezone: z.null(), data_status: z.literal("UNKNOWN"),
 }).strict();
 export type ImageContext = z.infer<typeof ImageContext>;
+/** Image snapshot payload, built in SQL by mentor_claim_turn on the first Send (TA3 §3.3). */
+export const ImageSnapshot = z.object({
+  context: ImageContext, fixture_id: z.string().startsWith("upload:"), fixture_hash: z.string().regex(/^[a-f0-9]{64}$/),
+  attachment_id: z.uuid(), mime: z.string(), width: z.number().int(), height: z.number().int(),
+  user_claimed: z.object({ symbol: z.string().nullable(), timeframe: z.string().nullable() }).strict(),
+}).strict();
+export type ImageSnapshot = z.infer<typeof ImageSnapshot>;
 
 // Observer output (TA3 §4.2). Labels/observations are untrusted image readings, never context metadata.
 const Region = z.object({ x: z.number().min(0), y: z.number().min(0), w: z.number().gt(0), h: z.number().gt(0) }).strict()
@@ -59,7 +66,24 @@ export type ImageObservation = z.infer<typeof ImageObservation>;
 
 export type TextContext = { context_id: "ctx_text"; snapshot_id: null; source_type: "TEXT_ONLY";
   symbol: null; timeframe: null; captured_at: null; market_time: null; timezone: null; data_status: null };
-export type ContextRef = HistoricalContext | TextContext;
+export type ContextRef = HistoricalContext | TextContext | ImageContext;
+
+/** Image facts shown with a tutor answer. Unconfirmed labels are readings, never ground truth (TA3 §4.4/§4.5). */
+export type ImageEvidence = {
+  evidence_ref: string; context_id: string; snapshot_id: string; observation_id: string;
+  kind: "OBSERVATION" | "LABEL"; text: string; numeric: number | null; confirmed: boolean;
+};
+export type MetadataResolution = { field: "symbol" | "timeframe"; choice: "LABEL" | "CLAIM" | "UNKNOWN"; value: string | null; observation_id: string; turn_id: string };
+export type ImageTurnInfo = {
+  observation_id: string | null; quality: ImageObservation["quality"] | null;
+  evidence: ImageEvidence[]; resolutions: MetadataResolution[];
+};
+
+/** Deterministic number from a label text ("64,250.5" → 64250.5); anything else → null. No guessing. */
+export function labelNumber(text: string): number | null {
+  const t = text.trim();
+  return /^[+-]?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(t) ? Number(t.replace(/,/g, "")) : null;
+}
 export const Candle = z.object({
   candle_id: z.string().min(1), time: UTC,
   open: z.number().finite().positive(), high: z.number().finite().positive(),

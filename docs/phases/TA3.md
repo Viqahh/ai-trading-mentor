@@ -1,7 +1,7 @@
 # TA3 — Uploaded chart + two-stage analysis
-Updated: 10 Oktober 2026 · D-56 (revisi review), D-57 (bagian 1) · **Bagian 1 (fondasi upload/penyimpanan/lifecycle/claim) DIIMPLEMENTASIKAN (D-57); observer/tutor/UI/prompt ta3-p1 belum. Engineering TA3 OPEN; Gate kualitas belum.** Checklist §10.
+Updated: 11 Oktober 2026 · D-56 (revisi review), D-57 (bagian 1), D-58 (bagian 2) · **Bagian 1 (fondasi) dan bagian 2 (backend observer→tutor, METADATA/RESOLVE, konfirmasi, restore) DIIMPLEMENTASIKAN dengan provider tiruan; UI upload dan runner eval image belum. Engineering TA3 OPEN; kualitas AI belum dinilai.** Checklist §10.
 Otoritas: PRD FR-09/FR-13; DATA-CONTRACTS §1/§3/§5/§6; SECURITY-AND-OPERATIONS (Upload, Retention); ARCHITECTURE (image baseline); ROADMAP TA3.
-Kontrak runtime turn tetap TA2 (prompt **ta2-p4**, schema 2; DATA-CONTRACTS §D-44). Bagian yang sudah aktif ditandai di §10 dan DATA-CONTRACTS §D-57; selebihnya tetap **PROPOSED** sampai diimplementasikan dan lulus gate engineering.
+Turn text/TA2 tetap prompt **ta2-p4** (schema 2; DATA-CONTRACTS §D-44). Turn image mencatat tutor **ta3-p1** dan observer **ta3-o1** (D-58). Bagian aktif ditandai di §10 dan DATA-CONTRACTS §D-57/§D-58.
 
 ## 1. Goal, scope, pengecualian
 User belajar dari screenshot chart sendiri tanpa mentor mengarang angka:
@@ -255,12 +255,16 @@ Kontrak aktual:
    - "UNKNOWN" → tutor menyebut metadata tidak diketahui.
 4. EXIT_GUIDE melepas pending METADATA, seperti binding lain. Upload ulang tidak diperlukan.
 
-**Idempotensi, penyimpanan, replay dan retry RESOLVE_IMAGE_METADATA** (PROPOSED; implementasi bersama observer/tutor):
-- **Request hash** = sha256 dari `[action, message, attachment_id/snapshot_id, observation_id pending, fingerprint pending, resolution kanonik]`:
-  - fingerprint pending = sha256 dari `conflicts` pending METADATA yang dikanonisasi (urut `field`; tiap item `{field, claimed, label_id, observation_id}`);
-  - resolusi kanonik = daftar `{field, choice}` diurutkan `field`, satu entri per field, tanpa duplikat (duplikat → INVALID_INPUT).
-- `client_turn_id` sama dengan pilihan, pending atau observasi berbeda → **IDEMPOTENCY_CONFLICT** 409.
-- **Penyimpanan:** baris `mentor_image_resolutions` ditulis di dalam claim turn RESOLVE (transaksi yang sama dengan insert turn), `unique (turn_id, field)`, immutable. `value` dibekukan saat itu dari label observasi (LABEL), klaim snapshot (CLAIM) atau null (UNKNOWN). Claim memvalidasi bahwa pending aktif adalah METADATA dengan fingerprint dan `observation_id` yang sama; bila tidak → CONTEXT_CHANGED tanpa tulis.
+**Idempotensi, penyimpanan, replay dan retry RESOLVE_IMAGE_METADATA** (diimplementasikan, D-58):
+- **Request:** `{action:"RESOLVE_IMAGE_METADATA", contexts:[selector image], resolution:{observation_id, choices:[{field, choice}]}}`.
+- **Request hash** = sha256 dari `[action, message, contexts, resolution kanonik]`; resolusi kanonik = `observation_id` + `choices` diurutkan `field`.
+  - Identitas pending: snapshot dan observasi immutable, sehingga `(snapshot_id, observation_id, fields)` menentukan `conflicts` pending secara unik. Fingerprint hash terpisah tidak diperlukan, dan hash tidak bergantung pada state saat ini, jadi replay setelah pending dilepas tetap REPLAY.
+  - Field duplikat atau tidak sama persis dengan `conflicts` → INVALID_INPUT; `observation_id` lain → CONTEXT_CHANGED. Keduanya dicek sebelum claim dan diulang setelah claim terhadap state hasil claim.
+- `client_turn_id` sama dengan pilihan atau observasi berbeda → **IDEMPOTENCY_CONFLICT** 409.
+- **Penyimpanan:** baris `mentor_image_resolutions` ditulis lewat RPC berpagar `mentor_save_resolution`, segera setelah claim dan sebelum tutor. Pagarnya sama dengan save observasi: PENDING, token, lease hidup, snapshot, gambar tersedia, dan observasi milik snapshot.
+  - `unique (turn_id, field)`, immutable.
+  - `value` deterministik dari label observasi (LABEL), klaim snapshot (CLAIM) atau null (UNKNOWN), sehingga retry yang menulis ulang tidak mengubah apa pun (`ON CONFLICT DO NOTHING`).
+  - Ini menggantikan rencana "di dalam claim" (D-57); efeknya setara karena baris hanya berlaku setelah turn COMPLETED.
 - **Berlaku** untuk turn berikutnya hanya bila turn RESOLVE berstatus COMPLETED; resolusi terbaru per field per snapshot.
 - **Replay:** envelope tersimpan, 0 call, tanpa baris baru.
 - **Retry** (FAILED retryable): memakai baris resolusi milik turn itu; tidak menulis ulang, dan pilihan baru hanya lewat `client_turn_id` baru.
@@ -330,7 +334,9 @@ Kontrak aktual:
 
 ### 5.4 Versi
 - Observer `ta3-o1`, schema observasi 1.
-- Tutor naik ke `ta3-p1` saat implementasi. Sampai saat itu **ta2-p4 tetap aktif**. Perubahan prompt tutor mewajibkan rerun slice text kritis.
+- **Tutor (D-58):** hanya turn image yang memakai cabang `ta3-p1` (`IMAGE_PROMPT_VERSION`, disimpan di `mentor_turns.prompt_version` dan dibandingkan saat retry).
+  - Prompt text/TA2 tidak berubah dan tetap `ta2-p4`, jadi rerun slice text tidak diperlukan.
+  - Bukti ta2-p4 tidak membuktikan kualitas ta3-p1/ta3-o1.
 
 ## 6. UX
 - Tombol "Upload image" (keyboard) + drop zone.
@@ -429,10 +435,28 @@ Fixture eval kualitas (bukan mock):
 
 - [x] Review ac747a3: migration `20261011000001_live_lease_fencing.sql`. Finish dan save observasi kini menolak lease kedaluwarsa (STALE_ATTEMPT) sebelum recovery. `ImageObservation` memeriksa kind label symbol/timeframe. Regression gagal pada kode lama dan lulus sekarang.
 
-**Belum (bagian berikut):**
-- [ ] `runTurn` belum memakai claim image: selector image valid tetap → FEATURE_UNAVAILABLE sampai observer/tutor ada (tanpa snapshot/kuota). Lease 75 s dan polling 80 s ikut bagian ini.
-- [ ] Observer/tutor, `budget {deadline, callsLeft}`, input image adapter, prompt `ta3-o1`/`ta3-p1`, validator `img:`, konfirmasi label, alur METADATA/RESOLVE (state/action belum diaktifkan), restore history image di GET conversation.
+**Bagian 2 — backend observer→tutor (D-58, selesai dengan provider tiruan):**
+- [x] `runTurn` image (`src/mentor/image-turn.ts`):
+  - Pre-claim tanpa tulis: flag, ownership, binding, METADATA/RESOLVE, konfirmasi.
+  - Claim dengan `p_image` dan lease 75 s.
+  - Cache observasi kompatibel, observer, `mentor_save_observation` berpagar, quality gate, konflik/resolusi, tutor, finish.
+  - Setiap kegagalan setelah claim menjadi FAILED lewat finish berpagar; worker dengan lease habis tidak menulis apa pun.
+- [x] **Budget bersama** `Budget {deadline, callsLeft, repairsLeft}`: 60 s absolut, 3 call, 1 repair. Timeout per call min(25 s observer / 20 s tutor, sisa); call setelah yang pertama butuh sisa ≥8 s. Text/TA2 tanpa budget (perilaku lama 30 s / 2 call).
+- [x] **Adapter:** input `[text, image]` bertipe SDK (`CreateInput`) tanpa cast; `response_format`, `store:false`, tanpa retry SDK. Bytes/base64 tidak masuk call record maupun log.
+- [x] **Prompt:** observer `ta3-o1` (`OBSERVATION_JSON_SCHEMA` dari `ImageObservation`) dan tutor image `ta3-p1`; tutor hanya menerima observasi tervalidasi sebagai data tidak tepercaya.
+- [x] **Model observer:** `model_resolved` wajib sama dengan yang diminta; model berbeda atau null → FAILED, tanpa observasi.
+- [x] **Konfirmasi** terikat `observation_id` kompatibel dan label PRICE/SYMBOL/TIMEFRAME, dicek sebelum claim/kuota dan diulang setelah claim.
+- [x] **METADATA/RESOLVE:**
+  - Pending METADATA (mode QUESTION/EXPLAIN_CHART hanya untuk kind ini) dengan origin dan conflicts; selama pending hanya RESOLVE/EXIT yang diterima.
+  - RESOLVE LABEL/CLAIM/UNKNOWN: RPC `mentor_save_resolution` (migration `20261011000002`), lalu tutor menjalankan aksi asal, dengan observer 0 call.
+  - Field yang sudah diresolusi tidak memicu konflik lagi.
+- [x] **Validator `img:`:** ref asing, cross-snapshot, context lain dan anotasi ditolak. Angka dari label belum dikonfirmasi ditolak di semua teks; angka lain di SUMMARY/OBSERVATION/INTERPRETATION butuh ref label terkonfirmasi. Ditambah cek frasa signal/entry yang terbatas.
+- [x] **GET conversation:** `images[]` (attachment tanpa bytes, `available`, context, `user_claimed`, observasi, resolusi + `effective`) dan `draft`.
+- [x] **Guard real provider:** turn image dengan provider nyata → FEATURE_UNAVAILABLE sampai ada approval image (blocker §7); hanya provider tiruan yang dapat menjalankannya.
+- [x] **Provider tiruan:** observer tetap (CLEAR, 3 label) dan tutor image. Skenario lain (blur/notchart/inject/conflict/clarify/invalid/model lain/slow) diuji dengan provider berskrip di tes, bukan lewat marker test double.
+
+**Belum:**
 - [ ] UI upload/preview/chip/resolusi; e2e image.
-- [ ] `evals/ta3*`; Gate kualitas (blockers §7).
+- [ ] `evals/ta3*` (runner dry-run image); Gate kualitas (blockers §7). Polling UI 80 s ikut UI.
 
 **Origin per environment:** lokal `http://127.0.0.1:3000` (alamat dev server di README; `localhost:3000` adalah origin lain dan ditolak), e2e `http://127.0.0.1:3100` (playwright). Environment lain belum ada; nilainya ditetapkan saat environment itu dibuat.

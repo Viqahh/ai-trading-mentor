@@ -119,7 +119,7 @@ Version 0.2; response_schema_version=2, prompt=ta2-p4 (D-53; ta2-p3 D-51, ta2-p2
 
 ## D-57 — TA3 bagian 1: upload, penyimpanan, lifecycle, claim image (aktif)
 Detail dan alasan: docs/phases/TA3.md §3–§4 dan §10. Turn runtime tetap §D-44 (prompt ta2-p4).
-- **Flag** `MENTOR_IMAGE_ENABLED` (default false): upload → FEATURE_UNAVAILABLE. Selector image di turn → FEATURE_UNAVAILABLE apa pun nilai flag sampai observer/tutor tersedia; tidak ada claim, snapshot atau kuota.
+- **Flag** `MENTOR_IMAGE_ENABLED` (default false): upload dan turn image → FEATURE_UNAVAILABLE. (Sejak D-58 turn image berjalan bila flag aktif; lihat §D-58.)
 - **ContextSelector UPLOADED_IMAGE strict:** `{source_type, attachment_id: uuid, user_symbol|null, user_timeframe|null, confirmed: {observation_id, label_ids[1..20]}|null}`; key lain → INVALID_INPUT. `attachment_id` di root body tetap FEATURE_UNAVAILABLE. Request hash image mencakup attachment, klaim dan label terkonfirmasi (unik, terurut); hash TEXT/PLATFORM tidak berubah.
 - **Upload** `POST /api/mentor/conversations/:id/attachments`:
   - Origin wajib sama persis dengan `MENTOR_APP_ORIGIN` (403); Content-Type tepat `image/jpeg|png|webp` (415);
@@ -137,3 +137,20 @@ Detail dan alasan: docs/phases/TA3.md §3–§4 dan §10. Turn runtime tetap §D
   - follow-up memakai snapshot yang sama;
   - retry: attachment harus SENT/tersedia (CONTEXT_UNAVAILABLE), dan `observer_config` turn harus sama (VERSION_CHANGED → STATE_CONFLICT).
 - **Observasi:** `mentor_save_observation` berpagar attempt_token/snapshot/status attachment; identitas unik `(snapshot_id, image_sha256, observer_version, observation_schema_version, model_requested)`; `model_resolved = model_requested`; immutable.
+
+## D-58 — TA3 bagian 2: turn image observer → tutor (aktif di belakang flag)
+Detail: docs/phases/TA3.md §4–§5 dan §10.
+- **TurnRequest:**
+  - action baru `RESOLVE_IMAGE_METADATA`;
+  - field `resolution: {observation_id, choices:[{field: symbol|timeframe, choice: LABEL|CLAIM|UNKNOWN}]} | null`, wajib hanya untuk RESOLVE bersama selector image;
+  - hash: encoding TEXT/PLATFORM tidak berubah; RESOLVE menambah resolusi kanonik.
+- **Pending:** `kind` boleh `METADATA` dengan `origin {action, message}`, `conflicts[{field, claimed, label_id, label_text, observation_id}]` dan `context_binding` wajib. Mode `QUESTION`/`EXPLAIN_CHART` hanya untuk kind ini. Selama pending METADATA hanya RESOLVE atau EXIT_GUIDE yang diterima (INVALID_INPUT).
+- **ContextRef** mencakup `ImageContext` (`ctx_img_<8hex>`, UPLOADED_IMAGE, symbol/timeframe/market_time/timezone null, data_status UNKNOWN).
+- **Envelope `image`:** `{observation_id, quality, evidence[], resolutions[]}`.
+  - Evidence: `{evidence_ref: img:<snapshot>:<observation>:obs-n|lbl-n, kind, text, numeric, confirmed}`. `numeric` hanya dari parse deterministik teks label.
+  - Fakta terkonfirmasi tetap UPLOADED_IMAGE dengan provenance `image_label + user_confirmed`.
+- **GET conversation** menambah `images[]` dan `draft` (tanpa bytes).
+- **Status deterministik:** quality UNREADABLE/NOT_A_CHART → `NEEDS_CONTEXT` tanpa tutor; konflik metadata → `COMPLETED` dengan pending METADATA, tanpa tutor.
+- **Versi:** turn image `prompt_version = ta3-p1`, `observer_config = {ta3-o1, schema 1, model}`; retry dengan versi atau model lain → STATE_CONFLICT non-retryable.
+- **Batas:** 1 attempt = 60 s absolut, maks 3 call, 1 repair, lease 75 s; kuota images 10/user/hari (kandidat, `MENTOR_DAILY_IMAGE_LIMIT`).
+- **Provider nyata** untuk turn image ditolak (FEATURE_UNAVAILABLE) sampai approval image.

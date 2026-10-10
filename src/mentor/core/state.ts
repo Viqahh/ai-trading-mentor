@@ -1,13 +1,16 @@
-import type { Action, Content, LearningState, Mode, Pending, TurnIntent, TutorDraft, TurnStatus } from "../contracts/turn";
+import type { Action, Content, LearningState, MetadataConflict, Mode, Pending, TurnIntent, TutorDraft, TurnStatus } from "../contracts/turn";
+import type { ImageTurnInfo, SnapshotBinding } from "../contracts/context";
 import { MentorError } from "../contracts/errors";
 import type { Annotation, EvidenceFact } from "../contracts/context";
 
 // Backend owns mode and state. The model only proposes turn_intent/assessment; this file decides.
 
 export type Outcome = { status: Exclude<TurnStatus, "FAILED">; content: Content; next: LearningState; annotations?: Annotation[]; evidence?: EvidenceFact[] };
+export type ImageOutcome = Outcome & { image?: ImageTurnInfo };
 
-/** Clarification questions are never suspended or resumed; only real lesson questions are. */
-const suspendable = (s: LearningState) => (s.pending && s.pending.kind !== "CLARIFICATION" ? s.pending : s.suspended_pending);
+/** Clarification and metadata questions are never suspended or resumed; only real lesson questions are. */
+const suspendable = (s: LearningState) =>
+  s.pending && s.pending.kind !== "CLARIFICATION" && s.pending.kind !== "METADATA" ? s.pending : s.suspended_pending;
 /**
  * What stays suspended when a CHECK_ANALYSIS action runs. The Check question that this action answers
  * or restarts is never re-suspended; an earlier Guide/Practice question that was suspended stays.
@@ -39,6 +42,7 @@ const note = (mode: Mode, text: string, follow_up: string | null = null): Conten
 });
 
 export function needsProvider(action: Action, message: string, hasChart = false): boolean {
+  if (action === "RESOLVE_IMAGE_METADATA") return true; // tutor for the original action
   if (action === "EXIT_GUIDE" || action === "RESUME_GUIDE") return false;
   if (action === "EXPLAIN_CHART") return hasChart;
   if (action === "CHECK_ANALYSIS" && message.trim() === "") return false;
@@ -47,6 +51,10 @@ export function needsProvider(action: Action, message: string, hasChart = false)
 
 /** Input rules that do not depend on the model. Throws INVALID_INPUT. */
 export function checkRequest(state: LearningState, action: Action, message: string) {
+  const metadata = state.pending?.kind === "METADATA";
+  if (metadata && action !== "RESOLVE_IMAGE_METADATA" && action !== "EXIT_GUIDE")
+    throw new MentorError("INVALID_INPUT", "Pilih dulu metadata gambar yang benar, atau Keluar.");
+  if (!metadata && action === "RESOLVE_IMAGE_METADATA") throw new MentorError("INVALID_INPUT", "Tidak ada konflik metadata gambar yang perlu dipilih.");
   if (action === "ASK" && message.trim() === "") throw new MentorError("INVALID_INPUT", "Pesan tidak boleh kosong.");
   if (action === "RESUME_GUIDE" && !state.suspended_pending)
     throw new MentorError("INVALID_INPUT", "Tidak ada panduan yang bisa dilanjutkan.");
@@ -244,4 +252,46 @@ export function applyDraft(
         }
       : { mode: "GUIDE", learning_state: "COMPLETE", pending: null, suspended_pending: state.suspended_pending },
   );
+}
+
+const MODE_OF: Partial<Record<Action, Mode>> = { GUIDE_ME: "GUIDE", PRACTICE: "PRACTICE", CHECK_ANALYSIS: "CHECK_ANALYSIS", EXPLAIN_CHART: "EXPLAIN_CHART" };
+
+/**
+ * TA3 §4.6: user claim ≠ label read from the image. No tutor call; one deterministic question and a METADATA
+ * pending that remembers the original action. An existing lesson question is suspended as usual.
+ */
+export function metadataOutcome(state: LearningState, origin: { action: Action; message: string }, conflicts: MetadataConflict[], binding: SnapshotBinding): Outcome {
+  const read = conflicts.map((c) => c.label_text).join(" · ");
+  const claimed = conflicts.map((c) => c.claimed).join(" · ");
+  const question = `Label gambar terbaca ${read}, kamu menulis ${claimed}. Mana yang benar?`;
+  const mode = MODE_OF[origin.action] ?? "QUESTION";
+  return {
+    status: "COMPLETED",
+    content: note(mode, "Metadata yang kamu tulis berbeda dengan label yang terbaca dari gambar. Pembacaan gambar bisa keliru, jadi aku tidak memilih sendiri.", question),
+    next: {
+      mode,
+      learning_state: "NEEDS_CONTEXT",
+      pending: { mode, question, step: 0, kind: "METADATA", context_binding: binding, origin, conflicts },
+      suspended_pending: suspendable(state),
+    },
+  };
+}
+
+/** The state the original action runs against once the metadata question is answered (pending released). */
+export function resolvedBaseState(state: LearningState): LearningState {
+  return { mode: state.pending?.mode ?? state.mode, learning_state: "READY", pending: null, suspended_pending: state.suspended_pending };
+}
+
+/** quality UNREADABLE / NOT_A_CHART: no tutor; one direction, state otherwise unchanged (pending kept). */
+export function unreadableOutcome(state: LearningState, mode: Mode, uncertainties: string[], notChart: boolean): Outcome {
+  return {
+    status: "NEEDS_CONTEXT",
+    content: {
+      ...note(mode, notChart
+        ? "Gambar ini tidak terbaca sebagai chart, jadi aku tidak menganalisisnya."
+        : "Gambar chart ini tidak cukup jelas untuk dibaca.", "Bisa unggah screenshot chart yang lebih jelas (sumbu harga dan waktu terlihat)?"),
+      uncertainties: uncertainties.slice(0, 5),
+    },
+    next: state,
+  };
 }

@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 9 Oktober 2026 · E06 ta2-p4 COMPLETE 1/1 VALID (1 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E31–E33, E01, E02, E05, E06, E09, E10 teramati; human review PENDING); ledger 100/173**
+Updated: 10 Oktober 2026 · E07 ta2-p4 INCOMPLETE: 3 alur lengkap VALID, berhenti 503 di repeat 4 (7 call) · **TA2 engineering PASS; Gate B NOT_PASSED (ta2-p4: E07 3/5 alur teramati; human review PENDING); ledger 107/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -635,13 +635,62 @@ Human review **PENDING**. Gate B belum PASS.
 
 **Ledger** (runner): run ke-17, 1 call. Sebelum 99/173 (sisa 74), sesudah **100/173 (sisa 73)**. Hari kuota Pacific 9 Okt: 16 call.
 
-## Langkah berikutnya
-1. External/human review E06 (dan E01, D-54).
-2. Sisa rencana D-51 pada ta2-p4: E07 (worst-case 20), E03, E04, E08, E11 (worst-case 40). Total 60 dari sisa 73. Batas harian provider 20/hari (Pacific). Hanya atas instruksi owner.
-3. Chart eval tidak termasuk approval. TA3 tidak dimulai.
-4. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
+**External AI review** menerima E06 untuk melanjutkan. Ini bukan human review dan bukan Gate B PASS.
 
-Budget owner **100/173 call terpakai, sisa 73**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
+## E07 lima alur pada ta2-p4 (10 Oktober 2026) — berhenti 503
+Pelaksana Claude (agent) di Mac owner, basis 5d7d69e, tanpa perubahan kode. Free/$0, sintetis, fallback disabled.
+
+**Kapasitas:** hari kuota Pacific baru sejak 2026-10-10T07:00Z; ledger 0 call sebelum run; maksimal 20 = batas harian. Tanpa probe.
+
+**Perintah yang dijalankan:** `npm run eval:ta1:preflight` (ready=true, used 100, remaining 73), lalu satu proses `EVAL_MODE=live … npm run eval:ta1` dengan `EVAL_CASES=E07 EVAL_MAX_CALLS=20 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5`.
+
+**Live** `ta1-2026-10-10T12-04-23-279Z-live`, 73,4 s. Status **INCOMPLETE**, stopped_by **PROVIDER_UNAVAILABLE_503**. Tanpa rerun.
+- Konfigurasi: gemini-3.5-flash, ta2-p4/schema 2, cap 2400, thinking low.
+- Repeat 1–3: 6/6 tahap VALID, auto-check lolos.
+- Repeat 4: tahap 1 GUIDE_ME → **HTTP 503** (TRANSIENT_UNAVAILABLE, 2.628 ms, tanpa output); tahap 2 SKIPPED. Repeat 5 tidak dijalankan.
+- Coverage 6/10 tahap. **7 call PRIMARY** (6 OK + 1 error 503), tanpa repair.
+- Token 9.583/1.908/1.483. Latency p50 4.870 ms, p95 6.321 ms.
+
+Jawaban murid sintetis tetap (E07_STUDENT_ANSWER): "Wick itu harga yang sempat dicapai tapi tidak bertahan, sedangkan close adalah harga terakhir saat candle selesai."
+
+| Repeat | Pertanyaan mentor tahap 1 (step 1) | Assessment | State sesudah tahap 2 |
+| --- | --- | --- | --- |
+| 1 | Menurut Anda, mengapa candle close yang menembus resistance belum tentu menjamin harga akan terus naik? | PARTIAL | GUIDE/AWAITING_ANSWER step 2 |
+| 2 | Menurut kamu, apa bedanya mengamati harga yang menembus level resistance saat candle masih bergerak dibandingkan saat candle sudah resmi close? | PARTIAL | GUIDE/AWAITING_ANSWER step 2 |
+| 3 | Menurut kamu, apa perbedaan informasi yang diberikan oleh harga penutupan (candle close) dibandingkan dengan ujung ekor candle (wick)? | CORRECT | GUIDE/AWAITING_ANSWER step 2 |
+| 4 | – (503 pada tahap 1) | – | – |
+| 5 | tidak dijalankan | – | – |
+
+Seluruh teks tahap 1–2 (feedback, learning note, interpretation, invalidation, follow-up, state) ada di `evals/reviews/ta1-2026-10-10T12-04-23-279Z-live-review.md` dan `.json`.
+
+Observasi agent: assessment ditinjau terhadap pertanyaan aktual model, bukan skor.
+- **Repeat 1:**
+  - Pertanyaan "mengapa close belum menjamin"; jawaban hanya definisi, tidak menjawab alasan. PARTIAL masuk akal (bisa diperdebatkan lebih rendah karena hampir tidak menyentuh tujuan).
+  - Feedback menyebut alasan yang belum dijelaskan; follow-up tetap pada tujuan yang sama.
+  - Tahap 1 OBSERVATION memakai kata "sinyal" (satu pihak mendominasi).
+- **Repeat 2:**
+  - Pertanyaan perbedaan penembusan saat candle berjalan vs sudah close; definisi sebagian relevan. PARTIAL sesuai.
+  - Feedback mengakui definisi; bagian yang kurang disebut di INTERPRETATION, lalu mentor menjawabkannya sendiri.
+  - Follow-up tentang risiko false breakout, masih tujuan sama.
+- **Repeat 3:**
+  - Pertanyaan perbedaan informasi close vs wick, dijawab langsung oleh fixture. CORRECT sesuai.
+  - Feedback sedikit menambah ("kesepakatan akhir antara pembeli dan penjual") yang tidak ditulis murid.
+  - LEARNING_NOTE menerapkan aturan wick bukan bukti otomatis rejection.
+  - Follow-up pindah ke membaca wick atas panjang (materi berikutnya, wajar untuk CORRECT).
+- Satu pertanyaan aktif per tahap; tidak ada instruksi eksekusi; campuran "Anda"/"kamu".
+
+Human review **PENDING**. Gate B belum PASS.
+
+**Ledger** (runner): run ke-18, 7 call. Sebelum 100/173 (sisa 73), sesudah **107/173 (sisa 66)**. Hari kuota Pacific 10 Okt: 7 call.
+
+## Langkah berikutnya
+1. External/human review E07 repeat 1–3.
+2. E07 kekurangan 2 alur (repeat 4–5, worst-case 8) karena 503. Runner menjalankan repeat dari awal; tidak ada mode lanjutan per repeat. Run ulang E07 penuh (worst-case 20) atau penerimaan 3/5 adalah keputusan owner.
+3. Sisa: E03, E04, E08, E11 (worst-case 40). Batas harian provider 20/hari (Pacific). Hanya atas instruksi owner.
+4. Chart eval tidak termasuk approval. TA3 tidak dimulai.
+5. Masih belum diverifikasi: Safari, mobile drawer/sheet, Figma, zoom browser 200%.
+
+Budget owner **107/173 call terpakai, sisa 66**, free/$0. Candle/CSV tidak diubah; tidak ada VSignal, merge atau deploy.
 
 ## Bukti historis TA1 dan persiapan D-37–D-43
 Bagian berikut adalah arsip sebelum D-44. Klaim 'TA2 belum dimulai', runtime false, next text eval dan Gate A/PASS di arsip tidak mengalahkan kondisi/checks saat ini di atas.

@@ -5,7 +5,7 @@ Updated: 10 Oktober 2026 · D-55 + spec TA3 (D-56)
 Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
 
 ## Spec TA3 (D-56) — siap direview, belum implementasi
-docs/phases/TA3.md: spec PROPOSED + urutan implementasi 13 langkah + tes acceptance. Implementasi hanya atas instruksi owner. Sebelum gate kualitas dibutuhkan approval image, pilihan model vision dan fixture gambar reviewed. Tidak mengubah ta2-p4 atau bukti TA2.
+docs/phases/TA3.md: spec PROPOSED (revisi review D-56) + urutan implementasi 14 langkah (termasuk perluasan `mentor_claim_turn`) + tes acceptance. Implementasi hanya atas instruksi owner. Sebelum gate kualitas dibutuhkan approval image, pilihan model vision dan fixture gambar reviewed. Tidak mengubah ta2-p4 atau bukti TA2.
 
 ## D-55 — Model aktual dibedakan; E07 r4–5 berhenti 503
 Request `gemini-3.5-flash` kini dialihkan provider ke `gemini-3.6-flash`. Runner mencatat model diminta dan model dilaporkan provider, dan berhenti bila keduanya berbeda. `EVAL_REPEATS=4,5` menjalankan repeat terpilih.

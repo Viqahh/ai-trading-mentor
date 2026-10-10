@@ -468,20 +468,45 @@ Addendum D-55 (10 Oktober 2026, offline). External review: guard MODEL_MISMATCH 
 - Checks: lint, typecheck, unit 168/168, build, test:db 29/29, eval:ta1 dry-run. Tanpa live API.
 
 ## D-56 — Spec TA3 (PROPOSED, offline)
-10 Oktober 2026. Pelaksana Claude (agent), basis e282148. Hanya dokumen: tidak ada kode, migration, dependency baru, API call atau perubahan approval/ledger/model default. Spec: docs/phases/TA3.md. Kontrak aktif tetap TA2 (ta2-p4).
+10 Oktober 2026. Pelaksana Claude (agent), basis e282148; direvisi setelah external review atas ae9bbb4. Hanya dokumen: tidak ada kode, migration, dependency baru, API call atau perubahan approval/ledger/model default. Spec: docs/phases/TA3.md. Kontrak aktif tetap TA2 (ta2-p4).
 
 Keputusan desain (berlaku saat TA3 diimplementasikan):
-- **Upload:** `POST /api/mentor/conversations/:id/attachments` dengan body image mentah (JPEG/PNG/WebP), bukan multipart. CSRF:
-  - content-type image bukan CORS-safelisted, sehingga butuh preflight;
-  - Origin wajib dan sama dengan Host khusus di route ini;
-  - route JSON lain tidak dilonggarkan.
-- **Validasi:** sniff magic bytes, lalu `sharp` (sudah terpasang via Next 16.3.8; jadikan dependency langsung versi sama) dengan batas pixel. Animasi/rusak ditolak, lalu re-encode tanpa metadata. Nama file user tidak disimpan.
-- **Storage:** bytes re-encode di Postgres (`bytea`, tabel `mentor_attachments`), karena Supabase Storage lokal dimatikan dan mengaktifkannya butuh restart stack. Batas: ukuran DB; pindah ke private bucket bila volume menuntut.
-- **Snapshot image:** row immutable di `mentor_snapshots` (check constraint diperluas untuk UPLOADED_IMAGE/UNKNOWN), sehingga binding, CONTEXT_CHANGED, filter history dan retry TA2 dipakai ulang tanpa mekanisme baru. contexts tetap maks 1, jadi screenshot dan OHLC historis tidak bercampur.
-- **Lease dan deadline:** lease turn image 75 s lewat parameter RPC yang sudah ada (deadline 60 s + 15 s). Fencing dan satu PENDING tidak berubah. Polling UI image 80 s.
-- **Observer/tutor:** observasi tervalidasi immutable per (snapshot, observer_version, schema), dipakai ulang untuk retry/follow-up. Gate deterministik untuk NOT_A_CHART/UNREADABLE dan konflik klaim, tanpa call tutor. Angka label hanya boleh dipakai setelah dikonfirmasi lewat `confirmed_label_ids` pada selector (masuk hash turn); sumber tetap UPLOADED_IMAGE dan context symbol/timeframe tetap null.
-- **Budget:** maks 3 call per attempt (observer + tutor + satu repair), deadline 60 s, retry SDK nol, fallback nonaktif. Cap observer 1.500 / tutor 1.200 adalah kandidat.
-- **Retention:** cleanup lewat fungsi SQL + `npm run cleanup:attachments` (tanpa pg_cron), ditambah pemeriksaan kedaluwarsa saat baca.
-- **Flag dan approval:** fitur dibatasi `MENTOR_IMAGE_ENABLED` (default false). Approval text 173 call tidak mencakup image; live eval image butuh approval baru.
+- **Upload:**
+  - `POST /api/mentor/conversations/:id/attachments` dengan body image mentah.
+  - Origin wajib sama dengan `MENTOR_APP_ORIGIN`; content-type image bukan CORS-safelisted. Route JSON lain tidak dilonggarkan.
+  - Content-Length hanya precheck; stream selalu dihitung dan dihentikan di 5 MiB.
+  - Sniff + `sharp` (sudah terpasang via Next; jadikan dependency langsung versi sama) + re-encode tanpa metadata.
+- **Storage:**
+  - Bytes di Postgres (`bytea`), karena Supabase Storage lokal mati.
+  - Batas retained bytes 100 MiB/user dan 2 GiB global, dicek atomik saat upload (`IMAGE_STORAGE_FULL`).
+- **Snapshot image:**
+  - Row immutable di `mentor_snapshots` dengan `snapshot_id = attachment_id`, `fixture_id = 'upload:<id>'`, `fixture_hash = sha256`.
+  - Check constraint diganti lengkap (PLATFORM_DATA/HISTORICAL atau UPLOADED_IMAGE/UNKNOWN dengan metadata null).
+  - Binding, history dan retry TA2 dipakai ulang; contexts maks 1.
+- **Claim:**
+  - `mentor_claim_turn` diperluas dengan `p_image`.
+  - Validasi image pada turn baru dan retry: ownership, conversation, status/expiry attachment, snapshot, binding dan kuota images.
+  - Send pertama (snapshot + DRAFT→SENT + kuota) atomik di claim dan dijalankan **setelah** semua cek, sehingga replay/konflik/limit tanpa efek samping.
+  - Urutan lock conversation → turn → attachment → snapshot.
+  - Replacement draft, DELETE dan cleanup (`SKIP LOCKED`) mengikuti urutan yang sama. Tidak ada transaksi selama provider berjalan.
+  - Lease image 75 s lewat parameter yang ada.
+- **Observasi:**
+  - Immutable dengan identitas (snapshot, sha256, observer_version, schema, model_requested); model_resolved wajib sama.
+  - Disimpan lewat RPC berpagar attempt_token dan status attachment.
+  - Dipakai ulang hanya bila kompatibel.
+  - Konfirmasi label terikat `observation_id`; observasi lama/lain → CONTEXT_CHANGED.
+  - Region memenuhi x+w≤1, y+h≤1.
+- **Klarifikasi:**
+  - Konflik metadata → envelope COMPLETED dengan pending baru `kind:"METADATA"` (mode diperluas QUESTION/EXPLAIN_CHART hanya untuk kind ini), lalu aksi `RESOLVE_IMAGE_METADATA`. Resolusi tersimpan immutable dengan provenance, lalu tutor melanjutkan aksi asal tanpa upload ulang.
+  - `needs_clarification` observer mengikuti aturan intent yang ada.
+  - NEEDS_CLARIFICATION tetap intent, bukan status envelope.
+- **Versi:** retry setelah versi berubah memakai error publik STATE_CONFLICT 409 non-retryable (VERSION_CHANGED hanya outcome internal RPC).
+- **Budget:** satu deadline absolut 60 s dan satu budget 3 call dibagi observer dan tutor (`generate()` menerima budget bersama). Fallback nonaktif; cap dan token image adalah kandidat.
+- **Provider:**
+  - API reference menyediakan image input dan `response_format` pada CreateInteraction.
+  - Kompatibilitas runtime belum diuji, tanpa jalur cadangan tanpa schema.
+  - Retention: Interaction tersimpan 1 hari di free tier; `store=false` opt-out penyimpanan; terms penggunaan data terpisah.
+- **Retention:** cleanup lewat fungsi SQL + `npm run cleanup:attachments`, plus cek kedaluwarsa saat baca/claim.
+- **Flag dan approval:** fitur dibatasi `MENTOR_IMAGE_ENABLED`. Approval text 173 call tidak mencakup image.
 
-Change log: 2026-10-10 | D-56 | spec TA3 PROPOSED (upload, storage, snapshot image, lease, observer/tutor, budget, gates) | docs/phases/TA3.md, DATA-CONTRACTS (pointer), STATUS, WORK-NEXT, DECISIONS | Claude (agent).
+Change log: 2026-10-10 | D-56 | spec TA3 PROPOSED; revisi review: claim/snapshot image, lifecycle atomik, observasi berpagar, klarifikasi metadata, budget bersama, koreksi research | docs/phases/TA3.md, DATA-CONTRACTS (pointer), STATUS, WORK-NEXT, DECISIONS | Claude (agent).

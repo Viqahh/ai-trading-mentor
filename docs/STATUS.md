@@ -731,7 +731,16 @@ Rencana Gate B ta2-p4 (butuh keputusan owner):
 - Human review semua output tetap wajib. External AI review bukan human review.
 
 ## D-56 — Spec TA3 offline (10 Oktober 2026)
-docs/phases/TA3.md berisi spec PROPOSED: upload aman, storage privat (bytea), snapshot image immutable, lease 75 s, observer → tutor dengan observasi tervalidasi, konfirmasi angka, budget ≤3 call/60 s, retention/cleanup, tes, gate dan blockers. **TA3 belum diimplementasikan**; kontrak aktif tetap TA2/ta2-p4. Blocker utama: approval live eval image, model vision, verifikasi image + structured output, fixture gambar reviewed.
+docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
+- upload aman dan storage privat dengan batas bytes;
+- snapshot image dengan constraint lengkap;
+- claim RPC image dan Send pertama atomik;
+- observasi berpagar dan cache kompatibel, konfirmasi terikat observasi;
+- klarifikasi metadata tanpa upload ulang;
+- satu deadline/budget 60 s/3 call;
+- tes dan blockers.
+
+**TA3 belum diimplementasikan**; kontrak aktif tetap TA2/ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
 
 ## Langkah berikutnya
 1. Owner menentukan model target Gate B (3.6 vs lainnya) dan apakah E07 r1–3 dihitung sebagai bukti 3.6.

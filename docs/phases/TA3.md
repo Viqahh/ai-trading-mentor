@@ -142,7 +142,7 @@ Tidak ada transaksi terbuka selama provider berjalan: claim commit, provider dip
 ### 3.5 Penyimpanan observasi berpagar
 RPC `mentor_save_observation(p_owner, p_turn, p_attempt_token, p_snapshot, p_identity, p_payload)`:
 - Lock conversation → turn → attachment.
-- **Pagar** (`STALE_ATTEMPT` bila gagal): turn PENDING milik owner dan `attempt_token` cocok; snapshot turn = `p_snapshot`.
+- **Pagar** (`STALE_ATTEMPT` bila gagal): turn PENDING milik owner, `attempt_token` cocok, **lease masih berlaku** (`lease_expires_at > now()`, D-57 review); snapshot turn = `p_snapshot`. `mentor_finish_turn` memakai pagar lease yang sama untuk semua mode.
 - Attachment SENT, bytes non-null, belum expired; bila tidak → `CONTEXT_UNAVAILABLE`, tanpa insert.
 - Insert `ON CONFLICT (identity) DO NOTHING`, lalu kembalikan row (yang baru atau yang sudah ada).
 - Karena DELETE dan cleanup menghapus observasi di bawah lock attachment yang sama dan mengubah status lebih dulu, worker lama yang selesai belakangan **tidak dapat** menulis ulang observasi setelah deletion/expiry.
@@ -191,7 +191,7 @@ z.object({
 ### 4.2 Observasi
 Observer mengembalikan `{quality, symbol_label, timeframe_label, observations[], readable_labels[], uncertainties[], needs_clarification}`:
 - `quality`: CLEAR / PARTIAL / UNREADABLE / NOT_A_CHART.
-- `symbol_label`/`timeframe_label`: id label atau null; bukan context metadata.
+- `symbol_label`/`timeframe_label`: id label atau null; bukan context metadata. Non-null wajib menunjuk label dengan kind `SYMBOL` / `TIMEFRAME` (tanpa heuristik teks/angka).
 - `observations[]` (maks 12): `{id:"obs-<n>", description ≤300, region|null}`.
 - `readable_labels[]` (maks 30): `{id:"lbl-<n>", text ≤80, kind: PRICE_AXIS|PRICE_TAG|TIME_AXIS|SYMBOL|TIMEFRAME|INDICATOR|OTHER, region|null}`. Nilai `numeric` dihitung backend dari `text` dengan parse deterministik.
 - `region`: `{x, y, w, h}` dengan `0 ≤ x, y`, `0 < w, h`, **`x + w ≤ 1`, `y + h ≤ 1`**.
@@ -426,6 +426,8 @@ Fixture eval kualitas (bukan mock):
 - [x] Handler `accept:"image"` (Origin = `MENTOR_APP_ORIGIN`, flag, Content-Type tepat, precheck + stream cap); route `POST conversations/:id/attachments`, `GET attachments/:id/content`, `DELETE attachments/:id`. Content/DELETE tidak di-flag agar data tetap bisa dilihat/dihapus saat rollback.
 - [x] `npm run cleanup:attachments`; `.env.example` mendokumentasikan `MENTOR_IMAGE_ENABLED=false` dan `MENTOR_APP_ORIGIN`.
 - [x] Tes: `tests/unit/image.test.ts`, blok TA3 di `tests/unit/sql-rpc.test.ts` (PGlite), `tests/db/attachments.test.ts` (konkurensi nyata). Tes paralel batas global terbukti gagal bila lock global dicopot (uji mutasi lokal, fungsi dipulihkan).
+
+- [x] Review ac747a3: migration `20261011000001_live_lease_fencing.sql`. Finish dan save observasi kini menolak lease kedaluwarsa (STALE_ATTEMPT) sebelum recovery. `ImageObservation` memeriksa kind label symbol/timeframe. Regression gagal pada kode lama dan lulus sekarang.
 
 **Belum (bagian berikut):**
 - [ ] `runTurn` belum memakai claim image: selector image valid tetap → FEATURE_UNAVAILABLE sampai observer/tutor ada (tanpa snapshot/kuota). Lease 75 s dan polling 80 s ikut bagian ini.

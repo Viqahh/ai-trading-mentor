@@ -165,6 +165,12 @@ describe("image contracts", () => {
     expect(bad({ observations: [{ ...base.observations[0], region: { x: 0, y: 0.7, w: 0.1, h: 0.4 } }] })).toBe(false); // y+h > 1
     expect(bad({ observations: [{ ...base.observations[0], id: "obs-2" }] })).toBe(false);
     expect(bad({ symbol_label: "lbl-9" })).toBe(false);
+    expect(bad({ symbol_label: "lbl-2" })).toBe(false); // PRICE_AXIS is not a SYMBOL label
+    expect(bad({ timeframe_label: "lbl-2" })).toBe(false);
+    expect(bad({ timeframe_label: "lbl-1" })).toBe(false); // SYMBOL is not a TIMEFRAME label
+    const tf = { ...base, timeframe_label: "lbl-3", readable_labels: [...base.readable_labels, { id: "lbl-3", text: "1h", kind: "TIMEFRAME", region: null }] };
+    expect(ImageObservation.safeParse(tf).success).toBe(true);
+    expect(ImageObservation.safeParse({ ...tf, symbol_label: null, timeframe_label: null }).success).toBe(true);
     expect(bad({ quality: "NOT_A_CHART" })).toBe(false);
     expect(bad({ quality: "UNREADABLE" })).toBe(false); // numeric label on an unreadable image
     expect(bad({ needs_clarification: true })).toBe(false);

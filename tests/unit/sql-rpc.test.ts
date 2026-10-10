@@ -465,10 +465,45 @@ describe("TA3 image SQL (PGlite)", () => {
     expect(first.observation.image_sha256).toBe(a.sha256);
     expect(await count()).toBe(1);
     await expect(pg.query("update mentor_image_observations set payload='{}' where id=$1", [first.observation.id])).rejects.toThrow(/immutable/);
-    // Worker whose lease ran out: the image can be deleted, and its late save must not re-insert.
+    // Worker whose lease ran out: the image can be deleted; its late save and finish are both fenced.
     await pg.query("update mentor_turns set lease_expires_at = now() - interval '1 second' where id=$1", [cur.turn.id]);
     expect((await del(u, a.id)).status).toBe("DELETED");
-    expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id })).outcome).toBe("CONTEXT_UNAVAILABLE");
+    expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id })).outcome).toBe("STALE_ATTEMPT");
+    expect((await finish({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token })).outcome).toBe("STALE_ATTEMPT");
     expect(await count()).toBe(0);
+    expect((await one<Rec>("select status from mentor_turns where id=$1", [cur.turn.id])).status).toBe("PENDING");
+    expect(await sv(conv)).toBe(0);
+  });
+
+  it("expired lease before any recovery: save and finish → STALE_ATTEMPT; valid lease and the recovered retry still succeed", async () => {
+    const u = await newUser(), conv = await newConv(u);
+    const a = (await draft(u, conv)).attachment;
+    const id = uuid();
+    const old = await imgClaim({ owner: u, conv, att: a.id, id });
+    await pg.query("update mentor_turns set lease_expires_at = now() - interval '1 second' where id=$1", [old.turn.id]);
+    const count = async () => (await one<{ n: number }>("select count(*)::int n from mentor_image_observations where snapshot_id=$1", [a.id])).n;
+    expect((await save({ owner: u, turn: old.turn.id, token: old.turn.attempt_token, snap: a.id })).outcome).toBe("STALE_ATTEMPT");
+    expect((await finish({ owner: u, turn: old.turn.id, token: old.turn.attempt_token })).outcome).toBe("STALE_ATTEMPT");
+    expect((await finish({ owner: u, turn: old.turn.id, token: old.turn.attempt_token, status: "FAILED", error: { code: "X", retryable: true } })).outcome).toBe("STALE_ATTEMPT");
+    expect(await count()).toBe(0);
+    expect(await sv(conv)).toBe(0);
+    expect((await one<Rec>("select status, envelope from mentor_turns where id=$1", [old.turn.id]))).toEqual({ status: "PENDING", envelope: null });
+    // Recovery on the next claim → attempt 2 with a live lease: save and finish work.
+    const cur = await imgClaim({ owner: u, conv, att: a.id, id });
+    expect([cur.outcome, cur.turn.attempt_count]).toEqual(["CLAIMED", 2]);
+    expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id })).outcome).toBe("OK");
+    expect((await finish({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token })).outcome).toBe("OK");
+    expect(await count()).toBe(1);
+    expect(await sv(conv)).toBe(1);
+  });
+
+  it("text turn: finish with a live lease succeeds; the same worker after its lease expired is fenced", async () => {
+    const conv = await newConv();
+    const live = await claim({ conv, id: uuid() });
+    expect((await finish({ turn: live.turn.id, token: live.turn.attempt_token })).outcome).toBe("OK");
+    const late = await claim({ conv, id: uuid(), sv: 1 });
+    await pg.query("update mentor_turns set lease_expires_at = now() - interval '1 second' where id=$1", [late.turn.id]);
+    expect((await finish({ turn: late.turn.id, token: late.turn.attempt_token })).outcome).toBe("STALE_ATTEMPT");
+    expect(await sv(conv)).toBe(1);
   });
 });

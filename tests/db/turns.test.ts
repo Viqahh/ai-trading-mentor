@@ -310,7 +310,9 @@ describe("failures, retry and recovery", () => {
     const t = (await getConversation(db, A, conv.conversation_id, null)).turns[0];
     expect(t).toMatchObject({ status: "FAILED", error: { code: "PROVIDER_TIMEOUT", retryable: true } });
     g.open();
-    await run;
+    expect(await code(run)).toBe("TURN_ACTIVE"); // the worker's lease expired before it finished: fenced, nothing written
+    expect((await convRow(conv.conversation_id))!.state_version).toBe(0);
+    expect((await turnRow(conv.conversation_id, b.client_turn_id))!.envelope).toBeNull();
   });
 
   it("no provider configured → PROVIDER_UNCONFIGURED without creating a turn or using quota", async () => {

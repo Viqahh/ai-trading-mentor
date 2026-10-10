@@ -48,8 +48,9 @@ export const ImageObservation = z.object({
   const fail = (message: string) => ctx.addIssue({ code: "custom", message });
   const seq = (ids: string[], prefix: string) => ids.every((id, i) => id === `${prefix}-${i + 1}`);
   if (!seq(o.observations.map(x => x.id), "obs") || !seq(o.readable_labels.map(x => x.id), "lbl")) fail("id harus unik dan berurutan");
-  const ids = new Set(o.readable_labels.map(l => l.id));
-  if ((o.symbol_label && !ids.has(o.symbol_label)) || (o.timeframe_label && !ids.has(o.timeframe_label))) fail("label symbol/timeframe tidak ada");
+  const kind = new Map(o.readable_labels.map(l => [l.id, l.kind]));
+  if (o.symbol_label && kind.get(o.symbol_label) !== "SYMBOL") fail("symbol_label harus menunjuk label SYMBOL");
+  if (o.timeframe_label && kind.get(o.timeframe_label) !== "TIMEFRAME") fail("timeframe_label harus menunjuk label TIMEFRAME");
   if (o.quality === "NOT_A_CHART" && (o.observations.length || o.readable_labels.length)) fail("NOT_A_CHART tanpa observasi/label");
   if (o.quality === "UNREADABLE" && o.readable_labels.some(l => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG")) fail("UNREADABLE tanpa label numerik");
   if (o.needs_clarification && !o.uncertainties.length) fail("needs_clarification memerlukan uncertainty");

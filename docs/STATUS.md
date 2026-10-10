@@ -759,6 +759,12 @@ Checks pada working tree sebelum commit D-57:
 - e2e 25/25 (baru: API upload pada server e2e dengan flag aktif).
 - Uji mutasi lokal: tes batas global gagal saat lock global dicopot; fungsi asli dipulihkan dan diverifikasi.
 
+Perbaikan review ac747a3 (11 Okt):
+- Lease kedaluwarsa: finish/save → STALE_ATTEMPT (migration `20261011000001`, diterapkan lokal tanpa reset).
+- Kind label symbol/timeframe divalidasi.
+- 5 regression gagal pada kode lama. Tes DB "expired lease" kini mengharuskan worker lama ditolak; sebelumnya ia boleh menyelesaikan turn.
+- Checks: lint/typecheck/build PASS, unit 193/193, test:db 34/34, e2e 25/25.
+
 Belum:
 - `runTurn` belum memakai claim image; selector image → FEATURE_UNAVAILABLE.
 - Observer/tutor, budget bersama, prompt ta3-o1/ta3-p1, validator `img:`, konfirmasi, alur METADATA/RESOLVE, restore history image.

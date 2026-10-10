@@ -538,4 +538,8 @@ Implementasi (detail TA3 §10, DATA-CONTRACTS §D-57):
 - **Origin:** lokal `http://127.0.0.1:3000` (README), e2e `http://127.0.0.1:3100`; environment lain belum ada.
 - **Flag:** `MENTOR_IMAGE_ENABLED` default false; hanya server e2e yang mengaktifkannya untuk tes API upload.
 
+Addendum review ac747a3 (11 Oktober 2026):
+- **Lease:** lease kedaluwarsa kini mencabut hak tulis. `mentor_finish_turn` (semua mode) dan `mentor_save_observation` mewajibkan `lease_expires_at > now()`, selain PENDING dan token. Worker yang terlambat mendapat STALE_ATTEMPT tanpa insert observasi, perubahan state_version atau penyelesaian turn. Di `runTurn`, STALE_ATTEMPT tetap dipetakan ke TURN_ACTIVE. Diterapkan lewat migration additive baru `20261011000001`.
+- **Label:** `symbol_label`/`timeframe_label` non-null wajib menunjuk label kind SYMBOL/TIMEFRAME.
+
 Change log: 2026-10-10 | D-57 | TA3 bagian 1 (upload/storage/lifecycle/claim image) + koreksi spec (lock global, idempotensi RESOLVE, observer_config retry, contoh deadline) | migration, image.ts, handler, routes, service, contracts, cleanup script, tests, docs | Claude (agent).

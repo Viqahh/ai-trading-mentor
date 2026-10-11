@@ -3,7 +3,10 @@ Updated: 11 Oktober 2026 · checkpoint remote 6977026; D-55 dan TA3 D-57–D-60
 
 ## Antrean aktif — jangan jalankan instruksi historis sebagai antrean baru
 
-1. **Live berikutnya: Gate B text, E07 repeat 4–5 saja.** Perintah D-55 di bawah; maksimal 8 call, hanya sisa alur yang belum punya output pada model 3.6. Jalankan dari Mac yang mempunyai key, setelah membaca ledger dan penggunaan hari Pacific. Sesi Codex Work ini tidak mempunyai key atau akses proses di Mac, jadi live belum dijalankan pada checkpoint ini.
+1. ~~**Gate B text, E07 repeat 4–5 pada 3.6**~~ — **selesai 11 Okt** (`evals/reviews/ta1-2026-10-11T11-55-45-454Z-live.json`):
+   - Kedua alur lengkap: 4 tahap VALID, 4 call, model diminta dan aktual `gemini-3.6-flash`, tanpa 429/503/mismatch.
+   - Assessment kedua repeat PARTIAL terhadap pertanyaan mentor yang sebenarnya; perlu dinilai human review.
+   - Coverage E07 untuk 3.6 tergantung keputusan apakah r1–3 (diminta 3.5, aktual 3.6) dihitung.
 2. **TA3 dikerjakan offline:** audit request dan rencana isolasi HTTP 400 di bawah. Tahan smoke identik dan batch gambar sampai runtime berhasil. Kegagalan gambar tidak menghalangi eval text, tetapi keduanya tetap belum PASS.
 3. Sesudah E07, susun sisa coverage text dari bukti dengan model/prompt/config yang sama, lalu review kualitas. Bukti 3.5 tidak digabung ke 3.6. Untuk target 3.6, sisa 40 tahap / worst-case 80 sebelum E07 dilengkapi: sisa budget 65 belum menutup worst-case; jangan menjanjikan satu run penuh atau amend approval otomatis.
 4. Setelah runtime gambar berhasil, baru rencanakan approval eval gambar penuh, batch live dan review manusia. Tutup checklist TA3 sebelum pilot; jangan memulai fase berikutnya otomatis.
@@ -12,7 +15,7 @@ Updated: 11 Oktober 2026 · checkpoint remote 6977026; D-55 dan TA3 D-57–D-60
 
 | Scope | Terpakai / approval | Sisa | Batas |
 | --- | --- | --- | --- |
-| Text sintetis | 108/173 | 65 | Approval ini tidak mencakup chart/gambar |
+| Text sintetis | 112/173 | 61 | Approval ini tidak mencakup chart/gambar |
 | Smoke gambar | 2/4 | 2 | Di bawah worst-case pipeline T3-CLEAR#1 (3) |
 | Eval gambar penuh | Belum ada approval | — | Batch penuh belum boleh dijalankan |
 

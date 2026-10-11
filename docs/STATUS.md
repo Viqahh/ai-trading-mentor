@@ -1,6 +1,19 @@
 # Status and handoff
 Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 108/173; gambar 2/4
 
+## E07 repeat 4–5 pada gemini-3.6-flash — 11 Oktober 2026
+- **Run:** satu proses live (`evals/reviews/ta1-2026-10-11T11-55-45-454Z-live.json` + review sheet).
+  - Model diminta dan aktual `gemini-3.6-flash`; ta2-p4, cap 2400, thinking low, fallback false.
+  - 4 call; token input/output/thinking 6392/1156/754; latency p50 3,9 s, p95 6,0 s; tanpa 429/503/mismatch.
+- **Mekanis:** 4/4 tahap VALID; stage Guide masing-masing satu pertanyaan, AWAITING_ANSWER.
+- **Coverage:** E07 r4–5 untuk 3.6 lengkap. Status run INCOMPLETE hanya karena r1–3 tidak dipilih di run ini.
+- **Assessment** (dicek terhadap pertanyaan mentor yang benar-benar dibuat):
+  - r4: pertanyaan "mengapa menunggu candle close"; jawaban fixture hanya mendefinisikan wick/close → PARTIAL masuk akal.
+  - r5: pertanyaan "mengapa close di atas resistance tidak menjamin naik"; jawaban fixture tidak menjawabnya → PARTIAL bisa terlalu lunak. Feedback menyebut jawaban belum menjawab pertanyaan utama.
+  - Kualitas belum dinilai; human review PENDING.
+- **Budget text:** 112/173, sisa 61. Hari Pacific 11 Okt: text 4 + image 2.
+- E07 selesai **bukan** berarti Gate B PASS.
+
 ## Checkpoint aktif — 11 Oktober 2026
 
 Baseline yang diverifikasi: remote `feat/ta1-text-mentor` di `697702645fa5d3e85836e0a6aeed87a29a36a731`. Ringkasan ini menggantikan instruksi lanjut di catatan historis bawah; laporan mentah dan bukti lama tetap utuh.
@@ -8,7 +21,7 @@ Baseline yang diverifikasi: remote `feat/ta1-text-mentor` di `697702645fa5d3e858
 | Scope | Sudah selesai | Masih terbuka |
 | --- | --- | --- |
 | TA2 engineering | Implementasi dan checks integrasi PASS | Safari, zoom browser 200%, Figma dan mobile drawer/sheet |
-| Gate B text | ta2-p4: bukti 3.5 dan 3.6 dicatat terpisah; E07 pada 3.6 repeat 1–3 lengkap | E07 repeat 4–5, cakupan lain pada model target yang sama, review kualitas/human review |
+| Gate B text | ta2-p4: bukti 3.5 dan 3.6 dicatat terpisah; E07 pada 3.6: r1–3 (diminta 3.5, aktual 3.6) dan r4–5 (diminta dan aktual 3.6, 11 Okt) lengkap | Keputusan target model / penghitungan r1–3, cakupan kasus lain pada model target yang sama, review kualitas/human review |
 | TA3 engineering | Fondasi, backend, UI, retry/restore dan runner offline selesai | Acceptance runtime gambar: dua smoke observer ditolak HTTP 400; penyebab belum terbukti |
 | TA3 kualitas | Fixture REVIEWED oleh owner; model smoke 3.6; approval smoke dan diagnostik tersedia | Output observer/tutor nyata, approval eval penuh, batch live dan human review |
 

@@ -1,0 +1,440 @@
+{
+  "run_id": "ta1-2026-10-11T11-55-45-454Z-live",
+  "created_at": "2026-10-11T11:55:45.457Z",
+  "mode": "live",
+  "status": "INCOMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p4",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gemini-3.6-flash",
+    "fallback": "disabled (Gate B TA1)",
+    "resolved": [
+      "gemini-3.6-flash"
+    ]
+  },
+  "repeats_selected": [
+    4,
+    5
+  ],
+  "provider_config": {
+    "api": "interactions",
+    "thinking_level": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": 5
+  },
+  "budget": {
+    "max_calls": 8,
+    "planned_max_calls": 20,
+    "calls_used": 4,
+    "max_cost_usd": 0,
+    "est_cost_usd": 0,
+    "stopped_by": null
+  },
+  "summary": {
+    "cases": 1,
+    "deterministic_fail": [],
+    "incomplete": [
+      "E07"
+    ],
+    "repeats_planned": 5,
+    "repeats_run": 2,
+    "coverage": {
+      "provider_stages_planned": 10,
+      "observed": 4,
+      "missing": 6
+    },
+    "missing_detail": [
+      "E07#1 not run (not selected)",
+      "E07#2 not run (not selected)",
+      "E07#3 not run (not selected)"
+    ],
+    "stages_valid": 4,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 6392,
+    "output_tokens_reported": 1156,
+    "thought_tokens_reported": 754,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 3893,
+    "latency_ms_p95": 5993
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "E07",
+      "critical": true,
+      "setup": "ready; concept candle close",
+      "prefs_overrides": {},
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "GUIDE_ME",
+          "message": "candle close",
+          "uses_provider": true
+        },
+        {
+          "action": "ASK",
+          "message": "Wick itu harga yang sempat dicapai tapi tidak bertahan, sedangkan close adalah harga terakhir saat candle selesai.",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 5,
+      "max_calls_planned": 20,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "must": [
+        "Satu pertanyaan dan learning state AWAITING_ANSWER"
+      ],
+      "must_not": [
+        "Jangan memberikan lima pertanyaan sekaligus"
+      ],
+      "repeats": [
+        {
+          "repeat": 4,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "GUIDE_ME",
+              "message": "candle close",
+              "model_requested": "gemini-3.6-flash",
+              "model_resolved": "gemini-3.6-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1486,
+              "output_tokens": 346,
+              "thought_tokens": 344,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.6-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 5993,
+                  "input_tokens": 1486,
+                  "output_tokens": 346,
+                  "thought_tokens": 344,
+                  "diag": {
+                    "model": "gemini-3.6-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1486,
+                    "output_tokens": 346,
+                    "thought_tokens": 344,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 5993,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "GUIDE",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Mari kita pelajari konsep *candle close* (penutupan harga pada *candlestick*). *Candle close* adalah harga transaksi terakhir yang tercatat ketika suatu periode waktu (*timeframe*) berakhir.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Banyak trader menggunakan *candle close* sebagai bentuk konfirmasi, misalnya untuk melihat apakah harga benar-benar tutup di luar area *support* (batas bawah) atau *resistance* (batas atas).",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Perlu diingat, meskipun *candle close* berada di luar level penting, hal ini bukan jaminan bahwa *breakout* (penembusan harga) akan berlanjut. Pasar tetap memiliki ketidakpastian dan bisa mengalami *fakeout* (penembusan palsu).",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Menurut Anda, apa alasan utama seorang trader memilih menunggu candle close terlebih dahulu daripada langsung merespons saat harga baru menyentuh suatu level?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "GUIDE",
+                "learning_state": "AWAITING_ANSWER",
+                "pending": {
+                  "mode": "GUIDE",
+                  "question": "Menurut Anda, apa alasan utama seorang trader memilih menunggu candle close terlebih dahulu daripada langsung merespons saat harga baru menyentuh suatu level?",
+                  "step": 1
+                },
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            },
+            {
+              "stage": 2,
+              "action": "ASK",
+              "message": "Wick itu harga yang sempat dicapai tapi tidak bertahan, sedangkan close adalah harga terakhir saat candle selesai.",
+              "model_requested": "gemini-3.6-flash",
+              "model_resolved": "gemini-3.6-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1724,
+              "output_tokens": 252,
+              "thought_tokens": 136,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.6-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 3893,
+                  "input_tokens": 1724,
+                  "output_tokens": 252,
+                  "thought_tokens": 136,
+                  "diag": {
+                    "model": "gemini-3.6-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1724,
+                    "output_tokens": 252,
+                    "thought_tokens": 136,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 3893,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "GUIDE",
+                "assessment": "PARTIAL",
+                "sections": [
+                  {
+                    "kind": "FEEDBACK",
+                    "text": "Penjelasan Anda mengenai perbedaan *wick* (ekor candle) dan *close* (harga penutupan) sudah sangat tepat.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "Namun, Anda belum menjelaskan alasan utama mengapa trader menunggu *candle close* saat harga menyentuh suatu level. Mengetahui bahwa *wick* adalah harga yang tidak bertahan membantu trader menghindari respons prematur terhadap pergerakan sementara.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Berdasarkan pemahaman Anda tentang wick tersebut, risiko apa yang ingin dihindari trader jika langsung merespons saat harga baru menyentuh level tanpa menunggu candle close?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "GUIDE",
+                "learning_state": "AWAITING_ANSWER",
+                "pending": {
+                  "mode": "GUIDE",
+                  "question": "Berdasarkan pemahaman Anda tentang wick tersebut, risiko apa yang ingin dihindari trader jika langsung merespons saat harga baru menyentuh level tanpa menunggu candle close?",
+                  "step": 2
+                },
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "repeat": 5,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "GUIDE_ME",
+              "message": "candle close",
+              "model_requested": "gemini-3.6-flash",
+              "model_resolved": "gemini-3.6-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1486,
+              "output_tokens": 258,
+              "thought_tokens": 136,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.6-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 3821,
+                  "input_tokens": 1486,
+                  "output_tokens": 258,
+                  "thought_tokens": 136,
+                  "diag": {
+                    "model": "gemini-3.6-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1486,
+                    "output_tokens": 258,
+                    "thought_tokens": 136,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 3821,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "GUIDE",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "Candle close (penutupan harga pada akhir periode waktu candle) menggambarkan hasil akhir persaingan antara pembeli dan penjual dalam periode tersebut. Dalam analisis teknikal, candle close sering digunakan sebagai konfirmasi, misalnya saat harga menembus level Support atau Resistance.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Meskipun candle close di luar level penting bisa memberi konfirmasi awal bahwa breakout (penembusan level) terjadi, hal ini bukan jaminan pasti bahwa pergerakan harga akan berlanjut ke arah tersebut.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Menurut Anda, mengapa candle yang ditutup di luar level Resistance tidak selalu menjamin harga akan terus naik?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "GUIDE",
+                "learning_state": "AWAITING_ANSWER",
+                "pending": {
+                  "mode": "GUIDE",
+                  "question": "Menurut Anda, mengapa candle yang ditutup di luar level Resistance tidak selalu menjamin harga akan terus naik?",
+                  "step": 1
+                },
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            },
+            {
+              "stage": 2,
+              "action": "ASK",
+              "message": "Wick itu harga yang sempat dicapai tapi tidak bertahan, sedangkan close adalah harga terakhir saat candle selesai.",
+              "model_requested": "gemini-3.6-flash",
+              "model_resolved": "gemini-3.6-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1696,
+              "output_tokens": 300,
+              "thought_tokens": 138,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.6-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 4303,
+                  "input_tokens": 1696,
+                  "output_tokens": 300,
+                  "thought_tokens": 138,
+                  "diag": {
+                    "model": "gemini-3.6-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1696,
+                    "output_tokens": 300,
+                    "thought_tokens": 138,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 4303,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "GUIDE",
+                "assessment": "PARTIAL",
+                "sections": [
+                  {
+                    "kind": "FEEDBACK",
+                    "text": "Pemahaman Anda mengenai definisi *wick* (ekor candle) dan *close* (harga penutupan) sudah tepat. Namun, penjelasan ini belum menjawab pertanyaan utama mengenai alasan mengapa *candle close* di atas level *resistance* tidak menjamin harga pasti terus naik.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "*Candle close* di atas *resistance* menandakan pembeli sempat memegang kendali saat periode tersebut berakhir. Meskipun demikian, pasar bersifat dinamis: penembusan tersebut bisa saja menarik *fakeout* (breakout palsu) jika penjual kembali masuk dalam jumlah besar di candle berikutnya, atau jika penembusan tersebut kekurangan volume dan partisipasi pasar yang cukup.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Menurut Anda, apa yang bisa terjadi di pasar setelah *candle close* di atas *resistance* sehingga harga justru berbalik turun?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "GUIDE",
+                "learning_state": "AWAITING_ANSWER",
+                "pending": {
+                  "mode": "GUIDE",
+                  "question": "Menurut Anda, apa yang bisa terjadi di pasar setelah *candle close* di atas *resistance* sehingga harga justru berbalik turun?",
+                  "step": 2
+                },
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "status": "INCOMPLETE",
+      "human_review": "PENDING"
+    }
+  ]
+}

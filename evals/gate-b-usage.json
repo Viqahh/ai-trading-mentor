@@ -224,6 +224,23 @@
       "status": "INCOMPLETE",
       "stopped_by": "PROVIDER_UNAVAILABLE_503",
       "models_resolved": []
+    },
+    {
+      "run_id": "ta1-2026-10-11T11-55-45-454Z-live",
+      "at": "2026-10-11T11:55:45.457Z",
+      "cases": [
+        "E07"
+      ],
+      "repeats": [
+        4,
+        5
+      ],
+      "calls": 4,
+      "status": "INCOMPLETE",
+      "stopped_by": null,
+      "models_resolved": [
+        "gemini-3.6-flash"
+      ]
     }
   ]
 }

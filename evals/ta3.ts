@@ -235,7 +235,7 @@ export function preflightTa3(env: Record<string, string | undefined>, opts: { ap
 const HALT = new Set(["TRANSIENT_RATE", "QUOTA_OR_BILLING", "TRANSIENT_UNAVAILABLE", "MODEL_MISMATCH"]);
 type StageResult = {
   stage: "FIRST" | "RESOLVE" | "CONFIRM"; status: string; outcome: Outcome | null; skipped?: string;
-  calls: Pick<CallRecord, "stage" | "purpose" | "model" | "outcome" | "error_class" | "latency_ms" | "input_tokens" | "output_tokens" | "thought_tokens">[];
+  calls: Pick<CallRecord, "stage" | "purpose" | "model" | "outcome" | "error_class" | "latency_ms" | "input_tokens" | "output_tokens" | "thought_tokens" | "diag" | "error_detail">[];
   models_resolved: (string | null)[]; content: unknown; image: unknown;
 };
 
@@ -294,8 +294,9 @@ export async function runUnit(c: Ta3Case, repeat: number, provider: Provider, cf
     }
     stages.push({
       stage, outcome, status: o ? o.status : `FAILED:${(r.failure as { code?: string })?.code ?? String(r.failure)}`,
-      calls: trace.calls.map(({ stage: s, purpose, model, outcome: oc, error_class, latency_ms, input_tokens, output_tokens, thought_tokens }) =>
-        ({ stage: s, purpose, model, outcome: oc, error_class, latency_ms, input_tokens, output_tokens, thought_tokens })),
+      // diag (status, error codes, usage, output presence) and the sanitized error detail are kept for diagnosis.
+      calls: trace.calls.map(({ stage: s, purpose, model, outcome: oc, error_class, latency_ms, input_tokens, output_tokens, thought_tokens, diag, error_detail }) =>
+        ({ stage: s, purpose, model, outcome: oc, error_class, latency_ms, input_tokens, output_tokens, thought_tokens, diag, error_detail })),
       models_resolved: trace.calls.map((x) => x.diag?.model ?? null), content: o?.content ?? null, image: o && "image" in o ? o.image : null,
     });
     return trace.calls.find((x) => x.error_class && HALT.has(x.error_class))?.error_class ?? null;
@@ -478,7 +479,8 @@ export function reviewSheetTa3(r: Ta3Report): string {
   if (!r.results.length) for (const c of r.cases) lines.push(`| ${c.id} | ${c.repeats}× | ${c.fixture} | ${cell(c.input.message || c.input.action)} | ${cell(c.expect.must.join("; "))} | NOT_RUN | — | | | | | |`);
   for (const u of r.results) {
     const c = r.cases.find((x) => x.id === u.case)!;
-    const stages = u.stages.map((s) => `${s.stage}:${s.status}${s.outcome ? `/${s.outcome}` : ""} (${s.calls.length} call) ${cell(JSON.stringify(s.content)).slice(0, 400)}`).join("<br>");
+    const failure = (s: (typeof u.stages)[number]) => s.calls.filter((c) => c.error_class).map((c) => ` [${c.stage}/${c.purpose} ${c.error_class} http=${c.diag?.http_status ?? "null"} codes=${JSON.stringify(c.diag?.error_codes ?? null)}: ${cell(c.error_detail ?? "")}]`).join("");
+    const stages = u.stages.map((s) => `${s.stage}:${s.status}${s.outcome ? `/${s.outcome}` : ""} (${s.calls.length} call)${failure(s)} ${cell(JSON.stringify(s.content)).slice(0, 400)}`).join("<br>");
     lines.push(`| ${u.case} | ${u.repeat} (${u.status}${u.source && u.source !== "this_run" ? `, bukti: ${u.source}` : ""}) | ${u.fixture} | ${cell(c.input.message || c.input.action)} | ${cell(c.expect.must.join("; "))} | ${stages} | ${cell(JSON.stringify(u.auto_checks))} | | | | | |`);
   }
   return lines.join("\n") + "\n";

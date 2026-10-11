@@ -98,12 +98,31 @@ export function classifyHttp(status: number, message: string): ErrorClass {
   return "UNKNOWN";
 }
 
+/**
+ * The structured part of an SDK HTTP error body ({error:{status, details:[{fieldViolations}]}}): the status code
+ * string and the violated request fields with their descriptions. Nothing else (no headers, no request echo).
+ */
+function errorBody(err: unknown): { code: string | null; fields: string[] } {
+  const body = (err as { error?: { error?: unknown } })?.error?.error;
+  if (!body || typeof body !== "object") return { code: null, fields: [] };
+  const b = body as { status?: unknown; details?: unknown };
+  const fields = (Array.isArray(b.details) ? b.details : []).flatMap((d) => {
+    const v = (d as { fieldViolations?: unknown })?.fieldViolations;
+    return Array.isArray(v) ? v.map((x) => `${String((x as { field?: unknown }).field ?? "?")}: ${String((x as { description?: unknown }).description ?? "")}`) : [];
+  });
+  return { code: typeof b.status === "string" ? b.status : null, fields };
+}
+
 function toProviderError(e: unknown, timedOut: boolean): ProviderError {
   if (e instanceof ProviderError) return e;
   const err = e as { status?: unknown; statusCode?: unknown; name?: string; message?: string; cause?: unknown };
   const msg = String(err?.message ?? e);
   const status = typeof err?.status === "number" ? err.status : typeof err?.statusCode === "number" ? err.statusCode : null;
-  if (status !== null) return new ProviderError(classifyHttp(status, msg), msg, status);
+  if (status !== null) {
+    const { code, fields } = errorBody(e);
+    return new ProviderError(classifyHttp(status, msg), fields.length ? `${msg} | fields: ${fields.join("; ")}` : msg, status,
+      { ...UNKNOWN_DIAG, http_status: status, error_codes: code ? [code] : null });
+  }
   if (timedOut || /timeout|timed out|abort/i.test(`${err?.name} ${msg}`)) return new ProviderError("PROVIDER_DEADLINE", msg);
   if (/fetch failed|ECONNRESET|ENOTFOUND|ECONNREFUSED|network|connection/i.test(`${err?.name} ${msg} ${String(err?.cause ?? "")}`))
     return new ProviderError("TRANSIENT_NETWORK", msg);

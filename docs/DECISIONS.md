@@ -632,3 +632,13 @@ Addendum review 7e1c7f8 (11 Oktober 2026), offline:
   - Semua baris request tetap mengurangi budget; ledger tidak direset.
   - Laporan menampilkan unit yang dipakai ulang beserta sumber buktinya.
 - **Satu perhitungan:** `planUnits` dipakai bersama oleh preflight dan eksekusi, sehingga budget dihitung untuk unit yang benar-benar belum selesai.
+
+Addendum review 26b1664 (11 Oktober 2026), offline:
+- **Diagnostik kegagalan:**
+  - `CallRecord.error_detail` menyimpan alasan provider yang disanitasi (key/token/Authorization/Bearer dan blob panjang seperti base64 di-redact) dan dibatasi 400 karakter, hanya untuk call yang gagal.
+  - Untuk error HTTP, adapter mengisi `diag.error_codes` dari status body (mis. INVALID_ARGUMENT) dan menambahkan field violation (`field: description`) ke detail.
+  - Runner eval kini menyimpan `diag` dan `error_detail` per call di laporan dan bukti unit. Pesan error publik aplikasi tetap generik; status/token yang tidak diketahui tetap null.
+  - Laporan dan bukti smoke historis tidak diedit.
+- **Body request SDK 2.27.0 observer** (dicek dengan fetch mock dan key palsu) cocok dengan dokumentasi Interactions API: `model`, `system_instruction`, `input` = [text, `{type:"image", data, mime_type:"image/png"}`], `response_format` = TextResponseFormat `{type:"text", mime_type:"application/json", schema}`, `store:false`, `generation_config {max_output_tokens:1500, thinking_level:"low"}`. Tidak ada field asing.
+  - Dokumentasi tidak memuat contoh gambar + `response_format` sekaligus. Tidak ada ketidakcocokan yang terbukti, jadi schema, prompt dan adapter tidak diubah.
+- **Penyebab INVALID_REQUEST** pada smoke 11 Okt **tetap belum diketahui** (tidak ada bukti baru). Sisa approval smoke 2 < worst-case T3-CLEAR#1 = 3, sehingga preflight akan menolak smoke ulang; approval tidak diubah.

@@ -742,6 +742,12 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 
 **Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
 
+## Diagnostik smoke TA3 — review 26b1664 (11 Oktober 2026)
+- **Perbaikan:** laporan dan bukti unit eval gambar kini menyimpan `diag` (HTTP status, kode error, usage) dan `error_detail` (alasan provider yang disanitasi dan dibatasi, termasuk lokasi field). Pesan publik aplikasi tetap generik.
+- **Regression:** 7 tes dengan fetch mock SDK sungguhan, gagal pada baseline lalu lulus. Tes sentinel sempat menemukan kebocoran token `Bearer` di sanitizer sebelum diperbaiki.
+- **Body observer SDK 2.27.0** cocok dengan dokumentasi Interactions API; tidak ada ketidakcocokan yang terbukti.
+- **Penyebab INVALID_REQUEST asli masih belum diketahui.** Smoke ulang butuh approval baru: sisa 2 < worst-case 3.
+
 ## Smoke gambar TA3 — T3-CLEAR#1 (11 Oktober 2026) — GAGAL: INVALID_REQUEST
 - **Prasyarat yang benar-benar terpenuhi:**
   - Owner meninjau dan menerima 6 fixture + ground truth (manifest REVIEWED, `reviewed_by: viqah`); review Codex tidak dicatat sebagai review manusia.

@@ -24,7 +24,25 @@ export type CallRecord = {
   output_tokens: number | null;
   thought_tokens: number | null;
   diag: ProviderDiag | null;
+  /** Failed calls only: the provider's reason, sanitized and bounded (see safeErrorDetail). Never shown to users. */
+  error_detail: string | null;
 };
+
+const DETAIL_MAX = 400;
+/**
+ * Provider error text that is safe to keep for diagnosis: keys/tokens/credentials and long opaque blobs
+ * (base64 image data, tokens) are redacted, whitespace collapsed, length bounded.
+ */
+export function safeErrorDetail(message: string): string {
+  return message
+    .replace(/AIza[0-9A-Za-z_-]{8,}/g, "[redacted-key]")
+    .replace(/\bbearer\s+[^\s,;&"']+/gi, "Bearer [redacted]")
+    .replace(/\b(x-goog-api-key|api[_-]?key|key|token|access_token|authorization|bearer)(\s*[=:]\s*|\s+)("?)[^\s,;&"']+/gi, "$1=[redacted]")
+    .replace(/[A-Za-z0-9+/_-]{40,}={0,2}/g, "[redacted-data]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, DETAIL_MAX);
+}
 
 /**
  * Shared per-attempt budget for image turns (TA3 §5.2): one absolute deadline and one call count for observer
@@ -81,6 +99,7 @@ export async function generate<T>(
         output_tokens: r.outputTokens,
         thought_tokens: r.thoughtTokens ?? r.diag?.thought_tokens ?? null,
         diag: r.diag ?? null,
+        error_detail: mismatch ? `model diminta ${model}, provider melaporkan ${actual}` : null,
       };
       calls.push(rec);
       // Checked per response, before any repair/fallback is allowed; diagnostics and usage stay on the record.
@@ -100,6 +119,7 @@ export async function generate<T>(
         output_tokens: diag?.output_tokens ?? null,
         thought_tokens: diag?.thought_tokens ?? null,
         diag,
+        error_detail: safeErrorDetail(e instanceof Error ? e.message : String(e)),
       });
       return { ok: false as const, cls, message: e instanceof Error ? e.message : String(e) };
     }

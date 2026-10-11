@@ -11,8 +11,8 @@ Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). A
 - **D-60:** runner eval gambar offline siap (`npm run eval:ta3`); fixture NOT_REVIEWED; rencana min 42 / worst 84 call dalam 5 batch.
 - **Smoke 11 Okt:** fixture REVIEWED oleh owner, approval smoke (3 request, gemini-3.6-flash, $0). T3-CLEAR#1 → observer **INVALID_REQUEST** (1 request, sisa 2). Penyebab belum tercatat karena runner tidak menyimpan HTTP status/pesan error.
 - **Berikutnya, atas instruksi owner** (semuanya butuh keputusan/approval):
-  1. perbaikan offline: simpan HTTP status/pesan error provider (tanpa key/bytes) di laporan eval gambar;
-  2. lalu, bila owner setuju, satu smoke ulang dalam sisa approval (2 request) untuk mendiagnosis INVALID_REQUEST — tidak otomatis;
+  1. ~~simpan HTTP status/pesan error provider di laporan~~ — selesai (review 26b1664);
+  2. smoke diagnostik ulang butuh **approval baru**: sisa approval smoke 2 < worst-case T3-CLEAR#1 = 3, jadi preflight akan menolak (worst-case tidak diturunkan);
   3. batch live per hari Pacific (butuh approval evaluasi penuh; approval smoke tidak mencakupnya): `npm run eval:ta3:preflight` lalu `EVAL_MODE=live EVAL_BATCH=<n> EVAL_MAX_CALLS=<worst batch> npm run eval:ta3` (hanya unit DONE dengan identitas sama dan bukti tersimpan yang dilewati; bukti di `evals/reviews/ta3/units/`, laporan di `evals/reviews/ta3/`);
   4. human review semua output.
 - **Sebelum gate kualitas:** approval image, pilihan model vision, fixture gambar reviewed.

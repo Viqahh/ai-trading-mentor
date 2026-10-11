@@ -495,6 +495,10 @@ Fixture eval kualitas (bukan mock):
     - Batas call dan ledger per request yang tahan interupsi.
     - Guard model untuk semua call eval.
     - Preflight offline; laporan live tracked di `evals/reviews/ta3/` dengan config dan coverage.
+  - **Review 7e1c7f8:**
+    - DONE butuh outcome di setiap tahap wajib.
+    - Resume terikat identitas evaluasi dan bukti unit yang tersimpan sebelum ledger.
+    - Preflight dan eksekusi memakai `planUnits` yang sama.
 - [ ] Review fixture, approval image, smoke runtime image + `response_format`, eval live, dan human review; Gate kualitas (blockers §7).
 
 **Origin per environment:** lokal `http://127.0.0.1:3000` (alamat dev server di README; `localhost:3000` adalah origin lain dan ditolak), e2e `http://127.0.0.1:3100` (playwright). Environment lain belum ada; nilainya ditetapkan saat environment itu dibuat.

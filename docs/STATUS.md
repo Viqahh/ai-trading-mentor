@@ -742,6 +742,15 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 
 **Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
 
+## Review 7e1c7f8 — DONE/resume runner TA3 (11 Oktober 2026)
+- **Perbaikan:**
+  - Tahap wajib yang SKIPPED atau tanpa outcome → INCOMPLETE.
+  - Resume hanya memakai bukti DONE dengan identitas evaluasi yang sama dan file bukti utuh; bukti ditulis sebelum baris ledger.
+  - Catatan lama tanpa identitas tidak dipakai, tetapi request-nya tetap dihitung.
+  - Preflight = eksekusi (`planUnits`).
+- **Regression:** 7 baru, gagal pada baseline (mis. CONFIRM SKIPPED tetap DONE; catatan DONE lama tanpa identitas membuat unit dilewati dengan 0 call), lalu lulus. Selama perbaikan ditemukan dan diperbaiki satu bug lagi: catatan dari identitas lain menutupi bukti yang sah.
+- **Jalur aplikasi** tidak berubah, jadi DB/e2e tidak diulang. Tidak ada API call. Gate kualitas belum PASS.
+
 ## Review cc415a2 — runner eval gambar (11 Oktober 2026)
 - **Perbaikan:**
   - unit/batch persis (`EVAL_UNITS`, `EVAL_BATCH`) dengan resume;

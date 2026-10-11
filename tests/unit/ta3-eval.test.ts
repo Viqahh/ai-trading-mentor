@@ -101,7 +101,7 @@ describe("runs", () => {
 
 // ---------------------------------------------------------------- review cc415a2: units, pacing, call accounting, model guard
 import type { Provider as P, ProviderRequest } from "@/mentor/providers/gemini";
-import { reportDir } from "../../evals/ta3";
+import { reportDir, unitKey } from "../../evals/ta3";
 
 const OBS_JSON = JSON.stringify({ quality: "CLEAR", symbol_label: "lbl-1", timeframe_label: "lbl-2",
   observations: [{ id: "obs-1", description: "Harga turun bertahap.", region: null }],
@@ -111,12 +111,12 @@ const OBS_JSON = JSON.stringify({ quality: "CLEAR", symbol_label: "lbl-1", timef
 const diag = (model: string | null) => ({ model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 100, output_tokens: 20,
   thought_tokens: 5, output_present: true, continuation_token_present: false });
 /** Fake Gemini: valid observer + tutor answers; `tutor` overrides the tutor text/model. Records every request it receives. */
-function fakeGemini(o: { tutorText?: (r: ProviderRequest) => string; tutorModel?: string | null; onCall?: (r: ProviderRequest) => void } = {}) {
+function fakeGemini(o: { tutorText?: (r: ProviderRequest) => string; tutorModel?: string | null; onCall?: (r: ProviderRequest) => void; obs?: string } = {}) {
   const seen: ProviderRequest[] = [];
   const p: P = async (r) => {
     seen.push(r);
     o.onCall?.(r);
-    if (r.image) return { text: OBS_JSON, inputTokens: 100, outputTokens: 20, diag: diag(r.model) };
+    if (r.image) return { text: o.obs ?? OBS_JSON, inputTokens: 100, outputTokens: 20, diag: diag(r.model) };
     const d = JSON.parse(r.input.split("\n\nOUTPUT SEBELUMNYA")[0]).DATA;
     const text = o.tutorText?.(r) ?? JSON.stringify({ turn_intent: d.allowed_turn_intents[0], assessment: d.allowed_turn_intents[0] === "ANSWER_TO_PENDING" ? "PARTIAL" : null,
       sections: [{ kind: "OBSERVATION", text: "Gambar menunjukkan harga turun bertahap.", context_ids: [d.image.context.context_id], evidence_refs: [d.image.image_observation_untrusted.observations[0].evidence_ref] }],
@@ -157,7 +157,10 @@ describe("review cc415a2 — unit selection", () => {
     expect(first.coverage.done_after_run).toContain("E23#4");
     const second = await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, batch: 3, usagePath: ledger });
     expect(second.coverage.skipped_done).toEqual(["E23#4"]);
-    expect(unitIds(second)).toEqual(batchPlan()[2].units.filter((u) => u !== "E23#4"));
+    // The report lists every selected unit; E23#4 comes from stored evidence, the others ran now with their own numbers.
+    expect(unitIds(second)).toEqual(batchPlan()[2].units);
+    expect(second.results.find((u) => u.case === "E23" && u.repeat === 4)!.source).toMatch(/ta3-units/);
+    expect([...second.coverage.done_this_run, ...second.coverage.incomplete, ...second.coverage.halted]).toEqual(batchPlan()[2].units.filter((u) => u !== "E23#4"));
   });
 });
 
@@ -218,5 +221,108 @@ describe("review cc415a2 — entry and reports", () => {
     const r = await runTa3({ mode: "mock", provider: fakeGemini().p, env: { ...env3, MENTOR_MAX_OUTPUT_TOKENS: "2400" }, units: ["T3-CLEAR#1"], rpm: 5, maxCalls: 9 });
     expect(r.config).toMatchObject({ model_requested: "gemini-3.8-flash", max_output_tokens: 2400, thinking_level: "low", fallback_enabled: false, rpm: 5, max_calls: 9,
       require_resolved_model: true, units_selected: ["T3-CLEAR#1"] });
+  });
+});
+
+// ---------------------------------------------------------------- review 7e1c7f8: DONE and resume
+import { dirname } from "node:path";
+import { evalIdentity, planUnits, usedImageCalls } from "../../evals/ta3";
+import { loadConfig } from "@/mentor/core/config";
+
+const obsWith = (labels: object[]) => JSON.stringify({ ...JSON.parse(OBS_JSON), readable_labels: labels });
+const tmpLedger = () => join(mkdtempSync(join(tmpdir(), "ta3-")), "usage.jsonl");
+const ledgerOf = (path: string) => readFileSync(path, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+
+describe("review 7e1c7f8 — DONE needs every required stage to produce a reviewable outcome", () => {
+  it("CONFIRM skipped (observer read a price not in the ground truth) → INCOMPLETE, not DONE", async () => {
+    const g = fakeGemini({ obs: obsWith([{ id: "lbl-1", text: "WETH/USDC", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null },
+      { id: "lbl-3", text: "9999", kind: "PRICE_AXIS", region: null }]) });
+    const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["T3-CONFIRM#1"], usagePath: tmpLedger() });
+    expect(r.results[0].stages.map((x) => [x.stage, x.status])).toEqual([["FIRST", "COMPLETED"], ["CONFIRM", "SKIPPED"]]);
+    expect(r.results[0].status).toBe("INCOMPLETE");
+    expect([r.coverage.done_this_run, r.coverage.incomplete]).toEqual([[], ["T3-CONFIRM#1"]]);
+  });
+  it("RESOLVE skipped (no conflict was read) → INCOMPLETE", async () => {
+    const g = fakeGemini({ obs: obsWith([{ id: "lbl-1", text: "XAUUSD", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "15m", kind: "TIMEFRAME", region: null }]) });
+    const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["E23#1"] });
+    expect(r.results[0].stages.map((x) => x.status)).toEqual(["COMPLETED", "SKIPPED"]);
+    expect(r.results[0].status).toBe("INCOMPLETE");
+  });
+});
+
+describe("review 7e1c7f8 — resume is bound to the evaluation identity and stored evidence", () => {
+  it("same identity + evidence → skipped with 0 calls and the evidence source reported", async () => {
+    const ledger = tmpLedger();
+    const first = await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
+    expect(first.coverage.done_this_run).toEqual(["T3-CLEAR#1"]);
+    const evidence = ledgerOf(ledger).find((l) => l.kind === "unit")!.evidence as string;
+    expect(JSON.parse(readFileSync(evidence, "utf8")).result.stages[0].content).toBeTruthy(); // reviewable output stored
+    const g = fakeGemini();
+    const again = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
+    expect([g.seen.length, again.provider_calls, again.coverage.skipped_done]).toEqual([0, 0, ["T3-CLEAR#1"]]);
+    expect(again.coverage.reused).toEqual([{ unit: "T3-CLEAR#1", evidence, run_id: expect.any(String) }]);
+    expect(again.results[0]).toMatchObject({ case: "T3-CLEAR", repeat: 1, status: "DONE", source: evidence });
+  });
+
+  it("another model, generation config, mode, prompt/schema/knowledge version, manifest or case spec → old evidence not used", async () => {
+    const ledger = tmpLedger();
+    await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
+    for (const env of [{ MENTOR_PRIMARY_MODEL: "model-b" }, { ...env3, MENTOR_MAX_OUTPUT_TOKENS: "2400" }]) {
+      const g = fakeGemini();
+      const r = await runTa3({ mode: "mock", provider: g.p, env, units: ["T3-CLEAR#1"], usagePath: ledger });
+      expect([g.seen.length > 0, r.coverage.reused], JSON.stringify(env)).toEqual([true, []]);
+    }
+    const cfg = loadConfig(env3);
+    const base = evalIdentity("mock", cfg);
+    for (const changed of [evalIdentity("live", cfg), evalIdentity("mock", { ...cfg, primaryModel: "model-b" }), evalIdentity("mock", cfg, "0".repeat(64)),
+      { ...base, tutor_image_prompt: "ta3-p4" }, { ...base, observer_version: "ta3-o2" }, { ...base, knowledge_version: "k2" }, { ...base, response_schema_version: 3 }])
+      expect(changed).not.toEqual(base);
+    const planned = (c: typeof TA3_CASES) => planUnits({ mode: "mock", env: env3, units: ["T3-CLEAR#1"], usagePath: ledger, cases: c }).todo.length;
+    expect(planned(TA3_CASES)).toBe(0);
+    expect(planned(TA3_CASES.map((c) => (c.id === "T3-CLEAR" ? { ...c, input: { ...c.input, message: "beda" } } : c)))).toBe(1); // case spec changed
+  });
+
+  it("an interruption before the final report keeps DONE results usable; a run resumes only what is missing", async () => {
+    const ledger = tmpLedger();
+    const clock = fakeClock();
+    const sleep = async (ms: number) => { clock.advance(ms); throw new Error("interrupted"); }; // process dies while waiting
+    // 5 RPM, 3 units of 2 calls: the third unit has to wait → the process "dies" there (no report written).
+    await expect(runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["E24#1", "E24#2", "E24#3"], usagePath: ledger, rpm: 5, now: clock.now, sleep })).rejects.toThrow("interrupted");
+    const lines = ledgerOf(ledger);
+    expect(lines.filter((l) => l.kind === "request")).toHaveLength(4);
+    expect(lines.filter((l) => l.kind === "unit").map((l) => [l.unit, l.status])).toEqual([["E24#1", "DONE"], ["E24#2", "DONE"]]);
+    for (const l of lines.filter((x) => x.kind === "unit")) expect(existsSync(l.evidence)).toBe(true);
+    const g = fakeGemini();
+    const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["E24#1", "E24#2", "E24#3"], usagePath: ledger });
+    expect([r.coverage.skipped_done, r.coverage.done_this_run, g.seen.length]).toEqual([["E24#1", "E24#2"], ["E24#3"], 2]);
+    expect(dirname(lines[1].evidence ?? lines.find((l) => l.kind === "unit")!.evidence)).toContain("ta3-units");
+  });
+
+  it("legacy or broken DONE records (no identity, missing/changed evidence) are not reused, but their requests still count", async () => {
+    const ledger = tmpLedger();
+    writeFileSync(ledger, [
+      { kind: "request", at: "2026-10-11T00:00:00Z", run_id: "old", unit: "T3-CLEAR#1", model: "gemini-3.8-flash" },
+      { kind: "request", at: "2026-10-11T00:00:01Z", run_id: "old", unit: "T3-CLEAR#1", model: "gemini-3.8-flash" },
+      { kind: "unit", at: "2026-10-11T00:00:02Z", run_id: "old", unit: "T3-CLEAR#1", status: "DONE" },
+    ].map((l) => JSON.stringify(l)).join("\n") + "\n");
+    expect(usedImageCalls(ledger)).toBe(2);
+    const g = fakeGemini();
+    const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
+    expect([r.coverage.reused, g.seen.length]).toEqual([[], 2]);
+    expect(usedImageCalls(ledger)).toBe(4); // old usage kept, new usage added
+    // Evidence deleted or edited after the fact → not reused.
+    const ev = ledgerOf(ledger).filter((l) => l.kind === "unit").at(-1)!.evidence as string;
+    writeFileSync(ev, readFileSync(ev, "utf8").replace("COMPLETED", "EDITED"));
+    expect(planUnits({ mode: "mock", env: env3, units: ["T3-CLEAR#1"], usagePath: ledger }).todo.map(unitKey)).toEqual(["T3-CLEAR#1"]);
+  });
+
+  it("preflight and execution count the same remaining units", async () => {
+    const ledger = tmpLedger();
+    await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["E24#1"], usagePath: ledger });
+    const p = planUnits({ mode: "mock", env: env3, batch: 3, usagePath: ledger });
+    const r = await runTa3({ mode: "dry-run", env: env3, batch: 3, usagePath: ledger, identityMode: "mock" });
+    expect(r.plan.selected.units).toEqual(p.todo.map(unitKey));
+    expect(r.plan.selected.worst).toBe(p.todo.reduce((n, u) => n + u.max, 0));
+    expect(p.todo.map(unitKey)).not.toContain("E24#1");
   });
 });

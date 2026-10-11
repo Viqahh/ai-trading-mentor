@@ -14,7 +14,7 @@ Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). A
   2. pilih model vision;
   3. buat `evals/ta3-image-approval.json` (template `evals/ta3-image-approval.example.json`; terikat sha256 manifest);
   4. satu smoke runtime image + `response_format`;
-  5. batch live per hari Pacific: `npm run eval:ta3:preflight` lalu `EVAL_MODE=live EVAL_BATCH=<n> EVAL_MAX_CALLS=<worst batch> npm run eval:ta3` (unit DONE dilewati; laporan di `evals/reviews/ta3/`);
+  5. batch live per hari Pacific: `npm run eval:ta3:preflight` lalu `EVAL_MODE=live EVAL_BATCH=<n> EVAL_MAX_CALLS=<worst batch> npm run eval:ta3` (hanya unit DONE dengan identitas sama dan bukti tersimpan yang dilewati; bukti di `evals/reviews/ta3/units/`, laporan di `evals/reviews/ta3/`);
   6. human review semua output.
 - **Sebelum gate kualitas:** approval image, pilihan model vision, fixture gambar reviewed.
 - Tidak mengubah ta2-p4 atau bukti TA2.

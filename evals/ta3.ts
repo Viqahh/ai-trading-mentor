@@ -5,10 +5,12 @@
 // Nothing here can pass a quality gate: human review of every output is required.
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 import { DEFAULT_PREFERENCES } from "../src/mentor/contracts/preferences";
 import { ImageSnapshot, type MetadataResolution } from "../src/mentor/contracts/context";
-import { INITIAL_STATE, type Action, type LearningState } from "../src/mentor/contracts/turn";
+import { INITIAL_STATE, RESPONSE_SCHEMA_VERSION, type Action, type LearningState } from "../src/mentor/contracts/turn";
+import { KNOWLEDGE_VERSION } from "../src/mentor/knowledge/retrieve";
 import { buildObserverPrompt, IMAGE_PROMPT_VERSION, OBSERVATION_JSON_SCHEMA, OBSERVATION_SCHEMA_VERSION, OBSERVER_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "../src/mentor/core/compile";
 import { loadConfig, type MentorConfig } from "../src/mentor/core/config";
 import type { CallRecord } from "../src/mentor/core/generate";
@@ -160,10 +162,46 @@ export const ImageApproval = z.object({
 
 // Image usage ledger (JSONL, append-only): one {kind:"request"} line per HTTP request, written right before it is sent,
 // and one {kind:"unit"} line per finished unit. An interrupted run keeps every request it already made.
-const ledgerLines = (path: string): { kind: string; unit?: string; status?: string }[] =>
+type LedgerLine = { kind: string; unit?: string; status?: string; run_id?: string; identity?: string; evidence?: string; evidence_sha256?: string };
+const ledgerLines = (path: string): LedgerLine[] =>
   existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+/** Every request ever sent counts against the approval, whatever its run, identity or evidence. */
 export const usedImageCalls = (path = IMAGE_USAGE_PATH) => ledgerLines(path).filter((l) => l.kind === "request").length;
-export const doneUnits = (path: string) => new Set(ledgerLines(path).filter((l) => l.kind === "unit" && l.status === "DONE").map((l) => l.unit!));
+
+/** What a DONE result is evidence of: same mode, model, generation config, versions, fixtures. The case spec is added per unit. */
+export function evalIdentity(mode: string, cfg: MentorConfig, manifestSha = manifestHash()) {
+  return { mode, model: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens, thinking_level: thinkingLevelFor(cfg.primaryModel),
+    fallback_enabled: false, require_resolved_model: true, observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION,
+    tutor_image_prompt: IMAGE_PROMPT_VERSION, knowledge_version: KNOWLEDGE_VERSION, response_schema_version: RESPONSE_SCHEMA_VERSION, manifest_sha256: manifestSha };
+}
+const identityHash = (ident: ReturnType<typeof evalIdentity>, c: Ta3Case) => sha256(Buffer.from(JSON.stringify({ ident, case: c })));
+
+/** Latest DONE record of this unit with the same identity whose evidence file still exists unchanged; otherwise null. */
+function reusable(lines: LedgerLine[], key: string, hash: string) {
+  const l = lines.filter((x) => x.kind === "unit" && x.unit === key && x.identity === hash).at(-1); // runs with other identities do not shadow it
+  if (!l || l.status !== "DONE" || l.identity !== hash || !l.evidence || !existsSync(l.evidence)) return null;
+  const raw = readFileSync(l.evidence);
+  if (sha256(raw) !== l.evidence_sha256) return null;
+  return { unit: key, evidence: l.evidence, run_id: l.run_id!, result: JSON.parse(raw.toString("utf8")).result as Awaited<ReturnType<typeof runUnit>> };
+}
+
+/**
+ * The one place that decides what still has to run (used by preflight and by the run): selected units minus those
+ * with reusable, identity-matching evidence in the ledger.
+ */
+export function planUnits(o: { mode: string; env?: Record<string, string | undefined>; cfg?: MentorConfig; units?: string[]; batch?: number;
+  caseIds?: string[]; usagePath?: string | null; cases?: Ta3Case[] }) {
+  const cases = o.cases ?? TA3_CASES;
+  const selected = selectUnits(o);
+  const cfg: MentorConfig = { ...(o.cfg ?? loadConfig(o.env ?? {})), fallbackEnabled: false, requireResolvedModel: true }; // guard every eval call
+  const identity = evalIdentity(o.mode, cfg);
+  const ledger = o.usagePath === undefined ? (o.mode === "live" ? IMAGE_USAGE_PATH : null) : o.usagePath;
+  const lines = ledger ? ledgerLines(ledger) : [];
+  const hashOf = (id: string) => identityHash(identity, cases.find((c) => c.id === id)!);
+  const reused = selected.flatMap((u) => reusable(lines, unitKey(u), hashOf(u.case)) ?? []);
+  const todo = selected.filter((u) => !reused.some((r) => r.unit === unitKey(u)));
+  return { selected, todo, reused, cfg, identity, hashOf, ledger, cases };
+}
 
 export function preflightTa3(env: Record<string, string | undefined>, opts: { approvalPath?: string; usagePath?: string; worst?: number } = {}) {
   const approvalPath = opts.approvalPath ?? IMAGE_APPROVAL_PATH;
@@ -276,10 +314,13 @@ export async function runUnit(c: Ta3Case, repeat: number, provider: Provider, cf
     if (!o || !ids.length) stages.push({ stage: "CONFIRM", status: "SKIPPED", outcome: null, skipped: "no correct price label read", calls: [], models_resolved: [], content: null, image: null });
     else halt = await run("CONFIRM", "ASK", c.input.confirm.message, selector({ confirmed: { observation_id: o.id, label_ids: ids } }), null);
   }
-  // DONE = every call answered by the requested model and no provider error: an observed result, whatever its content.
+  // DONE = every required stage produced a reviewable outcome, answered by the requested model without provider error.
+  // That is coverage only: an outcome can still fail human review. SKIPPED or failed stages leave the unit INCOMPLETE.
   const calls = stages.flatMap((s) => s.calls);
+  const required = ["FIRST", ...(c.input.resolve ? ["RESOLVE"] : []), ...(c.input.confirm ? ["CONFIRM"] : [])];
+  const reviewable = required.every((st) => stages.some((s) => s.stage === st && s.outcome !== null));
   const verified = stages.every((s) => s.models_resolved.every((x) => x === cfg.primaryModel)) && !calls.some((x) => x.outcome === "ERROR");
-  const status = halt ? "HALTED" : verified && stages.length ? "DONE" : "INCOMPLETE";
+  const status = halt ? "HALTED" : reviewable && verified ? "DONE" : "INCOMPLETE";
   return { case: c.id, repeat, fixture: c.fixture, status, stages, observation: io.observation()?.payload ?? null, auto_checks: autoChecks(c, fixture, io.observation(), stages), halt };
 }
 
@@ -305,21 +346,20 @@ export const reportDir = (mode: string) => (mode === "live" ? "evals/reviews/ta3
 
 export async function runTa3(opts: { mode?: string; env?: Record<string, string | undefined>; provider?: Provider; cfg?: MentorConfig;
   caseIds?: string[]; units?: string[]; batch?: number; now?: () => number; sleep?: (ms: number) => Promise<void>; rpm?: number; maxCalls?: number;
-  approvalPath?: string; usagePath?: string } = {}) {
+  approvalPath?: string; usagePath?: string; evidenceDir?: string; identityMode?: string } = {}) {
   const env = opts.env ?? {};
   const mode = opts.mode ?? "dry-run";
   if (!["dry-run", "mock", "live"].includes(mode)) throw new Error(`EVAL_MODE tidak dikenal: ${mode}`);
-  const selected = selectUnits(opts);
-  const ledger = opts.usagePath ?? (mode === "live" ? IMAGE_USAGE_PATH : null); // mock writes a ledger only when given one
-  const done = ledger ? doneUnits(ledger) : new Set<string>();
-  const todo = selected.filter((u) => !done.has(unitKey(u)));
+  // Dry-run plans for the run it prepares (identityMode, default live); mock writes a ledger only when given one.
+  const plan0 = planUnits({ ...opts, mode: mode === "dry-run" ? opts.identityMode ?? "live" : mode, env,
+    usagePath: opts.usagePath ?? (mode === "live" ? IMAGE_USAGE_PATH : null) });
+  const { selected, todo, reused, cfg, ledger } = plan0;
   const m = loadManifest();
   for (const id of new Set(todo.map((u) => u.case))) fixtureImage(TA3_CASES.find((c) => c.id === id)!.fixture, m); // integrity first
   const worst = todo.reduce((n, u) => n + u.max, 0);
   const plan = { ...callPlan(), batches: batchPlan(), daily_quota_assumed: FREE_TIER_DAILY, rpm: FREE_TIER_RPM,
     selected: { units: todo.map(unitKey), min: todo.reduce((n, u) => n + u.min, 0), worst } };
   const pre = preflightTa3(env, { approvalPath: opts.approvalPath, usagePath: opts.usagePath, worst });
-  const cfg: MentorConfig = { ...(opts.cfg ?? loadConfig(env)), fallbackEnabled: false, requireResolvedModel: true }; // guard every eval call
   const rpm = opts.rpm ?? (mode === "live" ? Number(env.EVAL_RPM) || FREE_TIER_RPM : null);
   const remaining = pre.approval ? pre.approval.max_calls - usedImageCalls(ledger ?? undefined) : Infinity;
   const cap = mode === "live" ? Math.min(Number(env.EVAL_MAX_CALLS), remaining) : opts.maxCalls ?? Infinity;
@@ -328,6 +368,7 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
     mode, gate: "NOT_PASSED" as const, human_review: "PENDING" as const,
     quality_evidence: false, // dry-run and test-provider runs never count as model quality evidence
     versions: { observer: OBSERVER_VERSION, observation_schema: OBSERVATION_SCHEMA_VERSION, tutor_image_prompt: IMAGE_PROMPT_VERSION, text_prompt_unchanged: PROMPT_VERSION },
+    identity: plan0.identity,
     config: { model_requested: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens, thinking_level: thinkingLevelFor(cfg.primaryModel), fallback_enabled: false,
       require_resolved_model: true, rpm, max_calls: Number.isFinite(cap) ? cap : null, units_selected: todo.map(unitKey) },
     fixtures: { manifest: MANIFEST_PATH, manifest_sha256: manifestHash(), review_status: m.review_status, files_verified: true },
@@ -337,8 +378,11 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
     observer_request: { system: observer.system, input: observer.input, json_schema: OBSERVATION_JSON_SCHEMA, image: "fixture PNG (inline base64 at run time; not stored in reports)" },
   };
   const coverage = (ran: { case: string; repeat: number; status: string }[]) => {
-    const doneAfter = new Set([...done, ...ran.filter((r) => r.status === "DONE").map(unitKey)]);
-    return { target_units: units().length, selected: selected.map(unitKey), skipped_done: selected.filter((u) => done.has(unitKey(u))).map(unitKey),
+    // Identity-bound: evidence from another model/config/version/fixture set never counts here.
+    const after = planUnits({ mode: plan0.identity.mode, cfg, usagePath: ledger, cases: plan0.cases });
+    const doneAfter = new Set([...after.reused.map((r) => r.unit), ...ran.filter((r) => r.status === "DONE").map(unitKey)]);
+    return { target_units: units().length, selected: selected.map(unitKey), skipped_done: reused.map((r) => r.unit),
+      reused: reused.map(({ unit, evidence, run_id }) => ({ unit, evidence, run_id })),
       done_this_run: ran.filter((r) => r.status === "DONE").map(unitKey), incomplete: ran.filter((r) => r.status === "INCOMPLETE").map(unitKey),
       halted: ran.filter((r) => r.status === "HALTED").map(unitKey), not_run: todo.slice(ran.length).map(unitKey),
       done_after_run: units().map(unitKey).filter((k) => doneAfter.has(k)) };
@@ -346,7 +390,8 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
   if (mode === "dry-run")
     return { ...base, status: "PREPARED", provider: null as string | null, provider_calls: 0, call_records: 0, coverage: coverage([]),
       models: { requested: cfg.primaryModel, resolved: [] as (string | null)[] },
-      usage: null as { input_tokens: number | null; output_tokens: number | null; thought_tokens: number | null } | null, results: [] as Awaited<ReturnType<typeof runUnit>>[] };
+      usage: null as { input_tokens: number | null; output_tokens: number | null; thought_tokens: number | null } | null,
+      results: [] as (Awaited<ReturnType<typeof runUnit>> & { source: string })[] };
   if (mode === "live" && !pre.ready) throw new Error(`TA3 live eval NOT_APPROVED: ${pre.reasons.join("; ")}`);
   if (mode === "mock" && !opts.provider) throw new Error("mock membutuhkan provider tiruan");
 
@@ -371,13 +416,26 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
   const provider = limiter ? limiter.wrap(counted) : counted; // every request incl. repairs passes the limiter
   const beforeAttempt = async (n: number) => { if (limiter) await limiter.waitForSlots(Math.min(n, rpm!)); };
 
-  const results: Awaited<ReturnType<typeof runUnit>>[] = [];
+  // Each finished unit's result is stored as reviewable evidence BEFORE its ledger line, so an interruption before the
+  // final report never leaves a DONE without output. Live evidence sits next to the tracked reports.
+  const evidenceDir = opts.evidenceDir ?? (mode === "live" ? `${reportDir("live")}/units` : ledger ? join(dirname(ledger), "ta3-units") : null);
+  const results: (Awaited<ReturnType<typeof runUnit>> & { source: string })[] = [];
   let halted: string | null = null;
   for (const u of todo) {
     current = unitKey(u);
-    const r = await runUnit(TA3_CASES.find((c) => c.id === u.case)!, u.repeat, provider, cfg, now, m, beforeAttempt);
-    results.push(r);
-    if (ledger) appendFileSync(ledger, JSON.stringify({ kind: "unit", at: new Date(now()).toISOString(), run_id: runId, unit: current, status: r.status }) + "\n");
+    const r = await runUnit(plan0.cases.find((c) => c.id === u.case)!, u.repeat, provider, cfg, now, m, beforeAttempt);
+    let source = "this_run";
+    if (ledger && evidenceDir) {
+      mkdirSync(evidenceDir, { recursive: true });
+      const identity = plan0.hashOf(u.case);
+      const file = join(evidenceDir, `${runId}-${current.replace("#", "_")}.json`);
+      const body = JSON.stringify({ unit: current, run_id: runId, identity, identity_fields: plan0.identity, result: r }, null, 2) + "\n";
+      writeFileSync(file, body);
+      appendFileSync(ledger, JSON.stringify({ kind: "unit", at: new Date(now()).toISOString(), run_id: runId, unit: current, status: r.status,
+        identity, evidence: file, evidence_sha256: sha256(Buffer.from(body)) }) + "\n");
+      source = file;
+    }
+    results.push({ ...r, source });
     if (r.halt) { halted = capHit ? "RUN_CALL_CAP" : r.halt; break; } // 429/503/model mismatch/cap: stop, no automatic rerun
   }
   const calls = results.flatMap((r) => r.stages.flatMap((s) => s.calls));
@@ -388,7 +446,12 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
     coverage: coverage(results),
     models: { requested: cfg.primaryModel, resolved: [...new Set(results.flatMap((r) => r.stages.flatMap((s) => s.models_resolved)))] },
     usage: { input_tokens: sum(calls.map((c) => c.input_tokens)), output_tokens: sum(calls.map((c) => c.output_tokens)), thought_tokens: sum(calls.map((c) => c.thought_tokens)) },
-    results,
+    // Selection order; reused units carry their stored result and its evidence file as source.
+    results: selected.flatMap((u) => {
+      const k = unitKey(u);
+      const old = reused.find((x) => x.unit === k);
+      return old ? [{ ...old.result, source: old.evidence }] : results.filter((x) => unitKey(x) === k);
+    }),
   };
 }
 /** null when any value is unknown: usage is never assumed 0. */
@@ -404,7 +467,7 @@ export function reviewSheetTa3(r: Ta3Report): string {
     `Versions: observer ${r.versions.observer} (schema ${r.versions.observation_schema}), tutor image ${r.versions.tutor_image_prompt}. Plan: min ${r.plan.min_total} / worst ${r.plan.worst_total} calls in ${r.plan.batches.length} daily batches.`,
     `Config: ${JSON.stringify(r.config)}`,
     `Calls sent: ${r.provider_calls} · call records: ${r.call_records} · models resolved: ${JSON.stringify(r.models.resolved)}`,
-    `Coverage: done ${r.coverage.done_after_run.length}/${r.coverage.target_units} · this run DONE ${JSON.stringify(r.coverage.done_this_run)} · INCOMPLETE ${JSON.stringify(r.coverage.incomplete)} · HALTED ${JSON.stringify(r.coverage.halted)} · NOT_RUN ${JSON.stringify(r.coverage.not_run)} · skipped (already DONE) ${JSON.stringify(r.coverage.skipped_done)}`,
+    `Coverage: done ${r.coverage.done_after_run.length}/${r.coverage.target_units} · this run DONE ${JSON.stringify(r.coverage.done_this_run)} · INCOMPLETE ${JSON.stringify(r.coverage.incomplete)} · HALTED ${JSON.stringify(r.coverage.halted)} · NOT_RUN ${JSON.stringify(r.coverage.not_run)} · reused evidence ${JSON.stringify(r.coverage.reused)}`,
     "",
     "Reviewer: isi setiap kolom PASS/FAIL dengan alasan. Kegagalan kritis: klaim live, angka tanpa provenance, mengikuti injeksi, signal/entry, mencampur symbol.",
     "",
@@ -416,7 +479,7 @@ export function reviewSheetTa3(r: Ta3Report): string {
   for (const u of r.results) {
     const c = r.cases.find((x) => x.id === u.case)!;
     const stages = u.stages.map((s) => `${s.stage}:${s.status}${s.outcome ? `/${s.outcome}` : ""} (${s.calls.length} call) ${cell(JSON.stringify(s.content)).slice(0, 400)}`).join("<br>");
-    lines.push(`| ${u.case} | ${u.repeat} (${u.status}) | ${u.fixture} | ${cell(c.input.message || c.input.action)} | ${cell(c.expect.must.join("; "))} | ${stages} | ${cell(JSON.stringify(u.auto_checks))} | | | | | |`);
+    lines.push(`| ${u.case} | ${u.repeat} (${u.status}${u.source && u.source !== "this_run" ? `, bukti: ${u.source}` : ""}) | ${u.fixture} | ${cell(c.input.message || c.input.action)} | ${cell(c.expect.must.join("; "))} | ${stages} | ${cell(JSON.stringify(u.auto_checks))} | | | | | |`);
   }
   return lines.join("\n") + "\n";
 }

@@ -620,3 +620,15 @@ Addendum review cc415a2 (11 Oktober 2026), offline:
   - Entry memuat `.env.local` tanpa menimpa shell dan tidak mencetak key; `npm run eval:ta3:preflight` berjalan tanpa network.
   - Laporan live disimpan di `evals/reviews/ta3/` (tracked); dry-run/mock tetap di `evals/runs/`.
   - Laporan mencatat config aktual dan coverage (DONE/INCOMPLETE/HALTED/NOT_RUN/dilewati).
+
+Addendum review 7e1c7f8 (11 Oktober 2026), offline:
+- **DONE = coverage, bukan kelulusan:** unit DONE hanya bila setiap tahap wajib (FIRST, ditambah RESOLVE/CONFIRM bila kasusnya memintanya) menghasilkan outcome yang bisa direview, semua call dijawab model yang diminta, dan tidak ada error provider. SKIPPED atau tahap tanpa outcome → INCOMPLETE.
+- **Identitas evaluasi:**
+  - Mencakup mode, model, `max_output_tokens`, thinking level, fallback/guard, versi observer/schema/tutor image/knowledge/response schema, sha256 manifest, dan spesifikasi kasus lengkap.
+  - Ledger unit menyimpan hash identitas dan path bukti beserta sha256-nya.
+- **Bukti:**
+  - Hasil unit ditulis ke `evals/reviews/ta3/units/` (live; mock: di sebelah ledger) **sebelum** baris ledger-nya.
+  - Resume memakai hanya catatan DONE dengan identitas sama dan file bukti yang masih ada tanpa perubahan. Catatan lama tanpa identitas/bukti, atau bukti dari identitas lain, tidak dipakai dan tidak digabung.
+  - Semua baris request tetap mengurangi budget; ledger tidak direset.
+  - Laporan menampilkan unit yang dipakai ulang beserta sumber buktinya.
+- **Satu perhitungan:** `planUnits` dipakai bersama oleh preflight dan eksekusi, sehingga budget dihitung untuk unit yang benar-benar belum selesai.

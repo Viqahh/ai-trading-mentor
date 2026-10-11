@@ -464,6 +464,12 @@ Fixture eval kualitas (bukan mock):
   - Call records, usage dan diagnostik tetap tercatat saat gagal setelah provider (`ImageTrace` milik `runTurn`); regression save RPC gagal.
   - Semua regression gagal pada kode lama.
 
+- [x] **Review 5160433:**
+  - `request_input` disimpan atomik bersama claim (migration `20261011000003`) dan dikembalikan GET conversation; retry setelah refresh memakai input asli (konfirmasi dan pilihan RESOLVE).
+  - Pertanyaan METADATA tampil satu kali.
+  - Daftar 30 label tidak menutup chat/input pada 390×844.
+  - Regression service dan e2e gagal pada kode lama.
+
 **Belum:**
 - [x] **Review 3eddb73 (D-59):** resolusi timeframe "4h" atau label TIMEFRAME terkonfirmasi tidak lagi mengesahkan harga "4"; regression gagal pada baseline; tutor image `ta3-p3`.
 - [x] **UI §6 (D-59)** — `src/mentor/ui/ImageUI.tsx` + `MentorApp`:
@@ -475,7 +481,7 @@ Fixture eval kualitas (bukan mock):
   - Polling turn image 40 × 2 s = 80 s dengan poller yang sudah ada (text tetap 30 × 2 s).
   - Flag tetap default false; hanya server e2e yang mengaktifkannya (provider tiruan).
 - [x] **E2E image** (provider tiruan, 3 tes): keyboard upload, preview, hapus, drag-drop, Kirim terkunci saat upload, tanpa analisis sebelum Kirim, kirim, refresh, kedaluwarsa, konfirmasi label, kegagalan upload (tipe/decode), konflik → refresh → resolusi, kegagalan provider + retry, reload saat PENDING → polling, layout 390×844.
-  - Batasan: retry turn image dari riwayat setelah refresh tidak dapat membangun ulang label terkonfirmasi (tidak disimpan server) → IDEMPOTENCY_CONFLICT; retry di sesi yang sama memakai request asli.
+  - Retry setelah refresh mengirim ulang input asli yang tersimpan (review 5160433).
 - [ ] `evals/ta3*` (runner dry-run image); Gate kualitas (blockers §7). Polling UI 80 s ikut UI.
 
 **Origin per environment:** lokal `http://127.0.0.1:3000` (alamat dev server di README; `localhost:3000` adalah origin lain dan ditolak), e2e `http://127.0.0.1:3100` (playwright). Environment lain belum ada; nilainya ditetapkan saat environment itu dibuat.

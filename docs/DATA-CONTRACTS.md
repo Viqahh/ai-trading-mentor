@@ -157,3 +157,4 @@ Detail: docs/phases/TA3.md §4–§5 dan §10.
 - **Provider nyata** untuk turn image ditolak (FEATURE_UNAVAILABLE) sampai approval image.
 - **Provenance angka (D-59):** angka di SUMMARY/OBSERVATION/INTERPRETATION hanya dari label PRICE_AXIS/PRICE_TAG terkonfirmasi yang di-cite. Symbol/timeframe tidak pernah mengesahkan angka.
 - **UI (D-59):** `MentorApp` memakai upload, content, DELETE, `images[]`/`draft`, `resolution` dan `confirmed` di atas. Batas harian `MENTOR_DAILY_UPLOAD_LIMIT` (default 20) dan `MENTOR_DAILY_IMAGE_LIMIT` (default 10).
+- **GET conversation `turns[].request`** (review 5160433): `{contexts, resolution} | null`, input asli yang di-hash, disimpan atomik saat claim pertama. Dipakai UI untuk retry dengan input identik; null untuk turn lama.

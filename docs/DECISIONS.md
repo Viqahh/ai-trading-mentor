@@ -582,6 +582,14 @@ Change log: 2026-10-11 | D-58 review | RESOLVE memulihkan state sebelum interups
   - Thumbnail dari route content ber-session. Prioritas context: draft > gambar aktif > chart historis.
   - Polling image 40 × 2 s dengan poller yang sudah ada.
 - **Batas harian upload/image** kini bisa dikonfigurasi lewat env (default 20/10) supaya e2e tidak tersandung kuota user dev; ini sejalan dengan `MENTOR_DAILY_TURN_LIMIT`.
-- **Batasan yang diterima:** retry turn image dari riwayat setelah refresh tidak menyimpan label terkonfirmasi, sehingga hasilnya IDEMPOTENCY_CONFLICT dan user mengirim pesan baru. Menyimpan request terikat di server baru perlu bila hal ini mengganggu.
+- **Retry setelah refresh** (dikoreksi pada review 5160433, addendum di bawah): input asli kini disimpan bersama claim pertama.
 
 Change log: 2026-10-11 | D-59 | provenance harga hanya dari label harga terkonfirmasi (ta3-p3); UI upload/preview/konfirmasi/resolusi/restore/polling + e2e image | validate.ts, compile.ts, image-turn.ts, ImageUI.tsx, MentorApp.tsx, poll.ts, page.tsx, globals.css, service.ts, test double, playwright config, tests, docs | Claude (agent).
+
+Addendum review 5160433 (11 Oktober 2026), tanpa API call:
+- **Input retry tersimpan:**
+  - Migration additive `20261011000003_turn_request_input.sql` menambah `mentor_turns.request_input`. Claim menulisnya secara atomik saat insert turn pertama, dan retry tidak mengubahnya. Isinya: selector yang sudah di-parse (klaim, konfirmasi `observation_id`/`label_ids`) dan resolusi RESOLVE, yaitu tepat input yang di-hash. Tidak ada bytes, prompt atau key.
+  - GET conversation mengembalikan `request` per turn, dengan owner tetap diperiksa. UI mengirim ulang input itu apa adanya; hash, versi, kuota dan fencing tetap berlaku.
+  - Turn image lama tanpa `request_input` tidak ditawari retry dan menampilkan penjelasan. Turn text/chart lama tetap dibangun dari context, karena hash-nya hanya memakai id.
+- **Pertanyaan METADATA satu kali:** `activeQuestionTurnId` juga dipakai untuk pending METADATA, sehingga follow_up turn asal disembunyikan selama kartu aktif dan tampil lagi setelah resolusi atau Keluar.
+- **390×844 dengan 30 label:** tereproduksi (area chat 24 px). Daftar label dibatasi 20dvh dengan scroll sendiri; area chat ≥100 px dan input tetap di dalam panel.

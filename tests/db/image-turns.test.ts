@@ -423,4 +423,60 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(dataOf(s.seen[0].req).image.metadata_resolutions).toEqual([{ field: "timeframe", choice: "CLAIM", value: "4h", provenance: "user_resolution" }]);
     expect(s.count("TUTOR")).toBe(2);
   });
+
+  // --- review 5160433: retry after a refresh uses the stored original input ---
+  /** What the UI does after a refresh: rebuild the retry only from GET conversation (no client memory). */
+  const retryFromHistory = async (conv: string, client: string) => {
+    const t = (await getConversation(db, A, conv, null)).turns.find((x) => x.client_turn_id === client)!;
+    expect(t.request).toBeTruthy();
+    return { client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts: t.request!.contexts, resolution: t.request!.resolution,
+      expected_state_version: await version(conv), preferences_revision: 0 };
+  };
+
+  it("confirmed labels → provider fails → refresh → retry runs attempt 2 with identical input; no extra quota; replay 0 calls; changed input rejected", async () => {
+    const { conv, att } = await setup();
+    await runTurn(db, A, conv, await body(conv, att), deps(scripted([observation()], [tutor()]).p));
+    const [obs] = await observations(att);
+    const b = await body(conv, att, { message: "Sumbu harga?", contexts: sel(att, { confirmed: { observation_id: obs.id, label_ids: ["lbl-3", "lbl-1"] } }) });
+    expect(await code(runTurn(db, A, conv, b, deps(scripted([observation()], [new ProviderError("PROVIDER_DEADLINE", "slow")]).p)))).toBe("PROVIDER_TIMEOUT");
+    const before = await usage();
+    const retry = await retryFromHistory(conv, b.client_turn_id);
+    expect(retry.contexts[0]).toMatchObject({ attachment_id: att, confirmed: { observation_id: obs.id, label_ids: ["lbl-3", "lbl-1"] } });
+    const s = scripted([observation()], [tutor()]);
+    expect((await runTurn(db, A, conv, retry, deps(s.p))).status).toBe("COMPLETED");
+    expect([s.count("OBSERVER"), s.count("TUTOR"), (await turnOf(conv, b.client_turn_id)).attempt_count]).toEqual([0, 1, 2]);
+    expect(dataOf(s.seen[0].req).image.confirmed_labels.map((l: { evidence_ref: string }) => l.evidence_ref.split(":").at(-1))).toEqual(["lbl-1", "lbl-3"]);
+    expect(await usage()).toEqual(before);
+    const rp = scripted([observation()], [tutor()]);
+    await runTurn(db, A, conv, await retryFromHistory(conv, b.client_turn_id), deps(rp.p));
+    expect(rp.seen).toHaveLength(0);
+    const changed = { ...retry, contexts: sel(att, { confirmed: { observation_id: obs.id, label_ids: ["lbl-3"] } }) };
+    expect(await code(runTurn(db, A, conv, changed, deps(rp.p)))).toBe("IDEMPOTENCY_CONFLICT");
+  });
+
+  it("RESOLVE fails → refresh → retry keeps the original choice", async () => {
+    const { conv, att } = await setup();
+    const env = await runTurn(db, A, conv, await body(conv, att, { contexts: sel(att, { user_symbol: "ETHUSDT", user_timeframe: "4h" }) }), deps(scripted([observation()], [tutor()]).p));
+    const obsId = env.state.pending!.conflicts![0].observation_id;
+    const resolution = { observation_id: obsId, choices: [{ field: "timeframe", choice: "UNKNOWN" }, { field: "symbol", choice: "CLAIM" }] };
+    const rb = await body(conv, att, { action: "RESOLVE_IMAGE_METADATA", message: "", resolution });
+    expect(await code(runTurn(db, A, conv, rb, deps(scripted([observation()], [new ProviderError("PROVIDER_DEADLINE", "slow")]).p)))).toBe("PROVIDER_TIMEOUT");
+    const retry = await retryFromHistory(conv, rb.client_turn_id);
+    expect(retry.resolution).toEqual(resolution);
+    const s = scripted([observation()], [tutor()]);
+    const done = await runTurn(db, A, conv, retry, deps(s.p));
+    expect(done.image!.resolutions.map(({ field, choice, value }) => ({ field, choice, value })).sort((a, b) => a.field.localeCompare(b.field)))
+      .toEqual([{ field: "symbol", choice: "CLAIM", value: "ETHUSDT" }, { field: "timeframe", choice: "UNKNOWN", value: null }]);
+    expect(s.count("OBSERVER")).toBe(0);
+  });
+
+  it("GET conversation exposes the stored input only to the owner; turns without it report null", async () => {
+    const { conv, att } = await setup();
+    await runTurn(db, A, conv, await body(conv, att), deps(scripted([observation()], [tutor()]).p));
+    const t = (await getConversation(db, A, conv, null)).turns[0];
+    expect(t.request).toEqual({ contexts: [{ source_type: "UPLOADED_IMAGE", attachment_id: att, user_symbol: null, user_timeframe: null, confirmed: null }], resolution: null });
+    expect(await code(getConversation(db, B, conv, null))).toBe("NOT_FOUND");
+    await db.from("mentor_turns").update({ request_input: null }).eq("conversation_id", conv);
+    expect((await getConversation(db, A, conv, null)).turns[0].request).toBeNull();
+  });
 });

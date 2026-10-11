@@ -66,7 +66,7 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
   const conv = await ownedConversation(db, userId, id);
   let q = db
     .from("mentor_turns")
-    .select("id, client_turn_id, action, user_message, context_refs, status, envelope, error, attempt_count, lease_expires_at, created_at")
+    .select("id, client_turn_id, action, user_message, context_refs, request_input, status, envelope, error, attempt_count, lease_expires_at, created_at")
     .eq("conversation_id", id)
     .eq("owner_id", userId)
     .order("created_at", { ascending: false })
@@ -89,6 +89,8 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
         action: t.action,
         user_message: t.user_message,
         contexts: t.context_refs,
+        // Original selectors/resolution for a retry with identical input; null for turns created before D-59 review.
+        request: (t.request_input ?? null) as { contexts: TurnRequest["contexts"]; resolution: TurnRequest["resolution"] } | null,
         status: expired ? "FAILED" : t.status,
         envelope: t.envelope, // only ever written after validation
         error: error ? { code: error.code, message: error.message, retryable: Boolean(error.retryable) && t.attempt_count < 2 } : null,
@@ -290,6 +292,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     p_lease_seconds: imageSel ? IMAGE_LEASE_SECONDS : LEASE_SECONDS,
     ...(imageSel ? { p_image: { attachment_id: imageSel.attachment_id, user_claimed: { symbol: imageSel.user_symbol, timeframe: imageSel.user_timeframe },
       observer: observerConfig(deps.cfg), daily_image_limit: deps.cfg.dailyImageLimit } } : {}),
+    // Exactly the hashed input (parsed selectors + resolution), stored with the first claim for retry after a refresh.
+    p_request: { contexts: req.contexts, resolution: req.resolution },
   });
   if (claim.outcome === "REPLAY") return claim.turn!.envelope!; // no provider call, no quota
   if (claim.outcome !== "CLAIMED") {

@@ -11,6 +11,7 @@ import HistoricalChart from "./HistoricalChart";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
+type Resolution = { observation_id: string; choices: { field: "symbol" | "timeframe"; choice: Choice }[] };
 type Turn = {
   turn_id: string;
   client_turn_id: string;
@@ -20,9 +21,9 @@ type Turn = {
   envelope: Envelope | null;
   error: ApiErr | null;
   contexts?: ContextRef[];
+  request?: { contexts: ContextSelector[]; resolution: Resolution | null } | null; // stored original input (retry)
 };
 type Conv = { conversation_id: string; state: LearningState; state_version: number; turns: Turn[]; images?: ImageView[]; draft?: Att | null };
-type Resolution = { observation_id: string; choices: { field: "symbol" | "timeframe"; choice: Choice }[] };
 type TurnReq = { client_turn_id: string; action: Action; message: string; contexts?: ContextSelector[]; resolution?: Resolution };
 
 const ACTION_LABEL: Record<Action, string> = {
@@ -288,25 +289,24 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
     post({ client_turn_id: crypto.randomUUID(), action: "RESOLVE_IMAGE_METADATA", message: "", contexts: [imageSelector(p.context_binding.snapshot_id)],
       resolution: { observation_id: p.conflicts[0].observation_id, choices: p.conflicts.map((c) => ({ field: c.field, choice: metaChoices[c.field] })) } });
   };
-  /** Retry after a refresh: rebuild the bound image selector (claims of the first Send, stored resolution). Confirmed labels are not stored server-side. */
-  const retryReq = (t: Turn): TurnReq => {
-    const img = imageOf(t);
-    if (!img) return { client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts: selectors(t.contexts ?? t.envelope?.contexts) };
-    const view = conv?.images?.find((i) => i.snapshot_id === img.snapshot_id);
-    const first = conv?.turns.find((x) => imageOf(x)?.snapshot_id === img.snapshot_id) === t;
-    const rows = view?.resolutions.filter((r) => r.turn_id === t.turn_id) ?? [];
-    return {
-      client_turn_id: t.client_turn_id, action: t.action, message: t.user_message,
-      contexts: [imageSelector(img.snapshot_id!, first ? { user_symbol: view?.user_claimed?.symbol ?? null, user_timeframe: view?.user_claimed?.timeframe ?? null } : {})],
-      ...(rows.length ? { resolution: { observation_id: rows[0].observation_id, choices: rows.map((r) => ({ field: r.field, choice: r.choice })) } } : {}),
-    };
+  /**
+   * Retry after a refresh resends the input stored with the first claim (selectors, claims, confirmed labels,
+   * RESOLVE choice). Image turns created before that column existed have none: no retry is offered (it would be
+   * a different request). Text/chart turns without it rebuild exactly from their context (hash uses ids only).
+   */
+  const retryReq = (t: Turn): TurnReq | null => {
+    if (t.request) return { client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts: t.request.contexts, ...(t.request.resolution ? { resolution: t.request.resolution } : {}) };
+    if (imageOf(t) || t.action === "RESOLVE_IMAGE_METADATA") return null;
+    return { client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts: selectors(t.contexts ?? t.envelope?.contexts) };
   };
 
   const s = conv?.state;
   const awaiting = s?.pending && (s.learning_state === "AWAITING_ANSWER" || s.learning_state === "AWAITING_REASONING");
   const clarifying = s?.pending?.kind === "CLARIFICATION";
   // The active card shows pending.question; hide only the follow_up of the turn that asked it.
-  const activeAskerId = awaiting || clarifying ? activeQuestionTurnId(conv?.turns ?? [], s!.pending) : null;
+  const metadataActive = s?.pending?.kind === "METADATA";
+  // The active card (Guide/Clarification/METADATA) shows pending.question; hide only the follow_up of the turn that asked it.
+  const activeAskerId = awaiting || clarifying || metadataActive ? activeQuestionTurnId(conv?.turns ?? [], s!.pending) : null;
   const rulesActive = prefs && JSON.stringify(prefs.config) !== JSON.stringify(DEFAULT_PREFERENCES);
   const hasTurns = (conv?.turns.length ?? 0) > 0;
   const blocked = !!busy || contextLoading || uploading || !conv || !prefs; // not ready yet: clicks would otherwise be dropped silently
@@ -387,7 +387,7 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
                 <div className="actions">{actions}</div>
               </div>
             )}
-            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post(retryReq(t))} onSnapshot={showSnapshot} busy={blocked} hideFollowUp={t.turn_id === activeAskerId}
+            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} retry={retryReq(t)} onRetry={(r) => post(r)} onSnapshot={showSnapshot} busy={blocked} hideFollowUp={t.turn_id === activeAskerId}
               image={conv.images?.find((i) => i.snapshot_id === imageOf(t)?.snapshot_id)} />)}
             {contextLoading && <p className="notice" role="status">Memuat chart… Pengiriman pesan sementara dinonaktifkan.</p>}
             {busy && (
@@ -521,7 +521,7 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
   );
 }
 
-function TurnView({ t, onRetry, onSnapshot, busy, hideFollowUp, image }: { t: Turn; onRetry: () => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean; image?: ImageView }) {
+function TurnView({ t, retry, onRetry, onSnapshot, busy, hideFollowUp, image }: { t: Turn; retry: TurnReq | null; onRetry: (r: TurnReq) => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean; image?: ImageView }) {
   const c = t.envelope?.content;
   const context=t.envelope?.contexts.find(c=>c.source_type==="PLATFORM_DATA");
   const imageCtx = imageOf(t);
@@ -539,7 +539,9 @@ function TurnView({ t, onRetry, onSnapshot, busy, hideFollowUp, image }: { t: Tu
       {t.status === "FAILED" && t.error && (
         <div className="msg error" role="alert">
           {ERROR_TEXT[t.error.code] ?? t.error.message}{" "}
-          {t.error.retryable && <button type="button" onClick={onRetry} disabled={busy}>Coba lagi</button>}
+          {t.error.retryable && (retry
+            ? <button type="button" onClick={() => onRetry(retry)} disabled={busy}>Coba lagi</button>
+            : <span className="small">Input asli pesan lama ini tidak tersimpan, jadi tidak bisa diulang persis. Kirim sebagai pesan baru.</span>)}
         </div>
       )}
       {c && (

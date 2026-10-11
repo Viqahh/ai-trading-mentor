@@ -610,3 +610,103 @@ test("TA3 image: reload mid-turn → bounded polling shows the image answer; 390
   await expect(page.getByLabel("Pesan")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
+
+// ---------------------------------------------------------------- TA3 review 5160433: retry input after refresh, METADATA question once
+const turnPost = (page: Page) => page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/turns"));
+const sentBody = (r: import("@playwright/test").Request) => JSON.parse(r.postData()!);
+
+test("TA3 retry after refresh resends the stored input: confirmed labels and the RESOLVE choice", async ({ page }) => {
+  await login(page);
+  await pickFile(page, await imagePng(33));
+  await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+
+  // Confirmed labels → provider fails → refresh → retry is attempt 2 with identical input (no IDEMPOTENCY_CONFLICT).
+  await page.getByText(/Label terbaca dari gambar \(3\)/).click();
+  await page.getByRole("checkbox", { name: /64,250\.5/ }).check();
+  await page.getByRole("checkbox", { name: /BTCUSDT/ }).check();
+  await page.getByLabel("Pesan").fill("[timeout] sumbu harga?");
+  const first = turnPost(page);
+  await page.getByRole("button", { name: "Kirim" }).click();
+  const original = sentBody(await first);
+  expect(original.contexts[0].confirmed.label_ids).toEqual(["lbl-3", "lbl-1"]);
+  await expect(page.getByText(ERROR_TIMEOUT).first()).toBeVisible();
+  await page.reload();
+  const again = turnPost(page);
+  const res = page.waitForResponse((r) => r.url().endsWith("/turns") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Coba lagi" }).click();
+  const retried = sentBody(await again);
+  expect([retried.client_turn_id, retried.message, retried.contexts]).toEqual([original.client_turn_id, original.message, original.contexts]);
+  expect((await (await res).json()).code).toBe("PROVIDER_TIMEOUT"); // attempt 2 ran (the test provider always times out on [timeout])
+  await expect(page.getByRole("button", { name: "Coba lagi" })).toHaveCount(0); // 2 attempts used
+
+  // RESOLVE fails → refresh → retry keeps the original choice.
+  await pickFile(page, await imagePng(77));
+  await page.getByLabel("Symbol (opsional)").fill("ETHUSDT");
+  await page.getByLabel("Pesan").fill("[timeout] jelaskan");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  const card = page.getByRole("group", { name: "Konflik metadata gambar" });
+  await card.getByRole("radio", { name: "Pakai klaimku (ETHUSDT)" }).check();
+  const resolvePost = turnPost(page);
+  await card.getByRole("button", { name: "Kirim pilihan" }).click();
+  const resolveBody = sentBody(await resolvePost);
+  expect(resolveBody.resolution.choices).toEqual([{ field: "symbol", choice: "CLAIM" }]);
+  await expect(page.getByText(ERROR_TIMEOUT).first()).toBeVisible();
+  await page.reload();
+  const resolveRetry = turnPost(page);
+  await page.getByRole("button", { name: "Coba lagi" }).click();
+  const r2 = sentBody(await resolveRetry);
+  expect([r2.client_turn_id, r2.action, r2.resolution, r2.contexts]).toEqual([resolveBody.client_turn_id, "RESOLVE_IMAGE_METADATA", resolveBody.resolution, resolveBody.contexts]);
+});
+
+test("TA3 METADATA question appears once while the card is active (also after refresh); history stays complete after resolution", async ({ page }) => {
+  const Q = "Label gambar terbaca BTCUSDT, kamu menulis ETHUSDT. Mana yang benar?";
+  await login(page);
+  await pickFile(page, await imagePng(120));
+  await page.getByLabel("Symbol (opsional)").fill("ETHUSDT");
+  await page.getByLabel("Pesan").fill("Jelaskan chart ini");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  const card = page.getByRole("group", { name: "Konflik metadata gambar" });
+  await expect(card.getByText(Q)).toBeVisible();
+  await expect(page.getByText(Q)).toHaveCount(1);
+  await page.reload();
+  await expect(card.getByText(Q)).toBeVisible();
+  await expect(page.getByText(Q)).toHaveCount(1);
+  await card.getByRole("radio", { name: "Tidak tahu" }).check();
+  await card.getByRole("button", { name: "Kirim pilihan" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByText(Q)).toHaveCount(1); // the original turn's follow_up is visible again in history
+});
+
+test("TA3 390x844: with 30 readable labels open, the chat pane and the input stay reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await pickFile(page, await imagePng(60));
+  await page.getByLabel("Pesan").fill("Apa ini?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText(/Label terbaca dari gambar \(3\)/)).toBeVisible();
+  // Max-size reading (30 labels) injected into the GET response; the backend contract allows up to 30.
+  await page.route(/\/api\/mentor\/conversations\/[^/]+\?/, async (r) => {
+    const res = await r.fetch();
+    const j = await res.json();
+    for (const i of j.images) for (const o of i.observations)
+      o.payload.readable_labels = Array.from({ length: 30 }, (_, k) => ({ id: `lbl-${k + 1}`, text: `${60000 + k * 10}.5`, kind: "PRICE_AXIS", region: null }));
+    await r.fulfill({ response: res, json: j });
+  });
+  await page.reload();
+  await page.getByText(/Label terbaca dari gambar \(30\)/).click();
+  await expect(page.getByRole("checkbox", { name: /60290\.5/ })).toBeAttached();
+  const m = await page.evaluate(() => {
+    const panel = document.querySelector(".panel")!.getBoundingClientRect();
+    const conv = document.querySelector(".conversation")!.getBoundingClientRect();
+    const input = document.querySelector("#composer")!.getBoundingClientRect();
+    return { conv: conv.height, inside: input.top >= panel.top && input.bottom <= panel.bottom, overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+  });
+  expect(m.conv).toBeGreaterThanOrEqual(100);
+  expect([m.inside, m.overflowX]).toEqual([true, false]);
+  await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
+  await page.getByLabel("Pesan").fill("masih bisa diketik");
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeEnabled();
+});

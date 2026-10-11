@@ -6,7 +6,8 @@ Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). A
 
 ## TA3 — backend + UI selesai (D-57–D-59), engineering OPEN
 - **Selesai:** fondasi upload/lifecycle/claim, perbaikan review ac747a3, backend observer→tutor dengan provider tiruan, dan perbaikan review 3a4a0a9 (konteks RESOLVE, provenance angka ta3-p2, call records) — checklist docs/phases/TA3.md §10.
-- **D-59:** provenance harga (ta3-p3) dan UI image + 3 e2e image dengan provider tiruan.
+- **D-59:** provenance harga (ta3-p3) dan UI image + e2e image dengan provider tiruan.
+- **Review 5160433:** retry memakai input tersimpan, pertanyaan METADATA tampil satu kali, dan layout 30 label diperbaiki. Full e2e 31/31.
 - **Berikutnya, atas instruksi owner:** `evals/ta3*` (dry-run), lalu approval image, smoke runtime image + `response_format`, dan eval kualitas.
 - **Sebelum gate kualitas:** approval image, pilihan model vision, fixture gambar reviewed.
 - Tidak mengubah ta2-p4 atau bukti TA2.

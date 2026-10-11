@@ -84,6 +84,8 @@ button.link { border: 0; background: none; text-decoration: underline; margin-le
 .label-chips { border: 1px solid var(--border); border-radius: 8px; margin: 4px 0; padding: 4px 8px; }
 .label-chips .opt { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .label-chips input { width: 20px; height: 20px; flex-shrink: 0; }
+/* Up to 30 readable labels: scroll inside the list so the chat pane and the input stay reachable (390×844). */
+.image-active .label-chips { max-height: 20dvh; overflow-y: auto; }
 .image-meta summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; }
 .warn-chip { border-color: var(--error); color: var(--error); }
 

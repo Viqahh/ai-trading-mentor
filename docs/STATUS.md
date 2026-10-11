@@ -742,6 +742,18 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 
 **Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
 
+## Review 5160433 — retry input dan pertanyaan METADATA (11 Oktober 2026)
+- **Retry setelah refresh:** memakai `request_input` yang disimpan atomik bersama claim pertama (migration `20261011000003`, diterapkan lokal tanpa reset) dan dikembalikan GET conversation. Konfirmasi label dan pilihan RESOLVE terkirim ulang identik; turn image lama tanpa input tidak ditawari retry.
+- **Pertanyaan METADATA** tampil satu kali selama kartu aktif.
+- **30 label pada 390×844:** chat dan input tetap terjangkau (daftar dibatasi 20dvh).
+- **Regression:** service 3 dan e2e 3, gagal pada kode lama (service: `request` tidak ada; e2e METADATA: 2 kemunculan, dicek dengan mutasi).
+- **Checks final** (satu run masing-masing pada kode final):
+  - lint, typecheck, build PASS;
+  - unit 204/204, test:db 60/60;
+  - **e2e penuh 31/31**;
+  - `eval:ta1`/`eval:ta2` dry-run PASS (0 call, ta2-p4).
+- Gate kualitas AI TA3 belum PASS; semua bukti di atas memakai provider tiruan.
+
 ## D-59 — TA3 provenance metadata + UI image (11 Oktober 2026)
 - **Provenance:** resolusi/label symbol/timeframe tidak lagi mengesahkan angka harga; regression gagal pada 3eddb73; tutor image ta3-p3.
 - **UI §6:** upload keyboard/drag-drop, preview/hapus, klaim, chip sumber, konfirmasi label, kartu konflik metadata, restore setelah refresh, label kedaluwarsa, polling image 80 s. Hanya provider tiruan; flag default false.

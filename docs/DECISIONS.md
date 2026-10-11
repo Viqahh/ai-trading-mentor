@@ -554,8 +554,20 @@ Keputusan:
 - **Model observer = `MENTOR_PRIMARY_MODEL`** (belum ada keputusan model vision, blocker TA3 §7). `observer_config` terikat turn. Observasi disimpan hanya bila model yang dilaporkan provider sama dengan yang diminta; null atau berbeda → FAILED tanpa observasi.
 - **Budget bersama:** satu objek `Budget` per attempt dipakai observer dan tutor (60 s, 3 call, 1 repair; call kedua/ketiga butuh ≥8 s). Fallback dimatikan untuk image. Text/TA2 tidak memakai budget, jadi perilakunya tetap.
 - **Resolusi:** ditulis lewat RPC berpagar setelah claim, bukan di dalam claim. Ini mengoreksi D-57; alasannya, claim tidak perlu dibuat ulang, dan nilai yang deterministik plus `unique(turn_id, field)` membuat retry idempoten. Hash RESOLVE memakai `observation_id` + pilihan kanonik: snapshot/observasi immutable, sehingga identitas pending tetap terikat tanpa bergantung pada state saat replay.
-- **Base state RESOLVE:** aksi asal dijalankan pada state dengan pending METADATA dilepas dan suspended dipertahankan. ponytail: jawaban Guide yang sempat memicu konflik dinilai sebagai pertanyaan baru, bukan jawaban langkah; simpan pending asal di METADATA bila hal itu ternyata penting.
+- **Base state RESOLVE:** ~~pending dilepas, suspended dipertahankan~~ — dikoreksi oleh review 3a4a0a9 (addendum di bawah).
 - **Guard provider nyata:** turn image hanya berjalan dengan provider tiruan (sama seperti chart TA2) sampai approval image (data terms, model, budget) dan smoke runtime image + `response_format`.
 - **Restore:** GET conversation mengembalikan metadata image tanpa bytes; UI belum memakainya.
 
 Change log: 2026-10-11 | D-58 | TA3 backend observer→tutor, budget bersama, METADATA/RESOLVE, konfirmasi, validator img, restore; text tetap ta2-p4 | image-turn.ts, service, generate, gemini, compile, validate, state, contracts, test double, migration resolution, tests, docs | Claude (agent).
+
+Addendum review 3a4a0a9 (11 Oktober 2026), tanpa API call:
+- **Konteks belajar setelah RESOLVE:**
+  - Masalahnya, versi lama menangguhkan pertanyaan yang sedang menunggu, lalu menjalankan aksi asal dari state kosong. Akibatnya jawaban Guide/Practice tidak bisa dinilai, dan Check meninggalkan suspended basi.
+  - Sekarang pending METADATA menyimpan state belajar sebelum interupsi di `origin` (mode, learning_state, pending pelajaran) tanpa mengubah `suspended_pending`. RESOLVE memulihkannya persis, lalu klasifikasi intent berjalan normal.
+- **Provenance angka:**
+  - Whitelist `≤24` dan `2026` dihapus. Setiap angka di SUMMARY/OBSERVATION/INTERPRETATION butuh label terkonfirmasi yang di-cite atau nilai resolusi metadata. Contoh hipotetis tetap hanya di SCENARIO/LEARNING_NOTE.
+  - Aturan ini kini juga tertulis di prompt, sehingga tutor image naik **ta3-p1 → ta3-p2**. Observer ta3-o1 dan text ta2-p4 tidak berubah; ta3-p1 tidak pernah dijalankan pada model nyata.
+- **Call records:** `ImageTrace` dimiliki `runTurn` dan diisi selama attempt, sehingga throw setelah provider (mis. RPC save gagal) tetap memfinish turn FAILED dengan call, usage dan diagnostik yang sudah diketahui. Tidak ada token yang dikarang, dan bytes tidak dicatat.
+- **Helper tes:** `usage()` di tes DB kini mengambil baris hari terbaru. Pergantian hari UTC sempat membuat `maybeSingle` gagal tanpa terlihat dan menyembunyikan hitungan kuota; ini cacat tes, bukan cacat produk.
+
+Change log: 2026-10-11 | D-58 review | RESOLVE memulihkan state sebelum interupsi; provenance angka tanpa whitelist (ta3-p2); call records saat gagal setelah provider | state.ts, turn.ts, validate.ts, compile.ts, image-turn.ts, service.ts, test double, tests, docs | Claude (agent).

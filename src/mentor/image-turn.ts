@@ -86,30 +86,26 @@ export function detectConflicts(snap: ImageSnapshot, obs: StoredObservation, res
   return out;
 }
 
-export type ImageAttempt = {
-  outcome: ImageOutcome | null; failure: MentorError | null; calls: CallRecord[];
-  modelUsed: string | null; modelResolved: string | null;
-};
+/** Provider calls made so far in this attempt; owned by the caller so a throw after a provider call keeps them for finish/log. */
+export type ImageTrace = { calls: CallRecord[]; modelUsed: string | null; modelResolved: string | null };
+export type ImageAttempt = { outcome: ImageOutcome | null; failure: MentorError | null };
 
 type Turn = { id: string; action: Action; user_message: string; attempt_token: string; preferences_revision: number };
 
 export async function runImageAttempt(a: {
   db: SupabaseClient; userId: string; conversationId: string; turn: Turn; snapshotId: string; state: LearningState;
   selector: ImageSelector; resolution: TurnRequest["resolution"]; provider: Provider; cfg: MentorConfig;
-  prefs: () => Promise<Preferences>; history: () => Promise<HistoryItem[]>; now: () => number;
+  prefs: () => Promise<Preferences>; history: () => Promise<HistoryItem[]>; now: () => number; trace: ImageTrace;
 }): Promise<ImageAttempt> {
-  const { db, userId, turn, snapshotId, state, cfg, now } = a;
+  const { db, userId, turn, snapshotId, state, cfg, now, trace } = a;
   const budget = newImageBudget(now());
-  const calls: CallRecord[] = [];
-  let modelUsed: string | null = null;
-  let modelResolved: string | null = null;
-  const done = (outcome: ImageOutcome | null, failure: MentorError | null = null): ImageAttempt => ({ outcome, failure, calls, modelUsed, modelResolved });
+  const done = (outcome: ImageOutcome | null, failure: MentorError | null = null): ImageAttempt => ({ outcome, failure });
   const failed = (g: Extract<GenerateResult<unknown>, { ok: false }>, what: string) =>
     done(null, new MentorError(g.code, g.code === "OUTPUT_INVALID" ? `${what} tidak lolos validasi.` : "Mentor sedang tidak tersedia.", g.retryable));
   const track = (g: GenerateResult<unknown>, stage: CallRecord["stage"]) => {
-    calls.push(...g.calls.map((c) => ({ ...c, stage })));
-    modelUsed = g.modelUsed ?? modelUsed;
-    modelResolved = g.modelResolved;
+    trace.calls.push(...g.calls.map((c) => ({ ...c, stage })));
+    trace.modelUsed = g.modelUsed ?? trace.modelUsed;
+    trace.modelResolved = g.modelResolved;
   };
 
   const { data: row, error } = await db.from("mentor_snapshots").select("payload").eq("id", snapshotId).eq("owner_id", userId).eq("conversation_id", a.conversationId).single();
@@ -186,7 +182,8 @@ export async function runImageAttempt(a: {
   const confirmedLabelIds = a.selector.confirmed?.label_ids ?? [];
   const prompt = buildImagePrompt({ state: tutorState, action, message, prefs: await a.prefs(), lessons, history: await a.history(),
     context: snap.context, userClaimed: snap.user_claimed, observationId: obs.id, observation: obs.payload, confirmedLabelIds, resolutions });
-  const ctx = { state: tutorState, action, lessonIds: lessons.map((l) => l.id), context: snap.context, observationId: obs.id, observation: obs.payload, confirmedLabelIds };
+  const ctx = { state: tutorState, action, lessonIds: lessons.map((l) => l.id), context: snap.context, observationId: obs.id, observation: obs.payload, confirmedLabelIds,
+    resolvedValues: resolutions.flatMap((r) => (r.value ? [r.value] : [])) };
   const g = await generate(a.provider, { ...cfg, primaryTimeoutMs: TUTOR_TIMEOUT_MS, fallbackEnabled: false },
     { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA, budget }, (t) => checkImageDraft(t, ctx), now);
   track(g, "TUTOR");

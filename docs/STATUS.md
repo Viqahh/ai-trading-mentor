@@ -763,7 +763,14 @@ Belum:
 - UI upload/preview/chip/resolusi dan e2e image.
 - `evals/ta3*`.
 - Approval/smoke image dan pilihan model vision.
-- Kualitas ta3-o1/ta3-p1 belum dinilai; bukti ta2-p4 tidak berlaku untuknya.
+- Kualitas ta3-o1/ta3-p2 belum dinilai; bukti ta2-p4 tidak berlaku untuknya.
+
+Review 3a4a0a9 (11 Okt):
+- RESOLVE memulihkan state belajar sebelum interupsi.
+- Provenance angka tanpa whitelist; tutor image naik ke ta3-p2.
+- Call records tetap tercatat saat gagal setelah provider.
+- Regression baru gagal pada kode lama (unit 2, DB 4) lalu lulus.
+- Checks: lint/typecheck/build PASS, unit 203/203, test:db 56/56, e2e 25/25, `eval:ta1`/`eval:ta2` dry-run PASS (0 call, ta2-p4); ledger/approval tidak berubah.
 
 ## D-57 — TA3 bagian 1 (10 Oktober 2026)
 Selesai:

@@ -13,7 +13,7 @@ import {
   type LearningState,
 } from "./contracts/turn";
 import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, IMAGE_PROMPT_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "./core/compile";
-import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observerConfig, runImageAttempt } from "./image-turn";
+import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observerConfig, runImageAttempt, type ImageTrace } from "./image-turn";
 import type { MentorConfig } from "./core/config";
 import { generate, type CallRecord } from "./core/generate";
 import { checkRequest, deterministicOutcome, needsProvider, type ImageOutcome } from "./core/state";
@@ -308,6 +308,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   let modelResolved: string | null = null; // model the provider reported (may differ from the requested one)
   let fallbackReason: string | null = null;
   let failure: MentorError | null = null;
+  const trace: ImageTrace = { calls: [], modelUsed: null, modelResolved: null }; // image turns: survives a throw after a provider call
 
   try {
     const imageRef = turn.context_refs.find(c => c.source_type === "UPLOADED_IMAGE");
@@ -321,9 +322,9 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
           db, userId, conversationId, turn, snapshotId: imageRef.snapshot_id, state, selector: imageSel!, resolution: req.resolution,
           provider: deps.provider!, cfg: deps.cfg, now: deps.now ?? Date.now,
           prefs: () => preferencesAt(db, userId, turn.preferences_revision),
-          history: () => history(db, userId, conversationId, imageRef.snapshot_id),
+          history: () => history(db, userId, conversationId, imageRef.snapshot_id), trace,
         });
-        ({ calls, modelUsed, modelResolved, outcome, failure } = r);
+        ({ outcome, failure } = r);
       }
     } else {
       const bound = turn.context_refs.find(c => c.source_type === "PLATFORM_DATA");
@@ -353,6 +354,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     failure = e instanceof MentorError ? e : new MentorError("INTERNAL", "Terjadi kesalahan server.");
     if (!(e instanceof MentorError)) console.error(JSON.stringify({ event: "mentor_error", request_id: deps.requestId, message: String(e) }));
   }
+  if (trace.calls.length) ({ calls, modelUsed, modelResolved } = trace);
 
   const envelope: Envelope | null = outcome && {
     request_id: deps.requestId,

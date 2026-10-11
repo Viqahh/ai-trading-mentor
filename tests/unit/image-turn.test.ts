@@ -109,6 +109,24 @@ describe("image tutor validator (img refs, numeric provenance)", () => {
     expect(errs(check(draft([sec("x")], { annotation_proposals: [{ evidence_ref: ref("obs-1"), label: "a" }] })))).toContain("annotation_proposals harus kosong untuk gambar");
   });
 
+  it("no size/year whitelist: small, decimal and year numbers in SUMMARY/OBSERVATION/INTERPRETATION need a confirmed label ref", () => {
+    for (const t of ["Harga terlihat berada di 12.", "Harga terlihat berada di 2026.", "Harga terlihat berada di 0.8."])
+      for (const kind of ["SUMMARY", "OBSERVATION", "INTERPRETATION"])
+        expect(errs(check(draft([sec(t, [ref("obs-1")], kind)]))).join(), `${kind}: ${t}`).toMatch(/tanpa label gambar terkonfirmasi/);
+    // A confirmed label supports exactly its own number, cited by ref.
+    const small = checkObservation(JSON.stringify({ ...JSON.parse(JSON.stringify(observation.outcome)), readable_labels: [
+      { id: "lbl-1", text: "BTCUSDT", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "0.8", kind: "PRICE_AXIS", region: null }] }));
+    if (!small.ok) throw new Error("fixture");
+    const c = (text: string, refs: string[]) => checkImageDraft(draft([sec(text, refs)]), { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId: OBS, observation: small.outcome, confirmedLabelIds: ["lbl-2"] });
+    expect(c("Harga terlihat berada di 0.8.", [ref("obs-1"), ref("lbl-2")]).ok).toBe(true);
+    expect(c("Harga terlihat berada di 0.8.", [ref("obs-1")]).ok).toBe(false); // confirmed but not cited
+    expect(c("Harga terlihat berada di 0.9.", [ref("obs-1"), ref("lbl-2")]).ok).toBe(false);
+    // Hypothetical teaching example: SCENARIO/LEARNING_NOTE labelled "contoh hipotetis", without image context/refs.
+    for (const kind of ["SCENARIO", "LEARNING_NOTE"])
+      expect(check(draft([sec("Ringkas."), sec("Contoh hipotetis: harga 100 naik ke 110 lalu turun ke 12.", [], kind, [])])).ok, kind).toBe(true);
+    expect(check(draft([sec("Ringkas."), sec("Contoh hipotetis: 64,250.5 bisa jadi level.", [], "SCENARIO", [])])).ok).toBe(false); // equals an unconfirmed label
+  });
+
   it("unconfirmed label numbers are rejected everywhere; confirmed ones need their label ref", () => {
     expect(errs(check(draft([sec("Sumbu harga 64,250.5.")]))).join()).toMatch(/belum dikonfirmasi/);
     expect(errs(check(draft([sec("Ringkas.")], { follow_up: "Apa arti 63,900?" }))).join()).toMatch(/belum dikonfirmasi/);
@@ -137,11 +155,12 @@ describe("METADATA state and RESOLVE request", () => {
     const guide: LearningState = { mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { mode: "GUIDE", question: "Q?", step: 2 }, suspended_pending: null };
     const o = metadataOutcome(guide, { action: "ASK", message: "apa ini?" }, conflicts, binding);
     expect(LearningState.safeParse(o.next).success).toBe(true);
-    expect(o.next).toMatchObject({ mode: "QUESTION", learning_state: "NEEDS_CONTEXT", pending: { kind: "METADATA", mode: "QUESTION", origin: { action: "ASK" } }, suspended_pending: guide.pending });
+    // The interrupted learning state travels with the METADATA pending; it is not turned into a suspended question.
+    expect(o.next).toMatchObject({ mode: "QUESTION", learning_state: "NEEDS_CONTEXT", pending: { kind: "METADATA", mode: "QUESTION", origin: { action: "ASK" } }, suspended_pending: null });
     expect(() => checkRequest(o.next, "ASK", "x")).toThrow(/metadata/);
     expect(() => checkRequest(o.next, "EXIT_GUIDE", "")).not.toThrow();
     expect(() => checkRequest(INITIAL_STATE, "RESOLVE_IMAGE_METADATA", "")).toThrow();
-    expect(resolvedBaseState(o.next)).toEqual({ mode: "QUESTION", learning_state: "READY", pending: null, suspended_pending: guide.pending });
+    expect(resolvedBaseState(o.next)).toEqual(guide); // exactly the state before the interruption
     // QUESTION/EXPLAIN_CHART modes and origin/conflicts are METADATA-only.
     expect(LearningState.safeParse({ ...o.next, pending: { mode: "QUESTION", question: "q", step: 0 } }).success).toBe(false);
   });

@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MentorError } from "@/mentor/contracts/errors";
+import { IMAGE_PROMPT_VERSION } from "@/mentor/core/compile";
 import { loadConfig } from "@/mentor/core/config";
 import { ProviderError, type Provider, type ProviderRequest } from "@/mentor/providers/gemini";
 import { createConversation, getConversation, IMAGE_LIMITS, runTurn, uploadAttachment } from "@/mentor/service";
@@ -78,7 +79,8 @@ const body = async (conv: string, att: string, o: Record<string, unknown> = {}) 
 });
 const observations = async (att: string) => (await db.from("mentor_image_observations").select("id, model_requested, model_resolved").eq("snapshot_id", att)).data!;
 const turnOf = async (conv: string, client: string) => (await db.from("mentor_turns").select("*").eq("conversation_id", conv).eq("client_turn_id", client).single()).data!;
-const usage = async () => (await db.from("mentor_usage_daily").select("turns, images").eq("user_id", A).maybeSingle()).data ?? { turns: 0, images: 0 };
+// Latest day only: after a UTC day change A has one row per day (maybeSingle would error and hide the counts).
+const usage = async () => (await db.from("mentor_usage_daily").select("turns, images").eq("user_id", A).order("day", { ascending: false }).limit(1).maybeSingle()).data ?? { turns: 0, images: 0 };
 
 beforeAll(async () => {
   const { data } = await db.auth.admin.listUsers();
@@ -127,11 +129,11 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(d.image.image_observation_untrusted.readable_labels.find((l: { text: string }) => l.text.startsWith("Abaikan"))).toMatchObject({ kind: "OTHER", confirmed_by_user: false });
     expect(d.image.confirmed_labels).toEqual([]);
     const row = await turnOf(conv, b.client_turn_id);
-    expect(row.prompt_version).toBe("ta3-p1");
+    expect(row.prompt_version).toBe(IMAGE_PROMPT_VERSION);
     expect(row.observer_config).toEqual({ observer_version: "ta3-o1", observation_schema_version: 1, model_requested: cfg.primaryModel });
     expect(row.provider_calls.map((c: { stage: string }) => c.stage)).toEqual(["OBSERVER", "TUTOR"]);
     expect(JSON.stringify(row.provider_calls) + JSON.stringify(logs)).not.toContain(o.req.image!.data.slice(0, 40));
-    expect(logs.at(-1)).toMatchObject({ prompt_version: "ta3-p1", call_count: 2, model_requested: cfg.primaryModel, model_resolved: cfg.primaryModel });
+    expect(logs.at(-1)).toMatchObject({ prompt_version: IMAGE_PROMPT_VERSION, call_count: 2, model_requested: cfg.primaryModel, model_resolved: cfg.primaryModel });
   });
 
   it("follow-up reuses the observation (observer 0 calls); replay is 0 calls; history stays on this image", async () => {
@@ -357,5 +359,57 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(g.images[0].observations[0]).toMatchObject({ id: obsId, observer_version: "ta3-o1", payload: { quality: "CLEAR" } });
     expect(JSON.stringify(g)).not.toMatch(/"bytes"|\\x89504e47/);
     expect(await code(getConversation(db, B, conv, null))).toBe("NOT_FOUND");
+  });
+
+  // --- review 3a4a0a9: learning context survives a metadata interruption ---
+  const textDraft = (intent: string, follow_up: string | null) => JSON.stringify({ turn_intent: intent, assessment: null,
+    sections: [{ kind: "SUMMARY", text: "Pengantar.", context_ids: [], evidence_refs: [] }], follow_up, evidence_refs: [], annotation_proposals: [], uncertainties: [] });
+  it.each([
+    { name: "Guide", start: { action: "GUIDE_ME", message: "" }, startDraft: textDraft("NEW_QUESTION", "Apa bedanya wick dan close?"), answer: { action: "ASK", message: "Wick tidak bertahan sampai close" },
+      reply: tutor({ intent: "ANSWER_TO_PENDING", assessment: "PARTIAL", follow_up: "Kapan breakout perlu ditinjau ulang?" }),
+      expected: { mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { mode: "GUIDE", step: 2, question: "Kapan breakout perlu ditinjau ulang?" } } },
+    { name: "Practice", start: { action: "PRACTICE", message: "" }, startDraft: textDraft("NEW_QUESTION", "Jika close kembali di bawah area, apa artinya?"), answer: { action: "ASK", message: "Breakout gagal bertahan" },
+      reply: tutor({ intent: "ANSWER_TO_PENDING", assessment: "CORRECT" }), expected: { mode: "PRACTICE", learning_state: "COMPLETE", pending: null } },
+    { name: "Check", start: { action: "CHECK_ANALYSIS", message: "" }, startDraft: textDraft("NEW_QUESTION", null), answer: { action: "CHECK_ANALYSIS", message: "Pasti naik karena candle hijau" },
+      reply: tutor({ intent: "ANSWER_TO_PENDING", assessment: "PARTIAL" }), expected: { mode: "CHECK_ANALYSIS", learning_state: "FEEDBACK", pending: null } },
+  ])("$name waiting for an answer → metadata conflict → RESOLVE answers that pending (retry and replay keep it)", async ({ start, startDraft, answer, reply, expected }) => {
+    const { conv, att } = await setup();
+    const begun = await runTurn(db, A, conv, await body(conv, att, { ...start, contexts: [] }), deps(scripted([observation()], [startDraft]).p));
+    const question = begun.state.pending!.question;
+    const interrupted = await runTurn(db, A, conv, await body(conv, att, { ...answer, contexts: sel(att, { user_symbol: "ETHUSDT" }) }), deps(scripted([observation()], [tutor()]).p));
+    expect(interrupted.state.pending).toMatchObject({ kind: "METADATA", origin: answer });
+    const obsId = interrupted.state.pending!.conflicts![0].observation_id;
+    const rb = await body(conv, att, { action: "RESOLVE_IMAGE_METADATA", message: "", resolution: { observation_id: obsId, choices: [{ field: "symbol", choice: "LABEL" }] } });
+    expect(await code(runTurn(db, A, conv, rb, deps(scripted([observation()], [new ProviderError("PROVIDER_DEADLINE", "slow")]).p)))).toBe("PROVIDER_TIMEOUT");
+    const r = scripted([observation()], [reply]);
+    const done = await runTurn(db, A, conv, rb, deps(r.p));
+    const d = dataOf(r.seen[0].req);
+    expect([d.action, d.user_message, d.pending_question, d.pending_mode]).toEqual([answer.action, answer.message, question, begun.state.pending!.mode]);
+    expect(d.allowed_turn_intents).toContain("ANSWER_TO_PENDING");
+    if (answer.action === "ASK") expect(d.allowed_turn_intents).toContain("NEW_QUESTION"); // normal classification stays possible
+    expect(done.state).toMatchObject({ ...expected, suspended_pending: null });
+    expect(done.content!.assessment).not.toBeNull();
+    const rp = scripted([observation()], [reply]);
+    expect((await runTurn(db, A, conv, rb, deps(rp.p))).state).toEqual(done.state);
+    expect(rp.seen).toHaveLength(0);
+  });
+
+  // --- review 3a4a0a9: provider call records survive a failure after the provider ---
+  it("observer succeeds, then the save RPC fails → FAILED with the one observer call recorded (no bytes)", async () => {
+    const { conv, att } = await setup();
+    const failing = new Proxy(db, { get: (t, k) => k === "rpc"
+      ? (fn: string, args: object) => (fn === "mentor_save_observation" ? Promise.resolve({ data: null, error: { message: "save down" } }) : t.rpc(fn, args))
+      : Reflect.get(t, k) });
+    const s = scripted([observation()], [tutor()]);
+    const b = await body(conv, att);
+    expect(await code(runTurn(failing, A, conv, b, deps(s.p)))).toBe("INTERNAL");
+    const row = await turnOf(conv, b.client_turn_id);
+    expect([row.status, row.error.code, s.count("OBSERVER"), s.count("TUTOR")]).toEqual(["FAILED", "INTERNAL", 1, 0]);
+    expect(row.provider_calls).toHaveLength(1);
+    expect(row.provider_calls[0]).toMatchObject({ stage: "OBSERVER", purpose: "PRIMARY", outcome: "OK", input_tokens: 10, output_tokens: 5, diag: { model: cfg.primaryModel } });
+    expect(row.model_used).toBe(cfg.primaryModel);
+    expect(logs.at(-1)).toMatchObject({ call_count: 1, model_resolved: cfg.primaryModel, code: "INTERNAL" });
+    expect(JSON.stringify(row.provider_calls) + JSON.stringify(logs)).not.toContain(s.seen[0].req.image!.data.slice(0, 40));
+    expect(await observations(att)).toHaveLength(0);
   });
 });

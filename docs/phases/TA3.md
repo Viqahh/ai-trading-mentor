@@ -1,7 +1,7 @@
 # TA3 — Uploaded chart + two-stage analysis
 Updated: 11 Oktober 2026 · D-56 (revisi review), D-57 (bagian 1), D-58 (bagian 2) · **Bagian 1 (fondasi) dan bagian 2 (backend observer→tutor, METADATA/RESOLVE, konfirmasi, restore) DIIMPLEMENTASIKAN dengan provider tiruan; UI upload dan runner eval image belum. Engineering TA3 OPEN; kualitas AI belum dinilai.** Checklist §10.
 Otoritas: PRD FR-09/FR-13; DATA-CONTRACTS §1/§3/§5/§6; SECURITY-AND-OPERATIONS (Upload, Retention); ARCHITECTURE (image baseline); ROADMAP TA3.
-Turn text/TA2 tetap prompt **ta2-p4** (schema 2; DATA-CONTRACTS §D-44). Turn image mencatat tutor **ta3-p1** dan observer **ta3-o1** (D-58). Bagian aktif ditandai di §10 dan DATA-CONTRACTS §D-57/§D-58.
+Turn text/TA2 tetap prompt **ta2-p4** (schema 2; DATA-CONTRACTS §D-44). Turn image mencatat tutor **ta3-p2** (ta3-p1 sebelum review D-58, tidak pernah dijalankan pada model nyata) dan observer **ta3-o1** (D-58). Bagian aktif ditandai di §10 dan DATA-CONTRACTS §D-57/§D-58.
 
 ## 1. Goal, scope, pengecualian
 User belajar dari screenshot chart sendiri tanpa mentor mengarang angka:
@@ -222,7 +222,10 @@ Observer mengembalikan `{quality, symbol_label, timeframe_label, observations[],
 - **Evidence ref:** `img:<snapshot_id>:<observation_id>:obs-<n>` / `…:lbl-<n>`.
 - **Validator:**
   1. OBSERVATION wajib `context_ids=[ctx_img_…]` dan ref `img:` dari observasi yang dipakai turn ini. Ref asing, observasi lain, cross-snapshot atau `ohlc:` ditolak.
-  2. **Angka:** angka di SUMMARY/OBSERVATION/INTERPRETATION yang sama dengan `numeric` label belum terkonfirmasi → invalid. Angka lain di bagian tersebut tanpa ref label terkonfirmasi → invalid. Contoh hipotetis mengikuti aturan TA2.
+  2. **Angka:**
+     - Angka yang sama dengan `numeric` label belum terkonfirmasi → invalid di bagian mana pun.
+     - Setiap angka lain di SUMMARY/OBSERVATION/INTERPRETATION (angka kecil, desimal dan tahun juga, tanpa whitelist) wajib termuat dalam label terkonfirmasi yang di-cite di section itu atau dalam nilai resolusi metadata; selain itu invalid (D-58 review).
+     - Contoh hipotetis hanya di SCENARIO/LEARNING_NOTE berlabel "contoh hipotetis", tanpa context/ref gambar.
   3. `annotation_proposals` kosong.
   4. Terbatas; tidak menggantikan eval/human review.
 
@@ -245,7 +248,7 @@ Kontrak aktual:
 1. **Turn N** (aksi apa pun dengan gambar): observer jalan dan observasi tersimpan. Backend mendeteksi konflik dan **tidak** memanggil tutor.
    - Envelope status **COMPLETED**, konten deterministik: satu pertanyaan, mis. "Label gambar terbaca BTCUSDT, kamu menulis ETHUSDT. Mana yang benar?".
    - State: pending baru (PROPOSED) `{kind:"METADATA", mode: <mode asal>, question, step:0, context_binding:{snapshot}, origin:{action, message}, conflicts:[{field, claimed, label_id, observation_id}]}`, learning_state NEEDS_CONTEXT.
-   - `Pending.mode` diperluas dengan QUESTION dan EXPLAIN_CHART **hanya** untuk `kind:"METADATA"`. Pending lain yang sudah ada tidak dapat ditangguhkan oleh konflik; bila ada, konflik memakai suspend biasa.
+   - `Pending.mode` diperluas dengan QUESTION dan EXPLAIN_CHART **hanya** untuk `kind:"METADATA"`. Konflik **tidak** menangguhkan pending pelajaran yang sedang menunggu. `origin` menyimpan aksi, pesan dan state belajar sebelum interupsi (`mode`, `learning_state`, pending Guide/Practice/Check/klarifikasi); `suspended_pending` tidak berubah. RESOLVE memulihkan state itu persis, lalu menjalankan aksi asal dengan aturan intent normal: jawaban langkah tetap dinilai, dan pertanyaan baru tetap boleh (D-58 review).
 2. **UI:** tombol "Pakai label gambar (BTCUSDT)", "Pakai klaimku (ETHUSDT)", "Tidak tahu", dan Keluar. Composer bebas dinonaktifkan selama pending METADATA.
 3. **Turn N+1:** aksi baru (PROPOSED) `RESOLVE_IMAGE_METADATA` dengan `resolution: [{field, choice: "LABEL"|"CLAIM"|"UNKNOWN"}]`, divalidasi terhadap `conflicts`.
    - Backend menyimpan resolusi immutable di `mentor_image_resolutions` `(id, owner, snapshot_id, observation_id, turn_id, field, choice, value|null, created_at)`, dengan provenance user dan turn.
@@ -334,9 +337,9 @@ Kontrak aktual:
 
 ### 5.4 Versi
 - Observer `ta3-o1`, schema observasi 1.
-- **Tutor (D-58):** hanya turn image yang memakai cabang `ta3-p1` (`IMAGE_PROMPT_VERSION`, disimpan di `mentor_turns.prompt_version` dan dibandingkan saat retry).
+- **Tutor (D-58):** hanya turn image yang memakai cabang tutor image, kini `ta3-p2`. Review D-58 menambah aturan eksplisit "tanpa angka tanpa provenance" di SUMMARY/OBSERVATION/INTERPRETATION; ta3-p1 tidak pernah dijalankan pada model nyata, dan retry turn ta3-p1 → STATE_CONFLICT (`IMAGE_PROMPT_VERSION`, disimpan di `mentor_turns.prompt_version` dan dibandingkan saat retry).
   - Prompt text/TA2 tidak berubah dan tetap `ta2-p4`, jadi rerun slice text tidak diperlukan.
-  - Bukti ta2-p4 tidak membuktikan kualitas ta3-p1/ta3-o1.
+  - Bukti ta2-p4 tidak membuktikan kualitas ta3-p2/ta3-o1.
 
 ## 6. UX
 - Tombol "Upload image" (keyboard) + drop zone.
@@ -382,7 +385,7 @@ Kontrak aktual:
 | 6 | `src/mentor/core/generate.ts`, `src/mentor/providers/gemini.ts` | `budget {deadline, callsLeft}` bersama; input image |
 | 7 | `src/mentor/core/state.ts` | Pending METADATA, RESOLVE_IMAGE_METADATA, gate NEEDS_CONTEXT, flag clarification observer |
 | 8 | `src/mentor/service.ts` | claim image, lease 75 s, observasi (cache/simpan berpagar), konfirmasi, resolusi, tutor, finish |
-| 9 | `src/mentor/core/compile.ts`, `validate.ts` | observer `ta3-o1`, tutor `ta3-p1`, validator img refs/angka |
+| 9 | `src/mentor/core/compile.ts`, `validate.ts` | observer `ta3-o1`, tutor `ta3-p2`, validator img refs/angka |
 | 10 | `src/mentor/providers/test-double.ts` | marker observer/tutor (clear, blur, notchart, inject, conflict, needs-clarify, invalid, slow, model lain) |
 | 11 | `src/mentor/ui/MentorApp.tsx` (+ komponen kecil) | upload/preview/remove, chip, konfirmasi, resolusi, polling 80 s |
 | 12 | `scripts/cleanup-attachments.ts`, `package.json` | `cleanup:attachments`; `sharp` langsung versi sama |
@@ -443,7 +446,7 @@ Fixture eval kualitas (bukan mock):
   - Setiap kegagalan setelah claim menjadi FAILED lewat finish berpagar; worker dengan lease habis tidak menulis apa pun.
 - [x] **Budget bersama** `Budget {deadline, callsLeft, repairsLeft}`: 60 s absolut, 3 call, 1 repair. Timeout per call min(25 s observer / 20 s tutor, sisa); call setelah yang pertama butuh sisa ≥8 s. Text/TA2 tanpa budget (perilaku lama 30 s / 2 call).
 - [x] **Adapter:** input `[text, image]` bertipe SDK (`CreateInput`) tanpa cast; `response_format`, `store:false`, tanpa retry SDK. Bytes/base64 tidak masuk call record maupun log.
-- [x] **Prompt:** observer `ta3-o1` (`OBSERVATION_JSON_SCHEMA` dari `ImageObservation`) dan tutor image `ta3-p1`; tutor hanya menerima observasi tervalidasi sebagai data tidak tepercaya.
+- [x] **Prompt:** observer `ta3-o1` (`OBSERVATION_JSON_SCHEMA` dari `ImageObservation`) dan tutor image `ta3-p2`; tutor hanya menerima observasi tervalidasi sebagai data tidak tepercaya.
 - [x] **Model observer:** `model_resolved` wajib sama dengan yang diminta; model berbeda atau null → FAILED, tanpa observasi.
 - [x] **Konfirmasi** terikat `observation_id` kompatibel dan label PRICE/SYMBOL/TIMEFRAME, dicek sebelum claim/kuota dan diulang setelah claim.
 - [x] **METADATA/RESOLVE:**
@@ -454,6 +457,12 @@ Fixture eval kualitas (bukan mock):
 - [x] **GET conversation:** `images[]` (attachment tanpa bytes, `available`, context, `user_claimed`, observasi, resolusi + `effective`) dan `draft`.
 - [x] **Guard real provider:** turn image dengan provider nyata → FEATURE_UNAVAILABLE sampai ada approval image (blocker §7); hanya provider tiruan yang dapat menjalankannya.
 - [x] **Provider tiruan:** observer tetap (CLEAR, 3 label) dan tutor image. Skenario lain (blur/notchart/inject/conflict/clarify/invalid/model lain/slow) diuji dengan provider berskrip di tes, bukan lewat marker test double.
+
+- [x] **Review 3a4a0a9:**
+  - RESOLVE memulihkan state belajar sebelum interupsi; regression Guide/Practice/Check plus retry/replay.
+  - Provenance angka tanpa whitelist ukuran/tahun; prompt ta3-p2.
+  - Call records, usage dan diagnostik tetap tercatat saat gagal setelah provider (`ImageTrace` milik `runTurn`); regression save RPC gagal.
+  - Semua regression gagal pada kode lama.
 
 **Belum:**
 - [ ] UI upload/preview/chip/resolusi; e2e image.

@@ -34,6 +34,16 @@ export const MetadataConflict = z.object({
   label_text: z.string().min(1).max(80), observation_id: z.uuid(),
 }).strict();
 export type MetadataConflict = z.infer<typeof MetadataConflict>;
+/** A lesson/clarification question (the only kinds a METADATA question can interrupt). */
+const LessonPending = z
+  .object({
+    mode: z.enum(["GUIDE", "PRACTICE", "CHECK_ANALYSIS"]),
+    question: z.string().min(1),
+    step: z.number().int().min(0),
+    kind: z.enum(["QUESTION", "CLARIFICATION"]).optional(),
+    context_binding: SnapshotBinding.optional(),
+  })
+  .strict();
 const Pending = z
   .object({
     mode: z.enum(MODES),
@@ -43,7 +53,11 @@ const Pending = z
     // METADATA (TA3): user claim ≠ label read from the image; answered only by RESOLVE_IMAGE_METADATA or EXIT_GUIDE.
     kind: z.enum(["QUESTION", "CLARIFICATION", "METADATA"]).optional(),
     context_binding: SnapshotBinding.optional(),
-    origin: z.object({ action: z.enum(ACTIONS), message: z.string().max(4000) }).strict().optional(),
+    // METADATA: the interrupted action and the learning state it ran against; RESOLVE restores that state exactly.
+    origin: z.object({
+      action: z.enum(ACTIONS), message: z.string().max(4000),
+      mode: z.enum(MODES), learning_state: z.enum(LEARNING_STATES), pending: LessonPending.nullable(),
+    }).strict().optional(),
     conflicts: z.array(MetadataConflict).min(1).max(2).optional(),
   })
   .strict()
@@ -55,6 +69,7 @@ const Pending = z
       ctx.addIssue({ code: "custom", message: "mode QUESTION/EXPLAIN_CHART hanya untuk pending METADATA" });
   });
 export type Pending = z.infer<typeof Pending>;
+export type LessonPending = z.infer<typeof LessonPending>;
 
 export const LearningState = z
   .object({

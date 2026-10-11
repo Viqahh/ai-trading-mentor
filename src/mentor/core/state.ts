@@ -1,4 +1,4 @@
-import type { Action, Content, LearningState, MetadataConflict, Mode, Pending, TurnIntent, TutorDraft, TurnStatus } from "../contracts/turn";
+import type { Action, Content, LearningState, LessonPending, MetadataConflict, Mode, Pending, TurnIntent, TutorDraft, TurnStatus } from "../contracts/turn";
 import type { ImageTurnInfo, SnapshotBinding } from "../contracts/context";
 import { MentorError } from "../contracts/errors";
 import type { Annotation, EvidenceFact } from "../contracts/context";
@@ -254,11 +254,17 @@ export function applyDraft(
   );
 }
 
+const lessonOf = (p: Pending | null): LessonPending | null =>
+  p && p.kind !== "METADATA" && (p.mode === "GUIDE" || p.mode === "PRACTICE" || p.mode === "CHECK_ANALYSIS")
+    ? { mode: p.mode, question: p.question, step: p.step, ...(p.kind ? { kind: p.kind } : {}), ...(p.context_binding ? { context_binding: p.context_binding } : {}) }
+    : null;
+
 const MODE_OF: Partial<Record<Action, Mode>> = { GUIDE_ME: "GUIDE", PRACTICE: "PRACTICE", CHECK_ANALYSIS: "CHECK_ANALYSIS", EXPLAIN_CHART: "EXPLAIN_CHART" };
 
 /**
  * TA3 §4.6: user claim ≠ label read from the image. No tutor call; one deterministic question and a METADATA
- * pending that remembers the original action. An existing lesson question is suspended as usual.
+ * pending that remembers the original action and the learning state it ran against (D-58 review: a waiting
+ * Guide/Practice/Check question is kept there, not suspended, so the answer is still graded after RESOLVE).
  */
 export function metadataOutcome(state: LearningState, origin: { action: Action; message: string }, conflicts: MetadataConflict[], binding: SnapshotBinding): Outcome {
   const read = conflicts.map((c) => c.label_text).join(" · ");
@@ -271,15 +277,17 @@ export function metadataOutcome(state: LearningState, origin: { action: Action; 
     next: {
       mode,
       learning_state: "NEEDS_CONTEXT",
-      pending: { mode, question, step: 0, kind: "METADATA", context_binding: binding, origin, conflicts },
-      suspended_pending: suspendable(state),
+      pending: { mode, question, step: 0, kind: "METADATA", context_binding: binding, conflicts,
+        origin: { ...origin, mode: state.mode, learning_state: state.learning_state, pending: lessonOf(state.pending) } },
+      suspended_pending: state.suspended_pending,
     },
   };
 }
 
-/** The state the original action runs against once the metadata question is answered (pending released). */
+/** The learning state from before the metadata interruption; the original action runs against it (normal intent rules). */
 export function resolvedBaseState(state: LearningState): LearningState {
-  return { mode: state.pending?.mode ?? state.mode, learning_state: "READY", pending: null, suspended_pending: state.suspended_pending };
+  const o = state.pending!.origin!;
+  return { mode: o.mode, learning_state: o.learning_state, pending: o.pending, suspended_pending: state.suspended_pending };
 }
 
 /** quality UNREADABLE / NOT_A_CHART: no tutor; one direction, state otherwise unchanged (pending kept). */

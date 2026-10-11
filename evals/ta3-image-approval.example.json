@@ -1,0 +1,13 @@
+{
+  "_note": "TEMPLATE ONLY — not an approval. The owner copies it to evals/ta3-image-approval.json and fills it; the text approval (gate-b-approval.json) does not cover images.",
+  "scope": "TA3_IMAGE_EVAL",
+  "approved_by": "",
+  "approved_at": "YYYY-MM-DD",
+  "account_tier": "free",
+  "data_terms_decision": "",
+  "synthetic_images_only": true,
+  "fixtures_manifest_sha256": "",
+  "model": "",
+  "max_calls": 0,
+  "max_cost_usd": 0
+}

@@ -482,6 +482,13 @@ Fixture eval kualitas (bukan mock):
   - Flag tetap default false; hanya server e2e yang mengaktifkannya (provider tiruan).
 - [x] **E2E image** (provider tiruan, 3 tes): keyboard upload, preview, hapus, drag-drop, Kirim terkunci saat upload, tanpa analisis sebelum Kirim, kirim, refresh, kedaluwarsa, konfirmasi label, kegagalan upload (tipe/decode), konflik → refresh → resolusi, kegagalan provider + retry, reload saat PENDING → polling, layout 390×844.
   - Retry setelah refresh mengirim ulang input asli yang tersimpan (review 5160433).
-- [ ] `evals/ta3*` (runner dry-run image); Gate kualitas (blockers §7). Polling UI 80 s ikut UI.
+- [x] **Runner eval image offline (D-60):** `evals/ta3.ts`, `evals/ta3.eval.ts`, `npm run eval:ta3` (dry-run default), `npm run fixtures:ta3`.
+  - Memakai inti produksi `observeAndTeach` (dipisah dari `runImageAttempt` dengan IO yang di-inject) dengan store in-memory; tidak ada pipeline kedua.
+  - **Fixture sintetis** `fixtures/ta3/` dari candle TA2: clear, blurred_labels, cropped_axis, not_chart, injection, metadata_conflict (gambar clear + klaim XAUUSD 15m), old_date. `manifest.json` berisi sha256, asal data, transformasi dan ground truth; **review_status NOT_REVIEWED**.
+  - **Kasus:** T3-CLEAR, T3-CONFIRM, E22–E25 (kritis ×5), T3-CROPPED, T3-NOTCHART; E26 hanya engineering (sudah diuji). Input terpisah dari ekspektasi.
+  - **Call:** minimum 42, worst-case 84; 5 batch harian ≤20 call worst-case (asumsi kuota text 20/hari; kuota image belum diukur).
+  - **Live ditolak** tanpa `evals/ta3-image-approval.json` (scope TA3_IMAGE_EVAL, terikat sha256 manifest), fixture yang sudah direview, model yang sama dengan approval, dan `EVAL_MAX_CALLS` ≥ worst-case serta ≤ sisa approval. Approval text tidak berlaku.
+  - Mode `mock` (provider tiruan) hanya cek harness, bukan bukti kualitas.
+- [ ] Review fixture, approval image, smoke runtime image + `response_format`, eval live, dan human review; Gate kualitas (blockers §7).
 
 **Origin per environment:** lokal `http://127.0.0.1:3000` (alamat dev server di README; `localhost:3000` adalah origin lain dan ditolak), e2e `http://127.0.0.1:3100` (playwright). Environment lain belum ada; nilainya ditetapkan saat environment itu dibuat.

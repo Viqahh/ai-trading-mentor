@@ -19,6 +19,8 @@
     "eval:ta1:preflight": "EVAL_MODE=preflight vitest run evals/ta1.eval.ts --silent=false",
     "test:ta2-ui": "vitest run tests/ui/historical.test.ts",
     "eval:ta2": "vitest run evals/ta2.eval.ts",
+    "eval:ta3": "vitest run evals/ta3.eval.ts --silent=false",
+    "fixtures:ta3": "node evals/ta3-fixtures.ts --write",
     "cleanup:attachments": "node scripts/cleanup-attachments.ts"
   },
   "dependencies": {

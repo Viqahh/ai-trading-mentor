@@ -593,3 +593,12 @@ Addendum review 5160433 (11 Oktober 2026), tanpa API call:
   - Turn image lama tanpa `request_input` tidak ditawari retry dan menampilkan penjelasan. Turn text/chart lama tetap dibangun dari context, karena hash-nya hanya memakai id.
 - **Pertanyaan METADATA satu kali:** `activeQuestionTurnId` juga dipakai untuk pending METADATA, sehingga follow_up turn asal disembunyikan selama kartu aktif dan tampil lagi setelah resolusi atau Keluar.
 - **390×844 dengan 30 label:** tereproduksi (area chat 24 px). Daftar label dibatasi 20dvh dengan scroll sendiri; area chat ≥100 px dan input tetap di dalam panel.
+
+## D-60 — TA3 runner eval gambar (offline)
+11 Oktober 2026. Pelaksana Claude (agent), basis 956c415. Atas instruksi owner. Tanpa API call; prompt, model default, approval, ledger, billing, fallback, DB dan VSignal tidak diubah.
+- **Satu pipeline:** inti observer→tutor dipisah menjadi `observeAndTeach(io, …)`. Service memakai `dbImageIO` (RPC berpagar, sama seperti sebelumnya); runner eval memakai IO in-memory. Perilaku service tidak berubah, dibuktikan oleh test:db dan e2e.
+- **Fixture:** dirender deterministik (SVG → PNG lewat sharp 0.35.5) dari candle TA2. PNG tersimpan beserta sha256 menjadi input eval. Ground truth hanya ada di manifest. Status NOT_REVIEWED; human review fixture wajib sebelum live.
+- **Rencana call:** minimum dihitung dari jalur terpendek yang diizinkan ekspektasi; worst-case = 3 per attempt pertama (observer + tutor + 1 repair) plus 2 per RESOLVE/konfirmasi. Total 42–84; batch harian disusun dari worst-case ≤20 sehingga tidak ada unit yang dimulai tanpa kepastian selesai.
+- **Gate live:** approval gambar terpisah (`scope: TA3_IMAGE_EVAL`, `fixtures_manifest_sha256`, model, `max_calls`, `$0`), fixture REVIEWED, model sesuai, dan batas call. Ledger terpisah `evals/ta3-image-usage.jsonl` (belum ada; tidak ada run). Berhenti pada 429/503/model mismatch, tanpa rerun otomatis.
+
+Change log: 2026-10-11 | D-60 | runner eval gambar offline + fixture sintetis + rencana call/batch; observeAndTeach dipisah dari runImageAttempt | image-turn.ts, evals/ta3*.ts, fixtures/ta3, package.json, tests/unit/ta3-eval.test.ts, docs | Claude (agent).

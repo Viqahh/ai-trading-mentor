@@ -742,6 +742,16 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 
 **Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
 
+## D-60 — Runner eval gambar TA3 offline (11 Oktober 2026)
+- **Dibuat:** `evals/ta3.ts`, `evals/ta3.eval.ts`, `npm run eval:ta3` (dry-run default) dan `npm run fixtures:ta3`. Runner memakai `observeAndTeach` (inti produksi yang dipisah dari service) dengan store in-memory.
+- **Fixture:** 7 fixture sintetis di `fixtures/ta3/` (6 PNG + manifest dengan hash/asal/transformasi/ground truth), **NOT_REVIEWED**.
+- **Rencana call:** minimum 42, worst-case 84 (E22–E25 ×5, 1 repair, RESOLVE/konfirmasi memakai observasi yang sama); 5 batch harian ≤20 call worst-case.
+- **Live ditolak** tanpa approval gambar tersendiri dan fixture yang sudah direview; approval text tidak berlaku. Dry-run: 0 call, `quality_evidence: false`.
+- **Checks:**
+  - Run penuh pada kode final: test:db 60/60, e2e 31/31, `eval:ta1`/`eval:ta2` dry-run PASS.
+  - Typecheck/build sempat gagal (bentuk report dry-run berbeda dari report run); setelah perbaikan, lint, typecheck, unit 212/212, build dan `eval:ta3` diulang dan PASS. test:db dan e2e tidak diulang karena perubahan itu hanya di runner eval dan tes unit.
+- Tidak ada API call. Gate kualitas AI TA3 belum PASS.
+
 ## Review 5160433 — retry input dan pertanyaan METADATA (11 Oktober 2026)
 - **Retry setelah refresh:** memakai `request_input` yang disimpan atomik bersama claim pertama (migration `20261011000003`, diterapkan lokal tanpa reset) dan dikembalikan GET conversation. Konfirmasi label dan pilihan RESOLVE terkirim ulang identik; turn image lama tanpa input tidak ditawari retry.
 - **Pertanyaan METADATA** tampil satu kali selama kartu aktif.

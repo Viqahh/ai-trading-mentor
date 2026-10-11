@@ -27,8 +27,8 @@ export const observerConfig = (cfg: MentorConfig): ObserverConfig =>
   ({ observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION, model_requested: cfg.primaryModel });
 export const imageBinding = (attachmentId: string): SnapshotBinding => ({ snapshot_id: attachmentId, context_id: `ctx_img_${attachmentId.slice(0, 8)}` });
 
-type StoredObservation = { id: string; payload: ImageObservation };
-type ImageSelector = Extract<TurnRequest["contexts"][number], { source_type: "UPLOADED_IMAGE" }>;
+export type StoredObservation = { id: string; payload: ImageObservation };
+export type ImageSelector = Extract<TurnRequest["contexts"][number], { source_type: "UPLOADED_IMAGE" }>;
 
 /** The compatible observation for this snapshot and observer config (TA3 §4.3), or null. */
 export async function compatibleObservation(db: SupabaseClient, userId: string, snapshotId: string, cfg: ObserverConfig, sha256: string | null): Promise<StoredObservation | null> {
@@ -92,12 +92,76 @@ export type ImageAttempt = { outcome: ImageOutcome | null; failure: MentorError 
 
 type Turn = { id: string; action: Action; user_message: string; attempt_token: string; preferences_revision: number };
 
+type StoredResult<T> = { ok: true; value: T } | { ok: false; error: MentorError };
+/**
+ * Storage the observer→tutor core needs. The service implements it with fenced Supabase RPCs; the TA3 eval runner
+ * (evals/ta3.ts) implements it in memory. One pipeline, two stores.
+ */
+export type ImageIO = {
+  snapshot(): Promise<ImageSnapshot>;
+  cachedObservation(cfg: ObserverConfig, sha256: string): Promise<StoredObservation | null>;
+  imageData(): Promise<{ mime: string; data: string } | null>; // base64; never logged
+  saveObservation(identity: ObserverConfig & { model_resolved: string }, payload: ImageObservation): Promise<StoredResult<StoredObservation>>;
+  resolutions(): Promise<MetadataResolution[]>;
+  saveResolution(observationId: string, rows: { field: string; choice: string; value: string | null }[]): Promise<StoredResult<MetadataResolution[]>>;
+  prefs(): Promise<Preferences>;
+  history(): Promise<HistoryItem[]>;
+};
+
+/** Service adapter: Supabase reads + fenced RPC writes for one claimed attempt. */
+export function dbImageIO(db: SupabaseClient, userId: string, conversationId: string, turn: Turn, snapshotId: string,
+  prefs: () => Promise<Preferences>, history: () => Promise<HistoryItem[]>): ImageIO {
+  const stale = () => new MentorError("TURN_ACTIVE", "Attempt ini sudah digantikan; muat ulang percakapan.");
+  return {
+    async snapshot() {
+      const { data, error } = await db.from("mentor_snapshots").select("payload").eq("id", snapshotId).eq("owner_id", userId).eq("conversation_id", conversationId).single();
+      if (error) throw new Error(error.message);
+      return ImageSnapshot.parse(data.payload);
+    },
+    cachedObservation: (cfg, sha) => compatibleObservation(db, userId, snapshotId, cfg, sha),
+    async imageData() {
+      const { data: att, error } = await db.from("mentor_attachments").select("mime, bytes")
+        .eq("id", snapshotId).eq("owner_id", userId).eq("status", "SENT").gt("expires_at", new Date().toISOString()).maybeSingle();
+      if (error) throw new Error(error.message);
+      return att?.bytes ? { mime: att.mime, data: Buffer.from((att.bytes as string).slice(2), "hex").toString("base64") } : null;
+    },
+    async saveObservation(identity, payload) {
+      const saved = await rpc<{ outcome: string; observation?: { id: string; payload: unknown } }>(db, "mentor_save_observation", {
+        p_owner: userId, p_turn: turn.id, p_attempt_token: turn.attempt_token, p_snapshot: snapshotId, p_identity: identity, p_payload: payload,
+      });
+      if (saved.outcome === "OK") return { ok: true, value: { id: saved.observation!.id, payload: ImageObservation.parse(saved.observation!.payload) } };
+      return { ok: false, error: saved.outcome === "STALE_ATTEMPT" ? stale()
+        : saved.outcome === "CONTEXT_UNAVAILABLE" ? new MentorError("CONTEXT_UNAVAILABLE", "Gambar sudah dihapus atau kedaluwarsa.", false)
+        : new MentorError("STATE_CONFLICT", `Konfigurasi pembaca gambar berubah (${saved.outcome}).`, false) };
+    },
+    resolutions: () => effectiveResolutions(db, userId, snapshotId),
+    async saveResolution(observationId, rows) {
+      const r = await rpc<{ outcome: string; rows?: MetadataResolution[] }>(db, "mentor_save_resolution", {
+        p_owner: userId, p_turn: turn.id, p_attempt_token: turn.attempt_token, p_snapshot: snapshotId, p_observation: observationId, p_rows: rows,
+      });
+      if (r.outcome === "OK") return { ok: true, value: r.rows!.map(({ field, choice, value, observation_id, turn_id }) => ({ field, choice, value, observation_id, turn_id })) };
+      return { ok: false, error: r.outcome === "STALE_ATTEMPT" ? stale()
+        : new MentorError(r.outcome === "CONTEXT_UNAVAILABLE" ? "CONTEXT_UNAVAILABLE" : "CONTEXT_CHANGED", "Gambar atau pembacaannya sudah berubah.", false) };
+    },
+    prefs, history,
+  };
+}
+
 export async function runImageAttempt(a: {
   db: SupabaseClient; userId: string; conversationId: string; turn: Turn; snapshotId: string; state: LearningState;
   selector: ImageSelector; resolution: TurnRequest["resolution"]; provider: Provider; cfg: MentorConfig;
   prefs: () => Promise<Preferences>; history: () => Promise<HistoryItem[]>; now: () => number; trace: ImageTrace;
 }): Promise<ImageAttempt> {
-  const { db, userId, turn, snapshotId, state, cfg, now, trace } = a;
+  const io = dbImageIO(a.db, a.userId, a.conversationId, a.turn, a.snapshotId, a.prefs, a.history);
+  return observeAndTeach({ ...a, io, action: a.turn.action, message: a.turn.user_message });
+}
+
+/** The TA3 observer → tutor pipeline for one attempt (TA3 §4–§5), independent of where data is stored. */
+export async function observeAndTeach(a: {
+  io: ImageIO; snapshotId: string; action: Action; message: string; state: LearningState;
+  selector: ImageSelector; resolution: TurnRequest["resolution"]; provider: Provider; cfg: MentorConfig; now: () => number; trace: ImageTrace;
+}): Promise<ImageAttempt> {
+  const { io, snapshotId, state, cfg, now, trace } = a;
   const budget = newImageBudget(now());
   const done = (outcome: ImageOutcome | null, failure: MentorError | null = null): ImageAttempt => ({ outcome, failure });
   const failed = (g: Extract<GenerateResult<unknown>, { ok: false }>, what: string) =>
@@ -108,38 +172,28 @@ export async function runImageAttempt(a: {
     trace.modelResolved = g.modelResolved;
   };
 
-  const { data: row, error } = await db.from("mentor_snapshots").select("payload").eq("id", snapshotId).eq("owner_id", userId).eq("conversation_id", a.conversationId).single();
-  if (error) throw new Error(error.message);
-  const snap = ImageSnapshot.parse(row.payload);
+  const snap = await io.snapshot();
   const binding = imageBinding(snapshotId);
   const ocfg = observerConfig(cfg);
   const image = (o: StoredObservation, resolutions: MetadataResolution[] = []) => ({ observation_id: o.id, quality: o.payload.quality, evidence: [], resolutions });
 
   // 1. Observation: compatible cache first (retry/follow-up/resolve → 0 observer calls).
-  let obs = await compatibleObservation(db, userId, snapshotId, ocfg, snap.fixture_hash);
+  let obs = await io.cachedObservation(ocfg, snap.fixture_hash);
   if (!obs) {
-    if (turn.action === "RESOLVE_IMAGE_METADATA")
+    if (a.action === "RESOLVE_IMAGE_METADATA")
       return done(null, new MentorError("CONTEXT_CHANGED", "Pembacaan gambar yang dipakai konflik ini sudah berubah. Kirim ulang pertanyaanmu.", false));
-    const { data: att, error: e2 } = await db.from("mentor_attachments").select("mime, bytes")
-      .eq("id", snapshotId).eq("owner_id", userId).eq("status", "SENT").gt("expires_at", new Date().toISOString()).maybeSingle();
-    if (e2) throw new Error(e2.message);
-    if (!att?.bytes) return done(null, new MentorError("CONTEXT_UNAVAILABLE", "Gambar sudah dihapus atau kedaluwarsa.", false));
-    const data = Buffer.from((att.bytes as string).slice(2), "hex").toString("base64");
+    const img = await io.imageData();
+    if (!img) return done(null, new MentorError("CONTEXT_UNAVAILABLE", "Gambar sudah dihapus atau kedaluwarsa.", false));
     const g = await generate(a.provider, { ...cfg, primaryTimeoutMs: OBSERVER_TIMEOUT_MS, maxOutputTokens: OBSERVER_MAX_OUTPUT, fallbackEnabled: false, requireResolvedModel: true },
-      { ...buildObserverPrompt(), jsonSchema: OBSERVATION_JSON_SCHEMA, image: { mime: att.mime, data }, budget }, checkObservation, now);
+      { ...buildObserverPrompt(), jsonSchema: OBSERVATION_JSON_SCHEMA, image: img, budget }, checkObservation, now);
     track(g, "OBSERVER");
     if (!g.ok) return failed(g, "Pembacaan gambar");
     // Unknown (null) or different model → never stored as a compatible observation.
     if (g.modelResolved !== ocfg.model_requested)
       return done(null, new MentorError("PROVIDER_UNAVAILABLE", "Model pembaca gambar tidak dapat dipastikan; hasil tidak dipakai.", false));
-    const saved = await rpc<{ outcome: string; observation?: { id: string; payload: unknown } }>(db, "mentor_save_observation", {
-      p_owner: userId, p_turn: turn.id, p_attempt_token: turn.attempt_token, p_snapshot: snapshotId,
-      p_identity: { ...ocfg, model_resolved: g.modelResolved }, p_payload: g.outcome,
-    });
-    if (saved.outcome === "STALE_ATTEMPT") return done(null, new MentorError("TURN_ACTIVE", "Attempt ini sudah digantikan; muat ulang percakapan."));
-    if (saved.outcome === "CONTEXT_UNAVAILABLE") return done(null, new MentorError("CONTEXT_UNAVAILABLE", "Gambar sudah dihapus atau kedaluwarsa.", false));
-    if (saved.outcome !== "OK") return done(null, new MentorError("STATE_CONFLICT", `Konfigurasi pembaca gambar berubah (${saved.outcome}).`, false));
-    obs = { id: saved.observation!.id, payload: ImageObservation.parse(saved.observation!.payload) };
+    const saved = await io.saveObservation({ ...ocfg, model_resolved: g.modelResolved }, g.outcome);
+    if (!saved.ok) return done(null, saved.error);
+    obs = saved.value;
   }
 
   // 2. Confirmations are bound to the observation actually used.
@@ -150,23 +204,19 @@ export async function runImageAttempt(a: {
     return done({ ...unreadableOutcome(state, state.mode, obs.payload.uncertainties, obs.payload.quality === "NOT_A_CHART"), image: image(obs) });
 
   // 4. Metadata: conflict → METADATA pending (no tutor); RESOLVE → store choices, then run the original action.
-  let resolutions = await effectiveResolutions(db, userId, snapshotId);
+  let resolutions = await io.resolutions();
   let tutorState = state;
-  let action = turn.action;
-  let message = turn.user_message;
-  if (turn.action === "RESOLVE_IMAGE_METADATA") {
+  let action = a.action;
+  let message = a.message;
+  if (a.action === "RESOLVE_IMAGE_METADATA") {
     const conflicts = checkResolution(state, a.resolution!);
     const rows = a.resolution!.choices.map((c) => {
       const k = conflicts.find((x) => x.field === c.field)!;
       return { field: c.field, choice: c.choice, value: c.choice === "LABEL" ? k.label_text : c.choice === "CLAIM" ? k.claimed : null };
     });
-    const r = await rpc<{ outcome: string; rows?: MetadataResolution[] }>(db, "mentor_save_resolution", {
-      p_owner: userId, p_turn: turn.id, p_attempt_token: turn.attempt_token, p_snapshot: snapshotId, p_observation: obs.id, p_rows: rows,
-    });
-    if (r.outcome === "STALE_ATTEMPT") return done(null, new MentorError("TURN_ACTIVE", "Attempt ini sudah digantikan; muat ulang percakapan."));
-    if (r.outcome !== "OK") return done(null, new MentorError(r.outcome === "CONTEXT_UNAVAILABLE" ? "CONTEXT_UNAVAILABLE" : "CONTEXT_CHANGED", "Gambar atau pembacaannya sudah berubah.", false));
-    const mine = r.rows!.map(({ field, choice, value, observation_id, turn_id }) => ({ field, choice, value, observation_id, turn_id }));
-    resolutions = [...resolutions.filter((x) => !mine.some((m) => m.field === x.field)), ...mine];
+    const r = await io.saveResolution(obs.id, rows);
+    if (!r.ok) return done(null, r.error);
+    resolutions = [...resolutions.filter((x) => !r.value.some((m) => m.field === x.field)), ...r.value];
     const origin = state.pending!.origin!;
     tutorState = resolvedBaseState(state);
     action = origin.action;
@@ -174,13 +224,13 @@ export async function runImageAttempt(a: {
   } else {
     const conflicts = detectConflicts(snap, obs, resolutions);
     if (conflicts.length)
-      return done({ ...metadataOutcome(state, { action: turn.action, message: turn.user_message }, conflicts, binding), image: image(obs, resolutions) });
+      return done({ ...metadataOutcome(state, { action: a.action, message: a.message }, conflicts, binding), image: image(obs, resolutions) });
   }
 
   // 5. Tutor: validated observation only (as untrusted data), never the image bytes.
   const lessons = retrieve(`${message} ${tutorState.pending?.question ?? ""}`);
   const confirmedLabelIds = a.selector.confirmed?.label_ids ?? [];
-  const prompt = buildImagePrompt({ state: tutorState, action, message, prefs: await a.prefs(), lessons, history: await a.history(),
+  const prompt = buildImagePrompt({ state: tutorState, action, message, prefs: await io.prefs(), lessons, history: await io.history(),
     context: snap.context, userClaimed: snap.user_claimed, observationId: obs.id, observation: obs.payload, confirmedLabelIds, resolutions });
   const ctx = { state: tutorState, action, lessonIds: lessons.map((l) => l.id), context: snap.context, observationId: obs.id, observation: obs.payload, confirmedLabelIds };
   const g = await generate(a.provider, { ...cfg, primaryTimeoutMs: TUTOR_TIMEOUT_MS, fallbackEnabled: false },

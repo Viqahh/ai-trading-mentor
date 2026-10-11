@@ -489,6 +489,12 @@ Fixture eval kualitas (bukan mock):
   - **Call:** minimum 42, worst-case 84; 5 batch harian ≤20 call worst-case (asumsi kuota text 20/hari; kuota image belum diukur).
   - **Live ditolak** tanpa `evals/ta3-image-approval.json` (scope TA3_IMAGE_EVAL, terikat sha256 manifest), fixture yang sudah direview, model yang sama dengan approval, dan `EVAL_MAX_CALLS` ≥ worst-case serta ≤ sisa approval. Approval text tidak berlaku.
   - Mode `mock` (provider tiruan) hanya cek harness, bukan bukti kualitas.
+  - **Review cc415a2:**
+    - Selector unit/batch persis dengan resume (DONE dilewati).
+    - Kapasitas limiter ditunggu sebelum deadline attempt.
+    - Batas call dan ledger per request yang tahan interupsi.
+    - Guard model untuk semua call eval.
+    - Preflight offline; laporan live tracked di `evals/reviews/ta3/` dengan config dan coverage.
 - [ ] Review fixture, approval image, smoke runtime image + `response_format`, eval live, dan human review; Gate kualitas (blockers §7).
 
 **Origin per environment:** lokal `http://127.0.0.1:3000` (alamat dev server di README; `localhost:3000` adalah origin lain dan ditolak), e2e `http://127.0.0.1:3100` (playwright). Environment lain belum ada; nilainya ditetapkan saat environment itu dibuat.

@@ -602,3 +602,22 @@ Addendum review 5160433 (11 Oktober 2026), tanpa API call:
 - **Gate live:** approval gambar terpisah (`scope: TA3_IMAGE_EVAL`, `fixtures_manifest_sha256`, model, `max_calls`, `$0`), fixture REVIEWED, model sesuai, dan batas call. Ledger terpisah `evals/ta3-image-usage.jsonl` (belum ada; tidak ada run). Berhenti pada 429/503/model mismatch, tanpa rerun otomatis.
 
 Change log: 2026-10-11 | D-60 | runner eval gambar offline + fixture sintetis + rencana call/batch; observeAndTeach dipisah dari runImageAttempt | image-turn.ts, evals/ta3*.ts, fixtures/ta3, package.json, tests/unit/ta3-eval.test.ts, docs | Claude (agent).
+
+Addendum review cc415a2 (11 Oktober 2026), offline:
+- **Unit:**
+  - `EVAL_UNITS=E23#4,E23#5`, `EVAL_BATCH=<n>` (nomor batch yang dicetak) atau `EVAL_CASES`, tepat satu selector; nomor repeat asli dipertahankan, dan selector tidak valid atau ganda ditolak.
+  - Unit berstatus DONE di ledger dilewati, jadi rerun hanya melanjutkan sisanya. Tanpa framework resume baru: ledger yang sama dipakai.
+  - Setiap batch tercetak dieksekusi persis, dan gabungannya mencakup target penuh tepat sekali.
+- **Pacing:**
+  - Sebelum deadline 60 s tiap attempt dimulai, runner menunggu slot untuk seluruh attempt (≤3 atau ≤2 call). Repair tetap lewat limiter; waktu tunggu di tengah attempt mengurangi timeout, dan deadline tidak diperpanjang.
+  - Request yang tidak sempat dikirim tidak dihitung.
+- **Pencatatan call:**
+  - Batas call run/approval ditegakkan di jalur request.
+  - Ledger JSONL `evals/ta3-image-usage.jsonl` mendapat satu baris `request` tepat sebelum setiap HTTP request, ditambah baris `unit` per unit, sehingga interupsi tidak menghapus penggunaan.
+  - Laporan memisahkan `provider_calls` (terkirim) dari `call_records`.
+- **Guard model:** `requireResolvedModel` berlaku untuk semua call eval (observer dan tutor), jadi mismatch berhenti sebelum repair dan run HALTED. Unit hanya DONE bila semua call dijawab model yang diminta tanpa error provider. Perilaku aplikasi tidak berubah.
+- **Entry dan laporan:**
+  - Entry memuat `.env.local` tanpa menimpa shell dan tidak mencetak key; `npm run eval:ta3:preflight` berjalan tanpa network.
+  - Laporan live disimpan di `evals/reviews/ta3/` (tracked); dry-run/mock tetap di `evals/runs/`.
+  - Laporan mencatat config aktual dan coverage (DONE/INCOMPLETE/HALTED/NOT_RUN/dilewati).
+

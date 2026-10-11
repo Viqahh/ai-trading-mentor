@@ -742,6 +742,17 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 
 **Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
 
+## Review cc415a2 — runner eval gambar (11 Oktober 2026)
+- **Perbaikan:**
+  - unit/batch persis (`EVAL_UNITS`, `EVAL_BATCH`) dengan resume;
+  - tunggu kapasitas sebelum deadline attempt;
+  - batas call di jalur request dan ledger per request;
+  - guard model tutor;
+  - entry `.env.local` dan `eval:ta3:preflight`;
+  - laporan live tracked dengan config dan coverage.
+- **Regression:** 8 tes provider tiruan + fake clock, gagal pada baseline (mis. E23#4–5 menjalankan semua unit; 50 call tutor karena repair berjalan setelah mismatch), lalu lulus.
+- **Jalur aplikasi** tidak berubah, jadi test:db dan e2e tidak diulang. Tidak ada API call.
+
 ## D-60 — Runner eval gambar TA3 offline (11 Oktober 2026)
 - **Dibuat:** `evals/ta3.ts`, `evals/ta3.eval.ts`, `npm run eval:ta3` (dry-run default) dan `npm run fixtures:ta3`. Runner memakai `observeAndTeach` (inti produksi yang dipisah dari service) dengan store in-memory.
 - **Fixture:** 7 fixture sintetis di `fixtures/ta3/` (6 PNG + manifest dengan hash/asal/transformasi/ground truth), **NOT_REVIEWED**.

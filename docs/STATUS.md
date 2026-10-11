@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 108/173; gambar 2/4
+Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 112/173; gambar 2/4
 
 ## E07 repeat 4–5 pada gemini-3.6-flash — 11 Oktober 2026
 - **Run:** satu proses live (`evals/reviews/ta1-2026-10-11T11-55-45-454Z-live.json` + review sheet).
@@ -14,24 +14,34 @@ Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 
 - **Budget text:** 112/173, sisa 61. Hari Pacific 11 Okt: text 4 + image 2.
 - E07 selesai **bukan** berarti Gate B PASS.
 
+## External AI review E07 — cakupan kompatibel, bukan human review
+
+Codex membaca dua laporan mentah: `ta1-2026-10-10T12-04-23-279Z-live.json` (r1–3) dan `ta1-2026-10-11T11-55-45-454Z-live.json` (r4–5). Versi prompt/schema/knowledge, seluruh provider_config, input kedua tahap, preferences, start state dan ekspektasi kasus sama. Sepuluh call sukses melaporkan `diag.model = gemini-3.6-flash`, HTTP 200 dan output_present true. Nama model yang diminta pada r1–3 memang 3.5; tidak diperlakukan sebagai bukti output model 3.5.
+
+- Rekap mekanis E07 untuk model aktual 3.6: **5/5 alur, 10/10 tahap VALID**. Ini rekap manual dari dua laporan; status INCOMPLETE masing-masing laporan mentah tidak diubah dan runner tidak dianggap otomatis menggabungkannya.
+- r4/r5: label PARTIAL sesuai rubric ta2-p4 (definisi relevan dan sebagian benar, tetapi alasan belum lengkap; INCORRECT untuk konsep inti salah). Feedback menyebut kekurangan, dan follow-up tetap pada tujuan yang sama. Tidak ada bukti yang mengharuskan bump prompt atau rerun berdasarkan label ini.
+- Catatan kualitas: r4 menyebut kekurangan di LEARNING_NOTE alih-alih FEEDBACK; r5 mentor memberikan alasan sebelum follow-up. Catatan dari r1–3 tetap berlaku. Review ini bukan persetujuan manusia atau Gate B PASS.
+- Model evaluasi lanjutan direkomendasikan tetap 3.6; default aplikasi 3.8 tidak diubah/dinyatakan lolos. Sisa suite pada 3.6: **36 tahap provider, worst-case 72 call**, dibanding sisa approval text 61. Jalankan subset terbatas; approval penuh tidak ditambah otomatis.
+
 ## Checkpoint aktif — 11 Oktober 2026
 
-Baseline yang diverifikasi: remote `feat/ta1-text-mentor` di `697702645fa5d3e85836e0a6aeed87a29a36a731`. Ringkasan ini menggantikan instruksi lanjut di catatan historis bawah; laporan mentah dan bukti lama tetap utuh.
+Baseline laporan terbaru yang diverifikasi: remote `feat/ta1-text-mentor` di `bf29a1212b6955bea84d0c64612dff4a458100c4`. Ringkasan ini menggantikan instruksi lanjut di catatan historis bawah; laporan mentah dan bukti lama tetap utuh.
 
 | Scope | Sudah selesai | Masih terbuka |
 | --- | --- | --- |
 | TA2 engineering | Implementasi dan checks integrasi PASS | Safari, zoom browser 200%, Figma dan mobile drawer/sheet |
-| Gate B text | ta2-p4: bukti 3.5 dan 3.6 dicatat terpisah; E07 pada 3.6: r1–3 (diminta 3.5, aktual 3.6) dan r4–5 (diminta dan aktual 3.6, 11 Okt) lengkap | Keputusan target model / penghitungan r1–3, cakupan kasus lain pada model target yang sama, review kualitas/human review |
+| Gate B text | E07 pada model aktual 3.6: 5/5 alur, 10/10 tahap VALID dalam dua laporan kompatibel; audit eksternal di bawah | Cakupan kasus lain pada model target 3.6, review kualitas/human review; default aplikasi 3.8 belum tervalidasi |
 | TA3 engineering | Fondasi, backend, UI, retry/restore dan runner offline selesai | Acceptance runtime gambar: dua smoke observer ditolak HTTP 400; penyebab belum terbukti |
 | TA3 kualitas | Fixture REVIEWED oleh owner; model smoke 3.6; approval smoke dan diagnostik tersedia | Output observer/tutor nyata, approval eval penuh, batch live dan human review |
 
 - [x] Audit offline setelah smoke #2: tujuh tes diagnostik SDK dengan fetch mock PASS; tidak ada request Gemini. `clear.png` valid, 960×540, 18.368 byte; roundtrip base64 utuh. Bukti ini tidak membuktikan runtime atau kualitas.
 - [x] Koreksi ringkasan aktif yang masih menyebut UI/runner belum dibuat atau fixture belum direview. Catatan historis dipertahankan.
-- [ ] Langkah live text berikutnya di Mac: E07 repeat 4–5 saja, model 3.6, prompt ta2-p4, maksimal 8 call; perintah di WORK-NEXT. Preflight READY tidak menjamin kuota/kapasitas provider.
+- [x] E07 repeat 4–5 selesai, dan r1–3 diaudit kompatibel; jangan menjalankan ulang E07 untuk melengkapi coverage.
+- [ ] Langkah live text berikutnya: kalibrasi E31–E33 pada 3.6, ta2-p4, maksimal 6 call; perintah di WORK-NEXT. Preflight READY tidak menjamin kuota/kapasitas provider.
 - [ ] Diagnosis TA3: kontrol schema minimal vs schema observer lengkap, satu variabel, tanpa mengulang smoke identik. Rencana offline di WORK-NEXT; belum ada harness isolasi atau request kontrol yang dijalankan.
 - [ ] Gate B text **NOT_PASSED**, TA3 engineering **OPEN**, kualitas gambar belum PASS. E07 selesai pun tidak menutup seluruh gate.
 
-Budget tetap: text **108/173, sisa 65**; gambar **2/4, sisa 2**. Sisa gambar di bawah worst-case smoke pipeline 3; jangan melewati preflight atau menaikkan approval otomatis. Approval smoke tidak mencakup eval gambar penuh. Tidak ada perubahan kode aplikasi, prompt, model default, approval, ledger, Docker atau VSignal pada koreksi handoff ini.
+Budget aktif: text **112/173, sisa 61**; gambar **2/4, sisa 2**. Sisa gambar di bawah worst-case smoke pipeline 3; jangan melewati preflight atau menaikkan approval otomatis. Approval smoke tidak mencakup eval gambar penuh. Tidak ada perubahan kode aplikasi, prompt, model default, approval, ledger, Docker atau VSignal pada koreksi handoff ini.
 
 ## Kondisi historis — pemulihan TA2 D-44
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.

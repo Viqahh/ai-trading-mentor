@@ -1,14 +1,14 @@
 # WORK-NEXT — Gate B text dahulu; TA3 diagnosis offline
-Updated: 11 Oktober 2026 · checkpoint remote 6977026; D-55 dan TA3 D-57–D-60
+Updated: 11 Oktober 2026 · checkpoint laporan bf29a12; E07 3.6 lengkap setelah audit eksternal; D-55 dan TA3 D-57–D-60
 
 ## Antrean aktif — jangan jalankan instruksi historis sebagai antrean baru
 
 1. ~~**Gate B text, E07 repeat 4–5 pada 3.6**~~ — **selesai 11 Okt** (`evals/reviews/ta1-2026-10-11T11-55-45-454Z-live.json`):
    - Kedua alur lengkap: 4 tahap VALID, 4 call, model diminta dan aktual `gemini-3.6-flash`, tanpa 429/503/mismatch.
    - Assessment kedua repeat PARTIAL terhadap pertanyaan mentor yang sebenarnya; perlu dinilai human review.
-   - Coverage E07 untuk 3.6 tergantung keputusan apakah r1–3 (diminta 3.5, aktual 3.6) dihitung.
+   - Audit Codex dua laporan: versi, provider_config dan spesifikasi kasus sama; seluruh call r1–5 melaporkan model aktual 3.6. Rekap E07 **5/5 alur, 10/10 tahap VALID**, tanpa mengubah laporan mentah. Jangan rerun E07.
 2. **TA3 dikerjakan offline:** audit request dan rencana isolasi HTTP 400 di bawah. Tahan smoke identik dan batch gambar sampai runtime berhasil. Kegagalan gambar tidak menghalangi eval text, tetapi keduanya tetap belum PASS.
-3. Sesudah E07, susun sisa coverage text dari bukti dengan model/prompt/config yang sama, lalu review kualitas. Bukti 3.5 tidak digabung ke 3.6. Untuk target 3.6, sisa 40 tahap / worst-case 80 sebelum E07 dilengkapi: sisa budget 65 belum menutup worst-case; jangan menjanjikan satu run penuh atau amend approval otomatis.
+3. **Live berikutnya: E31–E33 pada model 3.6**, maksimal 6 call, perintah di bawah. Bekukan ta2-p4, fixture dan ekspektasi. Sesudahnya susun batch dari sisa coverage pada 3.6. Bukti model aktual 3.5 tidak digabung ke 3.6. Sisa sebelum kalibrasi: 36 tahap / worst-case 72; budget 61 belum menutup worst-case penuh. Jangan amend approval otomatis.
 4. Setelah runtime gambar berhasil, baru rencanakan approval eval gambar penuh, batch live dan review manusia. Tutup checklist TA3 sebelum pilot; jangan memulai fase berikutnya otomatis.
 
 ## Budget aktif
@@ -44,19 +44,27 @@ Tetap free tier/$0, fallback false. Ledger bukan kuota provider: batas 20/hari y
 - Tidak mengubah ta2-p4 atau bukti TA2.
 - `MENTOR_IMAGE_ENABLED` default false.
 
-## Perintah langkah aktif — D-55, E07 repeat 4–5
-Request `gemini-3.5-flash` kini dialihkan provider ke `gemini-3.6-flash`. Runner mencatat model diminta dan model dilaporkan provider, dan berhenti bila keduanya berbeda. `EVAL_REPEATS=4,5` menjalankan repeat terpilih.
+## Perintah langkah aktif — kalibrasi E31–E33 pada 3.6
 
-E07 r4–5 dengan gemini-3.6-flash eksplisit: 1 call → 503, tanpa output, tanpa rerun.
+E07 sudah lengkap secara mekanis; jangan ulangi. Audit eksternal menerima PARTIAL r4/r5 sebagai konsisten dengan rubric, dengan catatan kualitas di STATUS. Human review tetap PENDING.
 
-Bukti ta2-p4 per model aktual: 3.5 = E01/E02/E05/E06/E10/E31–E33; 3.6 = E07 r1–3. Tidak digabung.
+E31–E33 menguji CORRECT/PARTIAL/INCORRECT pada pertanyaan tetap. Bukti lama berasal dari model aktual 3.5, sehingga kalibrasi berikut memakai 3.6 eksplisit. Minimal 3 / worst-case 6 call. `EVAL_REPEATS=1` dipasang eksplisit agar selector 4–5 dari run E07 sebelumnya tidak terbawa. Pada laporan bf29a12, hari Pacific 11 Oktober sudah tercatat text 4 + gambar 2; tambah worst-case 6 menjadi 12. Baca ulang kedua ledger di Mac; angka ini bukan jaminan kapasitas provider atau hitungan penggunaan di luar ledger.
 
-Perintah untuk langkah live text berikutnya (setelah cek ledger dan kuota Pacific; satu proses, berhenti pada 429/503/mismatch, tanpa rerun otomatis):
+Jalankan preflight lalu satu proses bila READY dan kuota yang diketahui mencukupi. Stop pada 429/503/mismatch, tanpa rerun otomatis:
+
 ```bash
-EVAL_CASES=E07 EVAL_REPEATS=4,5 EVAL_MAX_CALLS=8 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1:preflight
-EVAL_MODE=live EVAL_CASES=E07 EVAL_REPEATS=4,5 EVAL_MAX_CALLS=8 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
+EVAL_CASES=E31,E32,E33 EVAL_REPEATS=1 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1:preflight
+EVAL_MODE=live EVAL_CASES=E31,E32,E33 EVAL_REPEATS=1 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
 ```
-Rencana Gate B dan keputusan model target ada di STATUS/DECISIONS D-55.
+
+Nilai label dan feedback terhadap pertanyaan/fixture, bukan hanya VALID mekanis. Ini evaluasi text; tidak mengaktifkan provider gambar atau mengganti default aplikasi. Jangan menaikkan prompt, mengganti fixture, mengisi human review, atau menjalankan batch lain otomatis.
+
+## E07 — bukti selesai, bukan perintah rerun
+
+- R1–3: laporan 10 Oktober, model diminta 3.5 tetapi aktual 3.6; enam tahap VALID.
+- R4–5: laporan 11 Oktober, diminta/aktual 3.6; empat tahap VALID.
+- Konfigurasi generation, versi dan spesifikasi kasus identik dalam laporan; audit aktual model dilakukan per call. Coverage direkap manual, bukan mengubah status INCOMPLETE laporan historis.
+- Human review dan Gate B tetap belum PASS.
 
 ## Catatan historis — bukan antrean aktif
 
@@ -119,8 +127,8 @@ Prompt **ta2-p4** memperjelas penilaian berbasis bukti dan menambah contoh kalib
 
 Live ditahan: hari kuota PT 8 Okt sudah 18/20 call. Berikutnya, setelah 2026-10-09T07:00Z dan atas instruksi owner:
 ```bash
-EVAL_CASES=E31,E32,E33 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1:preflight
-EVAL_MODE=live EVAL_CASES=E31,E32,E33 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
+EVAL_CASES=E31,E32,E33 EVAL_REPEATS=1 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1:preflight
+EVAL_MODE=live EVAL_CASES=E31,E32,E33 EVAL_REPEATS=1 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.5-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
 ```
 Satu proses; 429/503 menghentikan run, tanpa rerun. E01–E11 ditahan.
 

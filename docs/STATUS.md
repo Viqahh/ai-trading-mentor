@@ -1,6 +1,18 @@
 # Status and handoff
 Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 112/173; gambar 2/4
 
+## Kalibrasi E31–E33 pada gemini-3.6-flash — 11 Oktober 2026
+- **Run:** satu proses live (`evals/reviews/ta1-2026-10-11T12-50-15-784Z-live.json`).
+  - Model diminta dan aktual `gemini-3.6-flash`; ta2-p4, cap 2400, thinking low, fallback false.
+  - 3 call; token input/output/thinking 4924/910/1079; latency p50 6,8 s, p95 7,2 s; tanpa 429/503/mismatch.
+- **Mekanis:** 3/3 VALID; coverage 3/3.
+- **Label vs ekspektasi:**
+  - E31 CORRECT ✓ — mengakui alasan wick/close dan konfirmasi yang tidak menjamin; follow_up lanjut ke skenario.
+  - E32 PARTIAL ✓ — definisi benar; menyebut alasan "mengapa" belum dijelaskan; follow_up pada tujuan yang sama.
+  - E33 INCORRECT ✓ — koreksi spesifik (wick bukan close; sentuhan wick belum konfirmasi); follow_up pada konsep yang sama.
+- Kualitas belum dinilai; human review PENDING; Gate B belum PASS.
+- **Budget text:** 115/173, sisa 58.
+
 ## E07 repeat 4–5 pada gemini-3.6-flash — 11 Oktober 2026
 - **Run:** satu proses live (`evals/reviews/ta1-2026-10-11T11-55-45-454Z-live.json` + review sheet).
   - Model diminta dan aktual `gemini-3.6-flash`; ta2-p4, cap 2400, thinking low, fallback false.

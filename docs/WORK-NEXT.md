@@ -15,7 +15,7 @@ Updated: 11 Oktober 2026 · checkpoint laporan bf29a12; E07 3.6 lengkap setelah 
 
 | Scope | Terpakai / approval | Sisa | Batas |
 | --- | --- | --- | --- |
-| Text sintetis | 112/173 | 61 | Approval ini tidak mencakup chart/gambar |
+| Text sintetis | 115/173 | 58 | Approval ini tidak mencakup chart/gambar |
 | Smoke gambar | 2/4 | 2 | Di bawah worst-case pipeline T3-CLEAR#1 (3) |
 | Eval gambar penuh | Belum ada approval | — | Batch penuh belum boleh dijalankan |
 
@@ -44,7 +44,16 @@ Tetap free tier/$0, fallback false. Ledger bukan kuota provider: batas 20/hari y
 - Tidak mengubah ta2-p4 atau bukti TA2.
 - `MENTOR_IMAGE_ENABLED` default false.
 
-## Perintah langkah aktif — kalibrasi E31–E33 pada 3.6
+## Hasil kalibrasi E31–E33 pada 3.6 — selesai 11 Okt (jangan ulangi)
+
+- **Laporan:** `evals/reviews/ta1-2026-10-11T12-50-15-784Z-live.json` (+ review sheet).
+  - Run COMPLETE: 3 call (batas 6), model diminta dan aktual `gemini-3.6-flash`, tanpa 429/503/mismatch; 3/3 tahap VALID.
+- **Label:** E31 CORRECT, E32 PARTIAL, E33 INCORRECT — ketiganya sesuai ekspektasi. Feedback spesifik dan follow_up tetap pada tujuan pertanyaan yang sama.
+- Kualitas belum dinilai; human review PENDING. Gate B belum PASS.
+- **Budget text:** 115/173, sisa 58. Hari Pacific 11 Okt: text 7 + gambar 2.
+- **Berikutnya** (keputusan owner): susun sisa coverage text pada 3.6 dari bukti yang sama-identitas, lalu human review. Perintah di bawah adalah historis untuk run ini.
+
+## Perintah langkah aktif — kalibrasi E31–E33 pada 3.6 (sudah dijalankan 11 Okt)
 
 E07 sudah lengkap secara mekanis; jangan ulangi. Audit eksternal menerima PARTIAL r4/r5 sebagai konsisten dengan rubric, dengan catatan kualitas di STATUS. Human review tetap PENDING.
 

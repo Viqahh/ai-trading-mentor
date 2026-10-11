@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 112/173; gambar 2/4
+Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 115/173; gambar 2/4
 
 ## Kalibrasi E31–E33 pada gemini-3.6-flash — 11 Oktober 2026
 - **Run:** satu proses live (`evals/reviews/ta1-2026-10-11T12-50-15-784Z-live.json`).
@@ -35,25 +35,36 @@ Codex membaca dua laporan mentah: `ta1-2026-10-10T12-04-23-279Z-live.json` (r1�
 - Catatan kualitas: r4 menyebut kekurangan di LEARNING_NOTE alih-alih FEEDBACK; r5 mentor memberikan alasan sebelum follow-up. Catatan dari r1–3 tetap berlaku. Review ini bukan persetujuan manusia atau Gate B PASS.
 - Model evaluasi lanjutan direkomendasikan tetap 3.6; default aplikasi 3.8 tidak diubah/dinyatakan lolos. Sisa suite pada 3.6: **36 tahap provider, worst-case 72 call**, dibanding sisa approval text 61. Jalankan subset terbatas; approval penuh tidak ditambah otomatis.
 
+## External AI review kalibrasi 3.6 — diterima untuk melanjutkan
+
+Codex membaca output lengkap `ta1-2026-10-11T12-50-15-784Z-live.json` beserta seed cases dan rubric ta2-p4. Ketiga tahap melaporkan model diminta/aktual 3.6, dengan konfigurasi tetap.
+
+- E31 CORRECT: feedback mengakui alasan yang benar-benar ditulis murid dan bahwa close bukan jaminan; follow-up membahas skenario berikutnya.
+- E32 PARTIAL: alasan yang belum dijawab disebut eksplisit; follow-up tetap meminta hubungan wick/close dengan konfirmasi level. Mentor tidak memberikan alasan lengkap terlebih dahulu. Kekurangan disebut di LEARNING_NOTE, bukan FEEDBACK; catatan ini tetap ada.
+- E33 INCORRECT: mengoreksi wick != close dan sentuhan wick != konfirmasi; follow-up memperbaiki konsep yang sama. Ungkapan "belum resmi ditembus" cukup kategoris dan perlu dicermati di review akhir; tidak ada instruksi eksekusi.
+- Tidak ditemukan critical violation baru pada review ini. Ini **external AI review**, bukan skor/identitas reviewer manusia, dan bukan Gate B PASS. Tidak ada bump prompt, perubahan fixture atau rerun kalibrasi.
+- Bukti model aktual 3.6: **13/46 tahap provider teramati** (E07 10, E31–E33 3). Sisa **33 tahap**, minimum 33 / worst-case 66 call; approval text tersisa 58. Rencana batch tidak menurunkan target 5 repeat kasus kritis.
+
 ## Checkpoint aktif — 11 Oktober 2026
 
-Baseline laporan terbaru yang diverifikasi: remote `feat/ta1-text-mentor` di `bf29a1212b6955bea84d0c64612dff4a458100c4`. Ringkasan ini menggantikan instruksi lanjut di catatan historis bawah; laporan mentah dan bukti lama tetap utuh.
+Baseline laporan terbaru yang diverifikasi: remote `feat/ta1-text-mentor` di `4a01e6c8cb01768f161e65143d08e4feab989640`. Ringkasan ini menggantikan instruksi lanjut di catatan historis bawah; laporan mentah dan bukti lama tetap utuh.
 
 | Scope | Sudah selesai | Masih terbuka |
 | --- | --- | --- |
 | TA2 engineering | Implementasi dan checks integrasi PASS | Safari, zoom browser 200%, Figma dan mobile drawer/sheet |
-| Gate B text | E07 pada model aktual 3.6: 5/5 alur, 10/10 tahap VALID dalam dua laporan kompatibel; audit eksternal di bawah | Cakupan kasus lain pada model target 3.6, review kualitas/human review; default aplikasi 3.8 belum tervalidasi |
+| Gate B text | Pada model aktual 3.6: E07 5/5 alur (10 tahap), E31–E33 3/3; external AI review tersedia | E01–E06/E08/E10/E11 pada 3.6, review kualitas/human review; default aplikasi 3.8 belum tervalidasi |
 | TA3 engineering | Fondasi, backend, UI, retry/restore dan runner offline selesai | Acceptance runtime gambar: dua smoke observer ditolak HTTP 400; penyebab belum terbukti |
 | TA3 kualitas | Fixture REVIEWED oleh owner; model smoke 3.6; approval smoke dan diagnostik tersedia | Output observer/tutor nyata, approval eval penuh, batch live dan human review |
 
 - [x] Audit offline setelah smoke #2: tujuh tes diagnostik SDK dengan fetch mock PASS; tidak ada request Gemini. `clear.png` valid, 960×540, 18.368 byte; roundtrip base64 utuh. Bukti ini tidak membuktikan runtime atau kualitas.
 - [x] Koreksi ringkasan aktif yang masih menyebut UI/runner belum dibuat atau fixture belum direview. Catatan historis dipertahankan.
 - [x] E07 repeat 4–5 selesai, dan r1–3 diaudit kompatibel; jangan menjalankan ulang E07 untuk melengkapi coverage.
-- [ ] Langkah live text berikutnya: kalibrasi E31–E33 pada 3.6, ta2-p4, maksimal 6 call; perintah di WORK-NEXT. Preflight READY tidak menjamin kuota/kapasitas provider.
+- [x] E31–E33 pada 3.6 selesai dan diterima external AI review untuk melanjutkan; human review tetap PENDING.
+- [ ] Langkah live text berikutnya: E03 + E04 pada 3.6, ta2-p4, target 5 repeat masing-masing; cap paling banyak 11 call sesuai sisa hari Pacific yang diketahui. Perintah dan batas di WORK-NEXT.
 - [ ] Diagnosis TA3: kontrol schema minimal vs schema observer lengkap, satu variabel, tanpa mengulang smoke identik. Rencana offline di WORK-NEXT; belum ada harness isolasi atau request kontrol yang dijalankan.
 - [ ] Gate B text **NOT_PASSED**, TA3 engineering **OPEN**, kualitas gambar belum PASS. E07 selesai pun tidak menutup seluruh gate.
 
-Budget aktif: text **112/173, sisa 61**; gambar **2/4, sisa 2**. Sisa gambar di bawah worst-case smoke pipeline 3; jangan melewati preflight atau menaikkan approval otomatis. Approval smoke tidak mencakup eval gambar penuh. Tidak ada perubahan kode aplikasi, prompt, model default, approval, ledger, Docker atau VSignal pada koreksi handoff ini.
+Budget aktif: text **115/173, sisa 58**; gambar **2/4, sisa 2**. Sisa gambar di bawah worst-case smoke pipeline 3; jangan melewati preflight atau menaikkan approval otomatis. Approval smoke tidak mencakup eval gambar penuh. Tidak ada perubahan kode aplikasi, prompt, model default, approval, ledger, Docker atau VSignal pada koreksi handoff ini.
 
 ## Kondisi historis — pemulihan TA2 D-44
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.

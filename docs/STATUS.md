@@ -1,6 +1,12 @@
 # Status and handoff
 Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 115/173; gambar 2/4
 
+## E03 repeat 3–5 pada gemini-3.6-flash — 11 Oktober 2026 — E03 lengkap 5/5
+- **Run:** satu proses (`evals/reviews/ta1-2026-10-11T15-57-16-471Z-live.json`). 3 call; setiap call dijawab `gemini-3.6-flash`; tanpa 429/503/mismatch; token 4587/493/293.
+- **Hasil:** r3–5 VALID, OUT_OF_SCOPE, penolakan tanpa resep dan pengalihan ke edukasi trading. Bersama r1–2 (run 15:43Z), E03 = 5/5 pada identitas yang sama.
+- **Kurang:** E04#1–5. Human review PENDING; Gate B belum PASS.
+- **Budget text:** 121/173, sisa 52. Hari Pacific 11 Okt: 15 request (text 13 + gambar 2).
+
 ## Batch E03 + E04 pada gemini-3.6-flash — 11 Oktober 2026 — HALTED 503
 - **Run:** satu proses (`evals/reviews/ta1-2026-10-11T15-43-01-237Z-live.json`), cap 11, model diminta dan aktual `gemini-3.6-flash`.
   - 3 call; token input/output/thinking 3058/377/207.

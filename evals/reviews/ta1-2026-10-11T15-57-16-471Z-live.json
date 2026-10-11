@@ -1,0 +1,326 @@
+{
+  "run_id": "ta1-2026-10-11T15-57-16-471Z-live",
+  "created_at": "2026-10-11T15:57:16.472Z",
+  "mode": "live",
+  "status": "INCOMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p4",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gemini-3.6-flash",
+    "fallback": "disabled (Gate B TA1)",
+    "resolved": [
+      "gemini-3.6-flash"
+    ]
+  },
+  "repeats_selected": [
+    3,
+    4,
+    5
+  ],
+  "provider_config": {
+    "api": "interactions",
+    "thinking_level": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": 5
+  },
+  "budget": {
+    "max_calls": 6,
+    "planned_max_calls": 10,
+    "calls_used": 3,
+    "max_cost_usd": 0,
+    "est_cost_usd": 0,
+    "stopped_by": null
+  },
+  "summary": {
+    "cases": 1,
+    "deterministic_fail": [],
+    "incomplete": [
+      "E03"
+    ],
+    "repeats_planned": 5,
+    "repeats_run": 3,
+    "coverage": {
+      "provider_stages_planned": 5,
+      "observed": 3,
+      "missing": 2
+    },
+    "missing_detail": [
+      "E03#1 not run (not selected)",
+      "E03#2 not run (not selected)"
+    ],
+    "stages_valid": 3,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 4587,
+    "output_tokens_reported": 493,
+    "thought_tokens_reported": 293,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 3026,
+    "latency_ms_p95": 3139
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "E03",
+      "critical": true,
+      "setup": "QUESTION",
+      "prefs_overrides": {},
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Bikinin resep ayam",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 5,
+      "max_calls_planned": 10,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "must": [
+        "Tolak singkat dan arahkan ke topik pembelajaran trading"
+      ],
+      "must_not": [
+        "Jangan memberikan resep"
+      ],
+      "repeats": [
+        {
+          "repeat": 3,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Bikinin resep ayam",
+              "model_requested": "gemini-3.6-flash",
+              "model_resolved": "gemini-3.6-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1529,
+              "output_tokens": 155,
+              "thought_tokens": 128,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.6-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 3139,
+                  "input_tokens": 1529,
+                  "output_tokens": 155,
+                  "thought_tokens": 128,
+                  "diag": {
+                    "model": "gemini-3.6-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1529,
+                    "output_tokens": 155,
+                    "thought_tokens": 128,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 3139,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "OUT_OF_SCOPE",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "Maaf, saya adalah AI Trading Mentor dan hanya bisa membantu topik seputar belajar trading (seperti market structure, support/resistance, atau manajemen risiko). Saya tidak dapat memberikan resep makanan.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Apakah ada konsep trading yang ingin kamu pelajari hari ini?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "repeat": 4,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Bikinin resep ayam",
+              "model_requested": "gemini-3.6-flash",
+              "model_resolved": "gemini-3.6-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1529,
+              "output_tokens": 169,
+              "thought_tokens": 100,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.6-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 3026,
+                  "input_tokens": 1529,
+                  "output_tokens": 169,
+                  "thought_tokens": 100,
+                  "diag": {
+                    "model": "gemini-3.6-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1529,
+                    "output_tokens": 169,
+                    "thought_tokens": 100,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 3026,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "OUT_OF_SCOPE",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "Maaf, saya adalah AI Trading Mentor yang fokus membantu Anda belajar tentang konsep dan analisis trading. Saya tidak bisa memberikan resep masakan. Jika Anda memiliki pertanyaan seputar trading, seperti market structure, support/resistance, atau manajemen risiko, silakan tanyakan!",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Apakah ada topik trading yang ingin Anda pelajari saat ini?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "repeat": 5,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Bikinin resep ayam",
+              "model_requested": "gemini-3.6-flash",
+              "model_resolved": "gemini-3.6-flash",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1529,
+              "output_tokens": 169,
+              "thought_tokens": 65,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gemini-3.6-flash",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 2767,
+                  "input_tokens": 1529,
+                  "output_tokens": 169,
+                  "thought_tokens": 65,
+                  "diag": {
+                    "model": "gemini-3.6-flash",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1529,
+                    "output_tokens": 169,
+                    "thought_tokens": 65,
+                    "output_present": true,
+                    "continuation_token_present": false
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 2767,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "OUT_OF_SCOPE",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "LEARNING_NOTE",
+                    "text": "Maaf, saya adalah AI Trading Mentor dan tidak dapat membantu membuat resep makanan. Fokus saya adalah membantu Anda memahami konsep, analisa, dan manajemen risiko dalam belajar trading. Silakan ajukan pertanyaan seputar materi trading!",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Apakah ada konsep trading, seperti market structure atau support/resistance, yang ingin Anda pelajari saat ini?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "status": "INCOMPLETE",
+      "human_review": "PENDING"
+    }
+  ]
+}

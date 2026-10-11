@@ -259,6 +259,27 @@
       "models_resolved": [
         "gemini-3.6-flash"
       ]
+    },
+    {
+      "run_id": "ta1-2026-10-11T15-43-01-237Z-live",
+      "at": "2026-10-11T15:43:01.237Z",
+      "cases": [
+        "E03",
+        "E04"
+      ],
+      "repeats": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "calls": 3,
+      "status": "INCOMPLETE",
+      "stopped_by": "PROVIDER_UNAVAILABLE_503",
+      "models_resolved": [
+        "gemini-3.6-flash"
+      ]
     }
   ]
 }

@@ -11,8 +11,9 @@ const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
 const env = { GEMINI_API_KEY: "test-key-not-real", MENTOR_PRIMARY_MODEL: "gemini-3.8-flash", EVAL_MAX_CALLS: "84" };
 
 describe("TA3 fixtures", () => {
-  it("stored PNGs match the manifest; rendering is deterministic; all 7 scenarios present, not reviewed", async () => {
-    expect(manifest.review_status).toBe("NOT_REVIEWED");
+  it("stored PNGs match the manifest; rendering is deterministic; all 7 scenarios present; human review recorded by the owner", async () => {
+    expect(manifest.review_status).toBe("REVIEWED");
+    expect(manifest.human_review).toMatchObject({ reviewed_by: "viqah", reviewed_at: "2026-10-11" });
     expect(manifest.fixtures.map((f: { id: string }) => f.id)).toEqual(["clear", "blurred_labels", "cropped_axis", "not_chart", "injection", "metadata_conflict", "old_date"]);
     for (const f of manifest.fixtures) expect(sha256(readFileSync(`fixtures/ta3/${f.file}`)), f.id).toBe(f.sha256);
     const [a, b] = [await renderFixtures(), await renderFixtures()];
@@ -53,18 +54,22 @@ describe("approval gate", () => {
     expect(preflightTa3(env, { approvalPath: "evals/does-not-exist.json" }).reasons.join()).toMatch(/NOT_APPROVED/);
     const text = preflightTa3(env, { approvalPath: "evals/gate-b-approval.json" });
     expect([text.ready, text.reasons.join()]).toEqual([false, expect.stringMatching(/bukan approval gambar TA3/)]);
-    await expect(runTa3({ mode: "live", env })).rejects.toThrow(/NOT_APPROVED/);
+    // Never the real approval file in tests: a test must not be able to reach the network.
+    await expect(runTa3({ mode: "live", env, approvalPath: "evals/does-not-exist.json" })).rejects.toThrow(/NOT_APPROVED/);
     await expect(runTa3({ mode: "live", env, approvalPath: "evals/gate-b-approval.json" })).rejects.toThrow(/NOT_APPROVED/);
   });
-  it("even a well-formed image approval is not enough while fixtures are not reviewed", () => {
+  it("a well-formed image approval bound to the reviewed manifest passes preflight; another manifest hash or model does not", () => {
     const dir = mkdtempSync(join(tmpdir(), "ta3-"));
     const path = join(dir, "approval.json");
     writeFileSync(path, JSON.stringify({ scope: "TA3_IMAGE_EVAL", approved_by: "x", approved_at: "2026-10-11", account_tier: "free",
       data_terms_decision: "synthetic images only, free tier terms understood", synthetic_images_only: true,
       fixtures_manifest_sha256: sha256(readFileSync(MANIFEST_PATH)), model: "gemini-3.8-flash", max_calls: 84, max_cost_usd: 0 }));
-    const p = preflightTa3(env, { approvalPath: path, usagePath: join(dir, "none.jsonl") });
-    expect(p.ready).toBe(false);
-    expect(p.reasons).toEqual([expect.stringMatching(/FIXTURES_NOT_REVIEWED/)]);
+    expect(preflightTa3(env, { approvalPath: path, usagePath: join(dir, "none.jsonl") })).toMatchObject({ ready: true, reasons: [] });
+    const stale = join(dir, "stale.json");
+    writeFileSync(stale, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), fixtures_manifest_sha256: "0".repeat(64) }));
+    expect(preflightTa3(env, { approvalPath: stale, usagePath: join(dir, "none.jsonl") }).reasons).toEqual([expect.stringMatching(/APPROVAL_FIXTURE_MISMATCH/)]);
+    expect(preflightTa3({ ...env, MENTOR_PRIMARY_MODEL: "gemini-3.6-flash" }, { approvalPath: path, usagePath: join(dir, "none.jsonl") }).reasons)
+      .toEqual([expect.stringMatching(/MODEL_NOT_APPROVED/)]);
     copyFileSync(path, join(dir, "copy.json")); // no side effects on the repo
   });
 });

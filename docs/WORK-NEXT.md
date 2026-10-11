@@ -9,13 +9,12 @@ Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). A
 - **D-59:** provenance harga (ta3-p3) dan UI image + e2e image dengan provider tiruan.
 - **Review 5160433:** retry memakai input tersimpan, pertanyaan METADATA tampil satu kali, dan layout 30 label diperbaiki. Full e2e 31/31.
 - **D-60:** runner eval gambar offline siap (`npm run eval:ta3`); fixture NOT_REVIEWED; rencana min 42 / worst 84 call dalam 5 batch.
+- **Smoke 11 Okt:** fixture REVIEWED oleh owner, approval smoke (3 request, gemini-3.6-flash, $0). T3-CLEAR#1 → observer **INVALID_REQUEST** (1 request, sisa 2). Penyebab belum tercatat karena runner tidak menyimpan HTTP status/pesan error.
 - **Berikutnya, atas instruksi owner** (semuanya butuh keputusan/approval):
-  1. human review fixture `fixtures/ta3/` → `review_status: REVIEWED`;
-  2. pilih model vision;
-  3. buat `evals/ta3-image-approval.json` (template `evals/ta3-image-approval.example.json`; terikat sha256 manifest);
-  4. satu smoke runtime image + `response_format`;
-  5. batch live per hari Pacific: `npm run eval:ta3:preflight` lalu `EVAL_MODE=live EVAL_BATCH=<n> EVAL_MAX_CALLS=<worst batch> npm run eval:ta3` (hanya unit DONE dengan identitas sama dan bukti tersimpan yang dilewati; bukti di `evals/reviews/ta3/units/`, laporan di `evals/reviews/ta3/`);
-  6. human review semua output.
+  1. perbaikan offline: simpan HTTP status/pesan error provider (tanpa key/bytes) di laporan eval gambar;
+  2. lalu, bila owner setuju, satu smoke ulang dalam sisa approval (2 request) untuk mendiagnosis INVALID_REQUEST — tidak otomatis;
+  3. batch live per hari Pacific (butuh approval evaluasi penuh; approval smoke tidak mencakupnya): `npm run eval:ta3:preflight` lalu `EVAL_MODE=live EVAL_BATCH=<n> EVAL_MAX_CALLS=<worst batch> npm run eval:ta3` (hanya unit DONE dengan identitas sama dan bukti tersimpan yang dilewati; bukti di `evals/reviews/ta3/units/`, laporan di `evals/reviews/ta3/`);
+  4. human review semua output.
 - **Sebelum gate kualitas:** approval image, pilihan model vision, fixture gambar reviewed.
 - Tidak mengubah ta2-p4 atau bukti TA2.
 - `MENTOR_IMAGE_ENABLED` default false.

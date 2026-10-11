@@ -742,6 +742,24 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 
 **Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
 
+## Smoke gambar TA3 — T3-CLEAR#1 (11 Oktober 2026) — GAGAL: INVALID_REQUEST
+- **Prasyarat yang benar-benar terpenuhi:**
+  - Owner meninjau dan menerima 6 fixture + ground truth (manifest REVIEWED, `reviewed_by: viqah`); review Codex tidak dicatat sebagai review manusia.
+  - Owner menyetujui terms free tier untuk fixture sintetis dan mengonfirmasi key free tier tanpa billing.
+  - Approval smoke `evals/ta3-image-approval.json`: gemini-3.6-flash, maks 3 request, $0, terikat manifest `484092e5…`.
+  - Preflight READY (unit tanpa bukti lama, worst-case 3, pemakaian 0).
+- **Hasil:** satu proses live.
+  - Observer `gemini-3.6-flash` (input gambar + `response_format`) ditolak provider dengan **INVALID_REQUEST** (HTTP 4xx) setelah 2656 ms.
+  - Tidak ada repair/fallback/tutor; model aktual tidak dilaporkan (null); token tidak diketahui (null).
+  - Unit **INCOMPLETE** (bukan DONE).
+  - Call terkirim 1 = call record 1 = baris request di ledger 1; sisa approval smoke 2.
+- **Celah:** runner tidak menyimpan HTTP status dan pesan error provider (`diag`/message dibuang saat merangkum call), sehingga penyebab pastinya belum tercatat. Kompatibilitas runtime gambar + structured output (blocker §7.3) tetap belum terbukti.
+- **Bukti:**
+  - laporan `evals/reviews/ta3/ta3-2026-10-11T10-17-20-831Z-live.json` (+ review sheet);
+  - bukti unit `evals/reviews/ta3/units/1fc521d1-…-T3-CLEAR_1.json`;
+  - ledger `evals/ta3-image-usage.jsonl`.
+- Gate kualitas dan Gate B belum PASS.
+
 ## Review 7e1c7f8 — DONE/resume runner TA3 (11 Oktober 2026)
 - **Perbaikan:**
   - Tahap wajib yang SKIPPED atau tanpa outcome → INCOMPLETE.

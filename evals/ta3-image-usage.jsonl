@@ -1,0 +1,2 @@
+{"kind":"request","at":"2026-10-11T10:17:18.174Z","run_id":"1fc521d1-7fb1-4f63-a1b1-0bdae9785ff5","unit":"T3-CLEAR#1","model":"gemini-3.6-flash"}
+{"kind":"unit","at":"2026-10-11T10:17:20.831Z","run_id":"1fc521d1-7fb1-4f63-a1b1-0bdae9785ff5","unit":"T3-CLEAR#1","status":"INCOMPLETE","identity":"9dc086700c01bb538ee7b419944316bc471a22dc7643ea1f1b8232bd0bb1314c","evidence":"evals/reviews/ta3/units/1fc521d1-7fb1-4f63-a1b1-0bdae9785ff5-T3-CLEAR_1.json","evidence_sha256":"d1cb67d56e7007ad1448026f5b340fe8170e8965a88b73ec052a29901af35218"}

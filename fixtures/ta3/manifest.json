@@ -10,7 +10,7 @@
     "candles_sha256": "cb3d93935f2552f383c623525e41fcc72d1b895e0eee37bb3ad771d78b9d39d3",
     "data": "reviewed TA2 historical WETH/USDC 1h candles (local development only)"
   },
-  "review_status": "NOT_REVIEWED",
+  "review_status": "REVIEWED",
   "synthetic": true,
   "ground_truth": {
     "symbol": "WETH/USDC",
@@ -191,5 +191,11 @@
       "width": 960,
       "height": 540
     }
-  ]
+  ],
+  "human_review": {
+    "reviewed_by": "viqah",
+    "reviewed_at": "2026-10-11",
+    "scope": "six PNG fixtures and the manifest ground truth (owner confirmed in chat)",
+    "note": "External Codex review is not a human review and is not recorded as one. Hashes and ground truth re-verified against the TA2 candles before acceptance."
+  }
 }

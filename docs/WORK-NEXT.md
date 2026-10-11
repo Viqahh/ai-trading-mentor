@@ -1,37 +1,63 @@
-# WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 11 Oktober 2026 · D-55 + TA3 D-57–D-59
+# WORK-NEXT — Gate B text dahulu; TA3 diagnosis offline
+Updated: 11 Oktober 2026 · checkpoint remote 6977026; D-55 dan TA3 D-57–D-60
+
+## Antrean aktif — jangan jalankan instruksi historis sebagai antrean baru
+
+1. **Live berikutnya: Gate B text, E07 repeat 4–5 saja.** Perintah D-55 di bawah; maksimal 8 call, hanya sisa alur yang belum punya output pada model 3.6. Jalankan dari Mac yang mempunyai key, setelah membaca ledger dan penggunaan hari Pacific. Sesi Codex Work ini tidak mempunyai key atau akses proses di Mac, jadi live belum dijalankan pada checkpoint ini.
+2. **TA3 dikerjakan offline:** audit request dan rencana isolasi HTTP 400 di bawah. Tahan smoke identik dan batch gambar sampai runtime berhasil. Kegagalan gambar tidak menghalangi eval text, tetapi keduanya tetap belum PASS.
+3. Sesudah E07, susun sisa coverage text dari bukti dengan model/prompt/config yang sama, lalu review kualitas. Bukti 3.5 tidak digabung ke 3.6. Untuk target 3.6, sisa 40 tahap / worst-case 80 sebelum E07 dilengkapi: sisa budget 65 belum menutup worst-case; jangan menjanjikan satu run penuh atau amend approval otomatis.
+4. Setelah runtime gambar berhasil, baru rencanakan approval eval gambar penuh, batch live dan review manusia. Tutup checklist TA3 sebelum pilot; jangan memulai fase berikutnya otomatis.
 
 ## Budget aktif
-Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
+
+| Scope | Terpakai / approval | Sisa | Batas |
+| --- | --- | --- | --- |
+| Text sintetis | 108/173 | 65 | Approval ini tidak mencakup chart/gambar |
+| Smoke gambar | 2/4 | 2 | Di bawah worst-case pipeline T3-CLEAR#1 (3) |
+| Eval gambar penuh | Belum ada approval | — | Batch penuh belum boleh dijalankan |
+
+Tetap free tier/$0, fallback false. Ledger bukan kuota provider: batas 20/hari yang teramati dihitung per hari Pacific; penggunaan di luar ledger tidak diketahui. Preflight tidak melakukan probe kapasitas. Jangan reset ledger.
+
+## Diagnosis TA3 yang disiapkan offline — NOT_RUN
+
+- Tujuh tes diagnostik SDK fetch-mock PASS; `clear.png` valid (960×540, 18.368 byte), roundtrip base64 utuh. Ini audit offline, bukan bukti bahwa provider menerima request.
+- Dua smoke sebelumnya gagal pada observer: HTTP 400 generik; belum ada field penyebab yang terbukti. Prompt tidak dieksekusi menjadi jawaban, jadi jangan menaikkan versinya berdasarkan error argumen saja.
+- Rencana kontrol A: request observer dengan schema JSON minimal; kontrol B: request yang sama dengan schema observasi lengkap. Pertahankan SDK/adapter, model 3.6, PNG/hash, prompt, generation config, store=false dan retry none. Hanya `response_format.schema` berubah. Output kontrol minimal tidak dipakai sebagai ImageObservation produksi atau coverage gate.
+- Jalankan B hanya jika A menghasilkan output completed; berhenti pada error, 429/503 atau mismatch. A berhasil/B 400 mempersempit dugaan ke schema; A 400 berarti schema lengkap bukan satu-satunya kandidat. Kedua hasil tidak membuktikan kualitas tutor.
+- Harness diagnostik terpisah belum dibuat. Bila dibuat, wajib memakai limiter, guard model, diagnostik tersanitasi dan ledger per request yang sama; jangan bypass preflight produksi atau memakai sisa 2 untuk smoke pipeline worst-case 3. Tidak ada request kontrol atau perubahan approval pada checkpoint ini.
 
 ## TA3 — backend + UI selesai (D-57–D-59), engineering OPEN
 - **Selesai:** fondasi upload/lifecycle/claim, perbaikan review ac747a3, backend observer→tutor dengan provider tiruan, dan perbaikan review 3a4a0a9 (konteks RESOLVE, provenance angka ta3-p2, call records) — checklist docs/phases/TA3.md §10.
 - **D-59:** provenance harga (ta3-p3) dan UI image + e2e image dengan provider tiruan.
 - **Review 5160433:** retry memakai input tersimpan, pertanyaan METADATA tampil satu kali, dan layout 30 label diperbaiki. Full e2e 31/31.
-- **D-60:** runner eval gambar offline siap (`npm run eval:ta3`); fixture NOT_REVIEWED; rencana min 42 / worst 84 call dalam 5 batch.
+- **D-60:** runner eval gambar offline siap (`npm run eval:ta3`); fixture kini REVIEWED oleh owner (11 Okt); rencana min 42 / worst 84 call dalam 5 batch.
 - **Smoke 11 Okt:** fixture REVIEWED oleh owner, approval smoke (3 request, gemini-3.6-flash, $0). T3-CLEAR#1 → observer **INVALID_REQUEST** (1 request, sisa 2). Penyebab belum tercatat karena runner tidak menyimpan HTTP status/pesan error.
-- **Berikutnya, atas instruksi owner** (semuanya butuh keputusan/approval):
+- **Riwayat smoke dan pekerjaan gambar yang masih tertahan:**
   1. ~~simpan HTTP status/pesan error provider di laporan~~ — selesai (review 26b1664);
-  2. smoke diagnostik #2 (approval 4 total) → HTTP 400 "Request contains an invalid argument." tanpa field violation; penyebab belum terbukti. Pemakaian 2/4, sisa 2 < worst-case 3. Langkah berikutnya butuh keputusan owner (mis. approval baru atau isolasi offline yang bisa dibuktikan); tanpa perubahan berbasis dugaan;
+  2. smoke diagnostik #2 (approval 4 total) → HTTP 400 "Request contains an invalid argument." tanpa field violation; penyebab belum terbukti. Pemakaian 2/4, sisa 2 < worst-case 3. Antrean aktif adalah diagnosis offline di atas, bukan smoke identik lagi;
   3. batch live per hari Pacific (butuh approval evaluasi penuh; approval smoke tidak mencakupnya): `npm run eval:ta3:preflight` lalu `EVAL_MODE=live EVAL_BATCH=<n> EVAL_MAX_CALLS=<worst batch> npm run eval:ta3` (hanya unit DONE dengan identitas sama dan bukti tersimpan yang dilewati; bukti di `evals/reviews/ta3/units/`, laporan di `evals/reviews/ta3/`);
   4. human review semua output.
-- **Sebelum gate kualitas:** approval image, pilihan model vision, fixture gambar reviewed.
+- **Prasyarat yang sudah ada:** fixture REVIEWED dan model smoke gemini-3.6-flash. **Yang belum:** runtime accepted, approval eval gambar penuh, batch dan human review. Jangan meminta ulang review fixture atau persetujuan smoke yang sudah tercatat.
 - Tidak mengubah ta2-p4 atau bukti TA2.
 - `MENTOR_IMAGE_ENABLED` default false.
 
-## D-55 — Model aktual dibedakan; E07 r4–5 berhenti 503
+## Perintah langkah aktif — D-55, E07 repeat 4–5
 Request `gemini-3.5-flash` kini dialihkan provider ke `gemini-3.6-flash`. Runner mencatat model diminta dan model dilaporkan provider, dan berhenti bila keduanya berbeda. `EVAL_REPEATS=4,5` menjalankan repeat terpilih.
 
 E07 r4–5 dengan gemini-3.6-flash eksplisit: 1 call → 503, tanpa output, tanpa rerun.
 
 Bukti ta2-p4 per model aktual: 3.5 = E01/E02/E05/E06/E10/E31–E33; 3.6 = E07 r1–3. Tidak digabung.
 
-Perintah untuk melanjutkan (hanya atas instruksi owner, setelah cek kuota Pacific):
+Perintah untuk langkah live text berikutnya (setelah cek ledger dan kuota Pacific; satu proses, berhenti pada 429/503/mismatch, tanpa rerun otomatis):
 ```bash
 EVAL_CASES=E07 EVAL_REPEATS=4,5 EVAL_MAX_CALLS=8 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1:preflight
 EVAL_MODE=live EVAL_CASES=E07 EVAL_REPEATS=4,5 EVAL_MAX_CALLS=8 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
 ```
 Rencana Gate B dan keputusan model target ada di STATUS/DECISIONS D-55.
+
+## Catatan historis — bukan antrean aktif
+
+Angka, versi dan instruksi berikut merekam kondisi pada tanggal masing-masing. Gunakan antrean aktif di atas untuk melanjutkan; jangan menjalankan ulang kasus yang sudah mempunyai bukti kompatibel.
 
 ## E07 ta2-p4 10 Oktober — INCOMPLETE (503)
 External AI review menerima E06 untuk melanjutkan; ini bukan human review.
@@ -207,5 +233,5 @@ EVAL_MODE=live EVAL_CASES=E01 EVAL_MAX_CALLS=2 MENTOR_PRIMARY_MODEL=gemini-3.5-f
 ```
 Override hanya proses; jangan menulis ulang .env/default/approval. E01 critical5 repeats, tetapi budget2 hanya mengizinkan repeat pertama (primary + optional repair). Nilai smoke dari output tahap pertama; INCOMPLETE karena 4 repeat belum jalan tidak berarti output pertama gagal. 503/429 menghentikan runner; tidak ada fallback/rerun/full eval otomatis. Catat output/error/usage/call aktual, append ledger lewat runner, update STATUS, commit/push tanpa force. Jangan mengklaim kapasitas Gemini sudah pulih sebelum ada hasil.
 
-## 4. Batas pekerjaan berikutnya
-Chart provider nyata tetap diblokir; eval:ta2 masih dry-run only. Chart membutuhkan keputusan tersendiri soal data terms/account tier/budget dan live runner terkontrol. Worst-case full text86 + chart40 =126 call, tidak muat dalam sisa budget (aktif: 13). Reset kuota provider tidak menambah budget owner. Kualitas ta2-p1/schema2 belum dinilai; jangan gabungkan output versi lama atau smoke tunggal untuk menutup gate. Fallback tetap false, TA3 belum dimulai. Safari/zoom browser200%/Figma/layout mobile masih terbuka.
+## 4. Batas pekerjaan saat D-47 (historis)
+Chart provider nyata tetap diblokir; eval:ta2 masih dry-run only. Chart membutuhkan keputusan tersendiri soal data terms/account tier/budget dan live runner terkontrol. Worst-case full text86 + chart40 =126 call, tidak muat dalam sisa budget (saat catatan ini: 13). Reset kuota provider tidak menambah budget owner. Kualitas ta2-p1/schema2 belum dinilai; jangan gabungkan output versi lama atau smoke tunggal untuk menutup gate. Fallback tetap false, TA3 belum dimulai. Safari/zoom browser200%/Figma/layout mobile masih terbuka.

@@ -1,7 +1,26 @@
 # Status and handoff
-Updated: 11 Oktober 2026 · D-59 TA3 UI image + provenance metadata selesai di atas D-57/D-58; **TA3 engineering OPEN** (runner eval image dan acceptance kualitas belum), kualitas AI TA3 belum dinilai · D-55 model diminta vs dilaporkan dibedakan · **TA2 engineering PASS; Gate B NOT_PASSED (bukti ta2-p4 terpisah per model: 3.5 E01/E02/E05/E06/E10/E31–E33; 3.6 E07 3/5; human review PENDING); ledger 108/173**
+Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 108/173; gambar 2/4
 
-## Kondisi saat ini
+## Checkpoint aktif — 11 Oktober 2026
+
+Baseline yang diverifikasi: remote `feat/ta1-text-mentor` di `697702645fa5d3e85836e0a6aeed87a29a36a731`. Ringkasan ini menggantikan instruksi lanjut di catatan historis bawah; laporan mentah dan bukti lama tetap utuh.
+
+| Scope | Sudah selesai | Masih terbuka |
+| --- | --- | --- |
+| TA2 engineering | Implementasi dan checks integrasi PASS | Safari, zoom browser 200%, Figma dan mobile drawer/sheet |
+| Gate B text | ta2-p4: bukti 3.5 dan 3.6 dicatat terpisah; E07 pada 3.6 repeat 1–3 lengkap | E07 repeat 4–5, cakupan lain pada model target yang sama, review kualitas/human review |
+| TA3 engineering | Fondasi, backend, UI, retry/restore dan runner offline selesai | Acceptance runtime gambar: dua smoke observer ditolak HTTP 400; penyebab belum terbukti |
+| TA3 kualitas | Fixture REVIEWED oleh owner; model smoke 3.6; approval smoke dan diagnostik tersedia | Output observer/tutor nyata, approval eval penuh, batch live dan human review |
+
+- [x] Audit offline setelah smoke #2: tujuh tes diagnostik SDK dengan fetch mock PASS; tidak ada request Gemini. `clear.png` valid, 960×540, 18.368 byte; roundtrip base64 utuh. Bukti ini tidak membuktikan runtime atau kualitas.
+- [x] Koreksi ringkasan aktif yang masih menyebut UI/runner belum dibuat atau fixture belum direview. Catatan historis dipertahankan.
+- [ ] Langkah live text berikutnya di Mac: E07 repeat 4–5 saja, model 3.6, prompt ta2-p4, maksimal 8 call; perintah di WORK-NEXT. Preflight READY tidak menjamin kuota/kapasitas provider.
+- [ ] Diagnosis TA3: kontrol schema minimal vs schema observer lengkap, satu variabel, tanpa mengulang smoke identik. Rencana offline di WORK-NEXT; belum ada harness isolasi atau request kontrol yang dijalankan.
+- [ ] Gate B text **NOT_PASSED**, TA3 engineering **OPEN**, kualitas gambar belum PASS. E07 selesai pun tidak menutup seluruh gate.
+
+Budget tetap: text **108/173, sisa 65**; gambar **2/4, sisa 2**. Sisa gambar di bawah worst-case smoke pipeline 3; jangan melewati preflight atau menaikkan approval otomatis. Approval smoke tidak mencakup eval gambar penuh. Tidak ada perubahan kode aplikasi, prompt, model default, approval, ledger, Docker atau VSignal pada koreksi handoff ini.
+
+## Kondisi historis — pemulihan TA2 D-44
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
 - Historical WETH/USDC 1h, 16 candle UTC, exact snapshot backend/user/conversation, immutable storage/RPC, snapshot API, evidence/price annotations, Explain/Guide/Check, source-bound history/retry/refresh sudah dibuat. Renderer lightweight-charts 5.2.1 + source/license/NOTICE. Detail kontrak D-44 dan TA2 spec.
 - Prompt **ta2-p4** (D-53; ta2-p3 D-51, ta2-p2 D-50, ta2-p1 D-44), schema **2**, knowledge draft tetap. Older completed envelopes masih dapat replay; retry turn FAILED dari versi lama (ta1-p1/p2/p3, ta2-p1/p2/p3) ditolak pada versi baru. Default Gemini/model/cap/fallback tidak diubah; chart provider nyata ditolak sebelum claim/quota karena approval chart belum ada. Fixture LOCAL_DEVELOPMENT_ONLY dan production blocked.

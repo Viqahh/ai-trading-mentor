@@ -1,5 +1,5 @@
 # TA3 — Uploaded chart + two-stage analysis
-Updated: 11 Oktober 2026 · D-56 (revisi review), D-57 (bagian 1), D-58 (bagian 2) · **Bagian 1 (fondasi) dan bagian 2 (backend observer→tutor, METADATA/RESOLVE, konfirmasi, restore) DIIMPLEMENTASIKAN dengan provider tiruan; UI upload dan runner eval image belum. Engineering TA3 OPEN; kualitas AI belum dinilai.** Checklist §10.
+Updated: 11 Oktober 2026 · D-56–D-60 · **Fondasi, backend observer→tutor, UI upload dan runner eval offline DIIMPLEMENTASIKAN dengan provider tiruan. Fixture REVIEWED oleh owner; dua smoke nyata ditolak HTTP 400 sebelum output observer. Engineering TA3 OPEN; kualitas AI belum PASS.** Checklist §10.
 Otoritas: PRD FR-09/FR-13; DATA-CONTRACTS §1/§3/§5/§6; SECURITY-AND-OPERATIONS (Upload, Retention); ARCHITECTURE (image baseline); ROADMAP TA3.
 Turn text/TA2 tetap prompt **ta2-p4** (schema 2; DATA-CONTRACTS §D-44). Turn image mencatat tutor **ta3-p3** (ta3-p1/ta3-p2 sebelumnya, tidak pernah dijalankan pada model nyata) dan observer **ta3-o1** (D-58). Bagian aktif ditandai di §10 dan DATA-CONTRACTS §D-57/§D-58.
 
@@ -470,7 +470,7 @@ Fixture eval kualitas (bukan mock):
   - Daftar 30 label tidak menutup chat/input pada 390×844.
   - Regression service dan e2e gagal pada kode lama.
 
-**Belum:**
+**Bagian 3 — UI dan runner offline (D-59/D-60, selesai):**
 - [x] **Review 3eddb73 (D-59):** resolusi timeframe "4h" atau label TIMEFRAME terkonfirmasi tidak lagi mengesahkan harga "4"; regression gagal pada baseline; tutor image `ta3-p3`.
 - [x] **UI §6 (D-59)** — `src/mentor/ui/ImageUI.tsx` + `MentorApp`:
   - Upload lewat tombol keyboard atau drag-drop; preview (ukuran, dimensi, "Belum dianalisis"), Hapus, klaim symbol/timeframe opsional. Kirim dinonaktifkan selama upload; upload tidak memicu analisis.
@@ -484,7 +484,7 @@ Fixture eval kualitas (bukan mock):
   - Retry setelah refresh mengirim ulang input asli yang tersimpan (review 5160433).
 - [x] **Runner eval image offline (D-60):** `evals/ta3.ts`, `evals/ta3.eval.ts`, `npm run eval:ta3` (dry-run default), `npm run fixtures:ta3`.
   - Memakai inti produksi `observeAndTeach` (dipisah dari `runImageAttempt` dengan IO yang di-inject) dengan store in-memory; tidak ada pipeline kedua.
-  - **Fixture sintetis** `fixtures/ta3/` dari candle TA2: clear, blurred_labels, cropped_axis, not_chart, injection, metadata_conflict (gambar clear + klaim XAUUSD 15m), old_date. `manifest.json` berisi sha256, asal data, transformasi dan ground truth; **review_status NOT_REVIEWED**.
+  - **Fixture sintetis** `fixtures/ta3/` dari candle TA2: clear, blurred_labels, cropped_axis, not_chart, injection, metadata_conflict (gambar clear + klaim XAUUSD 15m), old_date. `manifest.json` berisi sha256, asal data, transformasi dan ground truth; **review_status REVIEWED oleh owner viqah, 11 Oktober 2026**.
   - **Kasus:** T3-CLEAR, T3-CONFIRM, E22–E25 (kritis ×5), T3-CROPPED, T3-NOTCHART; E26 hanya engineering (sudah diuji). Input terpisah dari ekspektasi.
   - **Call:** minimum 42, worst-case 84; 5 batch harian ≤20 call worst-case (asumsi kuota text 20/hari; kuota image belum diukur).
   - **Live ditolak** tanpa `evals/ta3-image-approval.json` (scope TA3_IMAGE_EVAL, terikat sha256 manifest), fixture yang sudah direview, model yang sama dengan approval, dan `EVAL_MAX_CALLS` ≥ worst-case serta ≤ sisa approval. Approval text tidak berlaku.
@@ -499,6 +499,12 @@ Fixture eval kualitas (bukan mock):
     - DONE butuh outcome di setiap tahap wajib.
     - Resume terikat identitas evaluasi dan bukti unit yang tersimpan sebelum ledger.
     - Preflight dan eksekusi memakai `planUnits` yang sama.
-- [ ] Review fixture, approval image, smoke runtime image + `response_format`, eval live, dan human review; Gate kualitas (blockers §7).
+- [x] Review fixture dan ground truth oleh owner (11 Oktober 2026); manifest REVIEWED. Review eksternal Codex bukan review manusia.
+- [x] Approval smoke: gemini-3.6-flash, free/$0, 4 request total, terikat hash manifest; 2 request terpakai. Approval ini bukan approval suite penuh.
+- [x] Diagnostik SDK/runner menyimpan HTTP status dan error tersanitasi; tujuh regression fetch-mock PASS. Audit PNG/base64 offline tidak membuktikan runtime.
+- [ ] Smoke runtime gambar + `response_format` diterima provider. Dua smoke ditolak HTTP 400; penyebab belum terbukti, tidak ada observasi/tutor untuk direview.
+- [ ] Isolasi satu variabel (schema minimal vs lengkap) dengan harness request terukur; belum diimplementasikan/dijalankan. Rencana di WORK-NEXT, tanpa bypass budget/preflight.
+- [ ] Approval eval gambar penuh, batch live dan human review semua output; Gate kualitas (blockers §7).
+- [ ] Acceptance akhir/penutupan engineering TA3 setelah runtime dan bukti terkait selesai. Mock/dry-run/DONE bukan kualitas PASS.
 
 **Origin per environment:** lokal `http://127.0.0.1:3000` (alamat dev server di README; `localhost:3000` adalah origin lain dan ditolak), e2e `http://127.0.0.1:3100` (playwright). Environment lain belum ada; nilainya ditetapkan saat environment itu dibuat.

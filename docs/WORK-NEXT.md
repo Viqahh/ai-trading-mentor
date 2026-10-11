@@ -9,14 +9,16 @@ Updated: 11 Oktober 2026 · checkpoint laporan 4a01e6c; E07 dan kalibrasi 3.6 se
    - Audit Codex dua laporan: versi, provider_config dan spesifikasi kasus sama; seluruh call r1–5 melaporkan model aktual 3.6. Rekap E07 **5/5 alur, 10/10 tahap VALID**, tanpa mengubah laporan mentah. Jangan rerun E07.
 2. **TA3 dikerjakan offline:** audit request dan rencana isolasi HTTP 400 di bawah. Tahan smoke identik dan batch gambar sampai runtime berhasil. Kegagalan gambar tidak menghalangi eval text, tetapi keduanya tetap belum PASS.
 3. **E31–E33 selesai:** 3/3 label sesuai ekspektasi dan external AI review diterima; jangan rerun. Human review tetap PENDING.
-4. **E03 selesai 5/5 pada 3.6** (r1–2 di 15:43Z, r3–5 di 15:57Z, 11 Okt). **Live berikutnya: E04 repeat 1–5 saja** (cap 10, worst-case 10), pada hari Pacific yang sisa harian diketahuinya ≥10. Sisa hari 11 Okt hanya 5, jadi paling cepat 12 Okt 00:00 PDT, setelah membaca ulang ledger. Perintah ada di bagian hasil E03+E04 di bawah. Bekukan ta2-p4, fixture dan ekspektasi; jangan amend approval otomatis.
+4. **E03 selesai 5/5 pada 3.6.** E04 r1 selesai (11 Okt 16:04Z); r2 kena 503. **Live berikutnya: hanya E04 repeat 2–5** (cap 8, worst-case 8), pada hari Pacific yang sisa harian diketahuinya ≥8. Sisa hari 11 Okt tinggal 3, jadi paling cepat 12 Okt 00:00 PDT, setelah membaca ulang ledger dan preflight:
+   `EVAL_MODE=live EVAL_CASES=E04 EVAL_REPEATS=2,3,4,5 EVAL_MAX_CALLS=8 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1`
+   Bekukan ta2-p4, fixture dan ekspektasi; jangan amend approval otomatis.
 5. Setelah runtime gambar berhasil, baru rencanakan approval eval gambar penuh, batch live dan review manusia. Tutup checklist TA3 sebelum pilot; jangan memulai fase berikutnya otomatis.
 
 ## Budget aktif
 
 | Scope | Terpakai / approval | Sisa | Batas |
 | --- | --- | --- | --- |
-| Text sintetis | 121/173 | 52 | Approval ini tidak mencakup chart/gambar |
+| Text sintetis | 123/173 | 50 | Approval ini tidak mencakup chart/gambar |
 | Smoke gambar | 2/4 | 2 | Di bawah worst-case pipeline T3-CLEAR#1 (3) |
 | Eval gambar penuh | Belum ada approval | — | Batch penuh belum boleh dijalankan |
 
@@ -65,7 +67,7 @@ Tetap free tier/$0, fallback false. Ledger bukan kuota provider: batas 20/hari y
 - **Lanjutan** (hanya sisa; selector repeat berlaku untuk semua kasus, jadi dua proses terpisah pada hari/kuota yang mencukupi; preflight dulu, tanpa rerun otomatis):
   ```bash
   # (selesai 15:57Z — jangan ulangi) EVAL_MODE=live EVAL_CASES=E03 EVAL_REPEATS=3,4,5 EVAL_MAX_CALLS=6 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
-  EVAL_MODE=live EVAL_CASES=E04 EVAL_REPEATS=1,2,3,4,5 EVAL_MAX_CALLS=10 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
+  # (diganti: r1 selesai 16:04Z; lanjutkan hanya r2–5, lihat antrean aktif) EVAL_MODE=live EVAL_CASES=E04 EVAL_REPEATS=1,2,3,4,5 EVAL_MAX_CALLS=10 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1
   ```
 - Human review PENDING; Gate B belum PASS.
 

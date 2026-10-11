@@ -52,7 +52,9 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs, image, mo
     if (DATA.image) d.sections[0].text = "[TEST PROVIDER] Penjelasan berdasarkan pembacaan gambar upload; label belum dikonfirmasi."; // no unproven numbers
     if (DATA.image && d.turn_intent !== "OUT_OF_SCOPE" && d.turn_intent !== "NEEDS_CLARIFICATION") {
       const ref = DATA.image.image_observation_untrusted.observations[0]?.evidence_ref;
-      if (ref) d.sections.push({ kind: "OBSERVATION", text: "[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.", context_ids: [DATA.image.context.context_id], evidence_refs: [ref] });
+      const confirmed: string[] = DATA.image.confirmed_labels.map((l: { evidence_ref: string }) => l.evidence_ref);
+      if (ref) d.sections.push({ kind: "OBSERVATION", text: confirmed.length ? "[TEST PROVIDER] Pembacaan gambar memakai label yang kamu konfirmasi." : "[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.",
+        context_ids: [DATA.image.context.context_id], evidence_refs: [ref, ...confirmed].slice(0, 5) });
     }
     if (DATA.snapshot && d.turn_intent !== "OUT_OF_SCOPE" && d.turn_intent !== "NEEDS_CLARIFICATION") {
       const s = DATA.snapshot;

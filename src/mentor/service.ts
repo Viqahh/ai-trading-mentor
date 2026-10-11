@@ -464,7 +464,7 @@ export async function createSnapshot(db: SupabaseClient, userId: string, body: u
 export const IMAGE_LIMITS = {
   userBytes: 100 * 1024 * 1024,
   globalBytes: 2 * 1024 ** 3,
-  dailyUploads: 20,
+  dailyUploads: Number(process.env.MENTOR_DAILY_UPLOAD_LIMIT) || 20, // candidate (TA3 §3.1); e2e raises it like the turn limit
   draftTtlSeconds: 24 * 3600,
 };
 

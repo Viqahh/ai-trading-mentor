@@ -1,14 +1,13 @@
 # WORK-NEXT — D-47 e2e readiness, lalu satu smoke text
-Updated: 11 Oktober 2026 · D-55 + TA3 bagian 1–2 (D-57, D-58)
+Updated: 11 Oktober 2026 · D-55 + TA3 D-57–D-59
 
 ## Budget aktif
 Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). Approval 173 (D-52; free, $0, text sintetis, bukan chart). Kuota harian provider gemini-3.5-flash 20/hari dihitung per hari Pacific (midnight PT), bukan UTC. Angka lain di bawah adalah catatan historis pada waktunya.
 
-## TA3 — bagian 1–2 selesai (D-57, D-58), engineering OPEN
+## TA3 — backend + UI selesai (D-57–D-59), engineering OPEN
 - **Selesai:** fondasi upload/lifecycle/claim, perbaikan review ac747a3, backend observer→tutor dengan provider tiruan, dan perbaikan review 3a4a0a9 (konteks RESOLVE, provenance angka ta3-p2, call records) — checklist docs/phases/TA3.md §10.
-- **Berikutnya, atas instruksi owner:**
-  1. UI upload/preview/remove, chip konfirmasi, tombol resolusi, polling 80 s, e2e image;
-  2. `evals/ta3*` (dry-run).
+- **D-59:** provenance harga (ta3-p3) dan UI image + 3 e2e image dengan provider tiruan.
+- **Berikutnya, atas instruksi owner:** `evals/ta3*` (dry-run), lalu approval image, smoke runtime image + `response_format`, dan eval kualitas.
 - **Sebelum gate kualitas:** approval image, pilihan model vision, fixture gambar reviewed.
 - Tidak mengubah ta2-p4 atau bukti TA2.
 - `MENTOR_IMAGE_ENABLED` default false.

@@ -412,4 +412,15 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(JSON.stringify(row.provider_calls) + JSON.stringify(logs)).not.toContain(s.seen[0].req.image!.data.slice(0, 40));
     expect(await observations(att)).toHaveLength(0);
   });
+
+  it("RESOLVE CLAIM timeframe 4h: the tutor cannot present 4 as a price (OUTPUT_INVALID after repair)", async () => {
+    const { conv, att } = await setup();
+    const env = await runTurn(db, A, conv, await body(conv, att, { contexts: sel(att, { user_timeframe: "4h" }) }), deps(scripted([observation()], [tutor()]).p));
+    const obsId = env.state.pending!.conflicts![0].observation_id;
+    const s = scripted([observation()], [tutor({ text: "Harga terlihat berada di 4." })]);
+    const rb = await body(conv, att, { action: "RESOLVE_IMAGE_METADATA", message: "", resolution: { observation_id: obsId, choices: [{ field: "timeframe", choice: "CLAIM" }] } });
+    expect(await code(runTurn(db, A, conv, rb, deps(s.p)))).toBe("OUTPUT_INVALID");
+    expect(dataOf(s.seen[0].req).image.metadata_resolutions).toEqual([{ field: "timeframe", choice: "CLAIM", value: "4h", provenance: "user_resolution" }]);
+    expect(s.count("TUTOR")).toBe(2);
+  });
 });

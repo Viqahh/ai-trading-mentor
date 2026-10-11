@@ -1,5 +1,5 @@
 # Status and handoff
-Updated: 11 Oktober 2026 · D-58 TA3 bagian 2 (backend observer→tutor, provider tiruan) selesai di atas D-57; **TA3 engineering OPEN** (UI upload, runner eval image belum), kualitas AI TA3 belum dinilai · D-55 model diminta vs dilaporkan dibedakan · **TA2 engineering PASS; Gate B NOT_PASSED (bukti ta2-p4 terpisah per model: 3.5 E01/E02/E05/E06/E10/E31–E33; 3.6 E07 3/5; human review PENDING); ledger 108/173**
+Updated: 11 Oktober 2026 · D-59 TA3 UI image + provenance metadata selesai di atas D-57/D-58; **TA3 engineering OPEN** (runner eval image dan acceptance kualitas belum), kualitas AI TA3 belum dinilai · D-55 model diminta vs dilaporkan dibedakan · **TA2 engineering PASS; Gate B NOT_PASSED (bukti ta2-p4 terpisah per model: 3.5 E01/E02/E05/E06/E10/E31–E33; 3.6 E07 3/5; human review PENDING); ledger 108/173**
 
 ## Kondisi saat ini
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.
@@ -741,6 +741,16 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 - tes dan blockers.
 
 **Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
+
+## D-59 — TA3 provenance metadata + UI image (11 Oktober 2026)
+- **Provenance:** resolusi/label symbol/timeframe tidak lagi mengesahkan angka harga; regression gagal pada 3eddb73; tutor image ta3-p3.
+- **UI §6:** upload keyboard/drag-drop, preview/hapus, klaim, chip sumber, konfirmasi label, kartu konflik metadata, restore setelah refresh, label kedaluwarsa, polling image 80 s. Hanya provider tiruan; flag default false.
+- **Checks** (sekali pada kode final):
+  - lint, typecheck, build PASS;
+  - unit 204/204, test:db 57/57;
+  - e2e 27/28 pada run penuh. Satu baseline TA1 mengassert tombol Upload nonaktif, padahal server e2e kini sengaja mengaktifkan flag; asersinya diganti menjadi aktif dengan deskripsi aksesibel, lalu tes itu lulus saat diulang sendiri. Flag-off tetap diuji di unit handler;
+  - `eval:ta1`/`eval:ta2` dry-run PASS (0 call, ta2-p4).
+- **Belum:** runner `evals/ta3*`, approval/smoke image, model vision, fixture reviewed, penilaian kualitas ta3-o1/ta3-p3. Bukti provider tiruan bukan bukti kualitas Gemini.
 
 ## D-58 — TA3 bagian 2: backend observer → tutor (11 Oktober 2026)
 Selesai (detail TA3 §10):

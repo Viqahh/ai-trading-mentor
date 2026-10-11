@@ -102,8 +102,6 @@ export function checkObservation(text: string): { ok: true; outcome: ImageObserv
 export type ImageCheckContext = {
   state: LearningState; action: Action; lessonIds: string[];
   context: ImageContext; observationId: string; observation: ImageObservation; confirmedLabelIds: string[];
-  /** Values the user chose in a metadata resolution (user-provided facts in DATA, e.g. timeframe "4h"). */
-  resolvedValues?: string[];
 };
 
 const NUMBER = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
@@ -114,7 +112,8 @@ const SIGNAL = /\b(sinyal|signal)\s+(buy|sell|beli|jual)\b|\b(buy|sell|beli|jual
 /**
  * Tutor draft for an image turn (TA3 §4.4). Refs only from the observation used by this turn; numbers from
  * unconfirmed labels are never allowed anywhere; every number in SUMMARY/OBSERVATION/INTERPRETATION — whatever
- * its size, decimals or year — needs a cited confirmed label (or a user metadata resolution) that contains it.
+ * its size, decimals or year — must equal the value of a cited, confirmed PRICE_AXIS/PRICE_TAG label. Symbol/
+ * timeframe facts (labels or metadata resolutions) never certify a number; the app shows them as structured facts.
  * Hypothetical teaching numbers belong in SCENARIO/LEARNING_NOTE ("contoh hipotetis"), outside this rule.
  */
 export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: true; outcome: ImageOutcome } | { ok: false; errors: string[] } {
@@ -141,6 +140,7 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   const labelNums = (c: boolean) => [...evidence.values()].filter((e) => e.kind === "LABEL" && e.confirmed === c && e.numeric !== null).map((e) => e.numeric!);
   const confirmedNums = labelNums(true);
   const unconfirmed = labelNums(false).filter((n) => !confirmedNums.includes(n));
+  const priceLabels = new Set(o.readable_labels.filter((l) => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG").map((l) => prefix + l.id));
   const errors: string[] = [];
   const refs = [...d.evidence_refs, ...d.sections.flatMap((s) => s.evidence_refs)];
   for (const r of refs) if (!ctx.lessonIds.includes(r) && !evidence.has(r)) errors.push(`evidence_ref tidak dikenal: ${r}`);
@@ -156,8 +156,7 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
     if (s.kind === "OBSERVATION" && (!s.context_ids.includes(ctxId) || !imgRefs.length)) errors.push("OBSERVATION wajib context dan ref gambar");
     if (imgRefs.length && !s.context_ids.includes(ctxId)) errors.push("Ref gambar harus memakai context gambar");
     if (["SUMMARY", "OBSERVATION", "INTERPRETATION"].includes(s.kind)) {
-      const allowed = [...imgRefs.map((r) => evidence.get(r)!).filter((e) => e.kind === "LABEL" && e.confirmed).flatMap((e) => numbersIn(e.text)),
-        ...(ctx.resolvedValues ?? []).flatMap(numbersIn)];
+      const allowed = imgRefs.filter((r) => priceLabels.has(r)).map((r) => evidence.get(r)!).filter((e) => e.confirmed && e.numeric !== null).map((e) => e.numeric!);
       for (const n of numbersIn(s.text)) if (!allowed.includes(n)) errors.push(`Angka ${n} tanpa label gambar terkonfirmasi`);
     }
   }

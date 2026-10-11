@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
 import type { Action, Envelope, LearningState } from "../contracts/turn";
 import { activeQuestionTurnId } from "./pending";
-import { startPolling } from "./poll";
+import { IMAGE_MAX_POLLS, MAX_POLLS, POLL_MS, startPolling } from "./poll";
+import { ActiveImage, DraftPreview, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, UnavailableNote, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
@@ -20,8 +21,9 @@ type Turn = {
   error: ApiErr | null;
   contexts?: ContextRef[];
 };
-type Conv = { conversation_id: string; state: LearningState; state_version: number; turns: Turn[] };
-type TurnReq = { client_turn_id: string; action: Action; message: string; contexts?: ContextSelector[] };
+type Conv = { conversation_id: string; state: LearningState; state_version: number; turns: Turn[]; images?: ImageView[]; draft?: Att | null };
+type Resolution = { observation_id: string; choices: { field: "symbol" | "timeframe"; choice: Choice }[] };
+type TurnReq = { client_turn_id: string; action: Action; message: string; contexts?: ContextSelector[]; resolution?: Resolution };
 
 const ACTION_LABEL: Record<Action, string> = {
   ASK: "",
@@ -32,7 +34,7 @@ const ACTION_LABEL: Record<Action, string> = {
   EXPLAIN_DIRECTLY: "Jelaskan saja",
   EXIT_GUIDE: "Keluar dari panduan",
   RESUME_GUIDE: "Lanjutkan panduan",
-  RESOLVE_IMAGE_METADATA: "Pilih metadata gambar", // TA3: no image UI yet
+  RESOLVE_IMAGE_METADATA: "Pilih metadata gambar",
 };
 const ASSESSMENT = { CORRECT: "Tepat", PARTIAL: "Sebagian tepat", INCORRECT: "Belum tepat" };
 const ERROR_TEXT: Record<string, string> = {
@@ -42,6 +44,8 @@ const ERROR_TEXT: Record<string, string> = {
   OUTPUT_INVALID: "Jawaban mentor tidak lolos pemeriksaan, jadi tidak ditampilkan.",
   RATE_LIMITED: "Batas harian pesan mentor tercapai.",
   TURN_ACTIVE: "Pesan sebelumnya masih diproses.",
+  CONTEXT_CHANGED: "Label yang dipilih berasal dari pembacaan gambar lama atau gambar lain. Pilih ulang labelnya.",
+  CONTEXT_UNAVAILABLE: "Gambar ini sudah kedaluwarsa atau dihapus. Unggah gambar baru.",
 };
 const CONV_KEY = "mentor.conversation";
 const FIXTURE_ID = "weth-usdc-uniswap-v2-20260512-1h";
@@ -69,7 +73,9 @@ const store = {
   },
 };
 
-export default function MentorApp({ testProvider }: { testProvider: boolean }) {
+const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c.source_type === "UPLOADED_IMAGE");
+
+export default function MentorApp({ testProvider, imageEnabled = false }: { testProvider: boolean; imageEnabled?: boolean }) {
   const [conv, setConv] = useState<Conv | null>(null);
   const [prefs, setPrefs] = useState<{ config: Preferences; revision: number } | null>(null);
   const [draft, setDraft] = useState("");
@@ -84,6 +90,17 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const contextLoadRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const convRef = useRef<HTMLDivElement>(null);
+  // TA3 image: the draft comes from the server; imageId = the sent image used for follow-ups.
+  const [imageId, setImageId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [claims, setClaims] = useState({ symbol: "", timeframe: "" });
+  const [confirm, setConfirm] = useState<string[]>([]);
+  const [metaChoices, setMetaChoices] = useState<Record<string, Choice>>({});
+  const [dragging, setDragging] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
 
   const selectSnapshot = useCallback(async (path: string, init?: RequestInit) => {
     if (contextLoadRef.current) return null;
@@ -109,12 +126,15 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
     setConv(c);
     if (restore) {
       const bound = c.state.pending?.context_binding ?? c.state.suspended_pending?.context_binding;
-      const last = [...c.turns].reverse().flatMap(t => t.contexts ?? t.envelope?.contexts ?? []).find(x=>x.source_type === "PLATFORM_DATA");
-      const snapshotId = bound?.snapshot_id ?? last?.snapshot_id;
+      const lastCtx = [...c.turns].reverse().flatMap(t => t.contexts ?? t.envelope?.contexts ?? []).find(x => x.source_type !== "TEXT_ONLY");
+      // Image bindings/contexts restore the image in use; chart bindings restore the chart (TA2).
+      const imageSnap = isImageBinding(bound) ? bound!.snapshot_id : !bound && lastCtx?.source_type === "UPLOADED_IMAGE" ? lastCtx.snapshot_id : null;
+      if (imageSnap && c.images?.some((i) => i.snapshot_id === imageSnap && i.attachment.available)) setImageId(imageSnap);
+      const snapshotId = isImageBinding(bound) ? null : bound?.snapshot_id ?? (lastCtx?.source_type === "PLATFORM_DATA" ? lastCtx.snapshot_id : null);
       if (snapshotId) await selectSnapshot(`/api/mentor/snapshots/${snapshotId}`);
     }
     return c;
-  }, [selectSnapshot]);
+  }, [selectSnapshot, setImageId]);
 
   useEffect(() => {
     // StrictMode (dev) runs this effect twice; only the live run may create/pick the conversation,
@@ -165,16 +185,26 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const cancelledId = failed?.err.code === "CANCELLED" ? failed.req.client_turn_id : null;
   const isTerminal = (turns: Turn[], id: string) => turns.some((t) => t.client_turn_id === id && t.status !== "PENDING");
   const awaitCancelled = cancelledId && conv && !isTerminal(conv.turns, cancelledId) ? cancelledId : null;
+  // Image attempts last up to 60 s (lease 75 s): 40 × 2 s. Text keeps 30 × 2 s.
+  const imagePolling = Boolean(conv?.turns.some((t) => t.status === "PENDING" && imageOf(t)) || (awaitCancelled && failed?.req.contexts?.[0]?.source_type === "UPLOADED_IMAGE"));
   useEffect(() => {
     if (!convId || (!pendingKey && !awaitCancelled) || busy) return;
     const waiting = (turns: { status: string }[]) =>
       turns.some((t) => t.status === "PENDING") || (awaitCancelled !== null && !isTerminal(turns as Turn[], awaitCancelled));
-    return startPolling(async () => (await loadConv(convId)).turns, setPollStuck, undefined, undefined, waiting);
-  }, [convId, pendingKey, awaitCancelled, busy, pollRun, loadConv]);
+    return startPolling(async () => (await loadConv(convId)).turns, setPollStuck, POLL_MS, imagePolling ? IMAGE_MAX_POLLS : MAX_POLLS, waiting);
+  }, [convId, pendingKey, awaitCancelled, busy, pollRun, loadConv, imagePolling]);
 
   async function post(req: TurnReq) {
-    if (!conv || !prefs || busy || contextLoadRef.current) return;
-    req = { ...req, contexts: req.contexts ?? (req.action === "EXIT_GUIDE" ? [] : useChart && snapshot ? selectors([snapshot.context]) : []) };
+    if (!conv || !prefs || busy || uploading || contextLoadRef.current) return;
+    // One context per turn: unsent image draft > image in use (+ confirmed labels) > historical chart > text.
+    const draftAtt = conv.draft;
+    const imageCtx = draftAtt
+      ? [imageSelector(draftAtt.attachment_id, { user_symbol: claims.symbol.trim() || null, user_timeframe: claims.timeframe.trim() || null })]
+      : activeImage?.attachment.available
+        ? [imageSelector(activeImage.snapshot_id, { confirmed: confirm.length && activeObservation ? { observation_id: activeObservation.id, label_ids: confirm } : null })]
+        : null;
+    req = { ...req, contexts: req.contexts ?? (req.action === "EXIT_GUIDE" ? [] : imageCtx ?? (useChart && snapshot ? selectors([snapshot.context]) : [])) };
+    const sentImage = req.contexts?.[0]?.source_type === "UPLOADED_IMAGE" ? req.contexts[0].attachment_id : null;
     setBusy(req);
     setFailed(null);
     setNotice(null);
@@ -187,6 +217,12 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
         body: JSON.stringify({ ...req, expected_state_version: conv.state_version, preferences_revision: prefs.revision }),
       });
       if (req.message && req.message === draft.trim()) setDraft(""); // keep input until a validated response exists
+      if (sentImage) {
+        setImageId(sentImage);
+        setClaims({ symbol: "", timeframe: "" });
+        setConfirm([]);
+      }
+      setMetaChoices({});
       await loadConv(conv.conversation_id);
     } catch (e) {
       if (ctrl.signal.aborted) {
@@ -195,6 +231,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
       } else {
         const err = e as ApiErr;
         if (err.code === "PREFERENCES_CONFLICT") setPrefs(await api("/api/mentor/preferences"));
+        if (err.code === "CONTEXT_CHANGED") setConfirm([]); // stale labels: the user picks again from the current reading
         setFailed({ req, err });
         await loadConv(conv.conversation_id).catch(() => {});
       }
@@ -210,8 +247,59 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   };
   const resume = async () => {
     const binding=conv?.state.suspended_pending?.context_binding;
-    if(binding){const s=await showSnapshot(binding.snapshot_id);if(!s)return;await post({client_turn_id:crypto.randomUUID(),action:"RESUME_GUIDE",message:"",contexts:selectors([s.context])});}
+    if (isImageBinding(binding)) { setImageId(binding!.snapshot_id); await post({ client_turn_id: crypto.randomUUID(), action: "RESUME_GUIDE", message: "", contexts: [imageSelector(binding!.snapshot_id)] }); }
+    else if(binding){const s=await showSnapshot(binding.snapshot_id);if(!s)return;await post({client_turn_id:crypto.randomUUID(),action:"RESUME_GUIDE",message:"",contexts:selectors([s.context])});}
     else await send("RESUME_GUIDE");
+  };
+
+  async function upload(file: File | undefined) {
+    if (!file || !conv || uploading || busy) return;
+    setUploadError(null);
+    if (!IMAGE_TYPES.includes(file.type)) return setUploadError("Hanya gambar JPEG, PNG atau WebP yang didukung.");
+    if (file.size > MAX_IMAGE_BYTES) return setUploadError("Gambar melebihi 5 MB.");
+    setUploading(true);
+    try {
+      // Upload only validates and stores a draft; no analysis happens before Send.
+      const res = await fetch(`/api/mentor/conversations/${conv.conversation_id}/attachments`, { method: "POST", headers: { "content-type": file.type }, body: file });
+      if (!res.ok) throw await res.json().catch(() => ({ message: "Upload gagal." }));
+      await loadConv(conv.conversation_id);
+      setTimeout(() => removeRef.current?.focus());
+    } catch (e) {
+      setUploadError((e as ApiErr).message ?? "Upload gagal.");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+  async function removeDraft(id: string) {
+    if (!conv) return;
+    setUploadError(null);
+    try {
+      await api(`/api/mentor/attachments/${id}`, { method: "DELETE" });
+    } catch (e) {
+      setUploadError((e as ApiErr).message ?? "Gagal menghapus gambar.");
+    }
+    await loadConv(conv.conversation_id).catch(() => {});
+    setTimeout(() => uploadRef.current?.focus());
+  }
+  const resolveMetadata = () => {
+    const p = conv?.state.pending;
+    if (!p?.conflicts || !p.context_binding) return;
+    post({ client_turn_id: crypto.randomUUID(), action: "RESOLVE_IMAGE_METADATA", message: "", contexts: [imageSelector(p.context_binding.snapshot_id)],
+      resolution: { observation_id: p.conflicts[0].observation_id, choices: p.conflicts.map((c) => ({ field: c.field, choice: metaChoices[c.field] })) } });
+  };
+  /** Retry after a refresh: rebuild the bound image selector (claims of the first Send, stored resolution). Confirmed labels are not stored server-side. */
+  const retryReq = (t: Turn): TurnReq => {
+    const img = imageOf(t);
+    if (!img) return { client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts: selectors(t.contexts ?? t.envelope?.contexts) };
+    const view = conv?.images?.find((i) => i.snapshot_id === img.snapshot_id);
+    const first = conv?.turns.find((x) => imageOf(x)?.snapshot_id === img.snapshot_id) === t;
+    const rows = view?.resolutions.filter((r) => r.turn_id === t.turn_id) ?? [];
+    return {
+      client_turn_id: t.client_turn_id, action: t.action, message: t.user_message,
+      contexts: [imageSelector(img.snapshot_id!, first ? { user_symbol: view?.user_claimed?.symbol ?? null, user_timeframe: view?.user_claimed?.timeframe ?? null } : {})],
+      ...(rows.length ? { resolution: { observation_id: rows[0].observation_id, choices: rows.map((r) => ({ field: r.field, choice: r.choice })) } } : {}),
+    };
   };
 
   const s = conv?.state;
@@ -221,17 +309,26 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   const activeAskerId = awaiting || clarifying ? activeQuestionTurnId(conv?.turns ?? [], s!.pending) : null;
   const rulesActive = prefs && JSON.stringify(prefs.config) !== JSON.stringify(DEFAULT_PREFERENCES);
   const hasTurns = (conv?.turns.length ?? 0) > 0;
-  const blocked = !!busy || contextLoading || !conv || !prefs; // not ready yet: clicks would otherwise be dropped silently
+  const blocked = !!busy || contextLoading || uploading || !conv || !prefs; // not ready yet: clicks would otherwise be dropped silently
+  const metadata = s?.pending?.kind === "METADATA"; // only RESOLVE or Keluar until answered
+  const draftAtt = conv?.draft ?? null;
+  const activeImage = !draftAtt && imageId ? conv?.images?.find((i) => i.snapshot_id === imageId) ?? null : null;
+  // The reading used by the latest answer on this image = the compatible observation the server reuses.
+  const activeObsId = activeImage ? [...(conv?.turns ?? [])].reverse().find((t) => imageOf(t)?.snapshot_id === activeImage.snapshot_id && t.envelope?.image?.observation_id)?.envelope?.image?.observation_id : null;
+  const activeObservation = activeImage?.observations.find((o) => o.id === activeObsId) ?? null;
+  const imageReady = Boolean(draftAtt || activeImage?.attachment.available);
   const pendingBinding=s?.pending?.context_binding;
-  const mismatch=Boolean(pendingBinding && (!useChart || snapshot?.context.snapshot_id!==pendingBinding.snapshot_id));
+  const mismatch=Boolean(pendingBinding && (isImageBinding(pendingBinding)
+    ? activeImage?.snapshot_id !== pendingBinding.snapshot_id
+    : !useChart || snapshot?.context.snapshot_id!==pendingBinding.snapshot_id));
   const displayedAnnotations=snapshot ? [...(conv?.turns??[])].reverse().find(t=>t.envelope?.contexts.some(c=>c.snapshot_id===snapshot.context.snapshot_id))?.envelope?.annotations ?? NO_ANNOTATIONS : NO_ANNOTATIONS;
 
   const actions = (
     <>
-      <button type="button" onClick={() => send("EXPLAIN_CHART")} disabled={blocked || !useChart || !snapshot}>Explain Chart</button>
-      <button type="button" onClick={() => send("GUIDE_ME", draft.trim())} disabled={blocked}>Guide Me</button>
-      <button type="button" onClick={() => send("CHECK_ANALYSIS", draft.trim())} disabled={blocked}>Check My Analysis</button>
-      <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={blocked}>Practice</button>
+      <button type="button" onClick={() => send("EXPLAIN_CHART")} disabled={blocked || metadata || !((useChart && snapshot) || imageReady)}>Explain Chart</button>
+      <button type="button" onClick={() => send("GUIDE_ME", draft.trim())} disabled={blocked || metadata}>Guide Me</button>
+      <button type="button" onClick={() => send("CHECK_ANALYSIS", draft.trim())} disabled={blocked || metadata}>Check My Analysis</button>
+      <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={blocked || metadata}>Practice</button>
     </>
   );
 
@@ -255,7 +352,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
       <main className="workspace">
         <section className="chart" aria-label="Chart historis">
           <div className="tabs">
-            <button type="button" onClick={loadChart} disabled={blocked}>Muat chart historis</button>
+            <button type="button" onClick={() => { setImageId(null); loadChart(); }} disabled={blocked}>Muat chart historis</button>
             {snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
           </div>
           {snapshot ? <HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /> : <div className="chart-empty">
@@ -273,7 +370,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             <button type="button" onClick={() => setRulesOpen(true)} aria-haspopup="dialog">Custom Rules</button>
           </div>
           <div className="context">
-            <span className="chip">{useChart && snapshot ? `${snapshot.context.symbol} · 1h · Historical chart data` : "Belajar konsep · tanpa chart"}</span>
+            <span className="chip">{draftAtt ? "Uploaded image · belum dikirim" : activeImage ? "Uploaded image" : useChart && snapshot ? `${snapshot.context.symbol} · 1h · Historical chart data` : "Belajar konsep · tanpa chart"}</span>
             {rulesActive && <span className="chip gold">Custom rules active</span>}
             <span className="muted small">
               <button type="button" disabled aria-describedby="later">Pin chart</button>{" "}
@@ -290,7 +387,8 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
                 <div className="actions">{actions}</div>
               </div>
             )}
-            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post({ client_turn_id: t.client_turn_id, action: t.action, message: t.user_message, contexts:selectors(t.contexts??t.envelope?.contexts) })} onSnapshot={showSnapshot} busy={blocked} hideFollowUp={t.turn_id === activeAskerId} />)}
+            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} onRetry={() => post(retryReq(t))} onSnapshot={showSnapshot} busy={blocked} hideFollowUp={t.turn_id === activeAskerId}
+              image={conv.images?.find((i) => i.snapshot_id === imageOf(t)?.snapshot_id)} />)}
             {contextLoading && <p className="notice" role="status">Memuat chart… Pengiriman pesan sementara dinonaktifkan.</p>}
             {busy && (
               <div className="msg ai" role="status">
@@ -307,7 +405,7 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
             {awaitCancelled && failed && (
               // shown only until the cancelled turn is terminal on the server
               <p className="notice" role="status">
-                Berhenti menunggu. Server mungkin tetap menyelesaikan pesan ini (maks. 30 detik); hasilnya muncul otomatis bila ada.{" "}
+                Berhenti menunggu. Server mungkin tetap menyelesaikan pesan ini (maks. {imagePolling ? 60 : 30} detik); hasilnya muncul otomatis bila ada.{" "}
                 <button type="button" disabled={blocked} onClick={() => post(failed.req)}>Coba lagi</button>
               </p>
             )}
@@ -337,7 +435,11 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
                 </div>
               </div>
             )}
-            {!awaiting && s?.suspended_pending && (
+            {metadata && (
+              <MetadataCard question={s!.pending!.question} conflicts={s!.pending!.conflicts ?? []} choices={metaChoices} setChoices={setMetaChoices}
+                onSubmit={resolveMetadata} onExit={() => send("EXIT_GUIDE")} busy={blocked} />
+            )}
+            {!awaiting && !metadata && s?.suspended_pending && (
               <div className="guide">
                 <button type="button" onClick={resume} disabled={blocked}>Lanjutkan panduan (langkah {s.suspended_pending.step})</button>
               </div>
@@ -345,12 +447,22 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
           </div>
 
           <form
-            className="composer"
+            className={`composer${dragging ? " drop" : ""}`}
             onSubmit={(e) => {
               e.preventDefault();
-              if (draft.trim()) send("ASK", draft.trim());
+              if (draft.trim() && !metadata) send("ASK", draft.trim());
             }}
+            onDragOver={(e) => { if (imageEnabled && !blocked && !metadata) { e.preventDefault(); setDragging(true); } }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); if (imageEnabled && !blocked && !metadata) upload(e.dataTransfer.files[0]); }}
           >
+            {draftAtt && <DraftPreview att={draftAtt} claims={claims} setClaims={setClaims} onRemove={() => removeDraft(draftAtt.attachment_id)} busy={blocked} removeRef={removeRef} />}
+            {activeImage && (
+              <ActiveImage img={activeImage} observation={activeObservation} confirm={confirm} setConfirm={setConfirm} busy={blocked}
+                onStop={() => { setImageId(null); setConfirm([]); }} />
+            )}
+            {uploading && <p className="notice" role="status">Mengunggah gambar… Kirim dinonaktifkan sampai selesai.</p>}
+            {uploadError && <p className="msg error" role="alert">{uploadError}</p>}
             {hasTurns && (
               <details className="modes">
                 <summary>Mode</summary>
@@ -363,8 +475,9 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
               value={draft}
               maxLength={4000}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={awaiting ? "Tulis jawabanmu…" : "Tanya tentang konsep trading…"}
+              placeholder={metadata ? "Pilih metadata gambar di atas dulu" : awaiting ? "Tulis jawabanmu…" : imageReady ? "Tanya tentang gambar ini…" : "Tanya tentang konsep trading…"}
               rows={2}
+              disabled={metadata}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -373,9 +486,21 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
               }}
             />
             <div className="row">
-              <button type="button" disabled aria-describedby="upload-reason" title="Upload gambar tersedia di TA3.">Upload image</button>
-              <span id="upload-reason" className="sr-only">Upload gambar tersedia di TA3.</span>
-              <button className="primary" disabled={blocked || !draft.trim()}>Kirim</button>
+              {imageEnabled ? (
+                <>
+                  <button type="button" ref={uploadRef} onClick={() => fileRef.current?.click()} disabled={blocked || metadata} aria-describedby="upload-reason">
+                    {draftAtt ? "Ganti gambar" : "Upload image"}
+                  </button>
+                  <span id="upload-reason" className="sr-only">Satu gambar JPEG, PNG atau WebP, maks. 5 MB. Bisa juga ditarik ke area ini. Gambar baru dianalisis setelah Kirim.</span>
+                  <input ref={fileRef} type="file" accept={IMAGE_TYPES.join(",")} hidden onChange={(e) => upload(e.target.files?.[0])} aria-label="Pilih gambar chart" />
+                </>
+              ) : (
+                <>
+                  <button type="button" disabled aria-describedby="upload-reason" title="Upload gambar belum diaktifkan.">Upload image</button>
+                  <span id="upload-reason" className="sr-only">Upload gambar belum diaktifkan di server ini.</span>
+                </>
+              )}
+              <button className="primary" disabled={blocked || metadata || !draft.trim()}>Kirim</button>
             </div>
           </form>
         </aside>
@@ -396,13 +521,20 @@ export default function MentorApp({ testProvider }: { testProvider: boolean }) {
   );
 }
 
-function TurnView({ t, onRetry, onSnapshot, busy, hideFollowUp }: { t: Turn; onRetry: () => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean }) {
+function TurnView({ t, onRetry, onSnapshot, busy, hideFollowUp, image }: { t: Turn; onRetry: () => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean; image?: ImageView }) {
   const c = t.envelope?.content;
   const context=t.envelope?.contexts.find(c=>c.source_type==="PLATFORM_DATA");
+  const imageCtx = imageOf(t);
   const labels={SUMMARY:"Ringkasan",OBSERVATION:"Observasi",INTERPRETATION:"Interpretasi",SCENARIO:"Skenario",INVALIDATION:"Invalidation",LEARNING_NOTE:"Catatan belajar",FEEDBACK:"Feedback"};
   return (
     <>
-      <div className="msg user">{t.user_message || <em>{ACTION_LABEL[t.action]}</em>}</div>
+      <div className="msg user">
+        {imageCtx && image && (image.attachment.available
+          // eslint-disable-next-line @next/next/no-img-element -- private, session-checked route
+          ? <img src={contentUrl(image.snapshot_id)} alt="Gambar chart yang dikirim" className="thumb small-thumb" />
+          : <UnavailableNote att={image.attachment} />)}
+        {t.user_message || <em>{ACTION_LABEL[t.action]}</em>}
+      </div>
       {t.status === "PENDING" && <div className="msg ai muted">Sedang diproses…</div>}
       {t.status === "FAILED" && t.error && (
         <div className="msg error" role="alert">
@@ -413,13 +545,14 @@ function TurnView({ t, onRetry, onSnapshot, busy, hideFollowUp }: { t: Turn; onR
       {c && (
         <div className="msg ai">
           <div className="meta">
-            <span className="chip small">{context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>
+            <span className="chip small">{imageCtx ? "Uploaded image · bukan data live" : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>
             {context && <button type="button" onClick={()=>onSnapshot(context.snapshot_id!)} disabled={busy}>Lihat snapshot</button>}
             {c.assessment && <span className="chip small gold">{ASSESSMENT[c.assessment]}</span>}
             {c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
           </div>
           {context && <p className="small muted">Market time: {context.market_time} · UTC</p>}
-          {c.sections.map((sec, i) => <div key={i}>{context && <strong className="small">{labels[sec.kind]}</strong>}<p>{sec.text}</p></div>)}
+          {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx) && <strong className="small">{labels[sec.kind]}</strong>}<p>{sec.text}</p></div>)}
+          {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} />}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
           {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
           {c.follow_up && !hideFollowUp && <p className="follow">{c.follow_up}</p>}

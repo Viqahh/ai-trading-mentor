@@ -182,8 +182,7 @@ export async function runImageAttempt(a: {
   const confirmedLabelIds = a.selector.confirmed?.label_ids ?? [];
   const prompt = buildImagePrompt({ state: tutorState, action, message, prefs: await a.prefs(), lessons, history: await a.history(),
     context: snap.context, userClaimed: snap.user_claimed, observationId: obs.id, observation: obs.payload, confirmedLabelIds, resolutions });
-  const ctx = { state: tutorState, action, lessonIds: lessons.map((l) => l.id), context: snap.context, observationId: obs.id, observation: obs.payload, confirmedLabelIds,
-    resolvedValues: resolutions.flatMap((r) => (r.value ? [r.value] : [])) };
+  const ctx = { state: tutorState, action, lessonIds: lessons.map((l) => l.id), context: snap.context, observationId: obs.id, observation: obs.payload, confirmedLabelIds };
   const g = await generate(a.provider, { ...cfg, primaryTimeoutMs: TUTOR_TIMEOUT_MS, fallbackEnabled: false },
     { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA, budget }, (t) => checkImageDraft(t, ctx), now);
   track(g, "TUTOR");

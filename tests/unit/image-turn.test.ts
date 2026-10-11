@@ -127,6 +127,19 @@ describe("image tutor validator (img refs, numeric provenance)", () => {
     expect(check(draft([sec("Ringkas."), sec("Contoh hipotetis: 64,250.5 bisa jadi level.", [], "SCENARIO", [])])).ok).toBe(false); // equals an unconfirmed label
   });
 
+  it("metadata facts never certify prices: resolved timeframe 4h or a confirmed TIMEFRAME label does not allow price 4", () => {
+    const ctx = { state: INITIAL_STATE, action: "ASK" as const, lessonIds: [], context, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [] as string[] };
+    const withResolution = { ...ctx, resolvedValues: ["4h"] }; // what the tutor saw in metadata_resolutions
+    expect(checkImageDraft(draft([sec("Harga terlihat berada di 4.")]), withResolution).ok).toBe(false);
+    const tf = checkObservation(JSON.stringify({ ...JSON.parse(JSON.stringify(observation.outcome)), timeframe_label: "lbl-4",
+      readable_labels: [...observation.outcome.readable_labels, { id: "lbl-4", text: "4h", kind: "TIMEFRAME", region: null }] }));
+    if (!tf.ok) throw new Error("fixture");
+    const confirmedTf = { ...ctx, observation: tf.outcome, confirmedLabelIds: ["lbl-4"] };
+    expect(checkImageDraft(draft([sec("Harga terlihat berada di 4.", [ref("obs-1"), ref("lbl-4")])]), confirmedTf).ok).toBe(false);
+    // Prices from confirmed PRICE_AXIS/PRICE_TAG labels with the right ref stay accepted.
+    expect(checkImageDraft(draft([sec("Harga terlihat berada di 64,250.5.", [ref("obs-1"), ref("lbl-2")])]), { ...ctx, confirmedLabelIds: ["lbl-2"] }).ok).toBe(true);
+  });
+
   it("unconfirmed label numbers are rejected everywhere; confirmed ones need their label ref", () => {
     expect(errs(check(draft([sec("Sumbu harga 64,250.5.")]))).join()).toMatch(/belum dikonfirmasi/);
     expect(errs(check(draft([sec("Ringkas.")], { follow_up: "Apa arti 63,900?" }))).join()).toMatch(/belum dikonfirmasi/);

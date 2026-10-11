@@ -2,6 +2,8 @@
 // so 30 polls × 2 s covers the whole attempt. Failed fetches count against the same limit.
 export const POLL_MS = 2000;
 export const MAX_POLLS = 30;
+// TA3 image attempts: 60 s deadline, 75 s lease → 40 × 2 s = 80 s.
+export const IMAGE_MAX_POLLS = 40;
 
 type Turns = { status: string }[];
 

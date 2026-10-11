@@ -152,6 +152,8 @@ Detail: docs/phases/TA3.md §4–§5 dan §10.
 - **GET conversation** menambah `images[]` dan `draft` (tanpa bytes).
 - **Status deterministik:** quality UNREADABLE/NOT_A_CHART → `NEEDS_CONTEXT` tanpa tutor; konflik metadata → `COMPLETED` dengan pending METADATA, tanpa tutor.
 - **Pending METADATA `origin`** = `{action, message, mode, learning_state, pending}`: state belajar sebelum interupsi, dipulihkan oleh RESOLVE (review D-58).
-- **Versi:** turn image `prompt_version = ta3-p2` (ta3-p1 sebelum review D-58), `observer_config = {ta3-o1, schema 1, model}`; retry dengan versi atau model lain → STATE_CONFLICT non-retryable.
+- **Versi:** turn image `prompt_version = ta3-p3` (D-59; ta3-p1/ta3-p2 sebelumnya), `observer_config = {ta3-o1, schema 1, model}`; retry dengan versi atau model lain → STATE_CONFLICT non-retryable.
 - **Batas:** 1 attempt = 60 s absolut, maks 3 call, 1 repair, lease 75 s; kuota images 10/user/hari (kandidat, `MENTOR_DAILY_IMAGE_LIMIT`).
 - **Provider nyata** untuk turn image ditolak (FEATURE_UNAVAILABLE) sampai approval image.
+- **Provenance angka (D-59):** angka di SUMMARY/OBSERVATION/INTERPRETATION hanya dari label PRICE_AXIS/PRICE_TAG terkonfirmasi yang di-cite. Symbol/timeframe tidak pernah mengesahkan angka.
+- **UI (D-59):** `MentorApp` memakai upload, content, DELETE, `images[]`/`draft`, `resolution` dan `confirmed` di atas. Batas harian `MENTOR_DAILY_UPLOAD_LIMIT` (default 20) dan `MENTOR_DAILY_IMAGE_LIMIT` (default 10).

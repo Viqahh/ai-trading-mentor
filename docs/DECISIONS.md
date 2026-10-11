@@ -571,3 +571,17 @@ Addendum review 3a4a0a9 (11 Oktober 2026), tanpa API call:
 - **Helper tes:** `usage()` di tes DB kini mengambil baris hari terbaru. Pergantian hari UTC sempat membuat `maybeSingle` gagal tanpa terlihat dan menyembunyikan hitungan kuota; ini cacat tes, bukan cacat produk.
 
 Change log: 2026-10-11 | D-58 review | RESOLVE memulihkan state sebelum interupsi; provenance angka tanpa whitelist (ta3-p2); call records saat gagal setelah provider | state.ts, turn.ts, validate.ts, compile.ts, image-turn.ts, service.ts, test double, tests, docs | Claude (agent).
+
+## D-59 — TA3: provenance metadata dan UI image
+11 Oktober 2026. Pelaksana Claude (agent), basis 3eddb73. Atas instruksi owner. Tanpa API call; approval, ledger, billing, fallback, DB dan VSignal tidak diubah.
+- **Provenance:**
+  - `resolvedValues` dihapus dari validator. Angka di SUMMARY/OBSERVATION/INTERPRETATION hanya sah bila sama dengan nilai label PRICE_AXIS/PRICE_TAG terkonfirmasi yang di-cite. Resolusi atau label symbol/timeframe tidak pernah mengesahkan angka; bila ambigu, draft ditolak/repair.
+  - Prompt image diselaraskan: **ta3-p2 → ta3-p3**. Text ta2-p4 dan observer ta3-o1 tidak berubah.
+- **UI image:**
+  - Komponen presentasi di `ImageUI.tsx`; state di `MentorApp`; server sebagai sumber kebenaran (draft/gambar/observasi/resolusi dari GET conversation). Tanpa library atau mekanisme state baru.
+  - Thumbnail dari route content ber-session. Prioritas context: draft > gambar aktif > chart historis.
+  - Polling image 40 × 2 s dengan poller yang sudah ada.
+- **Batas harian upload/image** kini bisa dikonfigurasi lewat env (default 20/10) supaya e2e tidak tersandung kuota user dev; ini sejalan dengan `MENTOR_DAILY_TURN_LIMIT`.
+- **Batasan yang diterima:** retry turn image dari riwayat setelah refresh tidak menyimpan label terkonfirmasi, sehingga hasilnya IDEMPOTENCY_CONFLICT dan user mengirim pesan baru. Menyimpan request terikat di server baru perlu bila hal ini mengganggu.
+
+Change log: 2026-10-11 | D-59 | provenance harga hanya dari label harga terkonfirmasi (ta3-p3); UI upload/preview/konfirmasi/resolusi/restore/polling + e2e image | validate.ts, compile.ts, image-turn.ts, ImageUI.tsx, MentorApp.tsx, poll.ts, page.tsx, globals.css, service.ts, test double, playwright config, tests, docs | Claude (agent).

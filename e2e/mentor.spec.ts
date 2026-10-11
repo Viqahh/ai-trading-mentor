@@ -63,7 +63,10 @@ test("explain chart asks for context; no live/connected claims anywhere", async 
   await expect(panel(page).getByText("Belajar konsep · tanpa chart").first()).toBeVisible();
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/\blive\b|connected|All systems operational|Mentor enabled/i);
-  await expect(page.getByRole("button", { name: "Upload image" })).toBeDisabled();
+  // TA3: this test server runs with MENTOR_IMAGE_ENABLED=true (production default false → disabled button,
+  // upload route FEATURE_UNAVAILABLE, covered in tests/unit/image.test.ts). Enabled here, with the no-analysis-before-Send note.
+  await expect(page.getByRole("button", { name: "Upload image" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Upload image" })).toHaveAccessibleDescription(/dianalisis setelah Kirim/);
 });
 
 test("check my analysis without reasoning asks for it (no provider)", async ({ page }) => {
@@ -471,4 +474,139 @@ test("TA3 upload API (no UI yet): origin/type rules, DRAFT, private content, del
   const del = await page.request.delete(`/api/mentor/attachments/${draft.attachment_id}`, { headers: { origin: host } });
   expect(await del.json()).toEqual({ deleted: true, status: "REMOVED" });
   expect((await page.request.get(`/api/mentor/attachments/${draft.attachment_id}/content`)).status()).toBe(404);
+});
+
+// ---------------------------------------------------------------- TA3 image UI (test provider: mechanics only, not Gemini quality)
+const imagePng = async (seed = 40) => (await import("sharp")).default({ create: { width: 160, height: 90, channels: 3, background: { r: seed, g: 70, b: 110 } } }).png().toBuffer();
+const pickFile = async (page: Page, buffer: Buffer, name = "chart.png", mimeType = "image/png") =>
+  page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
+
+test("TA3 image: keyboard upload → preview → remove → drag-drop → send; no analysis before Send; refresh restores; expired is marked", async ({ page }) => {
+  await login(page);
+  const turnPosts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/turns")) turnPosts.push(r.postData() ?? ""); });
+  // Keyboard path: focus the button, Enter opens the file chooser.
+  const uploadBtn = page.getByRole("button", { name: "Upload image" });
+  await uploadBtn.focus();
+  const chooser = page.waitForEvent("filechooser");
+  await page.keyboard.press("Enter");
+  await (await chooser).setFiles({ name: "chart.png", mimeType: "image/png", buffer: await imagePng() });
+  await expect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toBeVisible();
+  await expect(page.getByText("Belum dianalisis")).toBeVisible();
+  await expect(page.getByText(/160×90px/)).toBeVisible();
+  await expect(page.getByText("Uploaded image · belum dikirim")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hapus gambar" })).toBeFocused();
+  expect(turnPosts).toHaveLength(0); // upload only stores a draft
+
+  await page.getByRole("button", { name: "Hapus gambar" }).click();
+  await expect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Upload image" })).toBeFocused();
+
+  // Drag-drop path; Send is disabled while the upload runs.
+  await page.route("**/attachments", async (r) => { await new Promise((res) => setTimeout(res, 800)); await r.continue(); });
+  await page.getByLabel("Pesan").fill("Apa yang terlihat di chart ini?");
+  const b64 = (await imagePng(90)).toString("base64");
+  const dt = await page.evaluateHandle((data) => {
+    const d = new DataTransfer();
+    d.items.add(new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], "drop.png", { type: "image/png" }));
+    return d;
+  }, b64);
+  await page.locator("form.composer").dispatchEvent("drop", { dataTransfer: dt });
+  await expect(page.getByText("Mengunggah gambar…")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeDisabled();
+  await expect(page.getByText("Belum dianalisis")).toBeVisible();
+  await page.unroute("**/attachments");
+  expect(turnPosts).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+  expect(JSON.parse(turnPosts[0]).contexts[0]).toMatchObject({ source_type: "UPLOADED_IMAGE", user_symbol: null });
+  await expect(page.getByText("Uploaded image · bukan data live").first()).toBeVisible();
+  await expect(page.getByText(/symbol tidak diketahui · timeframe tidak diketahui/)).toBeVisible();
+  await expect(page.getByAltText("Gambar chart yang dikirim")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByAltText("Gambar chart yang dikirim")).toBeVisible();
+  await expect(page.getByAltText("Gambar chart yang sedang dipakai")).toBeVisible();
+  await expect(page.getByText(/Label terbaca dari gambar \(3\)/)).toBeVisible();
+
+  // Expired image: history stays readable and is clearly labelled.
+  const { createClient } = await import("@supabase/supabase-js");
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const conv = await page.evaluate(() => localStorage.getItem("mentor.conversation"));
+  await admin.from("mentor_attachments").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("conversation_id", conv!);
+  await page.reload();
+  await expect(page.getByText("Gambar kedaluwarsa · tidak bisa dianalisis lagi").first()).toBeVisible();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+});
+
+test("TA3 image: confirm a label, metadata conflict → resolution (survives refresh), upload and provider failures", async ({ page }) => {
+  await login(page);
+  await pickFile(page, await imagePng(10));
+  await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+
+  // Confirmation: observation_id + label_ids of the reading in use.
+  await page.getByText(/Label terbaca dari gambar \(3\)/).click();
+  await page.getByRole("checkbox", { name: /64,250\.5/ }).check();
+  await page.getByLabel("Pesan").fill("Bagaimana sumbu harganya?");
+  const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/turns"));
+  await page.getByRole("button", { name: "Kirim" }).click();
+  expect(JSON.parse((await sent).postData()!).contexts[0].confirmed).toMatchObject({ label_ids: ["lbl-3"], observation_id: expect.any(String) });
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar memakai label yang kamu konfirmasi.")).toBeVisible();
+  await page.getByText("Bukti gambar").last().click();
+  await expect(page.getByText("64,250.5 · label dikonfirmasi user")).toBeVisible();
+
+  // Upload failures: client-side type check and server-side decode error, no draft created.
+  await pickFile(page, Buffer.from("GIF89a"), "x.gif", "image/gif");
+  await expect(page.getByRole("alert").filter({ hasText: "Hanya gambar JPEG, PNG atau WebP" })).toBeVisible();
+  await pickFile(page, Buffer.concat([(await imagePng()).subarray(0, 40), Buffer.alloc(300, 7)]), "broken.png");
+  await expect(page.getByRole("alert").filter({ hasText: "Gambar tidak dapat dibaca" })).toBeVisible();
+  await expect(page.getByText("Belum dianalisis")).toHaveCount(0);
+
+  // Conflict: claim ETHUSDT vs label BTCUSDT → METADATA; composer locked; refresh keeps the question.
+  await pickFile(page, await imagePng(200));
+  await page.getByLabel("Symbol (opsional)").fill("ETHUSDT");
+  await page.getByLabel("Pesan").fill("Jelaskan chart ini");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  const card = page.getByRole("group", { name: "Konflik metadata gambar" });
+  await expect(card.getByText("Label gambar terbaca BTCUSDT, kamu menulis ETHUSDT. Mana yang benar?")).toBeVisible();
+  await expect(page.getByLabel("Pesan")).toBeDisabled();
+  await page.reload();
+  await expect(card).toBeVisible();
+  await expect(page.getByLabel("Pesan")).toBeDisabled();
+  await card.getByRole("radio", { name: "Pakai label gambar (BTCUSDT)" }).check();
+  await card.getByRole("button", { name: "Kirim pilihan" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByText(/Metadata: symbol BTCUSDT \(label gambar, dipilih user\)/)).toBeVisible();
+  await expect(page.getByText(/symbol BTCUSDT \(label dikonfirmasi\)/)).toBeVisible();
+  await expect(page.getByLabel("Pesan")).toBeEnabled();
+
+  // Provider failure on an image turn: controlled error with a retry that keeps the bound input.
+  await page.getByLabel("Pesan").fill("[timeout] apa ini?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText(ERROR_TIMEOUT).first()).toBeVisible();
+  const retry = page.waitForResponse((r) => r.url().endsWith("/turns") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Coba lagi" }).first().click();
+  expect((await (await retry).json()).code).toBe("PROVIDER_TIMEOUT"); // second attempt ran (no IDEMPOTENCY_CONFLICT)
+});
+const ERROR_TIMEOUT = "Mentor terlalu lama merespons. Pesanmu tetap tersimpan; coba lagi.";
+
+test("TA3 image: reload mid-turn → bounded polling shows the image answer; 390x844 layout stays usable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await pickFile(page, await imagePng(150));
+  await expect(page.getByText("Belum dianalisis")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  for (const name of ["Hapus gambar", "Kirim", "Ganti gambar"]) expect((await page.getByRole("button", { name, exact: true }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+  await expect(page.getByLabel("Symbol (opsional)")).toBeVisible();
+  await page.getByLabel("Pesan").fill("[very-slow] jelaskan");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await page.waitForTimeout(400);
+  await page.reload();
+  await expect(page.getByText("Sedang diproses…")).toBeVisible();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

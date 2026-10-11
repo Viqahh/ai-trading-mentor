@@ -12,7 +12,7 @@ Ledger **108/173 terpakai, sisa 65**, per 10 Oktober setelah E07 r4–5 (503). A
 - **Smoke 11 Okt:** fixture REVIEWED oleh owner, approval smoke (3 request, gemini-3.6-flash, $0). T3-CLEAR#1 → observer **INVALID_REQUEST** (1 request, sisa 2). Penyebab belum tercatat karena runner tidak menyimpan HTTP status/pesan error.
 - **Berikutnya, atas instruksi owner** (semuanya butuh keputusan/approval):
   1. ~~simpan HTTP status/pesan error provider di laporan~~ — selesai (review 26b1664);
-  2. smoke diagnostik ulang butuh **approval baru**: sisa approval smoke 2 < worst-case T3-CLEAR#1 = 3, jadi preflight akan menolak (worst-case tidak diturunkan);
+  2. smoke diagnostik #2 (approval 4 total) → HTTP 400 "Request contains an invalid argument." tanpa field violation; penyebab belum terbukti. Pemakaian 2/4, sisa 2 < worst-case 3. Langkah berikutnya butuh keputusan owner (mis. approval baru atau isolasi offline yang bisa dibuktikan); tanpa perubahan berbasis dugaan;
   3. batch live per hari Pacific (butuh approval evaluasi penuh; approval smoke tidak mencakupnya): `npm run eval:ta3:preflight` lalu `EVAL_MODE=live EVAL_BATCH=<n> EVAL_MAX_CALLS=<worst batch> npm run eval:ta3` (hanya unit DONE dengan identitas sama dan bukti tersimpan yang dilewati; bukti di `evals/reviews/ta3/units/`, laporan di `evals/reviews/ta3/`);
   4. human review semua output.
 - **Sebelum gate kualitas:** approval image, pilihan model vision, fixture gambar reviewed.

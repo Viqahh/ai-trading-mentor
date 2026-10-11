@@ -3,10 +3,10 @@
   "approved_by": "viqah",
   "approved_at": "2026-10-11",
   "account_tier": "free",
-  "data_terms_decision": "Owner menyetujui penggunaan fixture gambar sintetis TA3 (tanpa data pengguna) dengan terms Gemini free tier, termasuk bahwa konten free tier dapat dipakai Google untuk pengembangan produk; store=false hanya mencegah penyimpanan Interaction dan tidak mengubah terms tersebut. Project API key dikonfirmasi owner masih free tier tanpa billing aktif. Approval ini khusus smoke TA3 (maks 3 request, $0), bukan approval evaluasi penuh.",
+  "data_terms_decision": "Owner menyetujui penggunaan fixture gambar sintetis TA3 (tanpa data pengguna) dengan terms Gemini free tier, termasuk bahwa konten free tier dapat dipakai Google untuk pengembangan produk; store=false hanya mencegah penyimpanan Interaction dan tidak mengubah terms tersebut. Project API key dikonfirmasi owner masih free tier tanpa billing aktif. Approval ini khusus smoke TA3 (maks 4 request total, termasuk 1 request smoke sebelumnya pada 2026-10-11; $0), bukan approval evaluasi penuh.",
   "synthetic_images_only": true,
   "fixtures_manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
   "model": "gemini-3.6-flash",
-  "max_calls": 3,
+  "max_calls": 4,
   "max_cost_usd": 0
 }

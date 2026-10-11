@@ -742,6 +742,18 @@ docs/phases/TA3.md berisi spec PROPOSED (direvisi setelah external review):
 
 **Pada D-56 TA3 belum diimplementasikan** (bagian 1 kini selesai, lihat D-57); prompt aktif tetap ta2-p4. Blocker utama: approval live eval image, model vision, kompatibilitas runtime image + structured output, fixture gambar reviewed.
 
+## Smoke diagnostik TA3 #2 — T3-CLEAR#1 (11 Oktober 2026) — GAGAL: HTTP 400
+- **Approval:** owner menaikkan approval smoke menjadi **4 request total** (termasuk 1 sebelumnya); model, $0, terms dan hash manifest tetap. Pemakaian hari Pacific 11 Okt sebelum run: text 0, image 1. Preflight READY (sisa 3 = worst-case 3).
+- **Hasil:**
+  - Satu proses; observer `gemini-3.6-flash` → `INVALID_REQUEST`, **HTTP 400**, detail aman `400 Request contains an invalid argument.`, setelah 1965 ms.
+  - `error_codes` null (tidak ada kode status yang terbaca dari body) dan **tanpa field violation**.
+  - Tidak ada repair/tutor/fallback; model aktual null; token null. Unit INCOMPLETE.
+  - Terkirim 1 = record 1 = baris ledger 1.
+- **Diagnosis berdasarkan bukti:** provider menolak argumen request observer (gambar + `response_format` + generation config), tanpa menyebut field-nya. Penyebab spesifik **belum terbukti**, jadi schema, prompt, model dan cap tidak diubah.
+- **Budget gambar:** 2/4 terpakai, sisa 2 < worst-case 3, jadi preflight akan menolak smoke lain tanpa approval baru.
+- **Bukti:** `evals/reviews/ta3/ta3-2026-10-11T11-02-44-696Z-live.json` (+ review sheet) dan `evals/reviews/ta3/units/fc7fa564-…-T3-CLEAR_1.json`.
+- Gate B dan gate kualitas belum PASS.
+
 ## Diagnostik smoke TA3 — review 26b1664 (11 Oktober 2026)
 - **Perbaikan:** laporan dan bukti unit eval gambar kini menyimpan `diag` (HTTP status, kode error, usage) dan `error_detail` (alasan provider yang disanitasi dan dibatasi, termasuk lokasi field). Pesan publik aplikasi tetap generik.
 - **Regression:** 7 tes dengan fetch mock SDK sungguhan, gagal pada baseline lalu lulus. Tes sentinel sempat menemukan kebocoran token `Bearer` di sanitizer sebelum diperbaiki.

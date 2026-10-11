@@ -1,0 +1,78 @@
+{
+  "unit": "T3-CLEAR#1",
+  "run_id": "fc7fa564-281c-415b-835c-1b281a531fb2",
+  "identity": "9dc086700c01bb538ee7b419944316bc471a22dc7643ea1f1b8232bd0bb1314c",
+  "identity_fields": {
+    "mode": "live",
+    "model": "gemini-3.6-flash",
+    "max_output_tokens": 2400,
+    "thinking_level": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o1",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p3",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f"
+  },
+  "result": {
+    "case": "T3-CLEAR",
+    "repeat": 1,
+    "fixture": "clear",
+    "status": "INCOMPLETE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": null,
+        "status": "FAILED:PROVIDER_UNAVAILABLE",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gemini-3.6-flash",
+            "outcome": "ERROR",
+            "error_class": "INVALID_REQUEST",
+            "latency_ms": 1965,
+            "input_tokens": null,
+            "output_tokens": null,
+            "thought_tokens": null,
+            "diag": {
+              "model": null,
+              "interaction_status": null,
+              "http_status": 400,
+              "error_codes": null,
+              "input_tokens": null,
+              "output_tokens": null,
+              "thought_tokens": null,
+              "output_present": null,
+              "continuation_token_present": null
+            },
+            "error_detail": "400 Request contains an invalid argument."
+          }
+        ],
+        "models_resolved": [
+          null
+        ],
+        "content": null,
+        "image": null
+      }
+    ],
+    "observation": null,
+    "auto_checks": {
+      "quality_expected": null,
+      "symbol_label": {
+        "read": null,
+        "truth": "WETH/USDC"
+      },
+      "timeframe_label": {
+        "read": null,
+        "truth": "1h"
+      },
+      "price_labels_not_in_truth": [],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": false
+    },
+    "halt": null
+  }
+}

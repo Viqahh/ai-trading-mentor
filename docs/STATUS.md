@@ -1,5 +1,5 @@
 ## Checkpoint Codex — eval TA3 diterima, lanjut acceptance/UAT (12 Oktober 2026)
-
+Updated: 12 Oktober 2026 · Acceptance + mini-UAT lokal disiapkan (http://127.0.0.1:3000, provider tiruan, tanpa API live); review berskor Codex: text 46 dan gambar 24/24 AI ACCEPT; human acceptance PENDING, mini-UAT owner NOT_RUN · ledger 368/424 HTTP, committed $0,7104131 (tidak berubah)
 Review baseline `a0f899b4216895bd518646befcf4b8d87b76299f`:24/24slot wajib diterima AI,0critical ditemukan. Skor22×10/10 +2×9/10; catatan jawaban tipis tidak memerlukan rerun. [Review lengkap](reviews/D61-TA3-CODEX-SCORED-REVIEW.md) menyertakan output final per-slot, source/cap dan rubrik. Dua profil resource12×1500/12×2000 tetap eksplisit; CLEAR sourcep4 tidak direlabel.
 
 Antrean eval API selesai untuk bukti ini. [Satu handoff berikutnya](reviews/D61-TA3-ACCEPTANCE-UAT-HANDOFF.md):acceptance owner dan mini-UAT lokal memakai provider tiruan; tanpa biaya/API baru. Human gates text/image masihPENDING sampai keputusan nyata; featureimagefalse; bukanpilot/deploy. Engineering terbaru343unit/65DB/31e2e PASS menurut laporan Claude; Codex tidak mengulang tes Mac.
@@ -9,6 +9,17 @@ Ledger independent read-only:368/424HTTP,181COUNT/187GENERATE; generationUSD0.49
 # Status and handoff
 Updated: 12 Oktober 2026 · TA3 (observer gpt-6-sol + tutor gpt-6-luna ta3-p5): cap observer 2000, regresi dan 9 slot yang kurang 12/12 DONE + AI ACCEPT → 24/24 slot dengan bukti yang direview AI (dua profil cap; CLEAR ta3-p4 body-kompatibel); human acceptance PENDING, gate gambar NOT PASSED · OpenAI 368/424 HTTP (181 COUNT, 187 GENERATE), generation terukur $0,4932131, committed $0,7104131 dari USD2,50
 
+
+## Acceptance + mini-UAT lokal — 12 Oktober 2026 — menunggu owner
+- **Engineering:** tidak ada perubahan kode. Checks terakhir: lint, typecheck, unit 343/343, build, `test:db` 65/65, e2e 31/31 (906c796).
+- **AI review:** text `D61-GATE-B-CODEX-SCORED-REVIEW.md`; gambar `D61-TA3-CODEX-SCORED-REVIEW.md` (24/24 AI ACCEPT, 0 critical, 12 cap 1500 + 12 cap 2000, CLEAR ta3-p4).
+- **Human acceptance:** text PENDING, gambar PENDING. Tidak ada reviewer, skor atau PASS yang diisi agent.
+- **Mini-UAT:** app lokal di http://127.0.0.1:3000.
+  - Setup: `MENTOR_TEST_PROVIDER=1`, key kosong, image aktif hanya di proses ini; `.env.local` tidak diubah; Supabase tanpa reset; VSignal tidak disentuh.
+  - Dicek agent: login, banner, upload/preview, satu turn gambar mock dan reload. Tidak ada request keluar; ledger tetap.
+  - Enam alur owner: NOT_RUN ([catatan](reviews/D61-ACCEPTANCE-UAT.md)).
+  - Batas mock: pembacaan gambar selalu sama, jadi kualitas buram/bukan-chart tidak terbukti di UI.
+- **Pilot, deploy, image produksi:** di luar scope; `MENTOR_IMAGE_ENABLED` default false.
 
 ## TA3 cap observer 2000 — 12 Oktober 2026 — 24/24 slot dengan bukti
 - **Offline (906c796):**

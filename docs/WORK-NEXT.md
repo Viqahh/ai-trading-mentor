@@ -1,3 +1,13 @@
+## Acceptance + mini-UAT lokal — siap untuk owner (12 Oktober 2026) — mendahului antrean di bawah
+
+- **Catatan:** [D61-ACCEPTANCE-UAT](reviews/D61-ACCEPTANCE-UAT.md).
+- **App:** http://127.0.0.1:3000 dengan provider tiruan (0 request OpenAI/Gemini), image aktif hanya di proses dev lokal, Supabase existing tanpa reset.
+- **Dicek agent (Chromium, desktop):** login, banner TEST PROVIDER, upload/preview, turn gambar dan reload.
+- **Dikunci:** eval text (46) dan gambar (24) beserta review berskor Codex.
+- **Status:** acceptance text dan gambar PENDING; mini-UAT owner NOT_RUN.
+
+**Satu antrean aktif:** owner mencoba enam alur UAT di browser Mac, lalu memberi keputusan acceptance text dan gambar secara eksplisit (atau mencatat masalah nyata). Tidak ada eval live, approval amendment, pilot atau deploy.
+
 ## Antrean aktif — eval selesai, acceptance dan mini-UAT tanpa API (12 Oktober 2026)
 
 Codex meninjau baseline `a0f899b4216895bd518646befcf4b8d87b76299f`: **24/24 slot gambar AI ACCEPT, 0 critical ditemukan**. [Review berskor dan semua output final](reviews/D61-TA3-CODEX-SCORED-REVIEW.md):22×10/10,2×9/10 (jawaban tipis E23#5/E25#5). Komposisi12 cap1500 +12 cap2000 sesuai keputusan owner; CLEAR sumberp4 tetapberlabelp4 dengan body-proof. Bukan satu identitas config.

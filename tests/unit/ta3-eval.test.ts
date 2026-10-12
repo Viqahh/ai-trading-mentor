@@ -81,6 +81,15 @@ describe("approval gate (OpenAI, D-61)", () => {
   });
 });
 
+describe("D-61 ledger default (regression: the first OpenAI image smoke was logged to the Gemini archive ledger)", () => {
+  it("live and the dry-run that prepares it resolve to the OpenAI ledger; mock without a ledger writes none", async () => {
+    expect(planUnits({ mode: "live", env }).ledger).toBe("evals/openai-usage.jsonl");
+    const dry = await runTa3({ mode: "dry-run", env, units: ["T3-CLEAR#1"] }); // same plan0 resolution as live
+    expect(dry.config.ledger).toBe("evals/openai-usage.jsonl");
+    expect((await runTa3({ mode: "mock", provider: testDoubleProvider, env, units: ["T3-CLEAR#1"] })).config.ledger).toBeNull();
+  });
+});
+
 describe("runs", () => {
   afterEach(() => vi.restoreAllMocks());
   it("dry-run: no fetch, no provider call, plan + review sheet, never quality evidence", async () => {

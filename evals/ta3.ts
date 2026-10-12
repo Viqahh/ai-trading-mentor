@@ -329,7 +329,7 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
   if (!["dry-run", "mock", "live"].includes(mode)) throw new Error(`EVAL_MODE tidak dikenal: ${mode}`);
   // Dry-run plans for the run it prepares (identityMode, default live); mock writes a ledger only when given one.
   const plan0 = planUnits({ ...opts, mode: mode === "dry-run" ? opts.identityMode ?? "live" : mode, env,
-    usagePath: opts.usagePath ?? (mode === "live" ? IMAGE_USAGE_PATH : null) });
+    usagePath: opts.usagePath }); // default ledger decided only in planUnits (live → OpenAI ledger; never the Gemini archive)
   const { selected, todo, reused, cfg, ledger } = plan0;
   const m = loadManifest();
   for (const id of new Set(todo.map((u) => u.case))) fixtureImage(TA3_CASES.find((c) => c.id === id)!.fixture, m); // integrity first
@@ -348,7 +348,7 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
     identity: plan0.identity,
     config: { provider: "openai", model_requested: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens, observer_max_output_tokens: OBSERVER_MAX_OUTPUT,
       reasoning_effort: REASONING_EFFORT, fallback_enabled: false,
-      require_resolved_model: true, rpm, max_calls: Number.isFinite(cap) ? cap : null, units_selected: todo.map(unitKey) },
+      require_resolved_model: true, rpm, max_calls: Number.isFinite(cap) ? cap : null, units_selected: todo.map(unitKey), ledger },
     fixtures: { manifest: MANIFEST_PATH, manifest_sha256: manifestHash(), review_status: m.review_status, files_verified: true },
     plan, preflight: { ready: pre.ready, reasons: pre.reasons },
     engineering_cases: ENGINEERING_CASES,

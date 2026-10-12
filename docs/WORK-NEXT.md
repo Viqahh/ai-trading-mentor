@@ -1,3 +1,17 @@
+## TA3 ta3-p5 + sisa eval — berhenti di E24#3 (observer INCOMPLETE pada cap 1500) (12 Oktober 2026) — mendahului antrean di bawah
+
+- **Fix (c9558b6):** aturan sumbu kondisional ta3-p5. Slice yang berubah lolos: CROPPED dan E22×5 diterima AI review.
+- **Bukti per unit (AI review, bukan human):** CONFIRM dan E23×5 lolos; E24#1–2 lolos; E24#3 HALTED.
+- **Coverage target:** 15/24 dengan body kompatibel (CLEAR dari p4). E24#3 HALTED; E24#4–5, E25×5 dan NOTCHART NOT_RUN.
+- **Bukti:** [AI review](reviews/D61-TA3-IMAGE-AI-REVIEW.md), [indeks bukti](reviews/D61-TA3-EVIDENCE-INDEX.md), [lembar human](reviews/D61-TA3-HUMAN-REVIEW-SHEET.md).
+- **Ledger:** 320/424 HTTP, committed $0,5137047 dari USD2,50.
+
+**Satu antrean berikutnya (keputusan owner):** cap output observer.
+- Sol menulis 1028–1178 token pada fixture jenis clear, dan E24#3 mencapai 1500.
+- Opsinya menaikkan `OBSERVER_MAX_OUTPUT` (mis. 2000, yang menaikkan reservasi per call observer) atau tetap 1500.
+- Cap adalah bagian dari identitas eval dan request observer. Menaikkannya membuat bukti 15 unit tidak lagi body-identik; observer request berubah di `max_output_tokens`, jadi kompatibilitas perlu diputuskan owner atau unit diulang.
+- Tanpa perubahan prompt atau model. Unit E24#3 tidak di-rerun otomatis.
+
 ## Active Codex review of bfd6ff0b — narrow tutor correction (12 October 2026)
 
 Read [mixed-role qualification review](reviews/D61-TA3-MIXED-QUALIFICATION-CODEX-REVIEW.md). Wiring and sampledCLEAR accepted; CROPPED valid but fails limitation/clarification must. Do not infer axis absence/cropping from absent OCR labels. Next: conditional tutor rule about labels/scales unavailable/readable in the observation, one actionable follow-up, no guessed numbers. Observer/model/text/validator unchanged.

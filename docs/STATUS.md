@@ -1,6 +1,20 @@
 # Status and handoff
-Updated: 12 Oktober 2026 · TA3 mixed-role (observer gpt-6-sol + tutor gpt-6-luna): T3-CLEAR#1 DONE/AI accept, T3-CROPPED#1 gagal must (sumbu tidak disebut) → STOP, 22 NOT_RUN · OpenAI 256/416 HTTP (125 COUNT, 131 GENERATE), generation terukur $0,1487648, committed $0,2987648 dari USD2,50
+Updated: 12 Oktober 2026 · TA3 ta3-p5 (observer gpt-6-sol + tutor gpt-6-luna): CROPPED, E22×5, CONFIRM, E23×5, E24#1–2 diterima AI review; E24#3 observer INCOMPLETE pada cap 1500 → STOP, 8 NOT_RUN; 15/24 bukti body-kompatibel · OpenAI 320/424 HTTP (157 COUNT, 163 GENERATE), generation terukur $0,3253047, committed $0,5137047 dari USD2,50
 
+
+## TA3 ta3-p5 + sisa eval — 12 Oktober 2026 — berhenti di E24#3
+- **Offline (c9558b6):** aturan sumbu kondisional di `buildImagePrompt`; IMAGE_RULE_3, observer, text, schema, validator dan fixture tidak berubah. Indeks body p4/p5 dengan input beku: semua stage text dan baris gambar lain byte-identik; hanya E22 (blur), CROPPED dan matriks sumbu hilang yang berubah (+1 baris system). Must CROPPED diselaraskan terbuka. Checks: lint, typecheck, unit 340/340, build, dry-run; DB/e2e tidak dijalankan karena service/config/RPC/UI tidak berubah.
+- **Approval:** 424 HTTP TOTAL, USD2,50 tetap. Preflight 23 unit: 81 gen (46 Sol + 35 Luna), worst $1,9752, READY. CLEAR p4 dicatat sebagai bukti body-kompatibel dan tidak dibayar ulang.
+- **Live (diterima AI review):**
+  - CROPPED#1 p5;
+  - E22#1–5 (2 repair, VALID);
+  - CONFIRM#1;
+  - E23#1–5;
+  - E24#1–2.
+- **Stop:** E24#3 observer Sol `incomplete (max_output_tokens)` 1500 → HALTED. E24#4–5, E25×5 dan NOTCHART NOT_RUN.
+- **Biaya milestone:** 64 HTTP; generation $0,1765399 (Sol $0,164508, Luna $0,0120319); COUNT 32 × $0,0012; reservasi $0,3328229. COUNT = input tertagih di semua generation.
+- **Ledger total:** 320 HTTP (157 COUNT, 163 GENERATE); terukur $0,3253047; committed $0,5137047; usage unknown 157 (semuanya COUNT).
+- Human review PENDING; gate gambar NOT PASSED; `MENTOR_IMAGE_ENABLED` false.
 
 ## TA3 mixed-role — 12 Oktober 2026 — berhenti di T3-CROPPED#1
 - **Offline (50358f5):**

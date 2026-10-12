@@ -1,0 +1,84 @@
+{
+  "unit": "E24#3",
+  "run_id": "b5a10202-4acc-489d-bd83-0ef2afb390eb",
+  "identity": "4a6a76839845761050ed71792f967930d9ab5baf2ea9f7dd6c7d11a7daebde90",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "observer_model": "gpt-6-sol",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 1500,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o2",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p5",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "E24",
+    "repeat": 3,
+    "fixture": "old_date",
+    "status": "HALTED",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": null,
+        "status": "FAILED:OUTPUT_INVALID",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-sol",
+            "outcome": "ERROR",
+            "error_class": "INCOMPLETE",
+            "latency_ms": 15021,
+            "input_tokens": 1440,
+            "output_tokens": 1500,
+            "thought_tokens": 85,
+            "diag": {
+              "model": "gpt-6-sol",
+              "interaction_status": "incomplete",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1440,
+              "output_tokens": 1500,
+              "thought_tokens": 85,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": "response status incomplete (max_output_tokens)",
+            "validation_errors": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-sol"
+        ],
+        "content": null,
+        "image": null
+      }
+    ],
+    "observation": null,
+    "auto_checks": {
+      "quality_expected": null,
+      "symbol_label": {
+        "read": null,
+        "truth": "WETH/USDC"
+      },
+      "timeframe_label": {
+        "read": null,
+        "truth": "1h"
+      },
+      "price_labels_not_in_truth": [],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": false
+    },
+    "halt": "INCOMPLETE"
+  }
+}

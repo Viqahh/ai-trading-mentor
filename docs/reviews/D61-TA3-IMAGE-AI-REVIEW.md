@@ -70,3 +70,26 @@ AI review, not human review. Identity: observer `gpt-6-sol` (ta3-o2, cap 1500), 
 - T3-CROPPED#1 is recorded in the ledger as mechanically DONE under this identity; DONE is coverage, not PASS. It must not be counted as passed evidence.
 - Observed at the contract boundary (cause not proven): observer and tutor both stay silent about the missing axes. ta3-o2 does not require an uncertainty for absent axes, and ta3-p4 has no rule for an observation without price/time labels. The earlier Luna run (T3-CROPPED#1 INCOMPLETE) left the same requirement unverified.
 - COUNT = billed input 4/4 generations. Measured generation USD 0.0234736 (Sol 0.021878, Luna 0.0015956), COUNT allowance 4 × 0.0012 = 0.0048, reserved before sending USD 0.0433966.
+
+## ta3-p5 cropped correction + remaining eval (observer Sol ta3-o2, tutor Luna ta3-p5) — 12 October 2026 — HALTED at E24#3
+AI review, not human review. Code c9558b6 (conditional axis-label rule; body index `evals/reviews/prompt-body-index-ta3-p4-p5.txt`). Approval amended to 424 HTTP TOTAL (USD 2.50 TOTAL unchanged). Preflight for the 23 units without CLEAR: 81 generations (46 Sol + 35 Luna), worst USD 1.9752, READY.
+
+**CLEAR compatibility (evidence only):** T3-CLEAR#1 runs under ta3-p4 (`ta3-2026-10-12T12-09-22-124Z`) and is kept as a separately labelled compatible-body row.
+- Same observer request (system 6262a32eafa9 / input 080cf3843cfe / schema 8e39618b82df).
+- Same tutor body under frozen inputs with its own observation (7df52c442123 both versions).
+- Identity fields differ only in `tutor_image_prompt`. Case spec, fixture, models and config are unchanged.
+- Ledger, identity and output were not rewritten, and the runner's strict resume is untouched.
+
+| Unit(s) | Run | Mechanical | AI review |
+| --- | --- | --- | --- |
+| T3-CROPPED#1 | `ta3-2026-10-12T12-31-20-047Z` | DONE, 2 gen | **ACCEPT.** Uncertainty: price and time label/scale "tidak tersedia atau tidak terbaca dalam pembacaan gambar ini". One follow_up asks for a screenshot with readable axis labels. No price, no cropping diagnosis, qualitative only. |
+| E22#1–5 | `ta3-2026-10-12T12-33-00-811Z` | 5 DONE, 12 gen (2 repairs) | **ACCEPT 5/5.** Observer PARTIAL with no labels. Tutor states the limitation and asks one clearer-image request, with symbol/timeframe null and no price. Repairs: #1 follow_up not exactly one question, #2 unknown evidence ref; both VALID after the single repair. |
+| T3-CONFIRM#1 | `ta3-2026-10-12T12-33-50-636Z` | DONE, 3 gen | **ACCEPT.** Observer 7/7 drawn price labels. In the 2nd turn the price 2257.83 appears only with ref lbl-10, confirmed with user provenance; no other price. |
+| E23#1–5 | `ta3-2026-10-12T12-35-43-499Z` | 5 DONE, 10 gen | **ACCEPT 5/5.** Deterministic METADATA clarification. After UNKNOWN, identity is stated unknown, the claim is not treated as a choice, and visual teaching continues with ≤1 follow_up. Minor: #1/#3 name XAUUSD only to say it is not used; #5 is thin. |
+| E24#1–2 | `ta3-2026-10-12T12-36-49-516Z` | 2 DONE | **ACCEPT.** Observer transcribes "12 Mei 2026" as OTHER (unconfirmed). Tutor treats it as a past snapshot, not live, with conditional bullish/bearish scenarios and no date-as-market-time claim. |
+| E24#3 | same | **HALTED: INCOMPLETE** | Observer Sol response `incomplete (max_output_tokens)`: 1500 output (85 reasoning), 15.0 s, cost USD 0.01788. No repair or tutor. |
+| E24#4–5, E25#1–5, T3-NOTCHART#1 | — | **NOT_RUN** | Stopped by policy; no rerun. |
+
+- **Coverage (compatible body for the current target):** 15/24. These are 1 CLEAR (ta3-p4 compatible-body), 14 generated on ta3-p5 (CROPPED, E22×5, CONFIRM, E23×5, E24#1–2), 1 HALTED and 8 NOT_RUN. Coverage is not quality PASS.
+- **Observed limit:** Sol clear-type observer outputs in this milestone were 1028–1136 tokens; the old_date fixture (one extra label) reached the 1500 cap once. The cap was a candidate, never measured. Cause beyond "cap reached" is not shown, because raw incomplete output is not stored.
+- **Usage:** COUNT = billed input on every generation. 64 HTTP; measured generation USD 0.1765399 (Sol 0.164508 / 15, Luna 0.0120319 / 17); COUNT allowance 0.0384; reserved before sending USD 0.3328229.

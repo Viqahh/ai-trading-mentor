@@ -730,3 +730,10 @@ Addendum TA3 mixed-role (12 Oktober 2026), Claude (agent), basis 73bf589 (review
 - **Approval utama diamandemen owner:** 416 HTTP / USD2.50 TOTAL, observer gpt-6-sol, tutor gpt-6-luna. Approval diagnostik Sol diarsipkan tanpa diedit.
 - **Live:** T3-CLEAR#1 DONE (AI accept). T3-CROPPED#1 DONE tetapi gagal must "sumbu tidak terlihat" → stop, 22 NOT_RUN. 8 HTTP, generation $0,0234736.
 - Human review PENDING; gate gambar tidak PASS; `MENTOR_IMAGE_ENABLED` false.
+
+Addendum TA3 ta3-p5 (12 Oktober 2026), Claude (agent), basis 88d8956 (review Codex `docs/reviews/D61-TA3-MIXED-QUALIFICATION-CODEX-REVIEW.md`).
+- **Tutor image ta3-p5 (c9558b6):** aturan kondisional untuk ASK/EXPLAIN_CHART/EXPLAIN_DIRECTLY tanpa pending, bila observasi tidak memuat label PRICE_AXIS dan/atau TIME_AXIS. Tutor menyatakan label/skala tidak tersedia/terbaca dalam pembacaan, tidak mendiagnosis cropping, dan memberi satu permintaan screenshot di follow_up. Body lain byte-identik dengan p4 (indeks body). Must CROPPED diselaraskan terbuka; verdict p4 tetap FAIL.
+- **Approval:** 424 HTTP TOTAL, USD2,50 TOTAL tetap.
+- **Bukti CLEAR p4:** diterima sebagai bukti body-kompatibel (dicatat di indeks), bukan DONE p5 dan bukan izin retry lintas versi.
+- **Live:** CROPPED, E22×5, CONFIRM, E23×5 dan E24#1–2 diterima AI review. E24#3 observer INCOMPLETE pada cap 1500 → stop; 8 unit NOT_RUN. 64 HTTP, generation $0,1765399.
+- Human review PENDING; gate gambar tidak PASS; `MENTOR_IMAGE_ENABLED` false.

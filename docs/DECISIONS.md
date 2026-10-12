@@ -655,3 +655,16 @@ Addendum review b24f123 (12 Oktober 2026), offline:
 - **Accounting saat ledger gagal ditulis:** `counted` menaikkan `sent` sebelum `appendFileSync`, sehingga ledger yang gagal ditulis tetap terhitung terkirim (`requests_sent` 1, `sent=true`) walau provider tidak dipanggil. Kini baris ledger ditulis dahulu, lalu counter naik tepat sebelum provider. Regression (parent directory ledger tidak ada): provider 0 call, `requests_sent` 0, A REFUSED_BEFORE_SEND/`sent=false`, B NOT_RUN, file ledger tidak terbentuk. Gagal pada baseline (`expected 1 to be 0`), lulus setelah perbaikan.
 - **Tes tidak lagi mengunci jumlah baris ledger nyata:** tes dry-run/entry membandingkan keberadaan dan bytes `evals/ta3-image-usage.jsonl` sebelum/sesudah. Tes accounting tetap memakai ledger sementara; ledger nyata tidak ditulis.
 - Live diagnostik tetap NOT_ENABLED; penyebab HTTP 400 belum terbukti.
+
+## D-61 — target OpenAI untuk seluruh jalur (12 Oktober 2026)
+**Keputusan owner:** setelah melaporkan saldo API USD10 tersedia, owner meminta seluruh jalur AI Trading Mentor dipindahkan ke OpenAI. Target kandidat yang dibahas `gpt-6-luna` melalui Responses API untuk text, chart historis dan observer/tutor gambar. Ini keputusan arah, **bukan bukti migrasi kode atau kelulusan kualitas**.
+
+**Batas handoff:** saldo bukan approval untuk dihabiskan. Rencana uji awal USD1, maksimal13HTTP request total: E01#1 worst2, T3-CLEAR#1 worst3, E31–E33 worst6, E04#1 worst2; tahap berikut hanya setelah smoke valid. Input sintetis dan fixture yang sudah direview, fallback mati, tanpa autoretry/rerun. Approval/ledger OpenAI terpisah dan identitas/config/manifest terikat; tidak memakai budget Gemini. Eval chart/full suite/pilot tidak otomatis diizinkan.
+
+**Dipertahankan:** UI, state machine, validators, API kontrak, history, ownership, lease/fencing/idempotency dan retry dari input tersimpan. Prompt tetap ta2-p4 / ta3-o1 / ta3-p3 pada awal migrasi. Cache/retry lintas model/provider harus tidak mencampur bukti/observasi.
+
+**Perubahan antrean:** eval Gemini E04r2–5 serta diagnosis Gemini live ditahan. Bukti19/46, ledger text123/173/gambar2/4 dan laporan historis tetap; kualitas OpenAI memerlukan bukti sendiri. Kode saat handoff masih Gemini, OpenAI NOT_RUN.
+
+**Research resmi:** Responses mendukung input gambar dan JSON Schema strict; schema harus cocok dengan subset provider tanpa melonggarkan validator. OpenAI output_tokens sudah mencakup reasoning; biaya tidak boleh menambah reasoning dua kali. `store=false` tidak menjamin Zero Data Retention; abuse logs dapat bertahan hingga30hari, data API tidak dipakai training secara default.
+Sumber: https://developers.openai.com/api/docs/models/gpt-6-luna ; https://developers.openai.com/api/docs/guides/structured-outputs ; https://developers.openai.com/api/docs/guides/images-vision ; https://developers.openai.com/api/docs/guides/reasoning ; https://developers.openai.com/api/docs/guides/your-data
+

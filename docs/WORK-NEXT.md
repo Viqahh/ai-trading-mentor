@@ -1,4 +1,31 @@
-# WORK-NEXT — Gate B text dahulu; TA3 diagnosis offline
+# WORK-NEXT — migrasi OpenAI seluruh jalur; antrean Gemini ditahan
+Updated: 12 Oktober 2026 · keputusan owner setelah saldo OpenAI USD10 tersedia · baseline kode d7002ba
+
+## Antrean aktif baru — menggantikan antrean Gemini di bawah
+
+Owner meminta seluruh jalur AI Trading Mentor dipindahkan ke OpenAI. Target kandidat yang sudah dibahas: `gpt-6-luna` melalui Responses API untuk text, chart historis dan observer/tutor gambar. **Migrasi kode dan smoke OpenAI belum dijalankan** pada checkpoint handoff ini.
+
+1. Cek git status/HEAD/remote, pertahankan perubahan owner, lalu migrasi minimal adapter/config dan pemilihan provider di runner text/gambar. Gunakan ulang pipeline, validators, state, history, retry/fencing dan UI; jangan mengulang fondasi.
+2. Gunakan `OPENAI_API_KEY` server-only, Responses API dengan `text.format` JSON Schema strict, input gambar inline dan `store=false`. Pin SDK yang diverifikasi, retry SDK off, deadline/guard tetap. Prompt text ta2-p4 dan observer/tutor ta3-o1/ta3-p3 dibekukan kecuali kebutuhan kompatibilitas terbukti.
+3. Mapping usage wajib membedakan total output dan reasoning subset; jangan menambah reasoning dua kali untuk biaya. Uji config/schema/body/errors/redaksi/accounting dengan fetch-mock sebelum request nyata.
+4. Saldo USD10 berdasarkan laporan owner, bukan budget untuk dihabiskan. Rencana uji awal dibatasi **USD1 dan maksimal 13 HTTP request total**: E01#1 (worst2), T3-CLEAR#1 (worst3), lalu E31–E33 (worst6) dan E04#1 (worst2) hanya jika smoke sebelumnya valid. Semuanya input sintetis/fixture yang sudah direview. Buat approval/ledger OpenAI terpisah yang terikat provider/model/config/scope/manifest; jangan gunakan atau reset approval/ledger Gemini.
+5. Setelah checks offline relevan PASS dan preflight OpenAI READY, jalankan uji awal berurutan saja; berhenti pada error provider, incomplete, mismatch, batas biaya/call, atau hasil yang tidak memenuhi tujuan. Tanpa autoretry/rerun/fallback Gemini. Evaluasi penuh/aktivasi pilot belum termasuk tahap ini.
+6. Selaraskan STATUS/DECISIONS/kontrak/checklist dengan keadaan aktual. Kemampuan chart historis siap secara kode tetapi eval chart live tetap memerlukan scope approval tersendiri; jangan mengklaim semua gate selesai dari smoke.
+
+**Ditahan oleh keputusan owner:** E04 repeat 2–5 Gemini (yang sebelumnya dijadwalkan setelah reset 14.00 WIB), diagnosis Gemini A/B live dan seluruh batch Gemini. Jangan menjalankannya dari instruksi historis. Bukti Gemini 19/46, budget text123/173 dan gambar2/4 tetap utuh sebagai arsip; OpenAI memulai bukti kualitas sendiri, tidak menggabungkan hasil lintas provider/model.
+
+Catatan data: dokumentasi OpenAI API menyatakan data tidak dipakai training secara default; `store=false` bukan Zero Data Retention dan abuse-monitoring logs dapat bertahan hingga30hari. Tahap ini hanya fixture/input sintetis, tidak mengirim gambar/data user nyata.
+
+Sumber implementasi:
+- https://developers.openai.com/api/docs/models/gpt-6-luna
+- https://developers.openai.com/api/docs/guides/structured-outputs
+- https://developers.openai.com/api/docs/guides/images-vision
+- https://developers.openai.com/api/docs/guides/reasoning
+- https://developers.openai.com/api/docs/guides/your-data
+
+---
+## Handoff Gemini sebelumnya — historis/dibatalkan sebagai antrean aktif
+
 Updated: 12 Oktober 2026 · harness diagnosis TA3 offline siap (kontrol live NOT_RUN) · checkpoint laporan 4a01e6c; E07 dan kalibrasi 3.6 selesai; D-55 dan TA3 D-57–D-60
 
 ## Antrean aktif — jangan jalankan instruksi historis sebagai antrean baru

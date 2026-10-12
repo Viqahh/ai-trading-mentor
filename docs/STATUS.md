@@ -1,5 +1,13 @@
 # Status and handoff
-Updated: 12 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai, harness diagnosis HTTP 400 offline siap; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 123/173; gambar 2/4
+Updated: 12 Oktober 2026 · keputusan migrasi OpenAI; kode/smoke OpenAI NOT_RUN · engineering lama tetap; gates kualitas belum PASS · arsip Gemini text123/173/gambar2/4
+
+## Keputusan owner 12 Oktober 2026 — target seluruh jalur OpenAI; implementasi belum dimulai
+- Owner melaporkan saldo OpenAI USD10 sudah tersedia dan meminta handoff seluruh jalur ke OpenAI. Target kandidat `gpt-6-luna`, Responses API; default kode saat checkpoint ini **masih Gemini**, migrasi/smoke OpenAI NOT_RUN.
+- Antrean Gemini E04r2–5 setelah reset14.00 WIB dan diagnosis gambar Gemini live **ditahan**; jangan menjalankan perintah historis sebagai antrean baru.
+- Rencana uji awal: batas USD1 dan13request total, scope E01#1 → T3-CLEAR#1 → E31–E33 + E04#1 jika smoke valid. Approval/ledger OpenAI baru, paid/synthetic-only, identitas terpisah; belum dibuat/di-run oleh Codex.
+- Bukti Gemini19/46 dan ledger text123/173/gambar2/4 tidak direset. Tidak menjadi bukti kualitas OpenAI. Kualitas target OpenAI belum diuji; seluruh gate tetap belum ditutup.
+- UI, database dan pipeline dipakai ulang; kode provider/config/runner, schema request, usage/cost dan compatibility retry/cache yang perlu diverifikasi. Tidak ada request API pada handoff Codex ini.
+
 
 ## Harness diagnosis HTTP 400 TA3 — 12 Oktober 2026 — offline selesai, kontrol live NOT_RUN
 - **Dibuat:** `evals/ta3-diag.ts` + entry dry-run `npm run eval:ta3:diag`; tes `tests/unit/ta3-diag.test.ts` (12 tes). Kontrol A = schema minimal, B = schema observasi produksi; selebihnya request observer produksi (clear.png terverifikasi, prompt ta3-o1, gemini-3.6-flash, cap 1500, timeout 25 s, thinking low, store=false, retries none). Rincian di addendum D-60.

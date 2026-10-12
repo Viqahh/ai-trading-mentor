@@ -1,5 +1,5 @@
 # WORK-NEXT — Gate B text dahulu; TA3 diagnosis offline
-Updated: 11 Oktober 2026 · checkpoint laporan 4a01e6c; E07 dan kalibrasi 3.6 selesai; D-55 dan TA3 D-57–D-60
+Updated: 12 Oktober 2026 · harness diagnosis TA3 offline siap (kontrol live NOT_RUN) · checkpoint laporan 4a01e6c; E07 dan kalibrasi 3.6 selesai; D-55 dan TA3 D-57–D-60
 
 ## Antrean aktif — jangan jalankan instruksi historis sebagai antrean baru
 
@@ -7,7 +7,7 @@ Updated: 11 Oktober 2026 · checkpoint laporan 4a01e6c; E07 dan kalibrasi 3.6 se
    - Kedua alur lengkap: 4 tahap VALID, 4 call, model diminta dan aktual `gemini-3.6-flash`, tanpa 429/503/mismatch.
    - Assessment kedua repeat PARTIAL terhadap pertanyaan mentor yang sebenarnya; perlu dinilai human review.
    - Audit Codex dua laporan: versi, provider_config dan spesifikasi kasus sama; seluruh call r1–5 melaporkan model aktual 3.6. Rekap E07 **5/5 alur, 10/10 tahap VALID**, tanpa mengubah laporan mentah. Jangan rerun E07.
-2. **TA3 dikerjakan offline:** audit request dan rencana isolasi HTTP 400 di bawah. Tahan smoke identik dan batch gambar sampai runtime berhasil. Kegagalan gambar tidak menghalangi eval text, tetapi keduanya tetap belum PASS.
+2. **TA3 dikerjakan offline:** harness isolasi HTTP 400 sudah dibuat dan dites offline (di bawah); kontrol live NOT_RUN. Tahan smoke identik dan batch gambar sampai runtime berhasil. Kegagalan gambar tidak menghalangi eval text, tetapi keduanya tetap belum PASS.
 3. **E31–E33 selesai:** 3/3 label sesuai ekspektasi dan external AI review diterima; jangan rerun. Human review tetap PENDING.
 4. **E03 selesai 5/5 pada 3.6.** E04 r1 selesai (11 Okt 16:04Z); r2 kena 503. **Live berikutnya: hanya E04 repeat 2–5** (cap 8, worst-case 8), pada hari Pacific yang sisa harian diketahuinya ≥8. Sisa hari 11 Okt tinggal 3, jadi paling cepat 12 Okt 00:00 PDT, setelah membaca ulang ledger dan preflight:
    `EVAL_MODE=live EVAL_CASES=E04 EVAL_REPEATS=2,3,4,5 EVAL_MAX_CALLS=8 MENTOR_PRIMARY_MODEL=gemini-3.6-flash MENTOR_MAX_OUTPUT_TOKENS=2400 MENTOR_FALLBACK_ENABLED=false EVAL_RPM=5 npm run eval:ta1`
@@ -30,7 +30,12 @@ Tetap free tier/$0, fallback false. Ledger bukan kuota provider: batas 20/hari y
 - Dua smoke sebelumnya gagal pada observer: HTTP 400 generik; belum ada field penyebab yang terbukti. Prompt tidak dieksekusi menjadi jawaban, jadi jangan menaikkan versinya berdasarkan error argumen saja.
 - Rencana kontrol A: request observer dengan schema JSON minimal; kontrol B: request yang sama dengan schema observasi lengkap. Pertahankan SDK/adapter, model 3.6, PNG/hash, prompt, generation config, store=false dan retry none. Hanya `response_format.schema` berubah. Output kontrol minimal tidak dipakai sebagai ImageObservation produksi atau coverage gate.
 - Jalankan B hanya jika A menghasilkan output completed; berhenti pada error, 429/503 atau mismatch. A berhasil/B 400 mempersempit dugaan ke schema; A 400 berarti schema lengkap bukan satu-satunya kandidat. Kedua hasil tidak membuktikan kualitas tutor.
-- Harness diagnostik terpisah belum dibuat. Bila dibuat, wajib memakai limiter, guard model, diagnostik tersanitasi dan ledger per request yang sama; jangan bypass preflight produksi atau memakai sisa 2 untuk smoke pipeline worst-case 3. Tidak ada request kontrol atau perubahan approval pada checkpoint ini.
+- **Harness selesai offline (12 Okt):** `evals/ta3-diag.ts`, `npm run eval:ta3:diag` (dry-run saja), 12 tes fetch-mock PASS. Body A/B terbukti hanya beda schema, B = request observer produksi. Mode live ditolak sebelum network; tidak ada request kontrol dan approval tidak diubah.
+- **Prasyarat sebelum diagnosis live (belum diberikan, hanya dicatat):**
+  1. Approval diagnostik eksplisit dari owner: scope khusus diagnosis (bukan smoke pipeline, bukan eval penuh), maksimal 2 request, gemini-3.6-flash, clear.png dengan hash manifest saat ini, free tier, $0. Request dicatat di ledger gambar yang sama.
+  2. Batch kode terpisah yang mengaktifkan jalur live harness dengan preflight (approval, model, key, sisa ledger ≥2) — saat ini sengaja tidak ada.
+  3. Hari Pacific dengan sisa harian diketahui ≥2 setelah membaca ulang ledger text dan gambar.
+- Interpretasi A/B tercatat di addendum D-60. Apa pun hasilnya, bukan bukti kualitas dan bukan bukti HTTP 400 sudah diperbaiki.
 
 ## TA3 — backend + UI selesai (D-57–D-59), engineering OPEN
 - **Selesai:** fondasi upload/lifecycle/claim, perbaikan review ac747a3, backend observer→tutor dengan provider tiruan, dan perbaikan review 3a4a0a9 (konteks RESOLVE, provenance angka ta3-p2, call records) — checklist docs/phases/TA3.md §10.

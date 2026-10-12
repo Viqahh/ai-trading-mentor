@@ -17,9 +17,9 @@ import { rpc } from "./storage/rpc";
 // while a provider runs; every write after the claim goes through a fenced RPC (token + live lease).
 
 export const IMAGE_LEASE_SECONDS = 75; // > 60 s shared deadline
-const OBSERVER_TIMEOUT_MS = 25_000;
+export const OBSERVER_TIMEOUT_MS = 25_000;
 const TUTOR_TIMEOUT_MS = 20_000;
-const OBSERVER_MAX_OUTPUT = 1_500; // candidate, unmeasured
+export const OBSERVER_MAX_OUTPUT = 1_500; // candidate, unmeasured
 const CONFIRMABLE = new Set(["PRICE_AXIS", "PRICE_TAG", "SYMBOL", "TIMEFRAME"]);
 
 export type ObserverConfig = { observer_version: string; observation_schema_version: number; model_requested: string };

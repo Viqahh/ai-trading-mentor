@@ -1,5 +1,11 @@
 # Status and handoff
-Updated: 11 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 115/173; gambar 2/4
+Updated: 12 Oktober 2026 · TA2 engineering PASS; Gate B text NOT_PASSED · TA3 fondasi/backend/UI/runner offline selesai, harness diagnosis HTTP 400 offline siap; engineering OPEN karena runtime gambar HTTP 400; kualitas AI belum PASS · text 123/173; gambar 2/4
+
+## Harness diagnosis HTTP 400 TA3 — 12 Oktober 2026 — offline selesai, kontrol live NOT_RUN
+- **Dibuat:** `evals/ta3-diag.ts` + entry dry-run `npm run eval:ta3:diag`; tes `tests/unit/ta3-diag.test.ts` (12 tes). Kontrol A = schema minimal, B = schema observasi produksi; selebihnya request observer produksi (clear.png terverifikasi, prompt ta3-o1, gemini-3.6-flash, cap 1500, timeout 25 s, thinking low, store=false, retries none). Rincian di addendum D-60.
+- **Bukti offline (SDK asli + fetch-mock, key palsu, jaringan lain diblokir):** body A/B hanya beda di `response_format.schema`; body B = request observer produksi; B tepat sekali setelah A completed; A 400/429/503/incomplete/mismatch/model tidak dilaporkan → B tidak dikirim; A ok/B 400 dilaporkan terpisah tanpa klaim penyebab; cap 2 dan ledger sementara (dicatat sebelum kirim, yang ditolak tidak dicatat); limiter; redaksi sentinel key/Bearer/base64; dry-run dan entry tidak mengirim walau key ada dan `EVAL_MODE=live`. Mutasi aturan berhenti sebelum B membuat 6 tes gagal.
+- **Checks:** lint, typecheck, unit 246/246 (15 file), build, `eval:ta3:diag` dry-run (PREPARED, 0 request), `eval:ta3` dry-run (PREPARED) dan mock (TEST_PROVIDER_RUN). DB/e2e tidak diulang: perubahan produksi hanya `export` dua konstanta observer.
+- **Belum terbukti:** penyebab HTTP 400. Fetch-mock lulus tidak berarti provider menerima request. Kontrol live NOT_RUN; ledger nyata tetap 2/4 request gambar dan 123/173 text.
 
 ## E04 repeat 1–2 pada gemini-3.6-flash — 11 Oktober 2026 — r1 selesai, r2 HTTP 503
 - **Run:** satu proses (`evals/reviews/ta1-2026-10-11T16-04-40-916Z-live.json`), cap 4.
@@ -85,11 +91,12 @@ Baseline laporan terbaru yang diverifikasi: remote `feat/ta1-text-mentor` di `4a
 - [x] Koreksi ringkasan aktif yang masih menyebut UI/runner belum dibuat atau fixture belum direview. Catatan historis dipertahankan.
 - [x] E07 repeat 4–5 selesai, dan r1–3 diaudit kompatibel; jangan menjalankan ulang E07 untuk melengkapi coverage.
 - [x] E31–E33 pada 3.6 selesai dan diterima external AI review untuk melanjutkan; human review tetap PENDING.
-- [ ] Langkah live text berikutnya: E03 + E04 pada 3.6, ta2-p4, target 5 repeat masing-masing; cap paling banyak 11 call sesuai sisa hari Pacific yang diketahui. Perintah dan batas di WORK-NEXT.
-- [ ] Diagnosis TA3: kontrol schema minimal vs schema observer lengkap, satu variabel, tanpa mengulang smoke identik. Rencana offline di WORK-NEXT; belum ada harness isolasi atau request kontrol yang dijalankan.
+- [ ] Langkah live text berikutnya: hanya E04 repeat 2–5 pada 3.6 (E03 sudah 5/5, E04 r1 selesai); cap 8. Perintah dan batas di WORK-NEXT.
+- [x] Harness diagnosis TA3 offline (kontrol schema minimal vs schema observer lengkap, satu variabel) selesai 12 Okt; live ditolak sebelum network.
+- [ ] Kontrol diagnosis live A → B: NOT_RUN; butuh approval diagnostik owner dan jalur live yang belum diaktifkan (lihat WORK-NEXT).
 - [ ] Gate B text **NOT_PASSED**, TA3 engineering **OPEN**, kualitas gambar belum PASS. E07 selesai pun tidak menutup seluruh gate.
 
-Budget aktif: text **115/173, sisa 58**; gambar **2/4, sisa 2**. Sisa gambar di bawah worst-case smoke pipeline 3; jangan melewati preflight atau menaikkan approval otomatis. Approval smoke tidak mencakup eval gambar penuh. Tidak ada perubahan kode aplikasi, prompt, model default, approval, ledger, Docker atau VSignal pada koreksi handoff ini.
+Budget aktif: text **123/173, sisa 50**; gambar **2/4, sisa 2**. Sisa gambar di bawah worst-case smoke pipeline 3; jangan melewati preflight atau menaikkan approval otomatis. Approval smoke tidak mencakup eval gambar penuh. Tidak ada perubahan kode aplikasi, prompt, model default, approval, ledger, Docker atau VSignal pada koreksi handoff ini.
 
 ## Kondisi historis — pemulihan TA2 D-44
 - Baseline remote D-43: 2f350d893457e3f8b6f3b6c356ef2ffb7fa3584a, branch feat/ta1-text-mentor. Source sesi terputus tidak tersedia; perilaku/scope TA2 direkonstruksi dan checks diulang. Checkpoint pemulihan Git object 8bf2867bed69d5589837f9d3a72f854f6e901208; SHA final lihat HEAD branch, tidak menaruh self-SHA fiktif di dokumen.

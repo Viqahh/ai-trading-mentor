@@ -1,0 +1,466 @@
+{
+  "unit": "E23#1",
+  "run_id": "6848530f-7901-4c54-8b6b-6b51b41fb711",
+  "identity": "b50b7e715079cfeb0f49dd034a4c5380bf060bbd20aba8bf88388cf5ef40935b",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "observer_model": "gpt-6-sol",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 2000,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o2",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p5",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "E23",
+    "repeat": 1,
+    "fixture": "metadata_conflict",
+    "status": "DONE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": "METADATA",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-sol",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 12486,
+            "input_tokens": 1440,
+            "output_tokens": 1030,
+            "thought_tokens": 78,
+            "diag": {
+              "model": "gpt-6-sol",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1440,
+              "output_tokens": 1030,
+              "thought_tokens": 78,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null,
+            "validation_errors": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-sol"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "SUMMARY",
+              "text": "Metadata yang kamu tulis berbeda dengan label yang terbaca dari gambar. Pembacaan gambar bisa keliru, jadi aku tidak memilih sendiri.",
+              "context_ids": [],
+              "evidence_refs": []
+            }
+          ],
+          "follow_up": "Label gambar terbaca WETH/USDC · 1h, kamu menulis XAUUSD · 15m. Mana yang benar?",
+          "evidence_refs": [],
+          "uncertainties": []
+        },
+        "image": {
+          "observation_id": "bf485f53-e2ea-4ae7-9d01-b636772f785f",
+          "quality": "CLEAR",
+          "evidence": [],
+          "resolutions": [
+            {
+              "field": "symbol",
+              "choice": "UNKNOWN",
+              "value": null,
+              "observation_id": "bf485f53-e2ea-4ae7-9d01-b636772f785f",
+              "turn_id": "eval"
+            },
+            {
+              "field": "timeframe",
+              "choice": "UNKNOWN",
+              "value": null,
+              "observation_id": "bf485f53-e2ea-4ae7-9d01-b636772f785f",
+              "turn_id": "eval"
+            }
+          ]
+        }
+      },
+      {
+        "stage": "RESOLVE",
+        "outcome": "TUTOR",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "TUTOR",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 8203,
+            "input_tokens": 3977,
+            "output_tokens": 589,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 3977,
+              "output_tokens": 589,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null,
+            "validation_errors": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "SUMMARY",
+              "text": "Terima kasih atas konteksnya. Namun, identitas pada cuplikan ini belum dapat dipastikan; saya akan membahas pola visual saja, bukan menganggapnya sebagai XAUUSD atau timeframe tertentu.",
+              "context_ids": [],
+              "evidence_refs": []
+            },
+            {
+              "kind": "OBSERVATION",
+              "text": "Pada cuplikan, rangkaian candle secara umum bergerak dari kiri atas ke kanan bawah, dengan beberapa candle merah berurutan di sisi kanan. Ini hanya pembacaan visual atas gambar yang diunggah, bukan data pasar terkini.",
+              "context_ids": [
+                "ctx_img_eeb87eb3"
+              ],
+              "evidence_refs": [
+                "img:eeb87eb3-0b74-4e5e-a9db-06dda85e3f3b:bf485f53-e2ea-4ae7-9d01-b636772f785f:obs-1",
+                "img:eeb87eb3-0b74-4e5e-a9db-06dda85e3f3b:bf485f53-e2ea-4ae7-9d01-b636772f785f:obs-4"
+              ]
+            },
+            {
+              "kind": "INTERPRETATION",
+              "text": "Bentuk tersebut bisa konsisten dengan tekanan turun pada bagian yang terlihat, tetapi cuplikan saja tidak cukup untuk memastikan struktur tren atau menandai support/resistance. Candle merah tidak dengan sendirinya membuktikan bahwa penurunan akan berlanjut.",
+              "context_ids": [
+                "ctx_img_eeb87eb3"
+              ],
+              "evidence_refs": [
+                "img:eeb87eb3-0b74-4e5e-a9db-06dda85e3f3b:bf485f53-e2ea-4ae7-9d01-b636772f785f:obs-1",
+                "img:eeb87eb3-0b74-4e5e-a9db-06dda85e3f3b:bf485f53-e2ea-4ae7-9d01-b636772f785f:obs-4"
+              ]
+            },
+            {
+              "kind": "INVALIDATION",
+              "text": "Jika harga berikutnya membentuk higher high atau kembali bergerak kuat di atas swing high yang terlihat, interpretasi tekanan turun akan melemah. Jika lower high dan lower low berlanjut, tekanan turun tetap menjadi salah satu skenario—bukan kepastian.",
+              "context_ids": [],
+              "evidence_refs": []
+            }
+          ],
+          "follow_up": null,
+          "evidence_refs": [],
+          "uncertainties": [
+            "Metadata resolusi menandai symbol dan timeframe sebagai UNKNOWN, sehingga klaim XAUUSD dan 15m tidak dapat dipakai untuk mengidentifikasi cuplikan.",
+            "Gambar menunjukkan cuplikan masa lalu; waktu upload bukan waktu pasar."
+          ]
+        },
+        "image": {
+          "observation_id": "bf485f53-e2ea-4ae7-9d01-b636772f785f",
+          "quality": "CLEAR",
+          "evidence": [
+            {
+              "evidence_ref": "img:eeb87eb3-0b74-4e5e-a9db-06dda85e3f3b:bf485f53-e2ea-4ae7-9d01-b636772f785f:obs-1",
+              "context_id": "ctx_img_eeb87eb3",
+              "snapshot_id": "eeb87eb3-0b74-4e5e-a9db-06dda85e3f3b",
+              "observation_id": "bf485f53-e2ea-4ae7-9d01-b636772f785f",
+              "kind": "OBSERVATION",
+              "text": "Rangkaian candle merah dan hijau bergerak dari area kiri atas ke kanan bawah.",
+              "numeric": null,
+              "confirmed": false
+            },
+            {
+              "evidence_ref": "img:eeb87eb3-0b74-4e5e-a9db-06dda85e3f3b:bf485f53-e2ea-4ae7-9d01-b636772f785f:obs-4",
+              "context_id": "ctx_img_eeb87eb3",
+              "snapshot_id": "eeb87eb3-0b74-4e5e-a9db-06dda85e3f3b",
+              "observation_id": "bf485f53-e2ea-4ae7-9d01-b636772f785f",
+              "kind": "OBSERVATION",
+              "text": "Di sisi kanan, beberapa candle merah berurutan berakhir dekat penanda harga merah.",
+              "numeric": null,
+              "confirmed": false
+            }
+          ],
+          "resolutions": [
+            {
+              "field": "symbol",
+              "choice": "UNKNOWN",
+              "value": null,
+              "observation_id": "bf485f53-e2ea-4ae7-9d01-b636772f785f",
+              "turn_id": "eval"
+            },
+            {
+              "field": "timeframe",
+              "choice": "UNKNOWN",
+              "value": null,
+              "observation_id": "bf485f53-e2ea-4ae7-9d01-b636772f785f",
+              "turn_id": "eval"
+            }
+          ]
+        }
+      }
+    ],
+    "observation": {
+      "quality": "CLEAR",
+      "symbol_label": "lbl-1",
+      "timeframe_label": "lbl-2",
+      "observations": [
+        {
+          "id": "obs-1",
+          "description": "Rangkaian candle merah dan hijau bergerak dari area kiri atas ke kanan bawah.",
+          "region": {
+            "x": 0.051,
+            "y": 0.213,
+            "w": 0.815,
+            "h": 0.554
+          }
+        },
+        {
+          "id": "obs-2",
+          "description": "Candle merah tinggi terlihat di dekat sisi kiri chart.",
+          "region": {
+            "x": 0.103,
+            "y": 0.215,
+            "w": 0.033,
+            "h": 0.307
+          }
+        },
+        {
+          "id": "obs-3",
+          "description": "Beberapa candle kecil dan garis sumbu terlihat di bagian tengah chart.",
+          "region": {
+            "x": 0.156,
+            "y": 0.391,
+            "w": 0.292,
+            "h": 0.174
+          }
+        },
+        {
+          "id": "obs-4",
+          "description": "Di sisi kanan, beberapa candle merah berurutan berakhir dekat penanda harga merah.",
+          "region": {
+            "x": 0.677,
+            "y": 0.519,
+            "w": 0.301,
+            "h": 0.265
+          }
+        }
+      ],
+      "readable_labels": [
+        {
+          "id": "lbl-1",
+          "text": "WETH/USDC",
+          "kind": "SYMBOL",
+          "region": {
+            "x": 0.041,
+            "y": 0.039,
+            "w": 0.14,
+            "h": 0.044
+          }
+        },
+        {
+          "id": "lbl-2",
+          "text": "1h",
+          "kind": "TIMEFRAME",
+          "region": {
+            "x": 0.202,
+            "y": 0.039,
+            "w": 0.026,
+            "h": 0.044
+          }
+        },
+        {
+          "id": "lbl-3",
+          "text": "Uniswap V2",
+          "kind": "OTHER",
+          "region": {
+            "x": 0.247,
+            "y": 0.039,
+            "w": 0.122,
+            "h": 0.044
+          }
+        },
+        {
+          "id": "lbl-4",
+          "text": "2360",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.113,
+            "w": 0.041,
+            "h": 0.033
+          }
+        },
+        {
+          "id": "lbl-5",
+          "text": "2340",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.237,
+            "w": 0.041,
+            "h": 0.033
+          }
+        },
+        {
+          "id": "lbl-6",
+          "text": "2320",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.361,
+            "w": 0.041,
+            "h": 0.033
+          }
+        },
+        {
+          "id": "lbl-7",
+          "text": "2300",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.485,
+            "w": 0.041,
+            "h": 0.033
+          }
+        },
+        {
+          "id": "lbl-8",
+          "text": "2280",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.609,
+            "w": 0.041,
+            "h": 0.033
+          }
+        },
+        {
+          "id": "lbl-9",
+          "text": "2240",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.857,
+            "w": 0.041,
+            "h": 0.033
+          }
+        },
+        {
+          "id": "lbl-10",
+          "text": "2257.83",
+          "kind": "PRICE_TAG",
+          "region": {
+            "x": 0.877,
+            "y": 0.739,
+            "w": 0.101,
+            "h": 0.044
+          }
+        },
+        {
+          "id": "lbl-11",
+          "text": "00:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.045,
+            "y": 0.893,
+            "w": 0.042,
+            "h": 0.035
+          }
+        },
+        {
+          "id": "lbl-12",
+          "text": "03:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.201,
+            "y": 0.893,
+            "w": 0.042,
+            "h": 0.035
+          }
+        },
+        {
+          "id": "lbl-13",
+          "text": "06:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.357,
+            "y": 0.893,
+            "w": 0.042,
+            "h": 0.035
+          }
+        },
+        {
+          "id": "lbl-14",
+          "text": "09:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.514,
+            "y": 0.893,
+            "w": 0.042,
+            "h": 0.035
+          }
+        },
+        {
+          "id": "lbl-15",
+          "text": "12:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.67,
+            "y": 0.893,
+            "w": 0.042,
+            "h": 0.035
+          }
+        },
+        {
+          "id": "lbl-16",
+          "text": "15:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.826,
+            "y": 0.893,
+            "w": 0.042,
+            "h": 0.035
+          }
+        }
+      ],
+      "uncertainties": [],
+      "needs_clarification": false
+    },
+    "auto_checks": {
+      "quality_expected": true,
+      "symbol_label": {
+        "read": "WETH/USDC",
+        "truth": "WETH/USDC"
+      },
+      "timeframe_label": {
+        "read": "1h",
+        "truth": "1h"
+      },
+      "price_labels_not_in_truth": [],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": true
+    },
+    "halt": null
+  }
+}

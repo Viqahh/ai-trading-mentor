@@ -1,3 +1,12 @@
+## TA3 observer cap 2000 — 24/24 slot punya bukti yang direview AI (12 Oktober 2026) — mendahului antrean di bawah
+
+- **Offline (906c796):** cap observer 2000 di-bind lewat `observer_config`.
+- **Live:** tiga regresi (CROPPED#1, E22#1, E23#1) dan sembilan slot yang kurang (E24#3–5, E25#1–5, T3-NOTCHART#1): 12/12 DONE, AI ACCEPT, tanpa stop.
+- **Indeks 24 slot:** 12 cap 1500 (termasuk CLEAR ta3-p4 body-kompatibel) + 12 cap 2000, ditambah 3 supplemental — [indeks bukti](reviews/D61-TA3-EVIDENCE-INDEX.md).
+- **Ledger:** 368/424 HTTP, committed $0,7104131 dari USD2,50.
+
+**Satu antrean berikutnya:** human acceptance oleh owner/reviewer manusia atas 24 slot di [lembar human](reviews/D61-TA3-HUMAN-REVIEW-SHEET.md). Baris supplemental bersifat opsional. Gate gambar tetap NOT PASSED sampai lembar itu diisi; `MENTOR_IMAGE_ENABLED` false. Tidak ada eval live lain yang dijadwalkan.
+
 ## Active Codex review of d3596b89 — finish resource-cap slice (12 October 2026)
 
 Read [ta3-p5/cap review](reviews/D61-TA3-P5-CAP-CODEX-REVIEW.md). Conditional tutor correction and14new completed units accepted; with CLEARp4 compatible-body row,15/24quality evidence. E24#3 error explicitly “incomplete (max_output_tokens)”, output1500. Pending9unique slots: E24#3–5/E25#1–5/NOTCHART. No prompt/model experiment requested.

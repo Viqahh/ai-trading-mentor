@@ -25,3 +25,24 @@ Owner-adopted policy (12 Oct 2026). This is evaluation evidence only, not an app
 Current target status: 15/24 units have compatible-body evidence (1 from p4 + 14 generated on p5). This is not 24 generated on p5.
 
 Older: Gemini smokes 11 Oct (`ta3-2026-10-11T…`) are archive (HTTP 400); the 12 Oct Luna smoke `ta3-2026-10-12T06-57-32-183Z` predates evidence masking and is not reused. AI review: `D61-TA3-IMAGE-AI-REVIEW.md`. Human sheet: `D61-TA3-HUMAN-REVIEW-SHEET.md`.
+
+## 24 required slots — current target (observer Sol ta3-o2 · tutor Luna ta3-p5), two observer cap profiles (owner policy, 12 Oct 2026)
+Each slot names its source; nothing was relabelled. DONE + AI ACCEPT is not human acceptance or gate PASS. Composition: 12 retained at cap 1500 (1 of them is the ta3-p4 compatible-body CLEAR) + 12 new at cap 2000; 3 superseded cap-1500 results are kept as supplemental.
+
+| Slot | Tutor version | Observer cap | Source run (`evals/reviews/ta3/…-live.json`) | AI review |
+| --- | --- | --- | --- | --- |
+| T3-CLEAR#1 | ta3-p4 (compatible body) | 1500 | `ta3-2026-10-12T12-09-22-124Z` | ACCEPT |
+| T3-CONFIRM#1 | ta3-p5 | 1500 | `ta3-2026-10-12T12-33-50-636Z` | ACCEPT |
+| E22#1 | ta3-p5 | **2000** | `ta3-2026-10-12T13-19-42-264Z` | ACCEPT |
+| E22#2–5 | ta3-p5 | 1500 | `ta3-2026-10-12T12-33-00-811Z` | ACCEPT |
+| E23#1 | ta3-p5 | **2000** | `ta3-2026-10-12T13-20-08-051Z` | ACCEPT |
+| E23#2–5 | ta3-p5 | 1500 | `ta3-2026-10-12T12-35-43-499Z` | ACCEPT |
+| E24#1–2 | ta3-p5 | 1500 | `ta3-2026-10-12T12-36-49-516Z` | ACCEPT |
+| E24#3–5 | ta3-p5 | **2000** | `ta3-2026-10-12T13-21-18-149Z` | ACCEPT |
+| E25#1–5 | ta3-p5 | **2000** | `ta3-2026-10-12T13-23-25-974Z` | ACCEPT |
+| T3-CROPPED#1 | ta3-p5 | **2000** | `ta3-2026-10-12T13-19-21-607Z` | ACCEPT |
+| T3-NOTCHART#1 | — (no tutor) | **2000** | `ta3-2026-10-12T13-23-39-079Z` | ACCEPT |
+
+Supplemental (cap 1500, ta3-p5, superseded for their slot): T3-CROPPED#1 `ta3-2026-10-12T12-31-20-047Z`, E22#1 `ta3-2026-10-12T12-33-00-811Z`, E23#1 `ta3-2026-10-12T12-35-43-499Z`.
+Not evidence: E24#3 at cap 1500 (`ta3-2026-10-12T12-36-49-516Z`, HALTED incomplete) and T3-CROPPED#1 ta3-p4 (`ta3-2026-10-12T12-10-02-960Z`, FAIL).
+Claim boundary: 24/24 slots have reviewed evidence across two observer cap profiles and two tutor versions (p4 only for CLEAR, body-identical). This is not 24 units generated on ta3-p5 at cap 2000.

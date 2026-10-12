@@ -1,6 +1,17 @@
 # Status and handoff
-Updated: 12 Oktober 2026 · TA3 ta3-p5 (observer gpt-6-sol + tutor gpt-6-luna): CROPPED, E22×5, CONFIRM, E23×5, E24#1–2 diterima AI review; E24#3 observer INCOMPLETE pada cap 1500 → STOP, 8 NOT_RUN; 15/24 bukti body-kompatibel · OpenAI 320/424 HTTP (157 COUNT, 163 GENERATE), generation terukur $0,3253047, committed $0,5137047 dari USD2,50
+Updated: 12 Oktober 2026 · TA3 (observer gpt-6-sol + tutor gpt-6-luna ta3-p5): cap observer 2000, regresi dan 9 slot yang kurang 12/12 DONE + AI ACCEPT → 24/24 slot dengan bukti yang direview AI (dua profil cap; CLEAR ta3-p4 body-kompatibel); human acceptance PENDING, gate gambar NOT PASSED · OpenAI 368/424 HTTP (181 COUNT, 187 GENERATE), generation terukur $0,4932131, committed $0,7104131 dari USD2,50
 
+
+## TA3 cap observer 2000 — 12 Oktober 2026 — 24/24 slot dengan bukti
+- **Offline (906c796):**
+  - `OBSERVER_MAX_OUTPUT` 2000, di-bind di `observer_config`: retry turn dengan config lama ditolak sebelum call/kuota. Diagnostik historis dipatok 1500.
+  - Test baru: request 2000 hanya berbeda di `max_output_tokens`; COUNT memakai input yang sama; incomplete tidak di-repair, dilanjutkan, disimpan atau diteruskan ke tutor; preflight peran di 2000.
+  - Checks: lint, typecheck, unit 343/343, build, test:db 65/65, e2e 31/31. Prompt tidak berubah.
+- **Approval:** catatan keputusan owner (dua profil cap); batas 424/USD2,50 tidak berubah. Preflight 12 unit: 38 gen (24 Sol + 14 Luna), worst $1,1352, READY.
+- **Live:** CROPPED#1, E22#1, E23#1, lalu E24#3–5, E25#1–5 dan NOTCHART: 12/12 DONE, AI ACCEPT, 1 repair (E25#5). Observer 61–1558 token; 2 unit di atas cap lama 1500.
+- **Biaya milestone:** 48 HTTP; generation $0,1679084; COUNT 24 × $0,0012; reservasi $0,3222109.
+- **Ledger total:** 368 HTTP (181 COUNT, 187 GENERATE); terukur $0,4932131; committed $0,7104131; usage unknown 181 (semuanya COUNT).
+- Human review PENDING; gate gambar NOT PASSED; `MENTOR_IMAGE_ENABLED` false.
 
 ## TA3 ta3-p5 + sisa eval — 12 Oktober 2026 — berhenti di E24#3
 - **Offline (c9558b6):** aturan sumbu kondisional di `buildImagePrompt`; IMAGE_RULE_3, observer, text, schema, validator dan fixture tidak berubah. Indeks body p4/p5 dengan input beku: semua stage text dan baris gambar lain byte-identik; hanya E22 (blur), CROPPED dan matriks sumbu hilang yang berubah (+1 baris system). Must CROPPED diselaraskan terbuka. Checks: lint, typecheck, unit 340/340, build, dry-run; DB/e2e tidak dijalankan karena service/config/RPC/UI tidak berubah.

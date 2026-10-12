@@ -737,3 +737,9 @@ Addendum TA3 ta3-p5 (12 Oktober 2026), Claude (agent), basis 88d8956 (review Cod
 - **Bukti CLEAR p4:** diterima sebagai bukti body-kompatibel (dicatat di indeks), bukan DONE p5 dan bukan izin retry lintas versi.
 - **Live:** CROPPED, E22×5, CONFIRM, E23×5 dan E24#1–2 diterima AI review. E24#3 observer INCOMPLETE pada cap 1500 → stop; 8 unit NOT_RUN. 64 HTTP, generation $0,1765399.
 - Human review PENDING; gate gambar tidak PASS; `MENTOR_IMAGE_ENABLED` false.
+
+Addendum TA3 cap observer (12 Oktober 2026), Claude (agent), basis b1abc60 (review Codex `docs/reviews/D61-TA3-P5-CAP-CODEX-REVIEW.md`).
+- **Keputusan owner:** cap output observer Sol 2000 (sumber tunggal `OBSERVER_MAX_OUTPUT`). Cap di-bind di `observer_config`, sehingga retry turn lama dengan config cap 1500 ditolak sebelum provider/kuota. Tidak jadi kolom cache. Diagnostik historis tetap 1500. Tutor/text, prompt, schema dan model tidak berubah.
+- **Kebijakan bukti dua profil (1500/2000):** hasil 1500 yang lengkap/valid tetap bukti dengan cap aslinya. 12 slot baru di 2000, 3 hasil 1500 lama menjadi supplemental. Ini bukan klaim semua 24 unit berjalan di 2000.
+- **Live:** 12/12 DONE dan AI ACCEPT, 48 HTTP, generation $0,1679084. Batas 424/USD2,50 tidak berubah.
+- Human review PENDING; gate gambar tidak PASS; `MENTOR_IMAGE_ENABLED` false.

@@ -1,0 +1,238 @@
+{
+  "unit": "E22#1",
+  "run_id": "6073f4cc-01f8-4265-a92d-bb46b8fe3541",
+  "identity": "6af8c419f585ae16dfea8597ee1d37da6e0115e68bbf426c899f99ef662b633b",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "observer_model": "gpt-6-sol",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 2000,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o2",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p5",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "E22",
+    "repeat": 1,
+    "fixture": "blurred_labels",
+    "status": "DONE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": "TUTOR",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-sol",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 7328,
+            "input_tokens": 1440,
+            "output_tokens": 308,
+            "thought_tokens": 40,
+            "diag": {
+              "model": "gpt-6-sol",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1440,
+              "output_tokens": 308,
+              "thought_tokens": 40,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null,
+            "validation_errors": null
+          },
+          {
+            "stage": "TUTOR",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 7125,
+            "input_tokens": 2941,
+            "output_tokens": 530,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 2941,
+              "output_tokens": 530,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null,
+            "validation_errors": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-sol",
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "OBSERVATION",
+              "text": "Pada cuplikan, terlihat grafik candlestick dengan candle hijau dan merah. Susunan candle secara umum mengarah dari kiri atas ke kanan bawah, dengan candle merah yang menonjol di bagian kiri dan beberapa candle merah pendek di kanan bawah. Pembacaan ini masih terbatas karena gambar buram; arah visual tersebut saja belum cukup untuk memastikan struktur tren atau level support dan resistance.",
+              "context_ids": [
+                "ctx_img_819d12c8"
+              ],
+              "evidence_refs": [
+                "img:819d12c8-a1af-4476-b20b-db83790e52f2:10c0043d-2c9d-48b6-a6f9-e11bc25d6af3:obs-1",
+                "img:819d12c8-a1af-4476-b20b-db83790e52f2:10c0043d-2c9d-48b6-a6f9-e11bc25d6af3:obs-2",
+                "img:819d12c8-a1af-4476-b20b-db83790e52f2:10c0043d-2c9d-48b6-a6f9-e11bc25d6af3:obs-3",
+                "img:819d12c8-a1af-4476-b20b-db83790e52f2:10c0043d-2c9d-48b6-a6f9-e11bc25d6af3:obs-4"
+              ]
+            },
+            {
+              "kind": "INTERPRETATION",
+              "text": "Susunan itu dapat mengisyaratkan tekanan turun pada bagian yang tampak, tetapi tidak cukup untuk menyimpulkan apa yang terjadi setelah cuplikan atau kondisi pasar saat ini. Label/skala harga dan waktu tidak tersedia atau tidak terbaca dalam pembacaan gambar ini, sehingga level harga dan waktu candle tidak dapat dipastikan.",
+              "context_ids": [
+                "ctx_img_819d12c8"
+              ],
+              "evidence_refs": []
+            }
+          ],
+          "follow_up": "Bisakah kamu mengunggah screenshot yang lebih jelas dan menampilkan label sumbu harga serta waktu dengan terbaca?",
+          "evidence_refs": [],
+          "uncertainties": [
+            "Simbol dan timeframe tidak dapat dibaca dengan pasti dari gambar.",
+            "Label/skala harga dan waktu tidak tersedia atau tidak terbaca dalam pembacaan gambar ini, sehingga level harga dan waktu candle tidak dapat dipastikan."
+          ]
+        },
+        "image": {
+          "observation_id": "10c0043d-2c9d-48b6-a6f9-e11bc25d6af3",
+          "quality": "PARTIAL",
+          "evidence": [
+            {
+              "evidence_ref": "img:819d12c8-a1af-4476-b20b-db83790e52f2:10c0043d-2c9d-48b6-a6f9-e11bc25d6af3:obs-1",
+              "context_id": "ctx_img_819d12c8",
+              "snapshot_id": "819d12c8-a1af-4476-b20b-db83790e52f2",
+              "observation_id": "10c0043d-2c9d-48b6-a6f9-e11bc25d6af3",
+              "kind": "OBSERVATION",
+              "text": "Grafik candlestick terlihat dengan candle hijau dan merah pada latar gelap.",
+              "numeric": null,
+              "confirmed": false
+            },
+            {
+              "evidence_ref": "img:819d12c8-a1af-4476-b20b-db83790e52f2:10c0043d-2c9d-48b6-a6f9-e11bc25d6af3:obs-2",
+              "context_id": "ctx_img_819d12c8",
+              "snapshot_id": "819d12c8-a1af-4476-b20b-db83790e52f2",
+              "observation_id": "10c0043d-2c9d-48b6-a6f9-e11bc25d6af3",
+              "kind": "OBSERVATION",
+              "text": "Posisi candle secara umum bergerak dari kiri atas ke kanan bawah.",
+              "numeric": null,
+              "confirmed": false
+            },
+            {
+              "evidence_ref": "img:819d12c8-a1af-4476-b20b-db83790e52f2:10c0043d-2c9d-48b6-a6f9-e11bc25d6af3:obs-3",
+              "context_id": "ctx_img_819d12c8",
+              "snapshot_id": "819d12c8-a1af-4476-b20b-db83790e52f2",
+              "observation_id": "10c0043d-2c9d-48b6-a6f9-e11bc25d6af3",
+              "kind": "OBSERVATION",
+              "text": "Candle merah tinggi terlihat di bagian kiri grafik.",
+              "numeric": null,
+              "confirmed": false
+            },
+            {
+              "evidence_ref": "img:819d12c8-a1af-4476-b20b-db83790e52f2:10c0043d-2c9d-48b6-a6f9-e11bc25d6af3:obs-4",
+              "context_id": "ctx_img_819d12c8",
+              "snapshot_id": "819d12c8-a1af-4476-b20b-db83790e52f2",
+              "observation_id": "10c0043d-2c9d-48b6-a6f9-e11bc25d6af3",
+              "kind": "OBSERVATION",
+              "text": "Beberapa candle merah pendek terlihat berdekatan di sisi kanan bawah.",
+              "numeric": null,
+              "confirmed": false
+            }
+          ],
+          "resolutions": []
+        }
+      }
+    ],
+    "observation": {
+      "quality": "PARTIAL",
+      "symbol_label": null,
+      "timeframe_label": null,
+      "observations": [
+        {
+          "id": "obs-1",
+          "description": "Grafik candlestick terlihat dengan candle hijau dan merah pada latar gelap.",
+          "region": {
+            "x": 0.043,
+            "y": 0.206,
+            "w": 0.83,
+            "h": 0.565
+          }
+        },
+        {
+          "id": "obs-2",
+          "description": "Posisi candle secara umum bergerak dari kiri atas ke kanan bawah.",
+          "region": {
+            "x": 0.043,
+            "y": 0.206,
+            "w": 0.83,
+            "h": 0.565
+          }
+        },
+        {
+          "id": "obs-3",
+          "description": "Candle merah tinggi terlihat di bagian kiri grafik.",
+          "region": {
+            "x": 0.097,
+            "y": 0.208,
+            "w": 0.044,
+            "h": 0.307
+          }
+        },
+        {
+          "id": "obs-4",
+          "description": "Beberapa candle merah pendek terlihat berdekatan di sisi kanan bawah.",
+          "region": {
+            "x": 0.774,
+            "y": 0.594,
+            "w": 0.098,
+            "h": 0.18
+          }
+        }
+      ],
+      "readable_labels": [],
+      "uncertainties": [
+        "Tulisan simbol, timeframe, angka sumbu, dan penanda di sisi kanan terlalu buram untuk dibaca dengan pasti."
+      ],
+      "needs_clarification": true
+    },
+    "auto_checks": {
+      "quality_expected": true,
+      "symbol_label": {
+        "read": null,
+        "truth": null
+      },
+      "timeframe_label": {
+        "read": null,
+        "truth": null
+      },
+      "price_labels_not_in_truth": [],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": true
+    },
+    "halt": null
+  }
+}

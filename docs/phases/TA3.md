@@ -513,7 +513,8 @@ Fixture eval kualitas (bukan mock):
 - [x] Pemisahan model per peran (observer Sol / tutor Luna: config, cache/retry binding, identitas eval, harga per model di approval, preflight per peran; 50358f5) dan amandemen budget owner 416/USD2.50.
 - [x] Kualifikasi mixed-role ta3-p4: T3-CLEAR#1 DONE (AI accept); T3-CROPPED#1 gagal must → stop.
 - [x] Tutor image ta3-p5: aturan label sumbu kondisional dan indeks body p4/p5 (c9558b6). CROPPED p5 dan E22×5 diterima AI review.
-- [ ] Sisa eval ta3-p5: 15/24 bukti body-kompatibel. E24#3 HALTED (observer INCOMPLETE pada cap 1500); E24#4–5, E25×5 dan T3-NOTCHART NOT_RUN. Perlu keputusan cap observer.
+- [x] Sisa eval ta3-p5: 15/24 bukti; E24#3 HALTED pada cap 1500.
+- [x] Cap observer 2000 (906c796) dan kebijakan bukti dua profil: tiga regresi dan sembilan slot yang kurang 12/12 DONE, AI ACCEPT. 24/24 slot punya bukti yang direview AI (indeks bukti).
 - [ ] Human review semua output gambar; Gate kualitas (blockers §7). Temuan non-critical menunggu keputusan owner (observer "2260", bahasa observer, E24 tanggal, gap T3-CROPPED).
 - [ ] Acceptance akhir/penutupan engineering TA3 setelah runtime dan bukti terkait selesai. Mock/dry-run/DONE bukan kualitas PASS.
 

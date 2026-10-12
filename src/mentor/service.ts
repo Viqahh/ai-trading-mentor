@@ -21,7 +21,7 @@ import { checkDraft } from "./core/validate";
 import { KNOWLEDGE_VERSION, retrieve } from "./knowledge/retrieve";
 import type { Provider } from "./providers/gemini";
 import { z } from "zod";
-import { HistoricalSnapshot, type ContextRef } from "./contracts/context";
+import { HistoricalSnapshot, ImageObservation, safeEnvelope, safeObservation, type ContextRef } from "./contracts/context";
 import { FIXTURE_ID, makeSnapshot, checkContextBinding, bindOutcomeState } from "./context/historical";
 import { processImage } from "./context/image";
 import { rpc } from "./storage/rpc";
@@ -92,7 +92,7 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
         // Original selectors/resolution for a retry with identical input; null for turns created before D-59 review.
         request: (t.request_input ?? null) as { contexts: TurnRequest["contexts"]; resolution: TurnRequest["resolution"] } | null,
         status: expired ? "FAILED" : t.status,
-        envelope: t.envelope, // only ever written after validation
+        envelope: safeEnvelope(t.envelope), // validated when written; observation estimates masked on read (old rows too)
         error: error ? { code: error.code, message: error.message, retryable: Boolean(error.retryable) && t.attempt_count < 2 } : null,
         created_at: t.created_at,
       };
@@ -134,7 +134,7 @@ async function imageRestore(db: SupabaseClient, userId: string, conversationId: 
       const s = snaps.find((x) => x.id === a.id)?.payload;
       return {
         snapshot_id: a.id, attachment: view(a), context: s?.context ?? null, user_claimed: s?.user_claimed ?? null,
-        observations: obs.filter((o) => o.snapshot_id === a.id),
+        observations: obs.filter((o) => o.snapshot_id === a.id).map((o) => ({ ...o, payload: safeObservation(ImageObservation.parse(o.payload)) })), // estimates masked
         resolutions: res.filter((r) => r.snapshot_id === a.id).map(({ mentor_turns, ...r }) =>
           ({ ...r, effective: [mentor_turns].flat()[0]?.status === "COMPLETED" })), // many-to-one embed: object at runtime
       };
@@ -296,7 +296,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     p_request: { contexts: req.contexts, resolution: req.resolution },
     p_provider: providerIdentity(deps.cfg), // a retry under another provider/model/config → VERSION_CHANGED
   });
-  if (claim.outcome === "REPLAY") return claim.turn!.envelope!; // no provider call, no quota
+  if (claim.outcome === "REPLAY") return safeEnvelope(claim.turn!.envelope!); // no provider call, no quota; old envelopes masked on read
   if (claim.outcome !== "CLAIMED") {
     const [code, msg, retryable] = CLAIM_ERRORS[claim.outcome] ?? ["STATE_CONFLICT", claim.outcome];
     throw new MentorError(code, msg, retryable);

@@ -39,6 +39,27 @@ export function toStrictSchema(node: unknown, path = "$"): unknown {
   return out;
 }
 
+// ---------------------------------------------------------------- input token upper bound (D-61 audit finding 2)
+// Text: byte-level BPE tokens are ≥ 1 UTF-8 byte each, so tokens ≤ bytes of instructions + input + the strict schema
+// actually sent, plus a fixed allowance for message/structured-output framing that is not in our bytes.
+// Image (`detail: auto`): gpt-6-luna is not in the official sizing table. For gpt-6-astra and gpt-5.6-* the docs state auto
+// = original (dimensions preserved, no downscale); patches = ceil(w/32)·ceil(h/32) and > 30,000 patches is rejected by the
+// API. The bound takes that undownscaled patch count times the largest documented multiplier (2.46), which also covers
+// models where auto = high (≤ 2,500 patches). ponytail: loose by design (bytes ≈ 3–4× tokens); tighten only with an
+// official tokenizer/sizing statement for gpt-6-luna.
+export const FRAMING_TOKENS = 1_000;
+export const PATCH_PX = 32;
+export const MAX_PATCHES = 30_000;
+export const MAX_IMAGE_MULTIPLIER = 2.46;
+/** null when the request is not covered (image without known dimensions, or over the API patch limit). */
+export function inputTokenBound(req: { system: string; input: string; jsonSchema: unknown }, image: { width: number; height: number } | null | "none"): number | null {
+  const text = Buffer.byteLength(req.system) + Buffer.byteLength(req.input) + Buffer.byteLength(JSON.stringify(toStrictSchema(req.jsonSchema))) + FRAMING_TOKENS;
+  if (image === "none") return text;
+  if (!image || !(image.width > 0) || !(image.height > 0)) return null;
+  const patches = Math.ceil(image.width / PATCH_PX) * Math.ceil(image.height / PATCH_PX);
+  return patches > MAX_PATCHES ? null : text + Math.ceil(patches * MAX_IMAGE_MULTIPLIER);
+}
+
 const UNKNOWN: ProviderDiag = { model: null, interaction_status: null, http_status: null, error_codes: null, input_tokens: null,
   output_tokens: null, thought_tokens: null, output_present: null, continuation_token_present: null };
 const num = (v: unknown) => (typeof v === "number" ? v : null);

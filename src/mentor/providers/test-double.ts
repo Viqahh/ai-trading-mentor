@@ -12,10 +12,11 @@ const GUIDE_QUESTIONS = [
 
 // Deterministic provider for automated tests (MENTOR_TEST_PROVIDER=1, non-production only).
 // It proves app mechanics, not mentor quality. Markers in the user message force failures.
-// TA3 observer double: a fixed clear chart reading; the requested model is reported back (no MODEL_MISMATCH).
+// TA3 observer double: a fixed clear chart reading; the requested model is reported back (no MODEL_MISMATCH). Like the real
+// T3-CLEAR output, the description carries unlabelled price estimates (D-61 audit) that must never be shown as evidence.
 const TEST_OBSERVATION = {
   quality: "CLEAR", symbol_label: "lbl-1", timeframe_label: "lbl-2",
-  observations: [{ id: "obs-1", description: "[TEST PROVIDER] Candle terakhir lebih tinggi dari candle sebelumnya.", region: null }],
+  observations: [{ id: "obs-1", description: "[TEST PROVIDER] Candle terakhir lebih tinggi dari candle sebelumnya, naik dari sekitar 64,100 ke sekitar 64,300.", region: null }],
   readable_labels: [
     { id: "lbl-1", text: "BTCUSDT", kind: "SYMBOL", region: null },
     { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null },

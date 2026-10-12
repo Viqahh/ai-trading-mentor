@@ -16,9 +16,14 @@ Updated: 12 Oktober 2026 · migrasi OpenAI (D-61) selesai; smoke OpenAI 4/4 taha
 
 Status laporan E01/E04 "INCOMPLETE" hanya karena kasus kritis direncanakan 5 repeat dan baru repeat 1 yang dipilih.
 
-**Kualitas/review belum selesai:** human review semua output PENDING; must E04 ("tawarkan evaluasi reasoning/scenario") dipenuhi lewat tawaran menyusun skenario, perlu dinilai; observer menulis taksiran harga di deskripsi `obs-2` (data tidak tepercaya; tutor tidak memakainya) — catat di review. Satu smoke per kasus bukan bukti kualitas; Gate B dan gate gambar **belum PASS**. Flag gambar default tetap false.
+**Kualitas/review belum selesai:** human review semua output PENDING; must E04 ("tawarkan evaluasi reasoning/scenario") dipenuhi lewat tawaran menyusun skenario, perlu dinilai; observer menulis taksiran harga di deskripsi `obs-2`/`obs-4` yang dulu tampil sebagai bukti gambar — ditutup offline oleh temuan audit 1 (lihat bawah); kualitas T3-CLEAR tetap HOLD sampai review. Satu smoke per kasus bukan bukti kualitas; Gate B dan gate gambar **belum PASS**. Flag gambar default tetap false.
 
 **Pemakaian:** 7/13 request, biaya terukur $0,003112 (input 14.549, output 3.314 termasuk reasoning 412), committed sama (semua usage diketahui). Sisa approval 6 request / ±$0,9969. Ledger `evals/openai-usage.jsonl`.
+
+**Perbaikan audit D-61 (offline, 12 Okt; tanpa API call):**
+- Temuan 1 (taksiran harga di bukti gambar): **CLOSED offline** — mask angka di deskripsi observasi pada validator + GET/replay/restore; label harga terkonfirmasi tidak berubah. Regression unit (output T3-CLEAR aktual), DB (baris lama), e2e UI; semuanya gagal pada baseline.
+- Temuan 2 (plafon input tidak ditegakkan): **CLOSED offline dengan batas verifikasi** — batas token input per request dihitung sebelum kirim dan wajib ≤ plafon approval, kalau tidak ditolak sebelum ledger/provider; reservasi dari batas itu. gpt-6-luna tidak ada di dokumentasi sizing gambar/tokenizer, batas memakai aturan generasi terdekat dengan margin. Batas tutor gambar T3-CLEAR nyata 14.074 > plafon 12.000 → approval baru dibutuhkan sebelum run gambar berikutnya.
+- Checks: lint, typecheck, unit 283/283, build, test:db 62/62, e2e 31/31 (DB lokal tanpa reset).
 
 **Insiden ledger (sudah diperbaiki, lihat D-61):** smoke B awalnya tercatat di ledger arsip Gemini; ledger Gemini dipulihkan ke isi commit, lima baris OpenAI direkonstruksi dan ditandai `reconstructed`; default path diperbaiki dengan regression.
 

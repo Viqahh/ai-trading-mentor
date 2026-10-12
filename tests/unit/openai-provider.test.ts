@@ -10,7 +10,8 @@ import { OBSERVATION_JSON_SCHEMA } from "@/mentor/core/compile";
 import { loadConfig } from "@/mentor/core/config";
 import { generate } from "@/mentor/core/generate";
 import { ProviderError, type Provider } from "@/mentor/providers/gemini";
-import { openaiProvider, toStrictSchema } from "@/mentor/providers/openai";
+import { inputTokenBound, openaiProvider, toStrictSchema } from "@/mentor/providers/openai";
+import { buildObserverPrompt } from "@/mentor/core/compile";
 import { budgetedProvider, costUsd, ledgerTotals, openaiPreflight, type OpenAIApproval } from "../../evals/openai-budget";
 import { manifestHash } from "../../evals/ta3";
 
@@ -218,7 +219,7 @@ describe("OpenAI live budget (approval + ledger)", () => {
     await mk(approval()).provider(req());
     await mk(approval()).provider(req());
     await expect(mk(approval()).provider(req())).rejects.toThrow(/batas request approval/); // 3 of 3 used across "processes"
-    await expect(mk(approval({ max_requests: 99, max_cost_usd: 0.003 })).provider(req())).rejects.toThrow(/batas biaya/);
+    await expect(mk(approval({ max_requests: 99, max_cost_usd: 0.002 })).provider(req())).rejects.toThrow(/batas biaya/);
     await expect(mk(approval({ max_requests: 99 })).provider(req({ model: "gpt-other" }))).rejects.toThrow(/tidak ada di approval/);
     expect(inner).toHaveBeenCalledTimes(3);
     expect(ledgerTotals(usagePath).requests).toBe(3);
@@ -230,7 +231,35 @@ describe("OpenAI live budget (approval + ledger)", () => {
       { approval: approval(), usagePath, runId: "r", runner: "ta1", unit: () => "E01#1", maxCalls: 2 });
     await expect(b.provider(req())).rejects.toThrow("503");
     expect(ledgerTotals(usagePath)).toMatchObject({ requests: 1, usage_unknown: 1 });
-    expect(ledgerTotals(usagePath).committed_usd).toBeCloseTo((12_000 * 0.1 + 2400 * 0.5) / 1e6, 12);
+    const bound = inputTokenBound(req(), "none")!; // unknown usage keeps the reservation made from the request's own bound
+    expect(ledgerTotals(usagePath).committed_usd).toBeCloseTo((bound * 0.1 + 2400 * 0.5) / 1e6, 12);
+  });
+
+  it("D-61 audit 2: a request not covered by a bound within the approved input ceiling is refused before ledger and provider", async () => {
+    const usagePath = join(dir(), "u.jsonl");
+    const inner = vi.fn(ok);
+    const b = budgetedProvider(inner, { approval: approval(), usagePath, runId: "r", runner: "ta1", unit: () => "E01#1", maxCalls: 9 });
+    await expect(b.provider(req({ input: "x".repeat(100_000) }))).rejects.toMatchObject({ cls: "QUOTA_OR_BILLING", message: expect.stringMatching(/batas input request \d+ token > plafon approval 12000/) });
+    const big = (await import("sharp")).default({ create: { width: 6000, height: 6000, channels: 3, background: "#000" } }).png();
+    await expect(b.provider(req({ image: { mime: "image/png", data: (await big.toBuffer()).toString("base64") } }))).rejects.toThrow(/tidak tercakup batas token/); // 35,344 patches > 30,000
+    const wide = (await import("sharp")).default({ create: { width: 4000, height: 2000, channels: 3, background: "#000" } }).png(); // 7,875 patches × 2.46
+    await expect(b.provider(req({ image: { mime: "image/png", data: (await wide.toBuffer()).toString("base64") } }))).rejects.toThrow(/plafon approval 12000/);
+    await expect(b.provider(req({ image: { mime: "image/png", data: Buffer.from("not an image").toString("base64") } }))).rejects.toThrow(/tidak tercakup batas token/);
+    expect([inner.mock.calls.length, b.sent(), existsSync(usagePath)]).toEqual([0, 0, false]);
+  });
+
+  it("D-61 audit 2: within the bound → sent; reservation from the request's bound; measured cost without double reasoning", async () => {
+    const usagePath = join(dir(), "u.jsonl");
+    const b = budgetedProvider(ok, { approval: approval(), usagePath, runId: "r", runner: "ta3", unit: () => "T3-CLEAR#1", maxCalls: 9 });
+    const r = { ...buildObserverPrompt(), model: "gpt-6-luna", jsonSchema: OBSERVATION_JSON_SCHEMA, maxOutputTokens: 1500, timeoutMs: 25_000, image: { mime: "image/png", data: PNG } };
+    await b.provider(r);
+    const bound = inputTokenBound(r, { width: 960, height: 540 })!;
+    const [line, usage] = readFileSync(usagePath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    expect(line).toMatchObject({ input_bound_tokens: bound, reserved_usd: (bound * 0.1 + 1500 * 0.5) / 1e6, image: true });
+    expect(usage).toMatchObject({ cost_usd: (1000 * 0.1 + 500 * 0.5) / 1e6, reasoning_tokens: 400, input_within_bound: true });
+    // the actual T3-CLEAR#1 observer request reported 1,344 input tokens (smoke report): the bound covers it
+    expect(bound).toBeGreaterThanOrEqual(1344);
+    expect(bound).toBeLessThanOrEqual(12_000);
   });
 
   it("preflight: wrong or Gemini approval, model, manifest, unit, call and cost limits refused; key never echoed", () => {

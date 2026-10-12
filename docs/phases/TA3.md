@@ -503,6 +503,8 @@ Fixture eval kualitas (bukan mock):
 - [x] Approval smoke: gemini-3.6-flash, free/$0, 4 request total, terikat hash manifest; 2 request terpakai. Approval ini bukan approval suite penuh.
 - [x] Diagnostik SDK/runner menyimpan HTTP status dan error tersanitasi; tujuh regression fetch-mock PASS. Audit PNG/base64 offline tidak membuktikan runtime.
 - [x] Smoke runtime gambar diterima provider setelah migrasi OpenAI (D-61, 12 Okt): T3-CLEAR#1 observer + tutor `gpt-6-luna` completed, unit DONE (`evals/reviews/ta3/ta3-2026-10-12T06-57-32-183Z-live.json`). Satu smoke, bukan kualitas; human review PENDING. Dua smoke Gemini HTTP 400 tetap arsip, penyebabnya tidak diselidiki lebih lanjut.
+- [x] Audit D-61 temuan 1: taksiran harga di deskripsi observasi tidak lagi tampil sebagai bukti (mask di validator + GET/replay/restore; regression unit/DB/e2e). Kualitas T3-CLEAR tetap HOLD sampai review.
+- [x] Audit D-61 temuan 2: batas token input per request ditegakkan sebelum kirim di jalur budget bersama (batas verifikasi dicatat di D-61).
 - [x] Harness isolasi schema Gemini (A/B) dibuat offline; PAUSED oleh D-61, kontrol live tidak dijalankan.
 - [ ] Approval eval gambar penuh, batch live dan human review semua output; Gate kualitas (blockers §7).
 - [ ] Acceptance akhir/penutupan engineering TA3 setelah runtime dan bukti terkait selesai. Mock/dry-run/DONE bukan kualitas PASS.

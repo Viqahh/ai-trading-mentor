@@ -1,6 +1,6 @@
 import { TutorDraft, type Action, type LearningState } from "../contracts/turn";
 import { applyDraft, type ImageOutcome, type Outcome } from "./state";
-import { ImageObservation, labelNumber, type HistoricalSnapshot, type EvidenceFact, type ImageContext, type ImageEvidence } from "../contracts/context";
+import { ImageObservation, labelNumber, maskReading, type HistoricalSnapshot, type EvidenceFact, type ImageContext, type ImageEvidence } from "../contracts/context";
 import { bindOutcomeState, evidenceMap, resolveAnnotations } from "../context/historical";
 
 export const MAX_WORDS = 600;
@@ -133,7 +133,7 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   const evidence = new Map<string, ImageEvidence>();
   for (const x of o.observations)
     evidence.set(prefix + x.id, { evidence_ref: prefix + x.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
-      kind: "OBSERVATION", text: x.description, numeric: null, confirmed: false });
+      kind: "OBSERVATION", text: maskReading(x.description), numeric: null, confirmed: false });
   for (const l of o.readable_labels)
     evidence.set(prefix + l.id, { evidence_ref: prefix + l.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
       kind: "LABEL", text: l.text, numeric: labelNumber(l.text), confirmed: confirmed.has(l.id) });

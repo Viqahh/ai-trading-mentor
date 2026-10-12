@@ -557,6 +557,9 @@ test("TA3 image: confirm a label, metadata conflict → resolution (survives ref
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar memakai label yang kamu konfirmasi.")).toBeVisible();
   await page.getByText("Bukti gambar").last().click();
   await expect(page.getByText("64,250.5 · label dikonfirmasi user")).toBeVisible();
+  // D-61 audit: the cited observation stays as qualitative evidence, its unlabelled price estimates never show.
+  await expect(page.getByText("Candle terakhir lebih tinggi dari candle sebelumnya, naik dari sekitar [angka tanpa label] ke sekitar [angka tanpa label]. · pembacaan gambar").last()).toBeVisible();
+  await expect(page.getByText(/64,100|64,300/)).toHaveCount(0);
 
   // Upload failures: client-side type check and server-side decode error, no draft created.
   await pickFile(page, Buffer.from("GIF89a"), "x.gif", "image/gif");

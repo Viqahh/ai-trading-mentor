@@ -1,12 +1,14 @@
 // OpenAI live budget for both eval runners (D-61): one owner approval and one append-only ledger shared by text and
 // image runs, so the request and cost caps are totals across processes. Gemini approvals/ledgers are never read here.
-// Request path: run cap → approval caps (requests, conservative USD reservation) → ledger line written → HTTP request.
+// Request path: run cap → per-request input bound (≤ approval ceiling) → approval caps (requests, USD reservation from that
+// bound) → ledger line written → HTTP request.
 // A ledger write that fails means the request is not sent.
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { ProviderError, type Provider } from "../src/mentor/providers/gemini";
-import { REASONING_EFFORT } from "../src/mentor/providers/openai";
+import sharp from "sharp";
+import { inputTokenBound, REASONING_EFFORT } from "../src/mentor/providers/openai";
 
 export const OPENAI_APPROVAL_PATH = "evals/openai-approval.json";
 export const OPENAI_USAGE_PATH = "evals/openai-usage.jsonl";
@@ -28,7 +30,7 @@ export const OpenAIApproval = z.object({
   max_cost_usd: z.number().positive(),
   price_per_1m_input_usd: z.number().positive(),
   price_per_1m_output_usd: z.number().positive(), // output_tokens already include reasoning tokens
-  worst_input_tokens_per_request: z.number().int().positive(),
+  worst_input_tokens_per_request: z.number().int().positive(), // approved ceiling; each request must prove a bound ≤ this
 }).strict();
 export type OpenAIApproval = z.infer<typeof OpenAIApproval>;
 
@@ -42,7 +44,7 @@ export function loadOpenAIApproval(path = OPENAI_APPROVAL_PATH): { approval: Ope
 /** Billed cost; reasoning is part of output_tokens and is not added again. null when usage is unknown. */
 export const costUsd = (a: Pick<OpenAIApproval, "price_per_1m_input_usd" | "price_per_1m_output_usd">, input: number | null, output: number | null) =>
   input === null || output === null ? null : (input * a.price_per_1m_input_usd + output * a.price_per_1m_output_usd) / 1e6;
-/** Conservative per-request reservation: worst input plus the full output cap. */
+/** Worst-case reservation at the approved input ceiling plus the full output cap (preflight; per request see budgetedProvider). */
 export const reserveUsd = (a: OpenAIApproval, maxOutputTokens: number) => costUsd(a, a.worst_input_tokens_per_request, maxOutputTokens)!;
 
 type Line = { kind: string; id?: string; reserved_usd?: number; cost_usd?: number | null };
@@ -96,13 +98,18 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
   const provider: Provider = async (req) => {
     if (req.model !== o.approval.model) refuse(`model ${req.model} tidak ada di approval`);
     if (sent >= o.maxCalls) refuse("batas call run tercapai");
+    // The request must be covered by a computed input bound within the approved ceiling; the reservation uses that bound.
+    const dims = req.image ? await sharp(Buffer.from(req.image.data, "base64")).metadata().then((m) => ({ width: m.width ?? 0, height: m.height ?? 0 }), () => null) : "none";
+    const bound = inputTokenBound(req, dims);
+    if (bound === null) refuse("input gambar tidak tercakup batas token (dimensi tidak terbaca atau > 30.000 patch)");
+    if (bound! > o.approval.worst_input_tokens_per_request) refuse(`batas input request ${bound} token > plafon approval ${o.approval.worst_input_tokens_per_request}`);
     const t = ledgerTotals(o.usagePath);
-    const reserved = reserveUsd(o.approval, req.maxOutputTokens);
+    const reserved = costUsd(o.approval, bound!, req.maxOutputTokens)!;
     if (t.requests >= o.approval.max_requests) refuse("batas request approval OpenAI tercapai");
     if (t.committed_usd + reserved > o.approval.max_cost_usd) refuse("batas biaya approval OpenAI tercapai");
     const id = randomUUID();
     appendFileSync(o.usagePath, JSON.stringify({ kind: "request", id, at: new Date(now()).toISOString(), run_id: o.runId, runner: o.runner,
-      unit: o.unit(), model: req.model, max_output_tokens: req.maxOutputTokens, image: Boolean(req.image), reserved_usd: reserved }) + "\n");
+      unit: o.unit(), model: req.model, max_output_tokens: req.maxOutputTokens, image: Boolean(req.image), input_bound_tokens: bound, reserved_usd: reserved }) + "\n");
     sent++;
     const usage = (d: { model: string | null; interaction_status: string | null; http_status: number | null; input_tokens: number | null;
       output_tokens: number | null; thought_tokens: number | null } | null, outcome: string) => {
@@ -110,6 +117,7 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
         appendFileSync(o.usagePath, JSON.stringify({ kind: "usage", id, at: new Date(now()).toISOString(), outcome, model_resolved: d?.model ?? null,
           status: d?.interaction_status ?? null, http_status: d?.http_status ?? null, input_tokens: d?.input_tokens ?? null,
           output_tokens: d?.output_tokens ?? null, reasoning_tokens: d?.thought_tokens ?? null,
+          input_within_bound: d?.input_tokens == null ? null : d.input_tokens <= bound!, // audit trail for the bound itself
           cost_usd: costUsd(o.approval, d?.input_tokens ?? null, d?.output_tokens ?? null) }) + "\n");
       } catch {
         // the request line already reserved the worst-case cost; a missing usage line keeps that reservation counted

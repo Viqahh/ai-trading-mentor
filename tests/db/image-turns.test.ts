@@ -93,6 +93,28 @@ beforeEach(async () => {
 });
 
 describe("TA3 image turns: lifecycle through runTurn", () => {
+  it("D-61 audit: unlabelled price estimates never reach evidence — new turn, stored envelope, restore and replay of pre-fix rows", async () => {
+    const { conv, att } = await setup();
+    const RAW = "Harga naik dari sekitar 64,100 ke sekitar 64,300.";
+    const s = scripted([observation({ observations: [{ id: "obs-1", description: RAW, region: null }] })], [tutor()]);
+    const b = await body(conv, att);
+    const env = await runTurn(db, A, conv, b, deps(s.p));
+    const masked = "Harga naik dari sekitar [angka tanpa label] ke sekitar [angka tanpa label].";
+    expect(env.image!.evidence).toEqual([expect.objectContaining({ kind: "OBSERVATION", text: masked, numeric: null, confirmed: false })]);
+    expect((await turnOf(conv, b.client_turn_id)).envelope.image.evidence[0].text).toBe(masked); // stored masked
+    // A row written before the fix still holds the raw estimate: every read path masks it.
+    const row = await turnOf(conv, b.client_turn_id);
+    row.envelope.image.evidence[0].text = RAW;
+    await db.from("mentor_turns").update({ envelope: row.envelope }).eq("id", row.id);
+    const g = await getConversation(db, A, conv, null);
+    expect(g.turns.at(-1)!.envelope.image.evidence[0].text).toBe(masked);
+    expect(g.images[0].observations[0].payload.observations[0].description).toBe(masked);
+    expect(g.images[0].observations[0].payload.readable_labels).toEqual(JSON.parse(observation()).readable_labels); // labels unchanged
+    const replay = await runTurn(db, A, conv, b, deps(scripted([], []).p));
+    expect(replay.image!.evidence[0].text).toBe(masked);
+    expect(JSON.stringify([g, replay])).not.toMatch(/64,100|64,300/);
+  });
+
   it("flag off → FEATURE_UNAVAILABLE before any claim", async () => {
     const { conv, att } = await setup();
     const s = scripted([observation()], [tutor()]);

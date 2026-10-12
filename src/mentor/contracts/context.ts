@@ -79,6 +79,20 @@ export type ImageTurnInfo = {
   evidence: ImageEvidence[]; resolutions: MetadataResolution[];
 };
 
+/**
+ * Observation descriptions are model readings without provenance (D-61 audit): every number in them is masked before it
+ * can be shown or stored as evidence, so an estimated price never becomes a displayed numeric fact. Qualitative wording
+ * stays; exact numbers reach the user only as readable labels, with their own confirmation status.
+ */
+export const UNLABELED_NUMBER = "[angka tanpa label]";
+export const maskReading = (text: string) => text.replace(/\d+(?:[.,:]\d+)*/g, UNLABELED_NUMBER);
+/** Read boundary for envelopes stored before the mask existed (GET, replay): observation evidence is masked again. */
+export const safeImageInfo = (i: ImageTurnInfo): ImageTurnInfo =>
+  ({ ...i, evidence: i.evidence.map((e) => (e.kind === "OBSERVATION" ? { ...e, text: maskReading(e.text), numeric: null } : e)) });
+export const safeEnvelope = <T extends { image?: ImageTurnInfo } | null>(e: T): T => (e?.image ? { ...e, image: safeImageInfo(e.image) } : e);
+export const safeObservation = (o: ImageObservation): ImageObservation =>
+  ({ ...o, observations: o.observations.map((x) => ({ ...x, description: maskReading(x.description) })) });
+
 /** Deterministic number from a label text ("64,250.5" → 64250.5); anything else → null. No guessing. */
 export function labelNumber(text: string): number | null {
   const t = text.trim();

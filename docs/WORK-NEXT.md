@@ -3,13 +3,20 @@
 ## Active external-review checkpoint (12 October 2026)
 Codex audited baseline dabba553. Read [D-61 OpenAI audit](reviews/D61-OPENAI-AUDIT.md) before further live work. Ledger reconciles seven calls and USD0.0031119; reconstructed image evidence hash matches. Two offline fixes take priority: estimated prices leak through displayed image evidence, and the USD input-token ceiling is assumed rather than enforced. No extra API call or approval amendment from this review. Gemini queue remains PAUSED. Human review/gates remain pending. The older next steps below are conditional on closing these findings.
 
+### Hasil perbaikan audit (offline, 12 Okt; tanpa API call, approval/ledger/laporan smoke tidak diubah)
+- **Temuan 1 — taksiran harga lewat bukti gambar: CLOSED (offline).** Angka di deskripsi observasi dimasking (`[angka tanpa label]`, numeric null) di validator turn baru dan di semua jalur baca (GET conversation, replay, restore observasi); label tetap lewat jalur konfirmasi. Regression: unit dari output T3-CLEAR aktual, DB restore/replay baris lama, e2e "Bukti gambar"; masing-masing gagal pada baseline.
+- **Temuan 2 — plafon input diasumsikan: CLOSED (offline), dengan batas verifikasi.** Setiap request OpenAI kini wajib punya batas token input terhitung (byte system/input/schema strict + 1.000 framing; gambar `auto` = patch tanpa downscale × 2,46, ditolak > 30.000 patch) yang ≤ `worst_input_tokens_per_request`; jika tidak, ditolak sebelum ledger dan provider. Reservasi memakai batas itu. Batas verifikasi: `gpt-6-luna` tidak ada di tabel sizing gambar resmi dan tokenizer-nya tidak dipublikasikan; batas memakai aturan generasi gpt-6-astra/5.6 dan sifat byte-level BPE. Tujuh call nyata semuanya di bawah batasnya (≈4×).
+- **Konsekuensi untuk approval berikutnya:** batas request tutor gambar dengan observasi T3-CLEAR nyata = 14.074 token > plafon approval saat ini 12.000, jadi request itu kini ditolak (fail-closed). Approval baru perlu plafon ≥ batas terhitung unit yang dipilih.
+
+**Antrean berikutnya (satu):** owner meninjau kedua perbaikan ini; baru setelah itu menyusun approval evaluasi lanjutan (unit, plafon input dari batas terhitung, request, USD).
+
 Updated: 12 Oktober 2026 · kode d9f910f + perbaikan ledger b7cd0e8 · smoke OpenAI A–D selesai (7/13 request, $0,003112)
 
 ## Antrean aktif — hanya atas instruksi owner
 
 Selesai (jangan ulangi): migrasi adapter/config/runner ke OpenAI `gpt-6-luna`, binding provider, approval/ledger OpenAI, checks engineering penuh, dan smoke A (E01#1), B (T3-CLEAR#1), C (E31–E33 #1), D (E04#1). Ringkasan dan path output di STATUS; rincian di addendum D-61. Semua unit di `evals/openai-approval.json` sudah terpakai; sisa 6 request / ±$0,997 tidak boleh dipakai untuk unit lain tanpa approval baru.
 
-1. **Human review** keempat output smoke (rubrik Gate B / TA3 §7). Catatan: must E04 dipenuhi lewat tawaran menyusun skenario; `obs-2` observer memuat taksiran harga. Review AI eksternal bukan human review.
+1. Setelah review perbaikan: **human review** keempat output smoke (rubrik Gate B / TA3 §7). Catatan: must E04 dipenuhi lewat tawaran menyusun skenario; taksiran harga `obs-2`/`obs-4` kini dimasking saat ditampilkan (temuan 1). Review AI eksternal bukan human review.
 2. **Approval OpenAI berikutnya (keputusan owner):** unit, jumlah request dan USD. Acuan biaya terukur ±$0,0003–0,0009 per request (rata-rata ±$0,00044); reservasi worst-case per request $0,00195 (observer) / $0,0024 (text/tutor). Kandidat: sisa repeat kasus kritis text, lalu eval gambar penuh (worst 84 call) — masing-masing scope sendiri. Approval baru ditulis dengan `allowed_units` eksplisit; ledger tidak direset.
 3. Eval chart historis live, data/gambar user nyata, pilot dan deploy **tidak** termasuk; perlu scope approval tersendiri. `MENTOR_IMAGE_ENABLED` tetap false sampai gate gambar diterima.
 4. Opsional: hapus adapter Gemini dan harness diagnosis arsip bila owner menutup arsip Gemini (penyimpangan "satu adapter" dicatat di D-61).

@@ -230,9 +230,8 @@ test("active guide and quota error: chat retains space at 1024x768", async ({ pa
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByText("Penjelasan konsep untuk: Apa itu support?")).toBeVisible();
   const before = await page.locator(".conversation").boundingBox();
-  await panel(page).locator("summary").click();
-  await panel(page).getByRole("button", { name: "Check My Analysis" }).click();
-  await panel(page).locator("summary").click(); // collapse Mode before measuring the resting layout
+  await openModes(page);
+  await panel(page).getByRole("button", { name: "Check My Analysis" }).click(); // choosing a mode closes the panel
   const guide = page.getByLabel("Pertanyaan aktif");
   await expect(guide).toBeVisible();
 
@@ -262,7 +261,7 @@ test('TA2 historical chart: explain, refresh, guide binding restore and exit',as
   await expect(panel(page).getByText('Observasi',{exact:true})).toBeVisible();
   await panel(page).getByText('Bukti chart',{exact:true}).click();await expect(panel(page).getByText(/close: 2281.48455224/)).toBeVisible();
   await page.reload();await expect(page.locator('.historical-canvas canvas').first()).toBeVisible();
-  await panel(page).locator('.modes summary').click();await panel(page).getByRole('button',{name:'Guide Me',exact:true}).click();
+  await openModes(page);await panel(page).getByRole('button',{name:'Guide Me',exact:true}).click();
   await expect(page.getByLabel('Pertanyaan aktif')).toBeVisible();await page.getByRole('button',{name:'Belajar tanpa chart'}).click();
   await page.getByLabel('Pesan',{exact:true}).fill('Wick bukan close');await page.getByRole('button',{name:'Kirim',exact:true}).click();
   await expect(page.getByRole('alert').filter({hasText:'snapshot lama'}).first()).toBeVisible();
@@ -287,6 +286,11 @@ test('TA2 historical chart: explain, refresh, guide binding restore and exit',as
 // Count <p> elements in the chat whose whole text is `text` (bubble follow-ups and the active card).
 const shown = (page: Page, text: string) =>
   page.locator(".conversation p").evaluateAll((els, t) => els.filter((e) => e.textContent?.trim() === t).length, text);
+/** The Mode menu is a button (aria-expanded), not a plain-text summary (UAT 12 Oct). */
+const openModes = async (page: Page) => {
+  const b = panel(page).getByRole("button", { name: /Pilih mode/ });
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+};
 const freshConversation = async (page: Page) => {
   await page.evaluate(() => localStorage.removeItem("mentor.conversation"));
   await page.reload();
@@ -311,7 +315,7 @@ test("default demo Guide: five distinct questions, automatic completion, refresh
   await page.reload();
   await expect(page.getByText(/Panduan demo selesai:/)).toBeVisible();
   await expect(card).toHaveCount(0);
-  await panel(page).locator('.modes summary').click();
+  await openModes(page);
   await panel(page).getByRole("button", { name: "Guide Me", exact: true }).click();
   await expect(card.getByText("Langkah 1", { exact: true })).toBeVisible();
   await card.getByRole("button", { name: "Keluar", exact: true }).click();
@@ -406,9 +410,8 @@ test("active question shown once: practice + exit, check, clarification", async 
 
 // D-54: answering the Check question (composer ASK or the Check button) must not leave it as a resumable "guide".
 const checkButton = async (page: Page) => {
-  const modes = panel(page).locator(".modes");
-  if (!(await modes.evaluate((d) => (d as HTMLDetailsElement).open))) await modes.locator("summary").click();
-  await modes.getByRole("button", { name: "Check My Analysis" }).click();
+  await openModes(page);
+  await panel(page).locator("#mode-panel").getByRole("button", { name: "Check My Analysis" }).click();
 };
 const reasoning = "Menurutku support pasti bertahan karena pernah mantul.";
 
@@ -522,13 +525,14 @@ test("TA3 image: keyboard upload → preview → remove → drag-drop → send; 
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
   expect(JSON.parse(turnPosts[0]).contexts[0]).toMatchObject({ source_type: "UPLOADED_IMAGE", user_symbol: null });
   await expect(page.getByText("Uploaded image · bukan data live").first()).toBeVisible();
+  await page.getByRole("button", { name: "Detail gambar" }).click();
   await expect(page.getByText(/symbol tidak diketahui · timeframe tidak diketahui/)).toBeVisible();
   await expect(page.getByAltText("Gambar chart yang dikirim")).toBeVisible();
 
   await page.reload();
   await expect(page.getByAltText("Gambar chart yang dikirim")).toBeVisible();
   await expect(page.getByAltText("Gambar chart yang sedang dipakai")).toBeVisible();
-  await expect(page.getByText(/Label terbaca dari gambar \(3\)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Periksa label \(3\)/ })).toBeVisible();
 
   // Expired image: history stays readable and is clearly labelled.
   const { createClient } = await import("@supabase/supabase-js");
@@ -548,7 +552,7 @@ test("TA3 image: confirm a label, metadata conflict → resolution (survives ref
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
 
   // Confirmation: observation_id + label_ids of the reading in use.
-  await page.getByText(/Label terbaca dari gambar \(3\)/).click();
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
   await page.getByRole("checkbox", { name: /64,250\.5/ }).check();
   await page.getByLabel("Pesan").fill("Bagaimana sumbu harganya?");
   const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/turns"));
@@ -583,6 +587,7 @@ test("TA3 image: confirm a label, metadata conflict → resolution (survives ref
   await card.getByRole("button", { name: "Kirim pilihan" }).click();
   await expect(card).toHaveCount(0);
   await expect(page.getByText(/Metadata: symbol BTCUSDT \(label gambar, dipilih user\)/)).toBeVisible();
+  await page.getByRole("button", { name: "Detail gambar" }).click();
   await expect(page.getByText(/symbol BTCUSDT \(label dikonfirmasi\)/)).toBeVisible();
   await expect(page.getByLabel("Pesan")).toBeEnabled();
 
@@ -626,7 +631,7 @@ test("TA3 retry after refresh resends the stored input: confirmed labels and the
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
 
   // Confirmed labels → provider fails → refresh → retry is attempt 2 with identical input (no IDEMPOTENCY_CONFLICT).
-  await page.getByText(/Label terbaca dari gambar \(3\)/).click();
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
   await page.getByRole("checkbox", { name: /64,250\.5/ }).check();
   await page.getByRole("checkbox", { name: /BTCUSDT/ }).check();
   await page.getByLabel("Pesan").fill("[timeout] sumbu harga?");
@@ -688,7 +693,7 @@ test("TA3 390x844: with 30 readable labels open, the chat pane and the input sta
   await pickFile(page, await imagePng(60));
   await page.getByLabel("Pesan").fill("Apa ini?");
   await page.getByRole("button", { name: "Kirim" }).click();
-  await expect(page.getByText(/Label terbaca dari gambar \(3\)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Periksa label \(3\)/ })).toBeVisible();
   // Max-size reading (30 labels) injected into the GET response; the backend contract allows up to 30.
   await page.route(/\/api\/mentor\/conversations\/[^/]+\?/, async (r) => {
     const res = await r.fetch();
@@ -698,7 +703,7 @@ test("TA3 390x844: with 30 readable labels open, the chat pane and the input sta
     await r.fulfill({ response: res, json: j });
   });
   await page.reload();
-  await page.getByText(/Label terbaca dari gambar \(30\)/).click();
+  await page.getByRole("button", { name: /Periksa label \(30\)/ }).click();
   await expect(page.getByRole("checkbox", { name: /60290\.5/ })).toBeAttached();
   const m = await page.evaluate(() => {
     const panel = document.querySelector(".panel")!.getBoundingClientRect();
@@ -712,4 +717,89 @@ test("TA3 390x844: with 30 readable labels open, the chat pane and the input sta
   await expect(page.getByLabel("Pesan")).toBeInViewport();
   await page.getByLabel("Pesan").fill("masih bisa diketik");
   await expect(page.getByRole("button", { name: "Kirim" })).toBeEnabled();
+});
+
+// ---------------------------------------------------------------- owner mini-UAT 12 Oct 2026: confirmation state + discoverable controls
+test("UAT: a sent confirmation stays in force (follow-up, refresh), an empty send clears it, a new image does not inherit it", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  await pickFile(page, await imagePng(91));
+  await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+  const status = page.locator(".image-status [role=status]");
+  const ask = async (m: string) => {
+    const req = turnPost(page);
+    await page.getByLabel("Pesan").fill(m);
+    await page.getByRole("button", { name: "Kirim" }).click();
+    const body = sentBody(await req);
+    await expect(page.getByText(m)).toBeVisible();
+    await expect(page.getByText("Menyiapkan penjelasan…")).toHaveCount(0);
+    return body.contexts[0].confirmed;
+  };
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  await page.getByRole("checkbox", { name: /64,250\.5/ }).check();
+  await expect(status).toHaveText("Label belum dikonfirmasi · pilihan belum dikirim"); // chosen, not yet a fact
+  expect(await ask("Bagaimana sumbu harganya?")).toMatchObject({ label_ids: ["lbl-3"] });
+  await expect(status).toHaveText("1 label dikonfirmasi");
+  await expect(page.getByText("[TEST PROVIDER] Penjelasan memakai label gambar yang kamu konfirmasi; label lain belum dikonfirmasi.")).toBeVisible();
+  await expect(page.locator("#image-labels")).toHaveCount(0); // panels collapse after a send; the answer gets the room
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  await expect(page.getByRole("checkbox", { name: /64,250\.5 · PRICE_AXIS · dikonfirmasi/ })).toBeChecked();
+  expect(await ask("Lanjut tanpa mengubah centang")).toMatchObject({ label_ids: ["lbl-3"] }); // follow-up keeps it
+  await page.reload();
+  await expect(status).toHaveText("1 label dikonfirmasi"); // restored from the stored request
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  await page.getByRole("checkbox", { name: /64,250\.5/ }).uncheck();
+  await expect(status).toHaveText("1 label dikonfirmasi · pilihan belum dikirim");
+  expect(await ask("Lepas konfirmasi")).toBeNull(); // a deliberate empty choice clears it
+  await expect(status).toHaveText("Label belum dikonfirmasi");
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  await page.getByRole("checkbox", { name: /64,250\.5/ }).check();
+  expect(await ask("Konfirmasi lagi")).toMatchObject({ label_ids: ["lbl-3"] });
+  // A new image starts unconfirmed; its first message carries no old label.
+  await pickFile(page, await imagePng(92));
+  const first = turnPost(page);
+  await page.getByLabel("Pesan").fill("Gambar baru");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  expect(sentBody(await first).contexts[0].confirmed).toBeNull();
+  await expect(status).toHaveText("Label belum dikonfirmasi");
+  expect(await ask("Pertanyaan gambar baru")).toBeNull();
+});
+
+test("UAT: Mode, Detail gambar and Periksa label are visible operable controls; the chat keeps room at 1024x768 and 390x844", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await login(page);
+  await freshConversation(page);
+  await pickFile(page, await imagePng(93));
+  await page.getByLabel("Pesan").fill("Apa ini?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+  for (const name of [/Pilih mode/, "Detail gambar", /Periksa label \(3\)/]) {
+    const b = panel(page).getByRole("button", { name });
+    await expect(b).toBeVisible();
+    await expect(b).toHaveAttribute("aria-expanded", "false");
+    expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await b.focus();
+    await page.keyboard.press("Enter"); // keyboard operable
+    await expect(b).toHaveAttribute("aria-expanded", "true");
+    const c = await b.getAttribute("aria-controls");
+    await expect(page.locator(`#${c}`)).toBeVisible();
+    expect((await box(".conversation")).height, String(name)).toBeGreaterThanOrEqual(100); // one panel open at a time
+    await page.keyboard.press("Space");
+    await expect(b).toHaveAttribute("aria-expanded", "false");
+  }
+  // Resting layout: the chat is the largest region of the panel; Kirim shares the row with Upload/Mode.
+  const conv = await box(".conversation");
+  const composer = await box(".composer");
+  expect(conv.height).toBeGreaterThan(composer.height);
+  expect((await panel(page).getByRole("button", { name: "Kirim" }).boundingBox())!.y).toBeCloseTo((await panel(page).getByRole("button", { name: "Upload image" }).boundingBox())!.y, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await panel(page).getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
+  // Not-yet-available TA4 controls explain themselves visibly instead of looking usable.
+  await expect(panel(page).getByText("Pin & Compare · belum tersedia (TA4)")).toBeVisible();
 });

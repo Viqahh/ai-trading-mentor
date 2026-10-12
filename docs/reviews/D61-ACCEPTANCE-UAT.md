@@ -23,6 +23,65 @@ Owner mencoba upload/remove dan send, lalu menemukan composer terlalu tinggi pad
 
 [Satu batch UX fix](D61-TA3-UAT-UI-FIX-HANDOFF.md) kini mendahului tes berikutnya. Agent memeriksa flow offline sebelum meminta satu retest owner. Baris NOT_RUN di bawah adalah panduan awal; checkpoint ini memperbarui status owner menjadi IN_PROGRESS dengan temuan, bukan PASS.
 
+## Batch perbaikan UI dari mini-UAT owner (13 Oktober 2026, Claude) — siap retest
+Mengikuti [handoff UI fix](D61-TA3-UAT-UI-FIX-HANDOFF.md). Tanpa API live, prompt, approval, ledger, migration atau perubahan server/DB. Skill desain/front-end tidak tersedia di sesi agent ini, jadi acuannya `docs/UX-SPEC.md`.
+
+**A. Konfirmasi — penelusuran pada kode lama** (provider tiruan, key kosong):
+- POST mengirim `confirmed {observation_id, label_ids:["lbl-3"]}`, dan `request` tersimpan.
+- Evidence turn tersebut memuat 64,250.5 `confirmed: true`. **Data di DB tidak hilang.**
+- Akar masalah ada di klien dan mock:
+  - pilihan direset (`setConfirm([])`) setelah kirim;
+  - caption statis "belum dikonfirmasi";
+  - ringkasan mock selalu "label belum dikonfirmasi";
+  - follow-up berikutnya mengirim `confirmed: null`, sehingga konfirmasi diam-diam lepas.
+
+**Perbaikan A:**
+- Konfirmasi yang berlaku = `request` dari pesan terakhir yang selesai pada gambar ini, bila menunjuk pembacaan yang sama (tanpa tabel/endpoint baru).
+- Follow-up membawa konfirmasi itu, dan refresh memulihkannya. Kiriman kosong yang disengaja melepasnya.
+- Gambar atau pembacaan lain tidak mewarisi. Retry tetap memakai input asli.
+- Status: "Label belum dikonfirmasi", "· pilihan belum dikirim", atau "N label dikonfirmasi". Per label: dikonfirmasi / dipilih · belum dikirim / dilepas saat dikirim / belum dikonfirmasi.
+- Ringkasan mock mengikuti `confirmed_labels`.
+
+**B. Kontrol dan susunan:**
+- Mode, Detail gambar, dan Periksa label kini tombol dengan chevron dan `aria-expanded`.
+- Bukti gambar/chart: summary bergaya kontrol (bingkai + chevron).
+- Strip gambar ringkas: thumbnail, "bukan data live", status konfirmasi. Metadata/waktu upload dan "Belajar tanpa gambar" ada di Detail gambar.
+- Hanya satu panel terbuka; panel menutup setelah kirim dan di-scroll sendiri (maks. 20dvh).
+- "Mode: …" dan Kirim sebaris dengan Upload.
+- Pin/Compare tampil sebagai keterangan "belum tersedia (TA4)", bukan tombol mati.
+
+| Ukuran (mock, setelah 1 jawaban gambar) | Chat sebelum | Chat sesudah | Composer sebelum → sesudah |
+| --- | --- | --- | --- |
+| 1440×900 | 258 px | 410 px | 382 → 249 px |
+| 1280×800 | 158 px | 310 px | 382 → 249 px |
+| 1024×768 | 126 px | 278 px | 382 → 249 px |
+| 390×844 | 263 px | 415 px | 382 → 249 px |
+
+Sebelum perbaikan, saat Mode dan label dibuka di 1440×900, chat tertutup seluruhnya dan Kirim terpotong ([before-open-1440](uat-ui/before-open-1440.png)).
+
+Sesudah perbaikan:
+- Label terbuka di 1440×900: chat tetap terlihat ([after-labels-open-1440](uat-ui/after-labels-open-1440.png)).
+- 1024×768 dengan satu panel terbuka: chat ≥ 100 px (e2e).
+- Zoom 200% (setara 720×450 dan 640×400): tanpa scroll horizontal, Kirim terjangkau ≥ 44 px ([after-zoom200](uat-ui/after-zoom200-720x450.png)).
+- Screenshot lain: [before-closed-1024](uat-ui/before-closed-1024.png), [after-closed-1024](uat-ui/after-closed-1024.png), [after-closed-390](uat-ui/after-closed-390.png).
+
+**Dicek agent (Chromium/Playwright, provider tiruan):**
+- Upload/remove, kirim, konfirmasi, follow-up, refresh, lepas konfirmasi, gambar baru tidak mewarisi.
+- Metadata UNKNOWN/LABEL dan retry dengan input asli (e2e yang ada).
+- File buruk: GIF dan PNG rusak ditolak.
+- Mode/Detail/Label dibuka-tutup dengan Enter/Space.
+- 1440/1280/1024/390 dan zoom 200% tanpa scroll horizontal.
+- Regression baru gagal pada kode lama dan lolos sekarang.
+
+**Tidak dicek:** Safari nyata, mobile fisik, kecocokan Figma (NOT_CHECKED).
+
+**Checks:** lint, typecheck, unit 343/343, build, test:db 65/65, e2e 33/33 (31 lama + 2 regression UAT).
+
+**Retest owner** (http://127.0.0.1:3000, akun dev A):
+1. Temukan **Mode: …**, **Detail gambar** dan **Periksa label (3)** tanpa petunjuk.
+2. Centang 64,250.5 → kirim → follow-up → refresh. Status harus "1 label dikonfirmasi" dan konsisten.
+3. Nilai kenyamanan chat/composer pada zoom 100% dan 200%.
+
 ## Yang benar-benar dicek agent (browser bawaan Claude, Chromium, viewport desktop)
 - `/login` 200, root → `/login`; login akun dev A berhasil; banner "TEST PROVIDER · bukan AI nyata" dan tombol Upload Image terlihat.
 - Upload PNG sintetis (canvas 960×540, dibuat di halaman): preview tampil "Belum dianalisis · 15 KB · 960×540px", ada Symbol/Timeframe opsional dan Hapus gambar, serta tombol berganti menjadi Ganti gambar.
@@ -47,5 +106,5 @@ Masalah nyata yang ditemukan agent selama persiapan: tidak ada.
 ## Keputusan owner (diisi viqah)
 - Acceptance text (46 slot): PENDING
 - Acceptance gambar (24 slot, dua profil cap observer): PENDING
-- Mini-UAT: IN_PROGRESS; upload/remove dan send dicoba owner, konfirmasi/layout memiliki temuan; alur lainnya belum diselesaikan owner.
+- Mini-UAT: IN_PROGRESS. Temuan konfirmasi/layout sudah diperbaiki agent dan menunggu retest owner; alur lain belum diselesaikan owner.
 - Di luar scope: pilot, gambar user nyata, aktivasi image produksi, deploy, merge, gate kualitas chart historis TA2 dan persetujuan materi draft.

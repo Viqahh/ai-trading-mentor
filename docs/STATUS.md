@@ -1,5 +1,5 @@
 ## Mini-UAT owner — UX controls dan konfirmasi belum diterima (12 Oktober 2026)
-
+Updated: 13 Oktober 2026 · Perbaikan UI dari mini-UAT owner selesai (konfirmasi tetap berlaku/pulih; Mode, Detail dan Label jadi kontrol jelas; chat 1024×768 126 → 278 px); e2e 33/33; menunggu retest owner · human acceptance text/gambar PENDING · ledger 368/424 HTTP, committed $0,7104131 (tidak berubah)
 Owner sudah mencoba upload/remove dan send. Mode dan label tampak seperti teks biasa yang tidak diketahui bisa dibuka; layout terlalu penuh pada100%; centang/send masih menampilkan status belum dikonfirmasi. Source menunjukkan summary dengan display:flex tanpa indikator jelas, checkbox direset saat sukses, caption statis dan mock SUMMARY kontradiktif. Kehilangan data DB belum terbukti.
 
 [Satu handoff diperluas](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md): skill desain/front-end Claude bila tersedia, UX-SPEC existing, perbaikan kontrol UI mentor dan konfirmasi, checks offline lalu satu retest owner. Tidak membuka ulang eval text/image atau mengubah API/model/prompt/approval. Human acceptance masihPENDING; image produksi false.
@@ -15,6 +15,18 @@ Ledger independent read-only:368/424HTTP,181COUNT/187GENERATE; generationUSD0.49
 # Status and handoff
 Updated: 12 Oktober 2026 · TA3 (observer gpt-6-sol + tutor gpt-6-luna ta3-p5): cap observer 2000, regresi dan 9 slot yang kurang 12/12 DONE + AI ACCEPT → 24/24 slot dengan bukti yang direview AI (dua profil cap; CLEAR ta3-p4 body-kompatibel); human acceptance PENDING, gate gambar NOT PASSED · OpenAI 368/424 HTTP (181 COUNT, 187 GENERATE), generation terukur $0,4932131, committed $0,7104131 dari USD2,50
 
+
+## Perbaikan UI mini-UAT — 13 Oktober 2026 — menunggu retest owner
+- **Penelusuran:** konfirmasi tersimpan di DB (`request`, evidence `confirmed: true`). Bugnya ada di klien (reset, caption statis, follow-up mengirim `null`) dan di ringkasan mock.
+- **Perbaikan:**
+  - Konfirmasi diturunkan dari `request` pesan terakhir pada gambar dan pembacaan yang sama.
+  - Status tiga keadaan.
+  - Kontrol disclosure jelas; satu panel terbuka; composer ringkas.
+  - Pin/Compare diberi keterangan.
+  - Tanpa perubahan server, DB, prompt, model, approval atau ledger.
+- **Checks:** lint, typecheck, unit 343/343, build, test:db 65/65, e2e 33/33 (2 regression UAT baru, gagal pada kode lama).
+- **Belum dicek:** Safari nyata dan Figma (NOT_CHECKED). Screenshot di `docs/reviews/uat-ui/`.
+- **Human acceptance:** PENDING. Mini-UAT owner IN_PROGRESS, menunggu retest.
 
 ## Acceptance + mini-UAT lokal — 12 Oktober 2026 — menunggu owner
 - **Engineering:** tidak ada perubahan kode. Checks terakhir: lint, typecheck, unit 343/343, build, `test:db` 65/65, e2e 31/31 (906c796).

@@ -1,3 +1,13 @@
+## Perbaikan UI mini-UAT selesai — menunggu retest owner (13 Oktober 2026) — mendahului antrean di bawah
+
+- **Konfirmasi:** tetap berlaku untuk follow-up dan refresh; kiriman kosong melepasnya; gambar baru tidak mewarisi.
+- **Kontrol:** Mode, Detail gambar, Periksa label dan Bukti kini jelas sebagai kontrol.
+- **Layout:** composer 382 → 249 px; chat 126 → 278 px di 1024×768.
+- **Bukti dan langkah:** [D61-ACCEPTANCE-UAT](reviews/D61-ACCEPTANCE-UAT.md).
+- **App:** http://127.0.0.1:3000 (provider tiruan).
+
+**Satu antrean aktif:** owner retest tiga langkah (Mode/Detail, konfirmasi + refresh, kenyamanan 100%/200%), lalu memberi keputusan acceptance text dan gambar. Human acceptance tetap PENDING.
+
 ## Antrean aktif — satu batch UX mentor + konfirmasi, offline (12 Oktober 2026)
 
 Owner menemukan kontrol **Mode dan label tidak dikenali sebagai sesuatu yang dapat diklik**, layout terlalu penuh di100%, serta status konfirmasi/reset membingungkan. Scope diperluas dalam [handoff UI yang sama](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md): trace konfirmasi + audit/implementasi seluruh kontrol UI mentor existing, mengikuti UX-SPEC/referensi user dan skill desain Claude bila tersedia. Tidak membuat batch/fondasi baru.

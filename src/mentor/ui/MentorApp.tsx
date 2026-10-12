@@ -5,7 +5,7 @@ import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences"
 import type { Action, Envelope, LearningState } from "../contracts/turn";
 import { activeQuestionTurnId } from "./pending";
 import { IMAGE_MAX_POLLS, MAX_POLLS, POLL_MS, startPolling } from "./poll";
-import { ActiveImage, DraftPreview, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, UnavailableNote, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
+import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, Toggle, UnavailableNote, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
@@ -37,6 +37,7 @@ const ACTION_LABEL: Record<Action, string> = {
   RESUME_GUIDE: "Lanjutkan panduan",
   RESOLVE_IMAGE_METADATA: "Pilih metadata gambar",
 };
+const MODE_NAME = { QUESTION: "Tanya", EXPLAIN_CHART: "Explain Chart", GUIDE: "Guide", CHECK_ANALYSIS: "Check", PRACTICE: "Practice" };
 const ASSESSMENT = { CORRECT: "Tepat", PARTIAL: "Sebagian tepat", INCORRECT: "Belum tepat" };
 const ERROR_TEXT: Record<string, string> = {
   PROVIDER_UNCONFIGURED: "Mentor AI belum dikonfigurasi di server (OPENAI_API_KEY kosong). Belum ada jawaban AI yang bisa dibuat.",
@@ -96,7 +97,10 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [claims, setClaims] = useState({ symbol: "", timeframe: "" });
-  const [confirm, setConfirm] = useState<string[]>([]);
+  // Composer label choice for the image in use; null = unchanged, i.e. the confirmation already sent (sentConfirm).
+  const [confirm, setConfirm] = useState<string[] | null>(null);
+  const [panel, setPanel] = useState<Panel>(null);
+  const modeOpen = panel === "mode";
   const [metaChoices, setMetaChoices] = useState<Record<string, Choice>>({});
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -202,7 +206,7 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
     const imageCtx = draftAtt
       ? [imageSelector(draftAtt.attachment_id, { user_symbol: claims.symbol.trim() || null, user_timeframe: claims.timeframe.trim() || null })]
       : activeImage?.attachment.available
-        ? [imageSelector(activeImage.snapshot_id, { confirmed: confirm.length && activeObservation ? { observation_id: activeObservation.id, label_ids: confirm } : null })]
+        ? [imageSelector(activeImage.snapshot_id, { confirmed: chosen.length && activeObservation ? { observation_id: activeObservation.id, label_ids: chosen } : null })]
         : null;
     req = { ...req, contexts: req.contexts ?? (req.action === "EXIT_GUIDE" ? [] : imageCtx ?? (useChart && snapshot ? selectors([snapshot.context]) : [])) };
     const sentImage = req.contexts?.[0]?.source_type === "UPLOADED_IMAGE" ? req.contexts[0].attachment_id : null;
@@ -221,9 +225,10 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
       if (sentImage) {
         setImageId(sentImage);
         setClaims({ symbol: "", timeframe: "" });
-        setConfirm([]);
+        setConfirm(null); // now shown from the stored request of this turn
       }
       setMetaChoices({});
+      setPanel(null); // the answer gets the room; open panels collapse after a successful send
       await loadConv(conv.conversation_id);
     } catch (e) {
       if (ctrl.signal.aborted) {
@@ -232,7 +237,7 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
       } else {
         const err = e as ApiErr;
         if (err.code === "PREFERENCES_CONFLICT") setPrefs(await api("/api/mentor/preferences"));
-        if (err.code === "CONTEXT_CHANGED") setConfirm([]); // stale labels: the user picks again from the current reading
+        if (err.code === "CONTEXT_CHANGED") setConfirm(null); // stale labels: only a confirmation sent on the current reading remains
         setFailed({ req, err });
         await loadConv(conv.conversation_id).catch(() => {});
       }
@@ -316,6 +321,13 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
   // The reading used by the latest answer on this image = the compatible observation the server reuses.
   const activeObsId = activeImage ? [...(conv?.turns ?? [])].reverse().find((t) => imageOf(t)?.snapshot_id === activeImage.snapshot_id && t.envelope?.image?.observation_id)?.envelope?.image?.observation_id : null;
   const activeObservation = activeImage?.observations.find((o) => o.id === activeObsId) ?? null;
+  // Confirmation in force = what the latest completed message on this image sent (its stored request), if it named
+  // this reading. A sent empty choice clears it; another image/reading never inherits it; retries keep their own input.
+  const lastSent = activeImage ? [...(conv?.turns ?? [])].reverse().find((t) => t.status === "COMPLETED" && imageOf(t)?.snapshot_id === activeImage.snapshot_id
+    && !["RESOLVE_IMAGE_METADATA", "RESUME_GUIDE", "EXIT_GUIDE"].includes(t.action) && t.request) : undefined;
+  const sentSel = lastSent?.request?.contexts[0];
+  const sentConfirm = sentSel?.source_type === "UPLOADED_IMAGE" && sentSel.confirmed && sentSel.confirmed.observation_id === activeObservation?.id ? sentSel.confirmed.label_ids : [];
+  const chosen = confirm ?? sentConfirm;
   const imageReady = Boolean(draftAtt || activeImage?.attachment.available);
   const pendingBinding=s?.pending?.context_binding;
   const mismatch=Boolean(pendingBinding && (isImageBinding(pendingBinding)
@@ -372,11 +384,7 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
           <div className="context">
             <span className="chip">{draftAtt ? "Uploaded image · belum dikirim" : activeImage ? "Uploaded image" : useChart && snapshot ? `${snapshot.context.symbol} · 1h · Historical chart data` : "Belajar konsep · tanpa chart"}</span>
             {rulesActive && <span className="chip gold">Custom rules active</span>}
-            <span className="muted small">
-              <button type="button" disabled aria-describedby="later">Pin chart</button>{" "}
-              <button type="button" disabled aria-describedby="later">Compare</button>
-              <span id="later" className="sr-only">Tersedia setelah chart terhubung (TA4).</span>
-            </span>
+            <span className="chip small muted">Pin &amp; Compare · belum tersedia (TA4)</span>
           </div>
 
           <div className="conversation" aria-live="polite" ref={convRef}>
@@ -458,17 +466,12 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
           >
             {draftAtt && <DraftPreview att={draftAtt} claims={claims} setClaims={setClaims} onRemove={() => removeDraft(draftAtt.attachment_id)} busy={blocked} removeRef={removeRef} />}
             {activeImage && (
-              <ActiveImage img={activeImage} observation={activeObservation} confirm={confirm} setConfirm={setConfirm} busy={blocked}
-                onStop={() => { setImageId(null); setConfirm([]); }} />
+              <ActiveImage key={`${activeImage.snapshot_id}:${activeObservation?.id}`} img={activeImage} observation={activeObservation} sent={sentConfirm} selected={chosen}
+                setSelected={setConfirm} busy={blocked} open={panel} setOpen={setPanel} onStop={() => { setImageId(null); setConfirm(null); setPanel(null); }} />
             )}
             {uploading && <p className="notice" role="status">Mengunggah gambar… Kirim dinonaktifkan sampai selesai.</p>}
             {uploadError && <p className="msg error" role="alert">{uploadError}</p>}
-            {hasTurns && (
-              <details className="modes">
-                <summary>Mode</summary>
-                <div className="actions">{actions}</div>
-              </details>
-            )}
+            {hasTurns && modeOpen && <div id="mode-panel" className="modes disclosure-panel" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) setPanel(null); }}><div className="actions">{actions}</div></div>}
             <label htmlFor="composer" className="sr-only">Pesan</label>
             <textarea
               id="composer"
@@ -500,6 +503,8 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
                   <span id="upload-reason" className="sr-only">Upload gambar belum diaktifkan di server ini.</span>
                 </>
               )}
+              {hasTurns && <Toggle open={modeOpen} onToggle={() => setPanel(modeOpen ? null : "mode")} controls="mode-panel" disabled={metadata} label={`Pilih mode, aktif: ${MODE_NAME[s!.mode]}`}>
+                Mode: {MODE_NAME[s!.mode]}</Toggle>}
               <button className="primary" disabled={blocked || metadata || !draft.trim()}>Kirim</button>
             </div>
           </form>

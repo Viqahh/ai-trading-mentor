@@ -50,7 +50,10 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs, image, mo
     uncertainties: [],
   });
   const out = (d: ReturnType<typeof draft>) => {
-    if (DATA.image) d.sections[0].text = "[TEST PROVIDER] Penjelasan berdasarkan pembacaan gambar upload; label belum dikonfirmasi."; // no unproven numbers
+    // no unproven numbers; the summary follows what was actually confirmed (UAT 12 Oct: it used to deny a sent confirmation)
+    if (DATA.image) d.sections[0].text = DATA.image.confirmed_labels.length
+      ? "[TEST PROVIDER] Penjelasan memakai label gambar yang kamu konfirmasi; label lain belum dikonfirmasi."
+      : "[TEST PROVIDER] Penjelasan berdasarkan pembacaan gambar upload; label belum dikonfirmasi.";
     if (DATA.image && d.turn_intent !== "OUT_OF_SCOPE" && d.turn_intent !== "NEEDS_CLARIFICATION") {
       const ref = DATA.image.image_observation_untrusted.observations[0]?.evidence_ref;
       const confirmed: string[] = DATA.image.confirmed_labels.map((l: { evidence_ref: string }) => l.evidence_ref);

@@ -61,38 +61,68 @@ export function DraftPreview({ att, claims, setClaims, onRemove, busy, removeRef
   );
 }
 
-/** The sent image in use: source chip, metadata with provenance, and unconfirmed readable labels to confirm. */
-export function ActiveImage({ img, observation, confirm, setConfirm, onStop, busy }: {
-  img: ImageView; observation: { id: string; payload: ImageObservation } | null; confirm: string[]; setConfirm: (ids: string[]) => void;
-  onStop: () => void; busy: boolean;
+/** A disclosure that looks and acts like a control (button + chevron + aria-expanded), not plain text. */
+export function Toggle({ open, onToggle, controls, children, disabled, label }: { open: boolean; onToggle: () => void; controls: string; children: React.ReactNode; disabled?: boolean; label?: string }) {
+  return (
+    <button type="button" className="disclosure" aria-expanded={open} aria-controls={controls} onClick={onToggle} disabled={disabled} aria-label={label}>
+      {children}<span className="chev" aria-hidden="true">▾</span>
+    </button>
+  );
+}
+
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+/**
+ * The sent image in use, compact: thumbnail, "not live" and confirmation status stay visible; metadata/time and the
+ * label check open on demand. `sent` = labels confirmed by the last sent message on this reading; `selected` = the
+ * composer's choice, used only when the next message is sent.
+ */
+export type Panel = "mode" | "detail" | "labels" | null; // one composer panel open at a time keeps the chat usable
+export function ActiveImage({ img, observation, sent, selected, setSelected, onStop, busy, open, setOpen }: {
+  img: ImageView; observation: { id: string; payload: ImageObservation } | null; sent: string[]; selected: string[]; setSelected: (ids: string[]) => void;
+  onStop: () => void; busy: boolean; open: Panel; setOpen: (p: Panel) => void;
 }) {
+  const toggle = (k: "detail" | "labels") => setOpen(open === k ? null : k);
   const labels = observation?.payload.readable_labels.filter((l) => CONFIRMABLE.has(l.kind)) ?? [];
+  const dirty = !sameSet(selected, sent);
+  const status = `${sent.length ? `${sent.length} label dikonfirmasi` : "Label belum dikonfirmasi"}${dirty ? " · pilihan belum dikirim" : ""}`;
   return (
     <div className="image-active" aria-label="Gambar yang dipakai">
-      {img.attachment.available
-        // eslint-disable-next-line @next/next/no-img-element -- private, session-checked route
-        ? <img src={contentUrl(img.snapshot_id)} alt="Gambar chart yang sedang dipakai" className="thumb small-thumb" />
-        : <UnavailableNote att={img.attachment} />}
-      <div className="image-meta">
-        <span className="chip small">Uploaded image · bukan data live</span>
-        <span className="small muted">{metadataText(img)} · diunggah {when(img.attachment.created_at)} (bukan tanggal chart)</span>
-        {labels.length > 0 && (
-          <details>
-            <summary>Label terbaca dari gambar ({labels.length}) · belum dikonfirmasi</summary>
-            <fieldset className="label-chips">
-              <legend className="small muted">Centang label yang benar untuk dipakai sebagai fakta pada pesan berikutnya.</legend>
-              {labels.map((l) => (
-                <label key={l.id} className="opt">
-                  <input type="checkbox" checked={confirm.includes(l.id)} disabled={busy}
-                    onChange={(e) => setConfirm(e.target.checked ? [...confirm, l.id] : confirm.filter((x) => x !== l.id))} />
-                  {l.text} <span className="muted small">· {l.kind}</span>
-                </label>
-              ))}
-            </fieldset>
-          </details>
-        )}
-        <button type="button" onClick={onStop} disabled={busy}>Belajar tanpa gambar</button>
+      <div className="image-strip">
+        {img.attachment.available
+          // eslint-disable-next-line @next/next/no-img-element -- private, session-checked route
+          ? <img src={contentUrl(img.snapshot_id)} alt="Gambar chart yang sedang dipakai" className="thumb small-thumb" />
+          : <UnavailableNote att={img.attachment} />}
+        <div className="image-status">
+          <span className="chip small">Uploaded image · bukan data live</span>
+          {labels.length > 0 && <span className={`chip small${sent.length ? " gold" : ""}`} role="status">{status}</span>}
+        </div>
       </div>
+      <div className="row">
+        <Toggle open={open === "detail"} onToggle={() => toggle("detail")} controls="image-detail">Detail gambar</Toggle>
+        {labels.length > 0 && <Toggle open={open === "labels"} onToggle={() => toggle("labels")} controls="image-labels">Periksa label ({labels.length})</Toggle>}
+      </div>
+      {open === "detail" && (
+        <div id="image-detail" className="disclosure-panel">
+          <p className="small muted">{metadataText(img)} · diunggah {when(img.attachment.created_at)} (bukan tanggal chart)</p>
+          <button type="button" onClick={onStop} disabled={busy}>Belajar tanpa gambar</button>
+        </div>
+      )}
+      {open === "labels" && (
+        <fieldset id="image-labels" className="disclosure-panel label-chips">
+          <legend className="small muted">Pilihan berlaku setelah dikirim bersama pertanyaanmu, lalu tetap dipakai untuk gambar ini.</legend>
+          {labels.map((l) => {
+            const on = selected.includes(l.id);
+            const state = sent.includes(l.id) ? (on ? "dikonfirmasi" : "dilepas saat dikirim") : on ? "dipilih · belum dikirim" : "belum dikonfirmasi";
+            return (
+              <label key={l.id} className="opt">
+                <input type="checkbox" checked={on} disabled={busy} onChange={(e) => setSelected(e.target.checked ? [...selected, l.id] : selected.filter((x) => x !== l.id))} />
+                <span>{l.text} <span className="muted small">· {l.kind} · {state}</span></span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
     </div>
   );
 }

@@ -1,3 +1,13 @@
+## Active independent review of 08281f11 — takes precedence (12 October 2026)
+
+Read [Codex TA3 image review](reviews/D61-TA3-IMAGE-CODEX-REVIEW.md). **Do not accept image quality as-is:** 23/24 DONE is coverage, and 13/24 observers transcribed an undrawn PRICE_AXIS label. Current tutor masking/provenance protections worked, but user-confirmable OCR candidates are not reliably grounded. T3-CROPPED remains INCOMPLETE; exact semantic validator errors were not preserved. All five E24 observers did transcribe the visible date; tutor/spec attribution is the conflict.
+
+**One next milestone:** bounded validation diagnostics + observer visible-only transcription/Indonesian rules + image UNKNOWN/date/clarification contract, then qualification-gated evaluation under the new identity. Text ta2-p6 and accepted external text evidence stay unchanged. Run CLEAR first; stop before the remaining suite if grounding still fails. Observer/tutor bumps affect all 24 units, so do not reuse old DONE for new identity.
+
+Current ledger independently reconciled: 232/300 HTTP (113 COUNT /119 GENERATE), measured generation USD0.0533708, committed USD0.1889708 including COUNT allowance. Remaining68 is insufficient for the full new-identity worst168 HTTP. Proposed approval total400 HTTP /USD1 unchanged is **not an amendment or live authorization by this review**. See [single next handoff](reviews/D61-TA3-NEXT-HANDOFF.md); its explicit live authorization applies only if owner adopts that prompt. No live call, application change or approval/ledger edit by Codex.
+
+Human review/acceptance remains PENDING. MENTOR_IMAGE_ENABLED remains false; Gemini remains PAUSED. Historical implementation queues below are superseded by this checkpoint.
+
 # WORK-NEXT — OpenAI (D-61): migrasi dan smoke awal selesai; review dan approval berikutnya
 
 ### TA3 eval gambar OpenAI selesai dijalankan (12 Okt) — antrean berikutnya

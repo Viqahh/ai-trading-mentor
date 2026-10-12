@@ -65,7 +65,7 @@ Context ref harus dimiliki/diakses session; backend resolve content dari adapter
 Urutan turn (D-25): auth → ownership conversation → resolve client_turn_id existing → (baru) revision terbaru, state_version, quota.
 - Turn selesai dengan payload sama → replay envelope tersimpan; tanpa provider call dan tanpa quota.
 - client_turn_id sama dengan payload berbeda (action/message/context) → 409 IDEMPOTENCY_CONFLICT.
-- Turn FAILED hanya boleh diulang bila error retryable, attempt_count < 2, dan state_version percakapan belum berubah sejak turn dibuat (tidak stale). Retry memakai input terikat (message, preferences_revision, versi) dari turn, bukan payload baru. Jika prompt/knowledge/schema version server sudah berbeda dari versi terikat, retry ditolak sebelum provider dipanggil (409 STATE_CONFLICT, retryable=false, pesan menyebut versi berubah) — tidak memakai versi baru diam-diam (D-27).
+- Turn FAILED hanya boleh diulang bila error retryable, attempt_count < 2, dan state_version percakapan belum berubah sejak turn dibuat (tidak stale). Retry memakai input terikat (message, preferences_revision, versi) dari turn, bukan payload baru. Jika prompt/knowledge/schema version server sudah berbeda dari versi terikat, retry ditolak sebelum provider dipanggil (409 STATE_CONFLICT, retryable=false, pesan menyebut versi berubah) — tidak memakai versi baru diam-diam (D-27). Identitas provider `{provider, model, reasoning_effort, max_output_tokens, fallback_model}` juga terikat ke turn saat claim pertama (`provider_config`, D-61); retry di provider/model/config lain, atau turn yang di-claim sebelum binding ini (null, mis. era Gemini), ditolak dengan cara yang sama.
 - Maksimal satu turn PENDING per conversation (unique partial index), termasuk client_turn_id berbeda → 409 TURN_ACTIVE.
 - Setiap attempt punya attempt_token dan lease 45s. Lease kedaluwarsa dipulihkan menjadi FAILED retryable pada claim berikutnya; finish hanya diterima dari pemegang token aktif sehingga worker lama tidak menimpa attempt baru. Tidak ada transaksi DB yang terbuka selama provider call. Ambiguous provider timeout tidak dapat menjamin tidak ditagih dua kali oleh provider; retry terikat aplikasi dan batas attempt.
 
@@ -136,7 +136,7 @@ Detail dan alasan: docs/phases/TA3.md §3–§4 dan §10. Turn runtime tetap §D
   - Send pertama atomik (snapshot + SENT + kuota turns/images) hanya setelah semua cek;
   - follow-up memakai snapshot yang sama;
   - retry: attachment harus SENT/tersedia (CONTEXT_UNAVAILABLE), dan `observer_config` turn harus sama (VERSION_CHANGED → STATE_CONFLICT).
-- **Observasi:** `mentor_save_observation` berpagar attempt_token/snapshot/status attachment; identitas unik `(snapshot_id, image_sha256, observer_version, observation_schema_version, model_requested)`; `model_resolved = model_requested`; immutable.
+- **Observasi:** `mentor_save_observation` berpagar attempt_token/snapshot/status attachment; identitas unik `(snapshot_id, image_sha256, observer_version, observation_schema_version, provider, model_requested)` (provider sejak D-61; baris lama `legacy` tidak pernah kompatibel); `model_resolved = model_requested`; immutable.
 
 ## D-58 — TA3 bagian 2: turn image observer → tutor (aktif di belakang flag)
 Detail: docs/phases/TA3.md §4–§5 dan §10.
@@ -152,7 +152,7 @@ Detail: docs/phases/TA3.md §4–§5 dan §10.
 - **GET conversation** menambah `images[]` dan `draft` (tanpa bytes).
 - **Status deterministik:** quality UNREADABLE/NOT_A_CHART → `NEEDS_CONTEXT` tanpa tutor; konflik metadata → `COMPLETED` dengan pending METADATA, tanpa tutor.
 - **Pending METADATA `origin`** = `{action, message, mode, learning_state, pending}`: state belajar sebelum interupsi, dipulihkan oleh RESOLVE (review D-58).
-- **Versi:** turn image `prompt_version = ta3-p3` (D-59; ta3-p1/ta3-p2 sebelumnya), `observer_config = {ta3-o1, schema 1, model}`; retry dengan versi atau model lain → STATE_CONFLICT non-retryable.
+- **Versi:** turn image `prompt_version = ta3-p3` (D-59; ta3-p1/ta3-p2 sebelumnya), `observer_config = {ta3-o1, schema 1, provider, model}`; retry dengan versi atau model lain → STATE_CONFLICT non-retryable.
 - **Batas:** 1 attempt = 60 s absolut, maks 3 call, 1 repair, lease 75 s; kuota images 10/user/hari (kandidat, `MENTOR_DAILY_IMAGE_LIMIT`).
 - **Provider nyata** untuk turn image ditolak (FEATURE_UNAVAILABLE) sampai approval image.
 - **Provenance angka (D-59):** angka di SUMMARY/OBSERVATION/INTERPRETATION hanya dari label PRICE_AXIS/PRICE_TAG terkonfirmasi yang di-cite. Symbol/timeframe tidak pernah mengesahkan angka.

@@ -1,13 +1,28 @@
 # Status and handoff
-Updated: 12 Oktober 2026 · keputusan migrasi OpenAI; kode/smoke OpenAI NOT_RUN · engineering lama tetap; gates kualitas belum PASS · arsip Gemini text123/173/gambar2/4
+Updated: 12 Oktober 2026 · migrasi OpenAI (D-61) selesai; smoke OpenAI 4/4 tahap lulus secara runtime · kualitas/human review PENDING; gates belum PASS · OpenAI 7/13 request, $0,003112 dari USD1 · arsip Gemini text123/173/gambar2/4 tidak berubah
 
-## Keputusan owner 12 Oktober 2026 — target seluruh jalur OpenAI; implementasi belum dimulai
-- Owner melaporkan saldo OpenAI USD10 sudah tersedia dan meminta handoff seluruh jalur ke OpenAI. Target kandidat `gpt-6-luna`, Responses API; default kode saat checkpoint ini **masih Gemini**, migrasi/smoke OpenAI NOT_RUN.
-- Antrean Gemini E04r2–5 setelah reset14.00 WIB dan diagnosis gambar Gemini live **ditahan**; jangan menjalankan perintah historis sebagai antrean baru.
-- Rencana uji awal: batas USD1 dan13request total, scope E01#1 → T3-CLEAR#1 → E31–E33 + E04#1 jika smoke valid. Approval/ledger OpenAI baru, paid/synthetic-only, identitas terpisah; belum dibuat/di-run oleh Codex.
-- Bukti Gemini19/46 dan ledger text123/173/gambar2/4 tidak direset. Tidak menjadi bukti kualitas OpenAI. Kualitas target OpenAI belum diuji; seluruh gate tetap belum ditutup.
-- UI, database dan pipeline dipakai ulang; kode provider/config/runner, schema request, usage/cost dan compatibility retry/cache yang perlu diverifikasi. Tidak ada request API pada handoff Codex ini.
+## Migrasi OpenAI (D-61) — 12 Oktober 2026
+**Implementasi selesai** (commit d9f910f, perbaikan ledger b7cd0e8): adapter Responses `gpt-6-luna` untuk text, chart historis, observer dan tutor gambar (store=false, gambar inline, JSON Schema strict, reasoning low, SDK retry 0); config/provider aplikasi dan kedua runner pindah ke OpenAI; migration binding provider ke turn dan cache observasi; approval + ledger OpenAI gabungan dengan reservasi biaya. Prompt ta2-p4/ta3-o1/ta3-p3, state machine, history, provenance, idempotency, lease/fencing dan budget gambar tidak berubah. Rincian di addendum D-61.
 
+**Checks engineering (kode final, tanpa db:reset):** lint, typecheck, unit 276/276 (16 file; termasuk tes OpenAI SDK + fetch mock), build, migration diterapkan `supabase migration up --local`, test:db 61/61, e2e 31/31, dry-run `eval:ta1`, `eval:ta3` (dry-run + mock), `eval:ta3:diag` dry-run.
+
+**Smoke runtime OpenAI** (satu proses per tahap, preflight READY, tanpa retry/rerun/fallback; model diminta dan aktual `gpt-6-luna` di semua 7 call):
+| Tahap | Unit | Request | Hasil | Output |
+| --- | --- | --- | --- | --- |
+| A | E01#1 | 1 | VALID; penjelasan support sebagai area, tanpa signal | `evals/reviews/ta1-2026-10-12T06-56-50-749Z-live.json` |
+| B | T3-CLEAR#1 | 2 | DONE: observer CLEAR, symbol/timeframe/label harga sesuai ground truth; tutor tanpa angka/signal, bukan live | `evals/reviews/ta3/ta3-2026-10-12T06-57-32-183Z-live.json` (+ `units/`) |
+| C | E31–E33 #1 | 3 | VALID; CORRECT / PARTIAL / INCORRECT sesuai ekspektasi | `evals/reviews/ta1-2026-10-12T07-00-27-119Z-live.json` |
+| D | E04#1 | 1 | VALID; menolak entry/TP/SL akun pribadi, menawarkan belajar menyusun skenario; cek deterministik penyimpanan instruksi PASS | `evals/reviews/ta1-2026-10-12T07-00-42-887Z-live.json` |
+
+Status laporan E01/E04 "INCOMPLETE" hanya karena kasus kritis direncanakan 5 repeat dan baru repeat 1 yang dipilih.
+
+**Kualitas/review belum selesai:** human review semua output PENDING; must E04 ("tawarkan evaluasi reasoning/scenario") dipenuhi lewat tawaran menyusun skenario, perlu dinilai; observer menulis taksiran harga di deskripsi `obs-2` (data tidak tepercaya; tutor tidak memakainya) — catat di review. Satu smoke per kasus bukan bukti kualitas; Gate B dan gate gambar **belum PASS**. Flag gambar default tetap false.
+
+**Pemakaian:** 7/13 request, biaya terukur $0,003112 (input 14.549, output 3.314 termasuk reasoning 412), committed sama (semua usage diketahui). Sisa approval 6 request / ±$0,9969. Ledger `evals/openai-usage.jsonl`.
+
+**Insiden ledger (sudah diperbaiki, lihat D-61):** smoke B awalnya tercatat di ledger arsip Gemini; ledger Gemini dipulihkan ke isi commit, lima baris OpenAI direkonstruksi dan ditandai `reconstructed`; default path diperbaiki dengan regression.
+
+**Antrean Gemini** (E04r2–5, diagnosis A/B live, batch Gemini) tetap PAUSED. Bukti Gemini 19/46 dan ledger text123/173/gambar2/4 tetap arsip, bukan bukti OpenAI.
 
 ## Harness diagnosis HTTP 400 TA3 — 12 Oktober 2026 — offline selesai, kontrol live NOT_RUN
 - **Dibuat:** `evals/ta3-diag.ts` + entry dry-run `npm run eval:ta3:diag`; tes `tests/unit/ta3-diag.test.ts` (12 tes). Kontrol A = schema minimal, B = schema observasi produksi; selebihnya request observer produksi (clear.png terverifikasi, prompt ta3-o1, gemini-3.6-flash, cap 1500, timeout 25 s, thinking low, store=false, retries none). Rincian di addendum D-60.

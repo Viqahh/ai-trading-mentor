@@ -30,6 +30,7 @@ Jangan membuat class/service per fungsi kecil. Satu interface provider, satu con
 Tidak menjalankan tools untuk broker, web search, arbitrary URL atau code execution.
 
 ## Model/API decision
+**Berlaku sejak D-61 (12 Oktober 2026):** satu jalur produksi OpenAI Responses API, model `gpt-6-luna` untuk text, chart historis, observer dan tutor gambar; `store:false`, gambar inline `input_image` (data URL), `text.format` JSON Schema strict, `reasoning.effort: low` eksplisit, SDK `maxRetries: 0`. Server: `OPENAI_API_KEY` (server-only), `MENTOR_PRIMARY_MODEL` (default gpt-6-luna), `MENTOR_MAX_OUTPUT_TOKENS` (default 2.400; observer 1.500). Nama model Gemini ditolak (PROVIDER_UNCONFIGURED). Adapter Gemini hanya tersisa untuk harness diagnosis arsip yang PAUSED. Paragraf Gemini di bawah adalah catatan historis.
 Official models directory yang dibuka 3 Oktober 2026 mencantumkan stable **gemini-3.8-flash**. Jadikan kandidat pertama text dan vision; belum merupakan hasil benchmark project.
 Konfigurasi server: GEMINI_API_KEY, MENTOR_PRIMARY_MODEL, MENTOR_FALLBACK_MODEL, MENTOR_FALLBACK_ENABLED (default false), MENTOR_MAX_OUTPUT_TOKENS (default 1.200; kandidat eval 2.400, D-36). MENTOR_API_MODE tidak diimplementasikan: hanya Interactions (D-26). Jangan memakai alias latest atau menanam model ID dalam banyak file.
 Interactions API tercantum di dokumentasi resmi; TA0 memeriksa versi SDK, fitur schema/image, retention dan hasil smoke test sebelum memilih endpoint. Tidak mengandalkan klaim tanggal GA dalam diskusi sebelumnya.

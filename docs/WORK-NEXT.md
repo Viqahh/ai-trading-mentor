@@ -1,3 +1,13 @@
+## Active Codex review of d3596b89 — finish resource-cap slice (12 October 2026)
+
+Read [ta3-p5/cap review](reviews/D61-TA3-P5-CAP-CODEX-REVIEW.md). Conditional tutor correction and14new completed units accepted; with CLEARp4 compatible-body row,15/24quality evidence. E24#3 error explicitly “incomplete (max_output_tokens)”, output1500. Pending9unique slots: E24#3–5/E25#1–5/NOTCHART. No prompt/model experiment requested.
+
+[Single cap2000 handoff](reviews/D61-TA3-CAP2000-HANDOFF.md) proposes outputcap2000 plus three safety regressions CROPPED/E22#1/E23#1, then pending9. Keep old1500 outputs with original config; they are not byte-identical2000 evidence. Owner-adopted policy admits two explicitly labeled resource profiles, not one uniform configuration or automatic resume. If all pass, requiredindex12retained1500+12new2000, oldthree1500supplemental. Formalhumanacceptancepending.
+
+Ledger320/424HTTP (157COUNT/163GENERATE), generationUSD0.3253047, committedUSD0.5137047. Plan12unitsworst38generation/76HTTP (24Sol+14Luna), incrementalUSD1.1352, projectedUSD1.6489047/396HTTP. Fits424/USD2.50 with unchanged12000inputceiling/prices/COUNTallowance. Outputcap/policy permission is proposed in handoff; **Codex did not amend approval or call API**.
+
+Observerta3-o2/tutorta3-p5/textta2-p6 unchanged; imagefeaturefalse, GeminiPAUSED. Olderqueuesbelow superseded.
+
 ## TA3 ta3-p5 + sisa eval — berhenti di E24#3 (observer INCOMPLETE pada cap 1500) (12 Oktober 2026) — mendahului antrean di bawah
 
 - **Fix (c9558b6):** aturan sumbu kondisional ta3-p5. Slice yang berubah lolos: CROPPED dan E22×5 diterima AI review.

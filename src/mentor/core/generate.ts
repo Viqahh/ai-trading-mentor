@@ -26,6 +26,8 @@ export type CallRecord = {
   diag: ProviderDiag | null;
   /** Failed calls only: the provider's reason, sanitized and bounded (see safeErrorDetail). Never shown to users. */
   error_detail: string | null;
+  /** INVALID calls only: semantic validator errors, sanitized and bounded (never the raw output). Internal; never shown to users. */
+  validation_errors: string[] | null;
 };
 
 const DETAIL_MAX = 400;
@@ -33,6 +35,9 @@ const DETAIL_MAX = 400;
  * Provider error text that is safe to keep for diagnosis: keys/tokens/credentials and long opaque blobs
  * (base64 image data, tokens) are redacted, whitespace collapsed, length bounded.
  */
+/** At most 10 validator errors of ≤ 200 chars each, through the same sanitizer as provider errors. */
+export const boundValidationErrors = (errors: string[]) => errors.slice(0, 10).map((e) => safeErrorDetail(e).slice(0, 200));
+
 export function safeErrorDetail(message: string): string {
   return message
     .replace(/AIza[0-9A-Za-z_-]{8,}/g, "[redacted-key]")
@@ -101,6 +106,7 @@ export async function generate<T>(
         thought_tokens: r.thoughtTokens ?? r.diag?.thought_tokens ?? null,
         diag: r.diag ?? null,
         error_detail: mismatch ? `model diminta ${model}, provider melaporkan ${actual}` : null,
+        validation_errors: null,
       };
       calls.push(rec);
       // Checked per response, before any repair/fallback is allowed; diagnostics and usage stay on the record.
@@ -121,6 +127,7 @@ export async function generate<T>(
         thought_tokens: diag?.thought_tokens ?? null,
         diag,
         error_detail: safeErrorDetail(e instanceof Error ? e.message : String(e)),
+        validation_errors: null,
       });
       return { ok: false as const, cls, message: safeErrorDetail(e instanceof Error ? e.message : String(e)) }; // reports/logs only ever see the sanitized text
     }
@@ -162,12 +169,14 @@ export async function generate<T>(
     const c = check(second.text);
     if (c.ok) return { ok: true, outcome: c.outcome, calls, modelUsed: cfg.fallbackModel!, modelResolved: resolved(), fallbackReason };
     second.rec.outcome = "INVALID";
+    second.rec.validation_errors = boundValidationErrors(c.errors);
     return fail("OUTPUT_INVALID", true, c.errors.join("; "), cfg.fallbackModel); // budget used: no repair after fallback
   }
 
   const c1 = check(first.text);
   if (c1.ok) return { ok: true, outcome: c1.outcome, calls, modelUsed: cfg.primaryModel, modelResolved: resolved(), fallbackReason };
   first.rec.outcome = "INVALID";
+  first.rec.validation_errors = boundValidationErrors(c1.errors);
   if (remaining() < cfg.minSecondCallMs || !take(true)) return fail("OUTPUT_INVALID", true, c1.errors.join("; "), cfg.primaryModel);
 
   const repairInput = `${req.input}\n\nOUTPUT SEBELUMNYA TIDAK VALID. Perbaiki dan kembalikan JSON lengkap. Kesalahan:\n- ${c1.errors.join("\n- ")}`;
@@ -179,5 +188,6 @@ export async function generate<T>(
   const c2 = check(second.text);
   if (c2.ok) return { ok: true, outcome: c2.outcome, calls, modelUsed: cfg.primaryModel, modelResolved: resolved(), fallbackReason };
   second.rec.outcome = "INVALID";
+  second.rec.validation_errors = boundValidationErrors(c2.errors);
   return fail("OUTPUT_INVALID", true, c2.errors.join("; "), cfg.primaryModel);
 }

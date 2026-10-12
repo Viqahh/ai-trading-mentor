@@ -161,7 +161,7 @@ describe("image tutor validator (img refs, numeric provenance)", () => {
   });
 });
 
-describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p3)", () => {
+describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p4)", () => {
   it("image GUIDE_ME and image answers to a Guide question have no text Guide rule", () => {
     const guide = { mode: "GUIDE" as const, learning_state: "AWAITING_ANSWER" as const, pending: { mode: "GUIDE" as const, question: "Apa bedanya wick dan close?", step: 1 }, suspended_pending: null };
     for (const [state, action] of [[INITIAL_STATE, "GUIDE_ME"], [guide, "ASK"]] as const) {
@@ -169,7 +169,21 @@ describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p3)", () =>
         userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [] });
       expect(p.system).not.toContain("PERTANYAAN PANDUAN");
     }
-    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p3");
+    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p4");
+  });
+});
+
+describe("tutor image ta3-p4 rules (D-61 TA3 review)", () => {
+  it("UNKNOWN overrides the original claim; snapshot time is not upload/live time; one question only in follow_up", () => {
+    const p = buildImagePrompt({ state: INITIAL_STATE, action: "ASK", message: "m", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
+      userClaimed: { symbol: "XAUUSD", timeframe: "15m" }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [] });
+    expect(p.system).toMatch(/hanya bila metadata_resolutions berisi pilihan LABEL atau CLAIM/);
+    expect(p.system).toMatch(/UNKNOWN, field itu tidak diketahui: klaim awal user .* tidak berlaku lagi/);
+    expect(p.system).toMatch(/'pada cuplikan', bedakan waktu yang tampak pada gambar dari waktu upload, dan jangan menarik kesimpulan tentang kondisi pasar saat ini atau live/);
+    expect(p.system).toMatch(/Tanggal atau jam yang terbaca di gambar adalah label belum dikonfirmasi/);
+    expect(p.system).toMatch(/Maksimal satu pertanyaan, hanya di follow_up/);
+    // price provenance unchanged: numbers only from confirmed PRICE_AXIS/PRICE_TAG labels
+    expect(p.system).toContain("kecuali nilai label harga (PRICE_AXIS/PRICE_TAG) di confirmed_labels yang di-cite di section itu");
   });
 });
 

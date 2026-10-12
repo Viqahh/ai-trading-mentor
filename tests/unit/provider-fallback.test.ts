@@ -73,6 +73,33 @@ describe("requireResolvedModel: provider-reported model checked per response (ev
   });
 });
 
+describe("validation_errors on INVALID calls (D-61 TA3 review)", () => {
+  const noFallback = { ...cfg, fallbackEnabled: false };
+  it("primary INVALID + repair INVALID: both records keep the sanitized validator errors; valid/errored calls keep null", async () => {
+    const errs = ["Angka 2300 tanpa label gambar terkonfirmasi", "evidence_ref tidak dikenal: img:x:y:obs-9 key=sk-proj-SENTINEL1234567890abcdef", `sections.0.text: ${"A".repeat(60)}`];
+    const { p } = scripted("bad-1", "bad-2");
+    const g = await generate(p, noFallback, req, () => ({ ok: false as const, errors: errs }));
+    expect(g).toMatchObject({ ok: false, code: "OUTPUT_INVALID" });
+    expect(g.calls.map((c) => [c.purpose, c.outcome])).toEqual([["PRIMARY", "INVALID"], ["REPAIR", "INVALID"]]);
+    for (const c of g.calls) {
+      expect(c.validation_errors![0]).toBe("Angka 2300 tanpa label gambar terkonfirmasi");
+      expect(c.validation_errors![1]).toBe("evidence_ref tidak dikenal: img:x:y:obs-9 key=[redacted]");
+      expect(c.validation_errors![2]).toBe("sections.0.text: [redacted-data]"); // long blobs (model text) never kept
+    }
+    expect(JSON.stringify(g.calls)).not.toMatch(/bad-1|bad-2|SENTINEL/); // never the raw output or secrets
+  });
+  it("primary INVALID + repair OK: only the invalid call carries errors; bounded to 10 × 200 chars", async () => {
+    const { p } = scripted("bad", VALID);
+    const g = await generate(p, noFallback, req, (t) => (t === VALID ? { ok: true as const, outcome: 1 } : { ok: false as const, errors: Array.from({ length: 15 }, (_, i) => `e${i} ${"x ".repeat(200)}`) }));
+    expect(g.ok).toBe(true);
+    expect(g.calls[0].validation_errors).toHaveLength(10);
+    expect(g.calls[0].validation_errors!.every((e) => e.length <= 200)).toBe(true);
+    expect(g.calls[1].validation_errors).toBeNull();
+    const err = await generate(scripted(e503()).p, noFallback, req, check);
+    expect(err.calls[0].validation_errors).toBeNull();
+  });
+});
+
 describe("fallback mechanics (mock; proves mechanics, not model quality)", () => {
   it("primary success: 1 call, no fallback", async () => {
     const { p } = scripted(VALID);

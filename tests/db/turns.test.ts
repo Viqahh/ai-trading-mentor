@@ -400,6 +400,18 @@ describe("learning flow with the test double", () => {
     expect(legacy.seen).toHaveLength(0);
   });
 
+  it("D-61 TA3 review: INVALID calls keep sanitized validation_errors in provider_calls; the public error stays generic", async () => {
+    const conv = await createConversation(db, A);
+    const b = body(conv);
+    expect(await code(runTurn(db, A, conv.conversation_id, b, deps(counting("{not json").p)))).toBe("OUTPUT_INVALID");
+    const row = (await db.from("mentor_turns").select("provider_calls, error").eq("client_turn_id", b.client_turn_id).single()).data!;
+    expect(row.provider_calls.map((c: { purpose: string; outcome: string; validation_errors: string[] }) => [c.purpose, c.outcome, c.validation_errors]))
+      .toEqual([["PRIMARY", "INVALID", ["Output bukan JSON valid"]], ["REPAIR", "INVALID", ["Output bukan JSON valid"]]]);
+    expect(row.error.message).toBe("Jawaban mentor tidak lolos validasi.");
+    const g = await getConversation(db, A, conv.conversation_id, null);
+    expect(JSON.stringify(g)).not.toContain("Output bukan JSON valid"); // never in the user-facing conversation
+  });
+
   it("logs model, call count, latency and tokens without message content", async () => {
     const conv = await createConversation(db, A);
     await runTurn(db, A, conv.conversation_id, body(conv, { message: "rahasia-unik-123" }), deps(counting(good()).p));

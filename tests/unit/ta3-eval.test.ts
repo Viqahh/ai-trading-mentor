@@ -90,6 +90,29 @@ describe("D-61 ledger default (regression: the first OpenAI image smoke was logg
   });
 });
 
+describe("D-61 TA3 review: validator errors reach unit evidence and the review sheet; prompts ta3-o2/ta3-p4", () => {
+  it("INVALID tutor after one repair: unit result and review sheet carry validation_errors, not the raw output", async () => {
+    const g = fakeProvider({ tutorText: () => "{not json" });
+    const ledger = tmpLedger();
+    const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
+    const calls = r.results[0].stages[0].calls;
+    expect(calls.map((c) => [c.stage, c.purpose, c.outcome, c.validation_errors])).toEqual([
+      ["OBSERVER", "PRIMARY", "OK", null], ["TUTOR", "PRIMARY", "INVALID", ["Output bukan JSON valid"]], ["TUTOR", "REPAIR", "INVALID", ["Output bukan JSON valid"]]]);
+    expect(reviewSheetTa3(r)).toContain("TUTOR/REPAIR INVALID: Output bukan JSON valid");
+    const evidence = readFileSync(ledgerOf(ledger).find((l) => l.kind === "unit")!.evidence as string, "utf8");
+    expect(evidence).toContain('"validation_errors"');
+    expect(evidence).not.toContain("{not json");
+  });
+  it("observer ta3-o2: transcription only, no interpolation/reconstruction, Indonesian descriptions; no fixture truth in the prompt", async () => {
+    const { buildObserverPrompt, OBSERVER_VERSION, IMAGE_PROMPT_VERSION } = await import("@/mentor/core/compile");
+    const o = buildObserverPrompt();
+    expect([OBSERVER_VERSION, IMAGE_PROMPT_VERSION]).toEqual(["ta3-o2", "ta3-p4"]);
+    expect(o.system).toMatch(/jangan menginterpolasi nilai sumbu, melengkapi deret angka .* merekonstruksi label yang tertutup/);
+    expect(o.system).toMatch(/bahasa Indonesia\. Teks readable_labels tetap persis/);
+    for (const truth of ["2260", "2257.83", "WETH", "12 Mei"]) expect(o.system + o.input).not.toContain(truth);
+  });
+});
+
 describe("D-61 image eval: evidence policy binds resume; any provider error halts", () => {
   it("the 12 Oct T3-CLEAR DONE (recorded before the evidence mask) is not reused for today's pipeline (real ledger, read only)", () => {
     const plan = planUnits({ mode: "live", env, units: ["T3-CLEAR#1"] });
@@ -112,7 +135,7 @@ describe("runs", () => {
     const r = await runTa3();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect([r.status, r.provider_calls, r.gate, r.quality_evidence, r.human_review]).toEqual(["PREPARED", 0, "NOT_PASSED", false, "PENDING"]);
-    expect(r.versions).toEqual({ observer: "ta3-o1", observation_schema: 1, tutor_image_prompt: "ta3-p3", text_prompt_unchanged: "ta2-p6" });
+    expect(r.versions).toEqual({ observer: "ta3-o2", observation_schema: 1, tutor_image_prompt: "ta3-p4", text_prompt_unchanged: "ta2-p6" });
     expect(r.observer_request.input).not.toMatch(/WETH|2257|XAUUSD/);
     expect(reviewSheetTa3(r)).toMatch(/E25 \| 5× \| injection/);
   });
@@ -311,7 +334,7 @@ describe("review 7e1c7f8 — resume is bound to the evaluation identity and stor
     const cfg = loadConfig(env3);
     const base = evalIdentity("mock", cfg);
     for (const changed of [evalIdentity("live", cfg), evalIdentity("mock", { ...cfg, primaryModel: "model-b" }), evalIdentity("mock", cfg, "0".repeat(64)),
-      { ...base, tutor_image_prompt: "ta3-p4" }, { ...base, observer_version: "ta3-o2" }, { ...base, knowledge_version: "k2" }, { ...base, response_schema_version: 3 }])
+      { ...base, tutor_image_prompt: "ta3-p5" }, { ...base, observer_version: "ta3-o3" }, { ...base, knowledge_version: "k2" }, { ...base, response_schema_version: 3 }])
       expect(changed).not.toEqual(base);
     const planned = (c: typeof TA3_CASES) => planUnits({ mode: "mock", env: env3, units: ["T3-CLEAR#1"], usagePath: ledger, cases: c }).todo.length;
     expect(planned(TA3_CASES)).toBe(0);

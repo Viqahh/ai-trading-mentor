@@ -152,7 +152,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(d.image.confirmed_labels).toEqual([]);
     const row = await turnOf(conv, b.client_turn_id);
     expect(row.prompt_version).toBe(IMAGE_PROMPT_VERSION);
-    expect(row.observer_config).toEqual({ observer_version: "ta3-o1", observation_schema_version: 1, provider: "test-double", model_requested: cfg.primaryModel });
+    expect(row.observer_config).toEqual({ observer_version: "ta3-o2", observation_schema_version: 1, provider: "test-double", model_requested: cfg.primaryModel });
     // D-61: the provider identity is bound to the turn (a retry under another provider/model/config → VERSION_CHANGED)
     expect(row.provider_config).toMatchObject({ provider: "test-double", model: cfg.primaryModel, reasoning_effort: "low" });
     expect(row.provider_calls.map((c: { stage: string }) => c.stage)).toEqual(["OBSERVER", "TUTOR"]);
@@ -380,7 +380,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       snapshot_id: att, attachment: { status: "SENT", available: true, mime: "image/png" }, user_claimed: { symbol: "ETHUSDT", timeframe: null },
       context: { source_type: "UPLOADED_IMAGE", symbol: null }, resolutions: [{ field: "symbol", choice: "LABEL", value: "BTCUSDT", effective: true }],
     });
-    expect(g.images[0].observations[0]).toMatchObject({ id: obsId, observer_version: "ta3-o1", payload: { quality: "CLEAR" } });
+    expect(g.images[0].observations[0]).toMatchObject({ id: obsId, observer_version: "ta3-o2", payload: { quality: "CLEAR" } });
     expect(JSON.stringify(g)).not.toMatch(/"bytes"|\\x89504e47/);
     expect(await code(getConversation(db, B, conv, null))).toBe("NOT_FOUND");
   });

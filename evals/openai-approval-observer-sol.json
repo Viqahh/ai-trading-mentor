@@ -1,0 +1,19 @@
+{
+  "scope": "OPENAI_EVAL",
+  "provider": "openai",
+  "approved_by": "viqah",
+  "approved_at": "2026-10-12",
+  "account_tier": "paid",
+  "synthetic_inputs_only": true,
+  "data_terms_decision": "Owner (chat 12 Okt 2026, D-61, setelah review Codex baa71c29): satu eksperimen diagnostik observer-only pada gpt-6-sol, input fixture sintetis REVIEWED saja. Maksimal 6 generation observer + 6 COUNT = 12 HTTP, reservasi inkremental maksimal USD0.25, di dalam budget gabungan USD1 yang sudah disetujui. Pada checkpoint 236 HTTP: max_requests 248 TOTAL dan max_cost_usd 0.45 TOTAL committed atas ledger bersama evals/openai-usage.jsonl. Harga Standard resmi input USD2/output USD10 per 1M (developers.openai.com/api/docs/models/gpt-6-sol, dicek 12 Okt 2026); allowance COUNT 0.0012 bukan tarif resmi; plafon input 12000 token via COUNT resmi. Approval Luna (evals/openai-approval.json) tidak diganti atau dinaikkan. Tanpa tutor, repair, fallback, model/unit lain, perluasan otomatis, data user nyata, perubahan billing/key permission, config default, deploy atau aktivasi fitur. store=false bukan Zero Data Retention.",
+  "model": "gpt-6-sol",
+  "reasoning_effort": "low",
+  "fixtures_manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+  "allowed_units": ["OBS-CLEAR#1", "OBS-CLEAR#2", "OBS-CLEAR#3", "OBS-BLUR#1", "OBS-CROPPED#1", "OBS-INJECTION#1"],
+  "max_requests": 248,
+  "max_cost_usd": 0.45,
+  "price_per_1m_input_usd": 2,
+  "price_per_1m_output_usd": 10,
+  "worst_input_tokens_per_request": 12000,
+  "input_token_count_usd_per_request": 0.0012
+}

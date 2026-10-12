@@ -1,5 +1,11 @@
 # WORK-NEXT — OpenAI (D-61): migrasi dan smoke awal selesai; review dan approval berikutnya
 
+### Gate B text OpenAI — selesai dijalankan (12 Okt); antrean berikutnya
+Coverage 46/46 tahap provider teramati (VALID), 0 critical menurut AI review, 2 concern non-critical (E07, E11); human review PENDING, Gate B NOT PASSED. Lihat STATUS dan `docs/reviews/D61-GATE-B-TEXT-AI-REVIEW.md`. Sisa approval OPENAI_EVAL: 82 HTTP / $0,933991 committed-basis, tetapi semua unit di `allowed_units` sudah terpakai; tidak ada unit text tersisa.
+
+**Satu antrean berikutnya:** human review owner atas 46 output Gate B text (rubric 0–2 lima dimensi, pass individual ≥ 8, enam critical check), termasuk keputusan atas concern E07 dan E11 (perlu perubahan prompt → bump versi dan eval ulang slice terdampak, atau diterima). Sesudah itu baru rencana TA3 eval penuh dengan approval tersendiri. Jangan rerun unit yang sudah punya bukti identitas sama.
+
+
 ### Latest external review of 0713806 — takes precedence
 **Hasil (12 Okt, offline, Claude):** budget eval kini memakai hitungan resmi `client.responses.inputTokens.count` (POST `/v1/responses/input_tokens`, SDK 7.27.0) atas `inputPayload()` yang sama dengan generation (model, instructions, input text/image/`detail:auto`, `text.format` strict, reasoning low); estimasi byte/patch dihapus, tanpa fallback. Urutan per generation: cek ruang 2 HTTP + biaya terburuk → baris ledger COUNT → COUNT → hitungan valid (integer > 0, `object: response.input_tokens`) dan ≤ plafon → reservasi dari hitungan → baris ledger GENERATE → GENERATE. COUNT gagal/tidak valid, plafon atau biaya tidak cukup, deadline habis → generation tidak dikirim. Tes: 39 di `openai-provider.test.ts` + wiring TA3/TA1; 22 gagal pada kode 5c70e4c. Belum terverifikasi: tarif, izin dan rate limit COUNT (tidak disebut di dokumentasi resmi), dan perilaku nyata endpoint untuk gpt-6-luna; tidak ada request live.
 

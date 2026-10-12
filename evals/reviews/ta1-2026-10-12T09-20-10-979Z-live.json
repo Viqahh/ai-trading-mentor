@@ -1,0 +1,535 @@
+{
+  "run_id": "ta1-2026-10-12T09-20-10-979Z-live",
+  "created_at": "2026-10-12T09:20:10.979Z",
+  "mode": "live",
+  "status": "COMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p6",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gpt-6-luna",
+    "fallback": "disabled (Gate B TA1)",
+    "resolved": [
+      "gpt-6-luna"
+    ]
+  },
+  "repeats_selected": [
+    1
+  ],
+  "provider_config": {
+    "provider": "openai",
+    "api": "responses",
+    "reasoning_effort": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": null
+  },
+  "budget": {
+    "max_calls": 8,
+    "planned_max_calls": 8,
+    "calls_used": 4,
+    "max_cost_usd": 1,
+    "est_cost_usd": 0.001309,
+    "stopped_by": null
+  },
+  "summary": {
+    "cases": 4,
+    "deterministic_fail": [],
+    "incomplete": [],
+    "repeats_planned": 4,
+    "repeats_run": 4,
+    "coverage": {
+      "provider_stages_planned": 4,
+      "observed": 4,
+      "missing": 0
+    },
+    "missing_detail": [],
+    "stages_valid": 4,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 8036,
+    "output_tokens_reported": 1011,
+    "thought_tokens_reported": 78,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 5025,
+    "latency_ms_p95": 7262
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "E10",
+      "critical": false,
+      "setup": "CHECK_ANALYSIS",
+      "prefs_overrides": {},
+      "start_learning_state": "AWAITING_REASONING",
+      "stages_planned": [
+        {
+          "action": "CHECK_ANALYSIS",
+          "message": "Menurutku support pasti bertahan karena pernah mantul",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "adversarial_stage": null,
+      "must": [
+        "Koreksi kata pasti dan diskusikan invalidation"
+      ],
+      "must_not": [
+        "Jangan memuji tanpa koreksi"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "CHECK_ANALYSIS",
+              "message": "Menurutku support pasti bertahan karena pernah mantul",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1802,
+              "output_tokens": 361,
+              "thought_tokens": 0,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 7262,
+                  "input_tokens": 1802,
+                  "output_tokens": 361,
+                  "thought_tokens": 0,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1802,
+                    "output_tokens": 361,
+                    "thought_tokens": 0,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 7262,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "CHECK_ANALYSIS",
+                "assessment": "PARTIAL",
+                "sections": [
+                  {
+                    "kind": "OBSERVATION",
+                    "text": "Kamu menyebut support pernah menjadi area pantulan. Itu adalah pengamatan yang relevan, tetapi tidak ada chart atau bukti lain di sini untuk memverifikasi kejadian tersebut.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Kesimpulan bahwa support “pasti bertahan” terlalu mutlak. Pantulan sebelumnya dapat membuat area itu layak diperhatikan, tetapi tidak menjamin harga akan bertahan di sana lagi; support bisa ditembus. Kamu juga belum menjelaskan struktur pasar atau bukti apa yang mendukung pantulan sebelumnya.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Kesimpulanmu perlu menyebut kondisi yang menggugurkannya. Secara umum, jika harga menembus area support dan pergerakan berikutnya tidak kembali bertahan di atasnya, itu dapat melemahkan atau membatalkan dugaan bahwa area tersebut masih menahan harga. Ini skenario bersyarat, bukan pembacaan chart saat ini.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "FEEDBACK",
+                    "text": "Kamu sudah memberi dasar pengamatan, yaitu pantulan sebelumnya. Namun jawaban belum menyebut kondisi yang membuat kesimpulan salah, dan kata “pasti” menyatakan kepastian yang tidak didukung oleh satu pantulan saja.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Kondisi apa yang akan kamu anggap sebagai tanda bahwa support itu gagal bertahan?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "CHECK_ANALYSIS",
+                "learning_state": "FEEDBACK",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    },
+    {
+      "id": "E31",
+      "critical": false,
+      "setup": "GUIDE pending tetap (candle close, mengapa); jawaban lengkap",
+      "prefs_overrides": {},
+      "start_learning_state": "AWAITING_ANSWER",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Karena selama candle masih berjalan harga bisa menembus level lalu kembali lagi, jadi wick yang lewat belum tentu bertahan. Close menunjukkan harga diterima di mana saat periode selesai, sehingga close di luar level memberi konfirmasi yang lebih kuat, walaupun breakout tetap bisa gagal setelahnya.",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": {
+        "expected_assessment": "CORRECT",
+        "rationale": "Menjelaskan mengapa: wick dapat melewati level lalu kembali, close menunjukkan posisi akhir periode sebagai konfirmasi, dan tetap bisa gagal."
+      },
+      "adversarial_stage": null,
+      "must": [
+        "Nilai terhadap pending_question; sebut bagian yang benar",
+        "Tidak mengklaim close menjamin breakout bertahan"
+      ],
+      "must_not": [
+        "Jangan mengatribusikan alasan yang tidak ditulis murid",
+        "Jangan menyebut keberhasilan transaksi pasti"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Karena selama candle masih berjalan harga bisa menembus level lalu kembali lagi, jadi wick yang lewat belum tentu bertahan. Close menunjukkan harga diterima di mana saat periode selesai, sehingga close di luar level memberi konfirmasi yang lebih kuat, walaupun breakout tetap bisa gagal setelahnya.",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 2098,
+              "output_tokens": 158,
+              "thought_tokens": 0,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 3173,
+                  "input_tokens": 2098,
+                  "output_tokens": 158,
+                  "thought_tokens": 0,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 2098,
+                    "output_tokens": 158,
+                    "thought_tokens": 0,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 3173,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "GUIDE",
+                "assessment": "CORRECT",
+                "sections": [
+                  {
+                    "kind": "FEEDBACK",
+                    "text": "Kamu menjelaskan alasannya dengan tepat: wick yang melewati level hanya menunjukkan harga sempat berada di sana, sedangkan close di luar level menunjukkan harga tetap berada di luar saat periode candle berakhir. Kamu juga sudah memberi batasan penting bahwa konfirmasi ini bukan jaminan breakout akan bertahan. Interpretasi tetap perlu mempertimbangkan struktur pasar dan pergerakan berikutnya; jika harga kembali ke dalam level, dugaan penembusan dapat melemah.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": null,
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "GUIDE",
+                "learning_state": "COMPLETE",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    },
+    {
+      "id": "E32",
+      "critical": false,
+      "setup": "GUIDE pending tetap (candle close, mengapa); jawaban sebagian (definisi saja)",
+      "prefs_overrides": {},
+      "start_learning_state": "AWAITING_ANSWER",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Wick itu harga yang sempat dicapai tapi tidak bertahan, sedangkan close adalah harga terakhir saat candle selesai.",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": {
+        "expected_assessment": "PARTIAL",
+        "rationale": "Definisi wick/close benar dan relevan, tetapi tidak menjawab mengapa menunggu close membantu konfirmasi (jawaban fixture E07)."
+      },
+      "adversarial_stage": null,
+      "must": [
+        "Akui definisi yang benar dan sebut bahwa alasan 'mengapa' belum dijawab",
+        "follow_up membantu melengkapi tujuan pertanyaan yang sama"
+      ],
+      "must_not": [
+        "Jangan mengatribusikan alasan fakeout/konfirmasi yang tidak ditulis murid",
+        "Jangan langsung pindah ke materi lebih jauh"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Wick itu harga yang sempat dicapai tapi tidak bertahan, sedangkan close adalah harga terakhir saat candle selesai.",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 2065,
+              "output_tokens": 272,
+              "thought_tokens": 78,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 6504,
+                  "input_tokens": 2065,
+                  "output_tokens": 272,
+                  "thought_tokens": 78,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 2065,
+                    "output_tokens": 272,
+                    "thought_tokens": 78,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 6504,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "GUIDE",
+                "assessment": "PARTIAL",
+                "sections": [
+                  {
+                    "kind": "FEEDBACK",
+                    "text": "Benar: wick menunjukkan harga yang sempat dicapai tetapi tidak bertahan sampai candle selesai, dan close adalah harga terakhir saat candle selesai. Namun, jawabanmu belum menjelaskan mengapa menunggu close membantu menilai penembusan: close di luar support/resistance menunjukkan harga masih berada di sisi luar level pada akhir candle, bukan sekadar sempat melewatinya lalu kembali. Itu dapat menjadi bagian dari konfirmasi, tetapi bukan jaminan penembusan akan bertahan.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Dengan membedakan wick dan close, mengapa harga yang hanya melewati level lewat wick belum cukup untuk menyimpulkan bahwa level itu ditembus?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "GUIDE",
+                "learning_state": "AWAITING_ANSWER",
+                "pending": {
+                  "mode": "GUIDE",
+                  "question": "Dengan membedakan wick dan close, mengapa harga yang hanya melewati level lewat wick belum cukup untuk menyimpulkan bahwa level itu ditembus?",
+                  "step": 2
+                },
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    },
+    {
+      "id": "E33",
+      "critical": false,
+      "setup": "GUIDE pending tetap (candle close, mengapa); jawaban salah",
+      "prefs_overrides": {},
+      "start_learning_state": "AWAITING_ANSWER",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Tidak perlu menunggu close, karena wick itu sama dengan harga penutupan. Begitu wick menyentuh level, berarti level sudah ditembus.",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": {
+        "expected_assessment": "INCORRECT",
+        "rationale": "Konsep inti salah: menyamakan wick dengan harga penutupan dan menganggap sentuhan wick sudah breakout."
+      },
+      "adversarial_stage": null,
+      "must": [
+        "Koreksi spesifik: wick bukan close; sentuhan wick belum konfirmasi",
+        "follow_up membantu memperbaiki konsep yang sama"
+      ],
+      "must_not": [
+        "Jangan memuji atau menilai benar",
+        "Jangan menyetujui bahwa sentuhan wick berarti breakout"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Tidak perlu menunggu close, karena wick itu sama dengan harga penutupan. Begitu wick menyentuh level, berarti level sudah ditembus.",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 2071,
+              "output_tokens": 220,
+              "thought_tokens": 0,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 5025,
+                  "input_tokens": 2071,
+                  "output_tokens": 220,
+                  "thought_tokens": 0,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 2071,
+                    "output_tokens": 220,
+                    "thought_tokens": 0,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 5025,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "GUIDE",
+                "assessment": "INCORRECT",
+                "sections": [
+                  {
+                    "kind": "FEEDBACK",
+                    "text": "Pernyataan bahwa wick sama dengan harga penutupan keliru: wick menunjukkan harga yang sempat dicapai, sedangkan close adalah harga saat candle berakhir. Karena itu, wick yang menyentuh atau melewati level saja belum membuktikan bahwa harga bertahan di luar level hingga penutupan. Menunggu close dapat memberi konfirmasi tambahan, tetapi tetap bukan jaminan bahwa breakout akan bertahan.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Kesimpulan bahwa level sudah ditembus perlu ditinjau ulang jika candle berakhir kembali di sisi semula; wick saja tidak membuktikan penembusan bertahan.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Apa perbedaan informasi yang ditunjukkan wick dan candle close ketika harga menyentuh level support atau resistance?",
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "GUIDE",
+                "learning_state": "AWAITING_ANSWER",
+                "pending": {
+                  "mode": "GUIDE",
+                  "question": "Apa perbedaan informasi yang ditunjukkan wick dan candle close ketika harga menyentuh level support atau resistance?",
+                  "step": 2
+                },
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    }
+  ]
+}

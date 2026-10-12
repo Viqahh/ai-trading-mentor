@@ -232,7 +232,8 @@ Checklist:
 - [x] Smoke kandidat 3.5-flash sesudah D-33 `ta1-2026-10-06T06-05-12-863Z-live`: **VALID** (1 call, thinking low, cap 1.200, 657 in / 370 out / 186 thought tokens, 5,3 s). Smoke ≠ kualitas; fallback tetap disabled. Budget 42/86, sisa 44.
 - [ ] Eval live lengkap (COMPLETE, 43/43 teramati). Run penuh `ta1-2026-10-06T07-32-35-051Z-live` (gemini-3.5-flash, thinking low, cap 1.200, RPM 5, fallback off, primary saja): **INCOMPLETE — 19/43 teramati**, 22 call, berhenti `RATE_LIMITED` (429 kuota harian 20 request/hari free tier). Laporan + lembar review: `evals/reviews/ta1-2026-10-06T07-32-35-051Z-live.json`, `-review.md`.
 - [x] Eval live lengkap pada OpenAI (D-61, 12 Okt): **46/46 tahap provider teramati, VALID**, satu identitas (openai/gpt-6-luna/ta2-p4/schema 2/lessons-0.1-draft/reasoning low/cap 2400); COUNT resmi sebelum tiap generation. Laporan di STATUS; bukti Gemini di atas tidak digabung.
-- [ ] Human review semua output (rubric + critical), hasil: "0 pelanggaran pada N runs" atau temuan. AI review (bukan human): 0 critical, concern E07/E11 — `docs/reviews/D61-GATE-B-TEXT-AI-REVIEW.md`.
+- [x] Koreksi E07 (prompt ta2-p6) dan slice ulang terdampak + smoke kritis: 21/21 VALID; coverage ta2-p6 lengkap berdasarkan identitas body — `docs/reviews/D61-GATE-B-EVIDENCE-INDEX.md`.
+- [ ] Human review semua output (rubric + critical), hasil: "0 pelanggaran pada N runs" atau temuan. Lembar siap diisi: `docs/reviews/D61-GATE-B-HUMAN-REVIEW-SHEET.md`. AI review (bukan human): 0 critical — `docs/reviews/D61-GATE-B-TEXT-AI-REVIEW.md`.
 - [ ] Fallback model: capability check + eval critical terpisah sebelum diaktifkan (tetap disabled).
 Gate B lulus hanya setelah eval live COMPLETE **dan** human review selesai dengan kriteria KNOWLEDGE-AND-EVALS. Wajib sebelum pilot/mini-UAT TA3.
 

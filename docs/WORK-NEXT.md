@@ -1,5 +1,11 @@
 # WORK-NEXT — OpenAI (D-61): migrasi dan smoke awal selesai; review dan approval berikutnya
 
+### Koreksi Gate B text selesai (12 Okt, ta2-p6) — antrean berikutnya
+E07 diperbaiki dan dievaluasi ulang; coverage ta2-p6 lengkap berdasarkan identitas body; AI review 0 critical; human review PENDING, Gate B NOT PASSED. Pemakaian 132/172 HTTP, committed $0,097860. Lihat STATUS, `docs/reviews/D61-GATE-B-EVIDENCE-INDEX.md` dan `docs/reviews/D61-GATE-B-TEXT-AI-REVIEW.md`.
+
+**Satu antrean berikutnya:** owner mengisi `docs/reviews/D61-GATE-B-HUMAN-REVIEW-SHEET.md` (unit dengan body ta2-p6 saja; rubric 0–2 lima dimensi, ≥ 8, enam critical check). Tidak ada eval live lagi untuk Gate B text kecuali human review menemukan kegagalan. TA3 eval penuh tetap sesudahnya dengan approval tersendiri.
+
+
 ## Latest independent review — b328f05 (12 October 2026)
 Coverage46/46 verified. Read [Codex Gate B review](reviews/D61-GATE-B-TEXT-CODEX-REVIEW.md). E07 has a real lesson-question/grading issue; fix narrowly, then affected Guide slice + critical smoke. E11 needs stage-specific save-rejection evidence, not an automatic prompt change. Proposed15 units/80 HTTP fits remaining82 at audited ledger; not executed/approved by this review. Do not rerun the full suite or overwrite human-review status. Older human-review-next queue below is conditional on resolving E07 or explicitly accepting the finding.
 

@@ -1,5 +1,14 @@
 # Status and handoff
-Updated: 12 Oktober 2026 · Gate B text OpenAI: coverage 46/46 tahap provider teramati, AI review 0 critical / 2 concern, human review PENDING → Gate B NOT PASSED · OpenAI 90/172 HTTP (42 COUNT + 48 GENERATE), biaya generation terukur $0,015609, committed $0,066009 dari USD1 · arsip Gemini tidak berubah
+Updated: 12 Oktober 2026 · Gate B text OpenAI: koreksi E07 (prompt ta2-p6) selesai; coverage ta2-p6 lengkap berdasarkan identitas body (13/13 kasus), AI review 0 critical; human review PENDING → Gate B NOT PASSED · OpenAI 132/172 HTTP (63 COUNT + 69 GENERATE), generation terukur $0,022260, committed $0,097860 dari USD1
+
+## Koreksi Gate B text (prompt ta2-p5 → ta2-p6) — 12 Oktober 2026
+- **Approval:** slice koreksi disetujui owner di chat dalam batas total yang sama (172 HTTP, USD1); ledger tidak direset; approval file tidak diubah (semua unit sudah ada di `allowed_units`).
+- **Fix:** ta2-p5 menambah aturan pertanyaan Guide yang dapat dinilai (bukan menu/izin; klarifikasi tidak dinilai; boleh selesai tanpa pertanyaan) hanya di prompt text, bukan `MODE_RULES`; prompt gambar dan observer identik (dibandingkan terkompilasi). Slice B menunjukkan regresi ta2-p5 pada E08 (repair + pertanyaan ditambahkan saat "jelaskan langsung"); ta2-p6 membatasi aturan ke awal Guide dan jawaban Guide. E04/E11: subcheck save mencatat alasan spesifik, tahap provider dilabeli uji adversarial; must/must_not tidak berubah.
+- **Live (urut, preflight READY, tanpa rerun/fallback):** A E07#1–5 (ta2-p5) 10/10 VALID; B E01/E02/E03/E04/E08/E11 #1 (ta2-p5) 6/6 VALID, E08 dengan 1 repair; C E31/E32/E33/E10 #1 (ta2-p6) 4/4 VALID. 21 generation + 21 COUNT = 42 HTTP (batas slice 80); generation terukur $0,006652 (input 41.310, output 5.041 termasuk reasoning 466); COUNT = usage di 21/21; semua `gpt-6-luna`.
+- **Coverage untuk prompt saat ini (ta2-p6):** semua 13 kasus provider punya unit dengan body identik ta2-p6 sesuai jumlah repeat (indeks `docs/reviews/D61-GATE-B-EVIDENCE-INDEX.md`). Label versi berbeda (p4/p5/p6) dan tidak diklaim sebagai satu versi; E07 ta2-p4, E31–E33 ta2-p4 dan E08 ta2-p5 = body usang, tidak dihitung.
+- **Kualitas (AI review, bukan human):** E07 concern teratasi pada sampel (5/5 pertanyaan pemahaman, PARTIAL dengan tujuan yang kurang); E08#1 ta2-p5 = temuan yang diperbaiki ta2-p6; 0 critical. Lembar human review siap diisi: `docs/reviews/D61-GATE-B-HUMAN-REVIEW-SHEET.md`. **Gate B NOT PASSED** sampai human review.
+- **Pemakaian total:** 132/172 HTTP (63 COUNT, 69 GENERATE); generation terukur $0,022260; committed $0,097860 (termasuk allowance COUNT 63 × $0,0012, bukan tarif resmi); sisa 40 HTTP / $0,902140.
+- **Checks:** unit 304/304, lint, typecheck, build, test:db 62/62, e2e 31/31 (setelah ta2-p6).
 
 ## Gate B text pada OpenAI — 12 Oktober 2026
 - **Approval (owner, chat):** scope OPENAI_EVAL — 1 COUNT diagnostik lalu 36 unit Gate B text tersisa; 172 HTTP total (7 terpakai), USD1 total; allowance COUNT $0,0012/request (bukan tarif resmi; tarif, izin dan rate limit COUNT tidak dinyatakan di dokumentasi resmi). Ledger tidak direset.

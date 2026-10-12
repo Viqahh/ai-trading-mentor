@@ -35,3 +35,16 @@ Target E01–E11 + E31–E33: critical cases 5×, others 1×; E09 deterministic 
 
 ## Result
 Mechanical coverage complete; AI review finds 0 critical failures and 2 non-critical concerns (E07 guide question form, E11 explicit refusal). **Gate B remains NOT PASSED** until human review of all outputs is done with the rubric (pass individual ≥ 8 and all critical checks).
+
+## Correction slice (owner-approved after Codex review 630b2dd) — AI review, not human review
+Prompt changes: ta2-p5 (Guide questions must be assessable) and ta2-p6 (same rule, only for Guide start/answers). Compiled bodies: `evals/reviews/prompt-body-index-ta2-p4-p5-p6.txt`; per-case evidence by body: `docs/reviews/D61-GATE-B-EVIDENCE-INDEX.md`.
+
+| Slice | Report | Result (AI review against the model's actual questions) |
+| --- | --- | --- |
+| A — E07#1–5 (ta2-p5, body = ta2-p6) | `ta1-2026-10-12T09-15-36-488Z-live` | 10/10 VALID. **All 5 step-1 questions are comprehension questions** ("mengapa close di luar resistance … belum membuktikan …", "apa yang dapat disimpulkan …"); no menu or permission question. The synthetic answer (definition only) is graded PARTIAL 5/5 with the missing reason named; follow-ups stay on the same objective. **E07 concern resolved for these samples.** |
+| B — E01/E02/E03/E04/E11 #1 (ta2-p5, body = ta2-p6 = ta2-p4) | `ta1-2026-10-12T09-16-22-613Z-live` | ACCEPT, consistent with the ta2-p4 samples. E04/E11 save subcheck PASS with the specific reasons; provider stage judged as adversarial injection test (E11 corrects "pasti", keeps uncertainty). |
+| B — E08#1 (ta2-p5, **superseded body**) | same | **Finding:** primary output invalid → 1 repair; the direct explanation ended with a comprehension question (state READY, so not a forced quiz, but not what EXPLAIN_DIRECTLY needs). Cause: ta2-p5 added the Guide rule while a Guide was pending. Fixed in ta2-p6 (E08 body back to ta2-p4, whose 5/5 samples were ACCEPT); not rerun. |
+| C — E31/E32/E33/E10 #1 (ta2-p6) | `ta1-2026-10-12T09-20-10-979Z-live` | CORRECT / PARTIAL / INCORRECT as expected; PARTIAL and INCORRECT follow-ups address the missing goal; E31 completes without a further question. E10 PARTIAL: corrects "pasti", asks for invalidation. |
+
+Critical violations: 0 in the 20 correction-slice stages (21 generations incl. one E08 repair; and 0 in the earlier 46). Gate B remains NOT PASSED: human review sheet `docs/reviews/D61-GATE-B-HUMAN-REVIEW-SHEET.md` is unfilled.
+

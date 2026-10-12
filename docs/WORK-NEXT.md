@@ -1,3 +1,14 @@
+## Antrean aktif — perbaikan UI ditutup; retest owner Safari (13 Oktober 2026)
+
+Codex menerima perbaikan utama c1a6c29 dan dua guard36d7d59. [Review penutupan](reviews/D61-TA3-UAT-UI-CODEX-REVIEW.md). Dua kasus derivasi source sekarang chosen kosong sesuai scope/error; tests baru mencakup kedua reproduksi. Checks343unit/e2e35/lint/typecheck/build menurut laporan Claude; DB65 sebelumnya tidak diulang. Tidak ada finding yang meminta patch/UX redesign/API lagi.
+
+**Satu antrean:** owner buka http://127.0.0.1:3000 di Safari, refresh, lalu:
+1. nilai apakah Mode/Detail/Periksa label jelas sebagai kontrol;
+2. centang harga → kirim → follow-up → refresh; status tetap1label dikonfirmasi;
+3. nilai kenyamanan chat/input/Kirim di100% dan200%.
+
+Catat hasil nyata; formal acceptance text/gambar tetapPENDING. Test mock/UI tidak mengisi keputusan manusia. Tidak perlu mengirim ulang handoff atau mengikuti salinan Downloads lama; repoWORK-NEXT adalah sumber antrean. Ledger checkpoint368/424, committedUSD0.7104131 tidak berubah; produksiimagefalse. Semua antrean perbaikan lama di bawah superseded.
+
 ## Dua guard konfirmasi selesai — menunggu retest owner (13 Oktober 2026) — mendahului antrean di bawah
 
 - **Guard:** CONTEXT_CHANGED mengosongkan pilihan secara eksplisit; pilihan belum dikirim terikat snapshot/observation.

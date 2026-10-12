@@ -1,3 +1,9 @@
+# Handoff perbaikan UI — SELESAI, jangan jalankan ulang
+
+Perbaikan utama c1a6c29 dan dua guard36d7d59 telah diterima review eksternal Codex. [Review penutupan](D61-TA3-UAT-UI-CODEX-REVIEW.md). Satu antrean aktif ada di WORK-NEXT repo: retest owner Safari dan acceptance. Tidak ada API, prompt/model baru, atau patch ulang yang diminta. Instruksi lama berikut hanya arsip; salinan Downloads tidak menentukan antrean terbaru.
+
+---
+
 # Checkpoint Codex setelah c1a6c29 — hanya dua guard konfirmasi tersisa
 
 **Bagian utama A/B di bawah sudah diimplementasikan dan happy path diterima eksternal. Jangan mengulang redesign/audit penuh.** Baca [review Codex](D61-TA3-UAT-UI-CODEX-REVIEW.md). Dua kasus turunan dari requirement lama masih terbuka:

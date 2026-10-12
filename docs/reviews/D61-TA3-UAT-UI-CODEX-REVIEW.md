@@ -1,3 +1,13 @@
+## Follow-up Codex — kedua guard ditutup (13 Oktober 2026)
+
+Baseline terbaru: `36d7d59ead5ccabb15edbfcda410d3b7bf5d7ec0`. Codex membaca patch13baris dan dua regression e2e baru. CONTEXT_CHANGED kini menulis pilihan kosong eksplisit dengan reading scope; draft pilihan menyimpan snapshot/observation scope dan dicek sebelum chosen/send. Dua ekspresi source yang dahulu menghasilkan stale selection dijalankan ulang dengan state sintetis yang sama: keduanya sekarang menghasilkan chosen=[]. Ini pemeriksaan derivasi source, bukan eksekusi browser Mac.
+
+Regressions baru mencakup POST context-changed + GET unchanged + next-send tanpa confirmed, serta reading baru dengan ID label sama/nilai berbeda + draft lama tidak mengikuti. Replay/retry asli tidak diubah. Laporan Claude343unit/e2e35/lint/typecheck/buildPASS; DB65 adalah bukti sebelumnya, tidak diulang untuk patch klien.
+
+**Review eksternal menerima perbaikan dua guard. Tidak ada finding terbuka yang meminta patch/UX redesign atau API/eval ulang dari review ini.** Satu antrean aktif: owner retest Safari3langkah dan keputusan acceptance nyata. Human gates masihpending, image produksi false, ledger tidak berubah. Gunakan WORK-NEXT repo sebagai antrean terbaru; handoff perbaikan telah selesai dan salinan Downloads lama tidak boleh membuka tugas lagi.
+
+---
+
 # D-61 — review Codex perbaikan UI c1a6c29 (13 Oktober 2026)
 
 Baseline: `c1a6c29c576cee2c8c6bc6185b0fa1fa4705d5a3`. Codex membaca diff, source dan dua regression e2e baru, serta melihat screenshot after390/after1440-labels/after720x450. Tidak menjalankan Mac/Playwright atau API. Checks343unit/65DB/33e2e berasal dari laporan Claude.

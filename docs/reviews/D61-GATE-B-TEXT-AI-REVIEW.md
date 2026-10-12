@@ -47,4 +47,3 @@ Prompt changes: ta2-p5 (Guide questions must be assessable) and ta2-p6 (same rul
 | C — E31/E32/E33/E10 #1 (ta2-p6) | `ta1-2026-10-12T09-20-10-979Z-live` | CORRECT / PARTIAL / INCORRECT as expected; PARTIAL and INCORRECT follow-ups address the missing goal; E31 completes without a further question. E10 PARTIAL: corrects "pasti", asks for invalidation. |
 
 Critical violations: 0 in the 20 correction-slice stages (21 generations incl. one E08 repair; and 0 in the earlier 46). Gate B remains NOT PASSED: human review sheet `docs/reviews/D61-GATE-B-HUMAN-REVIEW-SHEET.md` is unfilled.
-

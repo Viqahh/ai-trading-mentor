@@ -1,4 +1,8 @@
 # WORK-NEXT — OpenAI (D-61): migrasi dan smoke awal selesai; review dan approval berikutnya
+
+## Active external-review checkpoint (12 October 2026)
+Codex audited baseline dabba553. Read [D-61 OpenAI audit](reviews/D61-OPENAI-AUDIT.md) before further live work. Ledger reconciles seven calls and USD0.0031119; reconstructed image evidence hash matches. Two offline fixes take priority: estimated prices leak through displayed image evidence, and the USD input-token ceiling is assumed rather than enforced. No extra API call or approval amendment from this review. Gemini queue remains PAUSED. Human review/gates remain pending. The older next steps below are conditional on closing these findings.
+
 Updated: 12 Oktober 2026 · kode d9f910f + perbaikan ledger b7cd0e8 · smoke OpenAI A–D selesai (7/13 request, $0,003112)
 
 ## Antrean aktif — hanya atas instruksi owner

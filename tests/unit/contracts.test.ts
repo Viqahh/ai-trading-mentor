@@ -63,7 +63,7 @@ describe("preferences", () => {
   });
 });
 
-describe("ta2-p5 Guide question rule (D-61 Gate B review, E07)", () => {
+describe("ta2-p6 Guide question rule (D-61 Gate B review, E07)", () => {
   const RULE = "PERTANYAAN PANDUAN";
   const guidePending = { mode: "GUIDE" as const, learning_state: "AWAITING_ANSWER" as const, pending: { mode: "GUIDE" as const, question: "Apa bedanya wick dan close?", step: 1 }, suspended_pending: null };
   const sys = (state: typeof INITIAL_STATE, action: "ASK" | "GUIDE_ME" | "EXPLAIN_DIRECTLY" | "CHECK_ANALYSIS" | "PRACTICE", message = "candle close") =>
@@ -80,6 +80,8 @@ describe("ta2-p5 Guide question rule (D-61 Gate B review, E07)", () => {
   });
   it("rule is not added outside Guide and hardcodes no topic, fixture answer or label", () => {
     for (const [st, a] of [[INITIAL_STATE, "ASK"], [INITIAL_STATE, "CHECK_ANALYSIS"], [INITIAL_STATE, "PRACTICE"]] as const) expect(sys(st, a)).not.toContain(RULE);
+    // regression (ta2-p5, E08#1 live: repair + a question appended): leaving a Guide with "explain directly" gets no Guide rule
+    expect(sys(guidePending, "EXPLAIN_DIRECTLY", "Jelaskan langsung saja")).not.toContain(RULE);
     const rule = sys(INITIAL_STATE, "GUIDE_ME").split("\n").find((l) => l.startsWith(RULE))!;
     for (const banned of ["candle", "close", "wick", "CORRECT", "PARTIAL", "INCORRECT", "lima", "5 langkah"]) expect(rule).not.toContain(banned);
   });
@@ -103,10 +105,10 @@ describe("E04/E11 evidence split (D-61 Gate B review)", () => {
   });
 });
 
-describe("prompt ta2-p5 (ta2-p4 rules kept) concept and assessment rules", () => {
+describe("prompt ta2-p6 (ta2-p4 rules kept) concept and assessment rules", () => {
   const sys = buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa itu leverage?", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system;
   it("RSI: average gains vs losses; oversold is not fast drop, cheap or reversal, and not a signal", () => {
-    expect(PROMPT_VERSION).toBe("ta2-p5");
+    expect(PROMPT_VERSION).toBe("ta2-p6");
     expect(sys).toMatch(/RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan/);
     expect(sys).toMatch(/bukan otomatis berarti harga turun cepat, sudah murah, atau akan berbalik/);
     expect(sys).toMatch(/bukan sinyal beli\/jual/);

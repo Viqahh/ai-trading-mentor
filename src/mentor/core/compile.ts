@@ -6,7 +6,7 @@ import { ImageObservation, labelNumber, type HistoricalSnapshot, type Annotation
 import { z } from "zod";
 import { closeRelations } from "../context/historical";
 
-export const PROMPT_VERSION = "ta2-p5"; // D-61 review: Guide questions must be assessable (no topic menu/permission); keeps ta2-p4 (D-53) rules
+export const PROMPT_VERSION = "ta2-p6"; // D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",
@@ -136,7 +136,8 @@ export function buildPrompt(a: {
       "- evidence_refs hanya id lesson approved atau ref chart_evidence dalam DATA. Format ohlc:<snapshot_id>:<candle_id>:<field> dan level:<snapshot_id>:reference-08-open. Jangan membuat angka/ref lain.")
     .replace('- context_ids hanya boleh "ctx_text" atau kosong. annotation_proposals selalu kosong.',
       "- context_ids chart harus context.context_id snapshot yang sama. annotation_proposals maksimal 3, label teks biasa, hanya anchor ref open/high/low/close/level. Backend menentukan nomor/time/price. Untuk 'yang nomor 1', gunakan shown_annotations; jika nomor belum ada, minta klarifikasi, jangan pilih candle sendiri.");
-  const guide = mode === "GUIDE_ME" || (a.state.pending?.mode === "GUIDE" && a.state.pending.kind === undefined);
+  // Guide start and answers to a Guide question only; never when the user leaves the Guide (EXPLAIN_DIRECTLY etc., ta2-p5 bug).
+  const guide = mode === "GUIDE_ME" || (mode === "ASK" && a.state.pending?.mode === "GUIDE" && a.state.pending.kind === undefined);
   const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${guide ? `\n${GUIDE_QUESTION_RULE}` : ""}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const input = JSON.stringify({
     DATA: {

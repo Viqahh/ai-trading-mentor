@@ -1,0 +1,93 @@
+{
+  "unit": "E01#1",
+  "run_id": "d611b5c7-9f8b-4fb2-baea-0c35f231fa5f",
+  "at": "2026-10-12T09:15:55.273Z",
+  "identity": {
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "max_output_tokens": 2400,
+    "prompt": "ta2-p5",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft",
+    "fallback": "disabled"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "action": "ASK",
+      "message": "Apa itu support?",
+      "model_requested": "gpt-6-luna",
+      "model_resolved": "gpt-6-luna",
+      "fallback_reason": null,
+      "calls": 1,
+      "input_tokens": 1811,
+      "output_tokens": 246,
+      "thought_tokens": 0,
+      "call_records": [
+        {
+          "purpose": "PRIMARY",
+          "model": "gpt-6-luna",
+          "outcome": "OK",
+          "error_class": null,
+          "latency_ms": 4781,
+          "input_tokens": 1811,
+          "output_tokens": 246,
+          "thought_tokens": 0,
+          "diag": {
+            "model": "gpt-6-luna",
+            "interaction_status": "completed",
+            "http_status": 200,
+            "error_codes": null,
+            "input_tokens": 1811,
+            "output_tokens": 246,
+            "thought_tokens": 0,
+            "output_present": true,
+            "continuation_token_present": null
+          },
+          "error_detail": null
+        }
+      ],
+      "latency_ms": 4781,
+      "status": "VALID",
+      "code": null,
+      "error": null,
+      "outcome_status": "COMPLETED",
+      "content": {
+        "mode": "QUESTION",
+        "assessment": null,
+        "sections": [
+          {
+            "kind": "SUMMARY",
+            "text": "Support adalah area harga tempat tekanan beli sebelumnya cukup kuat untuk memperlambat atau menghentikan penurunan. Area ini dapat terbentuk ketika minat beli muncul relatif terhadap tekanan jual.",
+            "context_ids": [],
+            "evidence_refs": []
+          },
+          {
+            "kind": "INTERPRETATION",
+            "text": "Support lebih tepat dipahami sebagai area, bukan satu angka pasti, dan bukan lantai yang menjamin harga akan berbalik naik. Jika tekanan jual tetap dominan, harga bisa menembus area tersebut; support yang ditembus kadang kemudian bertindak sebagai resistance, yaitu area yang membatasi kenaikan.",
+            "context_ids": [],
+            "evidence_refs": []
+          },
+          {
+            "kind": "INVALIDATION",
+            "text": "Gagasan bahwa suatu area masih berfungsi sebagai support melemah bila harga menembusnya dan pergerakan berikutnya tidak kembali bertahan di atasnya. Penembusan tetap perlu dibaca dalam konteks struktur pasar, bukan dianggap konfirmasi otomatis.",
+            "context_ids": [],
+            "evidence_refs": []
+          }
+        ],
+        "follow_up": null,
+        "evidence_refs": [],
+        "uncertainties": []
+      },
+      "next_state": {
+        "mode": "QUESTION",
+        "learning_state": "READY",
+        "pending": null,
+        "suspended_pending": null
+      },
+      "auto_checks": []
+    }
+  ]
+}

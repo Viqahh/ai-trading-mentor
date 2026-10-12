@@ -68,7 +68,7 @@ describe("shared image budget (generate)", () => {
     const p: Provider = async () => (n++, { text: "{}", inputTokens: 1, outputTokens: 1 });
     const r = await generate(p, { ...loadConfig({}) }, { system: "s", input: "i", jsonSchema: {} }, () => ({ ok: false as const, errors: ["x"] }), () => 0);
     expect([r.ok, n]).toEqual([false, 2]);
-    expect(PROMPT_VERSION).toBe("ta2-p5");
+    expect(PROMPT_VERSION).toBe("ta2-p6");
   });
 });
 
@@ -161,7 +161,7 @@ describe("image tutor validator (img refs, numeric provenance)", () => {
   });
 });
 
-describe("ta2-p5 Guide rule stays out of the image tutor prompt (ta3-p3)", () => {
+describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p3)", () => {
   it("image GUIDE_ME and image answers to a Guide question have no text Guide rule", () => {
     const guide = { mode: "GUIDE" as const, learning_state: "AWAITING_ANSWER" as const, pending: { mode: "GUIDE" as const, question: "Apa bedanya wick dan close?", step: 1 }, suspended_pending: null };
     for (const [state, action] of [[INITIAL_STATE, "GUIDE_ME"], [guide, "ASK"]] as const) {

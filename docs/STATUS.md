@@ -1,3 +1,7 @@
+## Review Codex c1a6c29 — happy path UI diterima, guard stale/draft masih terbuka (13 Oktober 2026)
+
+[Review](reviews/D61-TA3-UAT-UI-CODEX-REVIEW.md): Mode/Detail/label jelas, composer lebih ringkas, mock summary dan happy-path restore diperbaiki. Dua ekspresi state tetap menghasilkan stale confirmation setelah CONTEXT_CHANGED dan draft lama pada reading baru. [Handoff sama](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md) dipersempit ke dua regression/guard; tidak meminta UI redesign atau API ulang. Codex tidak menjalankan Mac tests; reports343unit/65DB/33e2e berasal dari Claude. Owner retest/humanacceptance masihpending; no source/approval/ledger/API changes by Codex.
+
 ## Mini-UAT owner — UX controls dan konfirmasi belum diterima (12 Oktober 2026)
 Updated: 13 Oktober 2026 · Perbaikan UI dari mini-UAT owner selesai (konfirmasi tetap berlaku/pulih; Mode, Detail dan Label jadi kontrol jelas; chat 1024×768 126 → 278 px); e2e 33/33; menunggu retest owner · human acceptance text/gambar PENDING · ledger 368/424 HTTP, committed $0,7104131 (tidak berubah)
 Owner sudah mencoba upload/remove dan send. Mode dan label tampak seperti teks biasa yang tidak diketahui bisa dibuka; layout terlalu penuh pada100%; centang/send masih menampilkan status belum dikonfirmasi. Source menunjukkan summary dengan display:flex tanpa indikator jelas, checkbox direset saat sukses, caption statis dan mock SUMMARY kontradiktif. Kehilangan data DB belum terbukti.

@@ -1,3 +1,11 @@
+## Antrean aktif — UI utama diterima; dua guard konfirmasi offline (13 Oktober 2026)
+
+Review Codex atas c1a6c29 menerima affordance/control/layout dan happy-path persistence. [Review lengkap](reviews/D61-TA3-UAT-UI-CODEX-REVIEW.md) membuktikan dua derivasi state tersisa: CONTEXT_CHANGED memakai null lalu memulihkan stored confirmation yang ditolak; draft label parent tidak memiliki snapshot/observation scope dan dapat mengikuti ID yang sama pada reading baru.
+
+[Satu handoff yang sama](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md) sekarang hanya meminta dua guard + regression offline. Jangan redesign ulang atau membuka eval. Setelah checks, satu owner retest3langkah di server mock. Safari/mobilefisik/Figma belum diterima; screenshot kecil menunjukkan reachable setelah scroll, bukan initial viewport/zoom Safari nyata.
+
+API eval tetap selesai; ledger368/424 checkpoint tidak berubah. Human acceptance masihPENDING; image produksi false. Antrean lama di bawah superseded.
+
 ## Perbaikan UI mini-UAT selesai — menunggu retest owner (13 Oktober 2026) — mendahului antrean di bawah
 
 - **Konfirmasi:** tetap berlaku untuk follow-up dan refresh; kiriman kosong melepasnya; gambar baru tidak mewarisi.

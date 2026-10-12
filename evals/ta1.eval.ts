@@ -9,6 +9,10 @@ import { expect, it } from "vitest";
 import { loadConfig } from "../src/mentor/core/config";
 import { openaiInputCounter, openaiProvider } from "../src/mentor/providers/openai";
 import { budgetedProvider, OPENAI_USAGE_PATH } from "./openai-budget";
+import { RESPONSE_SCHEMA_VERSION } from "../src/mentor/contracts/turn";
+import { PROMPT_VERSION } from "../src/mentor/core/compile";
+import { KNOWLEDGE_VERSION } from "../src/mentor/knowledge/retrieve";
+import { REASONING_EFFORT } from "../src/mentor/providers/openai";
 import { loadCases, preflight, reviewSheet, runEval } from "./ta1";
 
 it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
@@ -32,8 +36,17 @@ it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
   }
   if (mode === "live" && !pre.ready) throw new Error(`Live tidak dijalankan. Kurang:\n- ${pre.reasons.join("\n- ")}`);
   let unit = "";
+  const runId = randomUUID();
+  // Live: each finished repeat is stored at once (tracked), so an interruption never loses evidence; identity travels with it.
+  const identity = { provider: "openai", api: "responses", model: cfg.primaryModel, reasoning_effort: REASONING_EFFORT, max_output_tokens: cfg.maxOutputTokens,
+    prompt: PROMPT_VERSION, schema: RESPONSE_SCHEMA_VERSION, knowledge: KNOWLEDGE_VERSION, fallback: "disabled" };
+  const unitDir = "evals/reviews/ta1-units";
+  const onRepeatDone = (u: string, stages: unknown[]) => {
+    mkdirSync(unitDir, { recursive: true });
+    writeFileSync(`${unitDir}/${runId}-${u.replace("#", "_")}.json`, JSON.stringify({ unit: u, run_id: runId, at: new Date().toISOString(), identity, stages }, null, 2) + "\n");
+  };
   const budget = mode === "live"
-    ? budgetedProvider(openaiProvider(cfg.apiKey!), { approval: pre.approval!, count: openaiInputCounter(cfg.apiKey!), usagePath: OPENAI_USAGE_PATH, runId: randomUUID(), runner: "ta1",
+    ? budgetedProvider(openaiProvider(cfg.apiKey!), { approval: pre.approval!, count: openaiInputCounter(cfg.apiKey!), usagePath: OPENAI_USAGE_PATH, runId, runner: "ta1",
       unit: () => unit, maxCalls: Number(process.env.EVAL_MAX_CALLS) })
     : null;
   const report = await runEval({
@@ -45,6 +58,7 @@ it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
     approval: pre.approval ?? undefined,
     repeats,
     onUnit: (u) => void (unit = u),
+    ...(mode === "live" ? { onRepeatDone } : {}),
     rpm: process.env.EVAL_RPM ? Number(process.env.EVAL_RPM) : undefined, // pacing only; OpenAI limits are not Gemini's 5 RPM
   });
   // live reports are committed for human review (evals/reviews/); dry-runs stay local (evals/runs/, gitignored)

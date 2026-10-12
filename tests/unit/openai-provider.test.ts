@@ -324,6 +324,28 @@ describe("OpenAI live budget: official input-token COUNT before every GENERATE (
     expect(ledgerTotals(usagePath).committed_usd).toBeCloseTo(0.0001 + (1000 * 0.1 + 2400 * 0.5) / 1e6, 12);
   });
 
+  it("COUNT diagnostic (countOnly): one COUNT HTTP of the generation payload, never a generation; same guards and ledger", async () => {
+    const usagePath = join(dir(), "u.jsonl");
+    const { f, gens, http } = route(usagePath, counted(1811));
+    const b = budget(usagePath, { runner: "count-diag", unit: () => "COUNT-DIAG#1", maxCalls: 0 });
+    expect(await b.countOnly(req())).toBe(1811);
+    expect([f.mock.calls.length, gens(), b.sent(), b.http()]).toEqual([1, 0, 0, 1]);
+    const g = route(join(dir(), "g.jsonl"), counted());
+    await budget(join(dir(), "g2.jsonl")).provider(req());
+    const genBody = { ...g.http[1].body };
+    delete genBody.max_output_tokens;
+    delete genBody.store;
+    expect(http[0].body).toEqual(genBody); // the diagnostic counts exactly the generation input
+    expect(lines(usagePath).map((l) => [l.kind, l.http, l.unit ?? null])).toEqual([["request", "COUNT", "COUNT-DIAG#1"], ["usage", "COUNT", null]]);
+    // guards: needs only room for one HTTP; not authorized → nothing sent
+    const one = join(dir(), "u.jsonl");
+    const r1 = route(one, counted());
+    await budget(one, { approval: approval({ max_requests: 1 }), maxCalls: 0 }).countOnly(req());
+    await expect(budget(one, { approval: approval({ max_requests: 1 }), maxCalls: 0 }).countOnly(req())).rejects.toThrow(/tidak cukup untuk COUNT;/);
+    await expect(budget(one, { approval: approval({ input_token_count_usd_per_request: undefined }) }).countOnly(req())).rejects.toThrow(/belum diotorisasi/);
+    expect(r1.f).toHaveBeenCalledTimes(1);
+  });
+
   it("preflight: COUNT authorization, 2 HTTP per generation, approvals, model, manifest, unit and cost; key never echoed", () => {
     const d = dir();
     const write = (a: unknown) => { const p = join(d, `${Math.random()}.json`); writeFileSync(p, JSON.stringify(a)); return p; };

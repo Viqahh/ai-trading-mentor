@@ -295,6 +295,8 @@ export async function runEval(opts: {
   approval?: Pick<OpenAIApproval, "max_cost_usd" | "price_per_1m_input_usd" | "price_per_1m_output_usd">;
   /** Called before each repeat starts (live ledger labels requests with it). */
   onUnit?: (unit: string) => void;
+  /** Called as soon as a repeat finishes (before the next starts), so an interruption never loses finished units. */
+  onRepeatDone?: (unit: string, stages: unknown[]) => void;
   cases?: Case[];
   /** Request-level pacing (not retry). Omit for no limit. */
   rpm?: number;
@@ -408,6 +410,7 @@ export async function runEval(opts: {
         remember(s.message, g.outcome.content);
       }
       repeats.push({ repeat: r + 1, stages });
+      opts.onRepeatDone?.(`${c.id}#${r + 1}`, stages);
     }
 
     const gaps = repeats.flatMap((x) => x.stages).filter((st) => st.status !== "DETERMINISTIC" && !observedStage(st)).length;

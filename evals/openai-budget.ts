@@ -15,7 +15,7 @@ export const OPENAI_USAGE_PATH = "evals/openai-usage.jsonl";
 
 /** Written owner approval (paid, synthetic inputs only). The agent records it only from the owner's explicit instruction. */
 export const OpenAIApproval = z.object({
-  scope: z.literal("OPENAI_SMOKE"),
+  scope: z.enum(["OPENAI_SMOKE", "OPENAI_EVAL"]), // smoke (12 Oct) or a later eval scope; caps stay totals over one ledger
   provider: z.literal("openai"),
   approved_by: z.string().min(1),
   approved_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -118,30 +118,35 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
       // the request line already reserved its cost; a missing usage line keeps that reservation counted
     }
   };
-  const provider: Provider = async (req) => {
-    const t0 = now();
+  /** Official COUNT with its own ledger line; `withGenerate` also requires room and worst cost for the generation after it. */
+  const countInput = async (req: Parameters<Provider>[0], withGenerate: boolean) => {
     if (req.model !== a.model) refuse(`model ${req.model} tidak ada di approval`);
-    if (sent >= o.maxCalls) refuse("batas call run tercapai");
+    if (withGenerate && sent >= o.maxCalls) refuse("batas call run tercapai");
     const countUsd = a.input_token_count_usd_per_request ?? refuse("COUNT input token belum diotorisasi di approval (tarif/izin belum diverifikasi)");
-    let t = ledgerTotals(o.usagePath);
-    if (t.requests + 2 > a.max_requests) refuse("sisa request approval OpenAI tidak cukup untuk COUNT + GENERATE");
-    if (t.committed_usd + countUsd + reserveUsd(a, req.maxOutputTokens) > a.max_cost_usd) refuse("sisa biaya approval OpenAI tidak cukup untuk COUNT + GENERATE terburuk");
-
+    const t = ledgerTotals(o.usagePath);
+    const http = withGenerate ? 2 : 1;
+    if (t.requests + http > a.max_requests) refuse(`sisa request approval OpenAI tidak cukup untuk ${withGenerate ? "COUNT + GENERATE" : "COUNT"}`);
+    if (t.committed_usd + countUsd + (withGenerate ? reserveUsd(a, req.maxOutputTokens) : 0) > a.max_cost_usd)
+      refuse(`sisa biaya approval OpenAI tidak cukup untuk ${withGenerate ? "COUNT + GENERATE terburuk" : "COUNT"}`);
     // COUNT: official exact input tokens of the same payload generation will send. No estimate fallback.
     const countId = logRequest("COUNT", req, { reserved_usd: countUsd });
     counts++;
-    let counted: number;
     try {
-      counted = await o.count(req, req.timeoutMs);
-      logUsage(countId, "COUNT", { outcome: "OK", input_tokens: counted, cost_usd: null }); // COUNT price unknown: reservation kept
+      const n = await o.count(req, req.timeoutMs);
+      logUsage(countId, "COUNT", { outcome: "OK", input_tokens: n, cost_usd: null }); // COUNT price unknown: reservation kept
+      return n;
     } catch (e) {
       const pe = e instanceof ProviderError ? e : new ProviderError("UNKNOWN", String(e));
       logUsage(countId, "COUNT", { outcome: pe.cls, http_status: pe.httpStatus, cost_usd: null });
-      throw new ProviderError(pe.cls, `COUNT gagal, generation tidak dikirim: ${pe.message}`, pe.httpStatus, pe.diag);
+      throw new ProviderError(pe.cls, `COUNT gagal${withGenerate ? ", generation tidak dikirim" : ""}: ${pe.message}`, pe.httpStatus, pe.diag);
     }
+  };
+  const provider: Provider = async (req) => {
+    const t0 = now();
+    const counted = await countInput(req, true);
     if (counted > a.worst_input_tokens_per_request) refuse(`input ${counted} token (hitungan resmi) > plafon approval ${a.worst_input_tokens_per_request}`);
     const reserved = costUsd(a, counted, req.maxOutputTokens)!;
-    t = ledgerTotals(o.usagePath);
+    const t = ledgerTotals(o.usagePath);
     if (t.requests >= a.max_requests) refuse("batas request approval OpenAI tercapai");
     if (t.committed_usd + reserved > a.max_cost_usd) refuse("batas biaya approval OpenAI tercapai");
     const timeoutMs = req.timeoutMs - (now() - t0); // COUNT time comes out of the same call deadline
@@ -165,5 +170,7 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
     }
   };
   /** sent = GENERATE requests (run cap); http = every HTTP request this run made (COUNT + GENERATE). */
-  return { provider, sent: () => sent, http: () => sent + counts };
+  /** Diagnostic: one official COUNT, never followed by a generation. */
+  const countOnly = (req: Parameters<Provider>[0]) => countInput(req, false);
+  return { provider, countOnly, sent: () => sent, http: () => sent + counts };
 }

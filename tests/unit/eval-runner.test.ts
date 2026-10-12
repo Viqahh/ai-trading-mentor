@@ -303,6 +303,15 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r.summary.repeats_run).toBe(10);
   });
 
+  it("onRepeatDone: each finished repeat is reported before the next repeat starts (interruption keeps finished units)", async () => {
+    const events: string[] = [];
+    const p: Provider = async (req) => { events.push("call"); return testDoubleProvider(req); };
+    await runEval({ mode: "live", cfg, provider: p, maxCalls: 20, cases: only("E01", "E07"), repeats: [1, 2],
+      onUnit: (u) => events.push(`start ${u}`), onRepeatDone: (u, stages) => events.push(`done ${u} ${stages.length}`) });
+    expect(events).toEqual(["start E01#1", "call", "done E01#1 1", "start E01#2", "call", "done E01#2 1",
+      "start E07#1", "call", "call", "done E07#1 2", "start E07#2", "call", "call", "done E07#2 2"]);
+  });
+
   it("D-61 cost: reasoning tokens are inside output_tokens and are not added again", async () => {
     const p: Provider = async (req) => ({ ...(await testDoubleProvider(req)), inputTokens: 1000, outputTokens: 500, thoughtTokens: 400 });
     const r = await runEval({ mode: "live", cfg, provider: p, maxCalls: 2, cases: only("E01"), repeats: [1],

@@ -23,6 +23,7 @@
     "eval:ta3:preflight": "EVAL_MODE=preflight vitest run evals/ta3.eval.ts --silent=false",
     "eval:ta3:diag": "vitest run evals/ta3-diag.eval.ts --silent=false",
     "eval:count-diag": "vitest run evals/count-diag.eval.ts --silent=false",
+    "eval:observer-sol": "vitest run evals/observer-sol.eval.ts --silent=false",
     "fixtures:ta3": "node evals/ta3-fixtures.ts --write",
     "cleanup:attachments": "node scripts/cleanup-attachments.ts"
   },

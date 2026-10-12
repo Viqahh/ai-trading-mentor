@@ -32,6 +32,14 @@ export function priceTicks(candles = ta2().candles) {
   return ticks.filter((t) => Math.abs(y(t) - y(candles.at(-1)!.close)) >= 20);
 }
 
+/** Normalized centre of each drawn price label (ticks + last-price tag): scoring of observer regions, after a response only. */
+export function priceLabelCenters(candles = ta2().candles): Record<string, { x: number; y: number }> {
+  const y = yOf(allTicks(candles));
+  const close = candles.at(-1)!.close;
+  return { ...Object.fromEntries(priceTicks(candles).map((t) => [String(t), { x: (PLOT.right + 29) / W, y: (y(t) - 1) / H }])), // 4 glyphs from x+10, baseline y+5
+    [close.toFixed(2)]: { x: (PLOT.right + 50) / W, y: y(close) / H } }; // tag box x+2…x+98, y±12
+}
+
 function chartSvg(o: { title: string; overlay?: string }) {
   const { candles } = ta2();
   const ticks = allTicks(candles);

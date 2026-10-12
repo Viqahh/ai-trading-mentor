@@ -117,7 +117,8 @@ describe("D-61 image eval: evidence policy binds resume; any provider error halt
   it("the 12 Oct T3-CLEAR DONE (recorded before the evidence mask) is not reused for today's pipeline (real ledger, read only)", () => {
     const plan = planUnits({ mode: "live", env, units: ["T3-CLEAR#1"] });
     expect(plan.identity.image_evidence_policy).toBe("mask-unlabelled-numbers-v1");
-    expect([plan.reused, plan.todo.map(unitKey)]).toEqual([[], ["T3-CLEAR#1"]]);
+    // Only evidence of today's identity may be reused (since baa71c2 the ta3-o2 qualification DONE is in the ledger); never the smoke run.
+    expect(plan.reused.map((r) => r.run_id)).not.toContain("662abc30-f70b-4a4c-9cad-57dfd980e42d");
   });
   it("HTTP 400 (or any provider error) stops the run before the next unit; no rerun", async () => {
     const { ProviderError } = await import("@/mentor/providers/gemini");

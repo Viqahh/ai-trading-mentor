@@ -1,5 +1,9 @@
 # WORK-NEXT — OpenAI (D-61): migrasi dan smoke awal selesai; review dan approval berikutnya
 
+## Latest independent review — b328f05 (12 October 2026)
+Coverage46/46 verified. Read [Codex Gate B review](reviews/D61-GATE-B-TEXT-CODEX-REVIEW.md). E07 has a real lesson-question/grading issue; fix narrowly, then affected Guide slice + critical smoke. E11 needs stage-specific save-rejection evidence, not an automatic prompt change. Proposed15 units/80 HTTP fits remaining82 at audited ledger; not executed/approved by this review. Do not rerun the full suite or overwrite human-review status. Older human-review-next queue below is conditional on resolving E07 or explicitly accepting the finding.
+
+
 ### Gate B text OpenAI — selesai dijalankan (12 Okt); antrean berikutnya
 Coverage 46/46 tahap provider teramati (VALID), 0 critical menurut AI review, 2 concern non-critical (E07, E11); human review PENDING, Gate B NOT PASSED. Lihat STATUS dan `docs/reviews/D61-GATE-B-TEXT-AI-REVIEW.md`. Sisa approval OPENAI_EVAL: 82 HTTP / $0,933991 committed-basis, tetapi semua unit di `allowed_units` sudah terpakai; tidak ada unit text tersisa.
 

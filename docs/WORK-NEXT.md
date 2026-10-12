@@ -1,3 +1,13 @@
+## Active Codex review of bfd6ff0b — narrow tutor correction (12 October 2026)
+
+Read [mixed-role qualification review](reviews/D61-TA3-MIXED-QUALIFICATION-CODEX-REVIEW.md). Wiring and sampledCLEAR accepted; CROPPED valid but fails limitation/clarification must. Do not infer axis absence/cropping from absent OCR labels. Next: conditional tutor rule about labels/scales unavailable/readable in the observation, one actionable follow-up, no guessed numbers. Observer/model/text/validator unchanged.
+
+[Single conditional-fix handoff](reviews/D61-TA3-CROPPED-SLICE-HANDOFF.md) proposes ta3-p5 and captured body comparison. CLEAR need not be rerun if complete request equivalence is proved and owner adopts compatibility policy; keep p4 source explicit, strict runner resume unchanged. Changed slice CROPPED thenE22five; if accepted, remaining17. No full restart or automatic prompt/model changes.
+
+Ledger256HTTP=125COUNT+131GENERATE, measuredgenerationUSD0.1487648, committedUSD0.2987648. Currentapproval416/USD2.50total has160HTTP left;23-unitworst162HTTP does not fit by2. Proposal max424HTTPtotal/USD2.50unchanged covers full24 fallback;23-unit projectedworstUSD2.2739648,24fallbackUSD2.3579648. **Not amended/executed by Codex.**
+
+Formalhuman acceptancePENDING, featureimagefalse, GeminiPAUSED, textGateBunchanged. Older queues below superseded.
+
 ## TA3 mixed-role (Sol observer + Luna tutor) — dihentikan di T3-CROPPED#1 (12 Oktober 2026) — mendahului antrean di bawah
 
 Wiring offline selesai (50358f5) dan approval utama 416/USD2.50 dicatat. T3-CLEAR#1 DONE dan diterima AI review. T3-CROPPED#1 DONE secara mekanis, tetapi **gagal pada must wajib**: tutor tidak menyebut sumbu harga/waktu tidak terlihat dan tidak meminta konteks. 22 unit lain NOT_RUN. Bukti: [AI review](reviews/D61-TA3-IMAGE-AI-REVIEW.md), [indeks bukti](reviews/D61-TA3-EVIDENCE-INDEX.md), [lembar human](reviews/D61-TA3-HUMAN-REVIEW-SHEET.md).

@@ -190,11 +190,11 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     const c = await body(conv, att, { message: "pertanyaan kedua" });
     expect(await code(runTurn(db, A, conv, c, deps(scripted([observation()], [new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503)]).p)))).toBe("PROVIDER_UNAVAILABLE");
     const other = scripted([observation()], [tutor()]);
-    const err = await runTurn(db, A, conv, c, deps(other.p, { primaryModel: "gemini-other" })).catch((e) => e);
+    const err = await runTurn(db, A, conv, c, deps(other.p, { observerModel: "gemini-other" })).catch((e) => e);
     expect([err.code, err.retryable, other.seen.length]).toEqual(["STATE_CONFLICT", false, 0]);
     // A new turn may use the new config: new observation, observer called again.
     const fresh = scripted([observation()], [tutor()]);
-    await runTurn(db, A, conv, await body(conv, att, { message: "turn baru" }), deps(fresh.p, { primaryModel: "gemini-other" }));
+    await runTurn(db, A, conv, await body(conv, att, { message: "turn baru" }), deps(fresh.p, { observerModel: "gemini-other" }));
     expect(fresh.count("OBSERVER")).toBe(1);
     expect((await observations(att)).map((o) => o.model_requested).sort()).toEqual([cfg.primaryModel, "gemini-other"].sort());
   });
@@ -295,7 +295,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(await code(runTurn(db, A, conv, await body(conv, att, { contexts: confirmed(["lbl-3"], crypto.randomUUID()) }), deps(none.p)))).toBe("CONTEXT_CHANGED");
     expect(await code(runTurn(db, A, conv, await body(conv, att, { contexts: confirmed(["lbl-9"]) }), deps(none.p)))).toBe("CONTEXT_CHANGED");
     expect(await code(runTurn(db, A, conv, await body(conv, att, { contexts: confirmed(["lbl-4"]) }), deps(none.p)))).toBe("INVALID_INPUT");
-    expect(await code(runTurn(db, A, conv, await body(conv, att, { contexts: confirmed(["lbl-3"]) }), deps(none.p, { primaryModel: "gemini-other" })))).toBe("CONTEXT_CHANGED");
+    expect(await code(runTurn(db, A, conv, await body(conv, att, { contexts: confirmed(["lbl-3"]) }), deps(none.p, { observerModel: "gemini-other" })))).toBe("CONTEXT_CHANGED");
     expect([none.seen.length, await usage()]).toEqual([0, before]);
 
     const s = scripted([observation()], [tutor({ text: "Sumbu harga yang kamu konfirmasi menunjukkan 64,250.5.", refs: (d) => [d.image.confirmed_labels[0].evidence_ref] })]);

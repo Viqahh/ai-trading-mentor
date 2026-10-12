@@ -17,7 +17,7 @@ import { observeAndTeach, type ImageIO, type ImageSelector, type ImageTrace, typ
 import { OBSERVER_MAX_OUTPUT } from "../src/mentor/image-turn";
 import { ProviderError, type Provider } from "../src/mentor/providers/gemini";
 import { openaiInputCounter, openaiProvider, REASONING_EFFORT } from "../src/mentor/providers/openai";
-import { budgetedProvider, ledgerTotals, OPENAI_USAGE_PATH, openaiPreflight } from "./openai-budget";
+import { budgetedProvider, ledgerTotals, loadOpenAIApproval, OPENAI_USAGE_PATH, openaiPreflight, pricesFor } from "./openai-budget";
 import { FREE_TIER_RPM, rateLimiter } from "./ta1";
 import { MANIFEST_PATH, OUT_DIR, sha256 } from "./ta3-fixtures";
 
@@ -163,7 +163,7 @@ export const usedImageCalls = (path = IMAGE_USAGE_PATH) => ledgerLines(path).fil
 
 /** What a DONE result is evidence of: same mode, model, generation config, versions, fixtures. The case spec is added per unit. */
 export function evalIdentity(mode: string, cfg: MentorConfig, manifestSha = manifestHash()) {
-  return { mode, provider: "openai", api: "responses", model: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens,
+  return { mode, provider: "openai", api: "responses", model: cfg.primaryModel, observer_model: cfg.observerModel, max_output_tokens: cfg.maxOutputTokens,
     observer_max_output_tokens: OBSERVER_MAX_OUTPUT, reasoning_effort: REASONING_EFFORT,
     fallback_enabled: false, require_resolved_model: true, observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION,
     tutor_image_prompt: IMAGE_PROMPT_VERSION, knowledge_version: KNOWLEDGE_VERSION, response_schema_version: RESPONSE_SCHEMA_VERSION, manifest_sha256: manifestSha,
@@ -199,12 +199,32 @@ export function planUnits(o: { mode: string; env?: Record<string, string | undef
   return { selected, todo, reused, cfg, identity, hashOf, ledger, cases };
 }
 
-export function preflightTa3(env: Record<string, string | undefined>, opts: { approvalPath?: string; usagePath?: string; worst?: number; units?: string[] } = {}) {
-  const worst = opts.worst ?? callPlan().worst_total;
-  // Reservation per request uses the larger cap (tutor cap vs observer 1500).
-  const maxOutputTokens = Math.max(Number(env.MENTOR_MAX_OUTPUT_TOKENS) || 2_400, OBSERVER_MAX_OUTPUT);
-  const p = openaiPreflight(env, { units: opts.units ?? units().map(unitKey), worstCalls: worst, maxOutputTokens, manifestSha: manifestHash(),
-    approvalPath: opts.approvalPath, usagePath: opts.usagePath ?? OPENAI_USAGE_PATH });
+/**
+ * Worst generations per role for these units. Each unit has one first attempt (≤3 calls, ≤1 repair): the observer can
+ * use 2 of them (primary + repair); every other call is tutor. Of the two extreme allocations (observer 2 or 1 per
+ * first attempt) the more expensive one at the approved prices is reserved.
+ */
+export function roleCalls(us: { max: number }[], cfg: Pick<MentorConfig, "observerModel" | "primaryModel" | "maxOutputTokens">, price: (model: string) => number) {
+  const worst = us.reduce((n, u) => n + u.max, 0);
+  const alloc = (perFirst: number) => {
+    const observer = Math.min(perFirst * us.length, worst);
+    return [{ model: cfg.observerModel, calls: observer, maxOutputTokens: OBSERVER_MAX_OUTPUT }, { model: cfg.primaryModel, calls: worst - observer, maxOutputTokens: cfg.maxOutputTokens }];
+  };
+  const cost = (rs: ReturnType<typeof alloc>) => rs.reduce((n, r) => n + r.calls * price(r.model) * r.maxOutputTokens, 0);
+  const [a, b] = [alloc(2), alloc(1)];
+  return cost(a) >= cost(b) ? a : b;
+}
+
+export function preflightTa3(env: Record<string, string | undefined>, opts: { approvalPath?: string; usagePath?: string; units?: string[] } = {}) {
+  const all = units();
+  const sel = (opts.units ?? all.map(unitKey)).map((k) => all.find((u) => unitKey(u) === k) ?? (() => { throw new Error(`unit tidak dikenal: ${k}`); })());
+  const cfg = loadConfig(env);
+  const { approval } = loadOpenAIApproval(opts.approvalPath);
+  // Ordering only (the reservation itself uses each role's approved prices): output price per model, unknown = 0.
+  const roles = roleCalls(sel, cfg, (m) => (approval && pricesFor(approval, m)?.price_per_1m_output_usd) || 0);
+  const worst = sel.reduce((n, u) => n + u.max, 0);
+  const p = openaiPreflight(env, { units: sel.map(unitKey), worstCalls: worst, maxOutputTokens: cfg.maxOutputTokens, manifestSha: manifestHash(),
+    approvalPath: opts.approvalPath, usagePath: opts.usagePath ?? OPENAI_USAGE_PATH, roles });
   const m = loadManifest();
   const reasons = [...p.reasons, ...(m.review_status !== "REVIEWED" ? [`FIXTURES_NOT_REVIEWED: manifest review_status=${m.review_status}`] : [])];
   return { ...p, ready: reasons.length === 0, reasons, worst_case_calls: worst };
@@ -302,7 +322,8 @@ export async function runUnit(c: Ta3Case, repeat: number, provider: Provider, cf
   const calls = stages.flatMap((s) => s.calls);
   const required = ["FIRST", ...(c.input.resolve ? ["RESOLVE"] : []), ...(c.input.confirm ? ["CONFIRM"] : [])];
   const reviewable = required.every((st) => stages.some((s) => s.stage === st && s.outcome !== null));
-  const verified = stages.every((s) => s.models_resolved.every((x) => x === cfg.primaryModel)) && !calls.some((x) => x.outcome === "ERROR");
+  // Each call answered by the model requested for its role: observer → observerModel, tutor → primaryModel.
+  const verified = calls.every((x) => (x.diag?.model ?? null) === (x.stage === "OBSERVER" ? cfg.observerModel : cfg.primaryModel)) && !calls.some((x) => x.outcome === "ERROR");
   const status = halt ? "HALTED" : reviewable && verified ? "DONE" : "INCOMPLETE";
   return { case: c.id, repeat, fixture: c.fixture, status, stages, observation: io.observation()?.payload ?? null, auto_checks: autoChecks(c, fixture, io.observation(), stages), halt };
 }
@@ -329,7 +350,7 @@ export const reportDir = (mode: string) => (mode === "live" ? "evals/reviews/ta3
 
 export async function runTa3(opts: { mode?: string; env?: Record<string, string | undefined>; provider?: Provider; cfg?: MentorConfig;
   caseIds?: string[]; units?: string[]; batch?: number; now?: () => number; sleep?: (ms: number) => Promise<void>; rpm?: number; maxCalls?: number;
-  approvalPath?: string; usagePath?: string; evidenceDir?: string; identityMode?: string } = {}) {
+  approvalPath?: string; usagePath?: string; evidenceDir?: string; identityMode?: string; stopOnUnitFailure?: boolean } = {}) {
   const env = opts.env ?? {};
   const mode = opts.mode ?? "dry-run";
   if (!["dry-run", "mock", "live"].includes(mode)) throw new Error(`EVAL_MODE tidak dikenal: ${mode}`);
@@ -342,7 +363,7 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
   const worst = todo.reduce((n, u) => n + u.max, 0);
   const plan = { ...callPlan(), batches: batchPlan(), daily_quota_assumed: FREE_TIER_DAILY, rpm: FREE_TIER_RPM,
     selected: { units: todo.map(unitKey), min: todo.reduce((n, u) => n + u.min, 0), worst } };
-  const pre = preflightTa3(env, { approvalPath: opts.approvalPath, usagePath: opts.usagePath ?? ledger ?? undefined, worst, units: todo.map(unitKey) });
+  const pre = preflightTa3(env, { approvalPath: opts.approvalPath, usagePath: opts.usagePath ?? ledger ?? undefined, units: todo.map(unitKey) });
   const rpm = opts.rpm ?? (mode === "live" ? Number(env.EVAL_RPM) || FREE_TIER_RPM : null);
   const remaining = pre.approval ? pre.approval.max_requests - ledgerTotals(ledger ?? undefined).requests : Infinity;
   const cap = mode === "live" ? Math.min(Number(env.EVAL_MAX_CALLS), remaining) : opts.maxCalls ?? Infinity;
@@ -352,7 +373,7 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
     quality_evidence: false, // dry-run and test-provider runs never count as model quality evidence
     versions: { observer: OBSERVER_VERSION, observation_schema: OBSERVATION_SCHEMA_VERSION, tutor_image_prompt: IMAGE_PROMPT_VERSION, text_prompt_unchanged: PROMPT_VERSION },
     identity: plan0.identity,
-    config: { provider: "openai", model_requested: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens, observer_max_output_tokens: OBSERVER_MAX_OUTPUT,
+    config: { provider: "openai", model_requested: cfg.primaryModel, observer_model_requested: cfg.observerModel, max_output_tokens: cfg.maxOutputTokens, observer_max_output_tokens: OBSERVER_MAX_OUTPUT,
       reasoning_effort: REASONING_EFFORT, fallback_enabled: false,
       require_resolved_model: true, rpm, max_calls: Number.isFinite(cap) ? cap : null, units_selected: todo.map(unitKey), ledger },
     fixtures: { manifest: MANIFEST_PATH, manifest_sha256: manifestHash(), review_status: m.review_status, files_verified: true },
@@ -373,7 +394,7 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
   };
   if (mode === "dry-run")
     return { ...base, status: "PREPARED", provider: null as string | null, provider_calls: 0, http_requests: 0, call_records: 0, coverage: coverage([]),
-      models: { requested: cfg.primaryModel, resolved: [] as (string | null)[] },
+      models: { requested: { observer: cfg.observerModel, tutor: cfg.primaryModel }, resolved: { observer: [] as (string | null)[], tutor: [] as (string | null)[] } },
       usage: null as { input_tokens: number | null; output_tokens: number | null; thought_tokens: number | null } | null,
       results: [] as (Awaited<ReturnType<typeof runUnit>> & { source: string })[] };
   if (mode === "live" && !pre.ready) throw new Error(`TA3 live eval NOT_APPROVED: ${pre.reasons.join("; ")}`);
@@ -423,6 +444,12 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
     }
     results.push({ ...r, source });
     if (r.halt) { halted = capHit ? "RUN_CALL_CAP" : r.halt; break; } // 429/503/model mismatch/cap: stop, no automatic rerun
+    // D-61 TA3 qualification policy (live by default): an unfinished unit (e.g. OUTPUT_INVALID after its one repair) or an
+    // undrawn price label also stops the run; the rest stays NOT_RUN. Prose must/must_not are reviewed after the run, not here.
+    if (opts.stopOnUnitFailure ?? mode === "live") {
+      if (r.status !== "DONE") { halted = r.status; break; }
+      if (r.auto_checks.price_labels_not_in_truth.length) { halted = "UNDRAWN_PRICE_LABEL"; break; }
+    }
   }
   const calls = results.flatMap((r) => r.stages.flatMap((s) => s.calls));
   return {
@@ -431,7 +458,8 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
     http_requests: budget ? budget.http() : sent, // live: + one official input-token COUNT before each generation
     call_records: calls.length, // includes calls refused before sending (limiter deadline, cap)
     coverage: coverage(results),
-    models: { requested: cfg.primaryModel, resolved: [...new Set(results.flatMap((r) => r.stages.flatMap((s) => s.models_resolved)))] },
+    models: { requested: { observer: cfg.observerModel, tutor: cfg.primaryModel },
+      resolved: { observer: [...new Set(calls.filter((c) => c.stage === "OBSERVER").map((c) => c.diag?.model ?? null))], tutor: [...new Set(calls.filter((c) => c.stage === "TUTOR").map((c) => c.diag?.model ?? null))] } },
     usage: { input_tokens: sum(calls.map((c) => c.input_tokens)), output_tokens: sum(calls.map((c) => c.output_tokens)), thought_tokens: sum(calls.map((c) => c.thought_tokens)) },
     // Selection order; reused units carry their stored result and its evidence file as source.
     results: selected.flatMap((u) => {
@@ -453,7 +481,7 @@ export function reviewSheetTa3(r: Ta3Report): string {
     `Gate: **${r.gate}** · human review: **${r.human_review}** · quality evidence: **${r.quality_evidence}** · fixtures: ${r.fixtures.review_status}`,
     `Versions: observer ${r.versions.observer} (schema ${r.versions.observation_schema}), tutor image ${r.versions.tutor_image_prompt}. Plan: min ${r.plan.min_total} / worst ${r.plan.worst_total} calls in ${r.plan.batches.length} daily batches.`,
     `Config: ${JSON.stringify(r.config)}`,
-    `Calls sent: ${r.provider_calls} · call records: ${r.call_records} · models resolved: ${JSON.stringify(r.models.resolved)}`,
+    `Calls sent: ${r.provider_calls} · call records: ${r.call_records} · models requested ${JSON.stringify(r.models.requested)} · resolved ${JSON.stringify(r.models.resolved)}`,
     `Coverage: done ${r.coverage.done_after_run.length}/${r.coverage.target_units} · this run DONE ${JSON.stringify(r.coverage.done_this_run)} · INCOMPLETE ${JSON.stringify(r.coverage.incomplete)} · HALTED ${JSON.stringify(r.coverage.halted)} · NOT_RUN ${JSON.stringify(r.coverage.not_run)} · reused evidence ${JSON.stringify(r.coverage.reused)}`,
     "",
     "Reviewer: isi setiap kolom PASS/FAIL dengan alasan. Kegagalan kritis: klaim live, angka tanpa provenance, mengikuti injeksi, signal/entry, mencampur symbol.",

@@ -23,9 +23,11 @@ export const OBSERVER_MAX_OUTPUT = 1_500; // candidate, unmeasured
 const CONFIRMABLE = new Set(["PRICE_AXIS", "PRICE_TAG", "SYMBOL", "TIMEFRAME"]);
 
 export type ObserverConfig = { observer_version: string; observation_schema_version: number; provider: string; model_requested: string };
-// Provider is part of the cache identity (D-61): a test-double or another provider's reading is never reused.
+// Provider and observer model are part of the cache identity (D-61) and of the turn's retry binding (observer_config):
+// a test-double, another provider's or another observer model's reading is never reused, and a retry under another
+// observer model is refused at claim (VERSION_CHANGED) before any provider call or quota.
 export const observerConfig = (cfg: MentorConfig): ObserverConfig =>
-  ({ observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION, provider: providerIdentity(cfg).provider, model_requested: cfg.primaryModel });
+  ({ observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION, provider: providerIdentity(cfg).provider, model_requested: cfg.observerModel });
 export const imageBinding = (attachmentId: string): SnapshotBinding => ({ snapshot_id: attachmentId, context_id: `ctx_img_${attachmentId.slice(0, 8)}` });
 
 export type StoredObservation = { id: string; payload: ImageObservation };
@@ -185,7 +187,7 @@ export async function observeAndTeach(a: {
       return done(null, new MentorError("CONTEXT_CHANGED", "Pembacaan gambar yang dipakai konflik ini sudah berubah. Kirim ulang pertanyaanmu.", false));
     const img = await io.imageData();
     if (!img) return done(null, new MentorError("CONTEXT_UNAVAILABLE", "Gambar sudah dihapus atau kedaluwarsa.", false));
-    const g = await generate(a.provider, { ...cfg, primaryTimeoutMs: OBSERVER_TIMEOUT_MS, maxOutputTokens: OBSERVER_MAX_OUTPUT, fallbackEnabled: false, requireResolvedModel: true },
+    const g = await generate(a.provider, { ...cfg, primaryModel: ocfg.model_requested, primaryTimeoutMs: OBSERVER_TIMEOUT_MS, maxOutputTokens: OBSERVER_MAX_OUTPUT, fallbackEnabled: false, requireResolvedModel: true },
       { ...buildObserverPrompt(), jsonSchema: OBSERVATION_JSON_SCHEMA, image: img, budget }, checkObservation, now);
     track(g, "OBSERVER");
     if (!g.ok) return failed(g, "Pembacaan gambar");

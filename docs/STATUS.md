@@ -13,7 +13,7 @@ Updated: 12 Oktober 2026 · Eksperimen observer-only gpt-6-sol: 6/6 PASS pada in
   - Kontrol Luna dengan skor yang sama: "2260" + 5 region meleset.
   - Generation $0,070438 (≈ $0,0117 per call, ~19× Luna).
 - **Catatan:**
-  - Deskripsi Sol menyebut nilai garis kisi; di-mask sebelum tampil.
+  - Deskripsi Sol menyebut nilai garis kisi; di-mask sebelum tampil sebagai evidence. Koreksi: tutor menerima deskripsi mentah sebagai data untrusted (`buildImagePrompt`). Mask melindungi evidence ke user, dan validator melindungi output tutor.
   - Gap T3-CROPPED tutor belum selesai.
   - Pemicu garis kisi tetap hipotesis.
   - Enam hasil bukan gate.

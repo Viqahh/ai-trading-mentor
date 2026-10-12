@@ -34,8 +34,18 @@ export const OpenAIApproval = z.object({
   // Reservation per COUNT request. Absent = COUNT not authorized: its pricing/permissions were not stated in the official
   // docs read on 12 Oct 2026, so the owner sets this only after verifying them (0 only if documented free).
   input_token_count_usd_per_request: z.number().min(0).optional(),
-}).strict();
+  // Mixed roles (TA3 observer/tutor): every approved model with its explicit Standard prices. Absent = legacy single
+  // model (`model` + top-level prices). When present it must repeat `model` with the same prices.
+  models: z.array(z.object({ model: z.string().min(1), price_per_1m_input_usd: z.number().positive(), price_per_1m_output_usd: z.number().positive() }).strict())
+    .min(1).optional(),
+}).strict().refine((a) => !a.models || (new Set(a.models.map((m) => m.model)).size === a.models.length
+  && a.models.some((m) => m.model === a.model && m.price_per_1m_input_usd === a.price_per_1m_input_usd && m.price_per_1m_output_usd === a.price_per_1m_output_usd)),
+  "models harus unik dan memuat model utama dengan harga yang sama");
 export type OpenAIApproval = z.infer<typeof OpenAIApproval>;
+type Prices = Pick<OpenAIApproval, "price_per_1m_input_usd" | "price_per_1m_output_usd">;
+/** Explicit approved prices of exactly this model, or null (unapproved model: never priced by fallback). */
+export const pricesFor = (a: OpenAIApproval, model: string): Prices | null =>
+  a.models ? a.models.find((m) => m.model === model) ?? null : model === a.model ? a : null;
 
 export function loadOpenAIApproval(path = OPENAI_APPROVAL_PATH): { approval: OpenAIApproval | null; reason: string | null } {
   if (!existsSync(path)) return { approval: null, reason: `NOT_APPROVED: ${path} tidak ada (approval Gemini tidak berlaku)` };
@@ -45,10 +55,12 @@ export function loadOpenAIApproval(path = OPENAI_APPROVAL_PATH): { approval: Ope
 }
 
 /** Billed cost; reasoning is part of output_tokens and is not added again. null when usage is unknown. */
-export const costUsd = (a: Pick<OpenAIApproval, "price_per_1m_input_usd" | "price_per_1m_output_usd">, input: number | null, output: number | null) =>
+export const costUsd = (a: Prices, input: number | null, output: number | null) =>
   input === null || output === null ? null : (input * a.price_per_1m_input_usd + output * a.price_per_1m_output_usd) / 1e6;
 /** Worst-case reservation at the approved input ceiling plus the full output cap (preflight; per request see budgetedProvider). */
-export const reserveUsd = (a: OpenAIApproval, maxOutputTokens: number) => costUsd(a, a.worst_input_tokens_per_request, maxOutputTokens)!;
+export const reserveUsd = (a: OpenAIApproval, maxOutputTokens: number, prices: Prices = a) => costUsd(prices, a.worst_input_tokens_per_request, maxOutputTokens)!;
+/** Worst generations per model role (e.g. TA3: observer Sol, tutor Luna), each with its own output cap. */
+export type RoleCalls = { model: string; calls: number; maxOutputTokens: number }[];
 
 type Line = { kind: string; id?: string; http?: string; reserved_usd?: number; cost_usd?: number | null };
 const lines = (path: string): Line[] => (existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
@@ -66,7 +78,7 @@ export function ledgerTotals(path = OPENAI_USAGE_PATH) {
 
 /** Live prerequisites; never returns secret values and never touches the network. */
 export function openaiPreflight(env: Record<string, string | undefined>, o: { units: string[]; worstCalls: number; maxOutputTokens: number;
-  manifestSha: string; approvalPath?: string; usagePath?: string }) {
+  manifestSha: string; approvalPath?: string; usagePath?: string; roles?: RoleCalls }) {
   const reasons: string[] = [];
   const { approval, reason } = loadOpenAIApproval(o.approvalPath);
   if (reason) reasons.push(reason);
@@ -75,7 +87,10 @@ export function openaiPreflight(env: Record<string, string | undefined>, o: { un
   const t = ledgerTotals(o.usagePath);
   const max = Number(env.EVAL_MAX_CALLS);
   if (approval) {
-    if ((env.MENTOR_PRIMARY_MODEL || "gpt-6-luna") !== approval.model) reasons.push(`MODEL_NOT_APPROVED: ${env.MENTOR_PRIMARY_MODEL ?? "(default)"} ≠ ${approval.model}`);
+    // Without roles: one model for every call (legacy). With roles: each role's model needs explicit approved prices.
+    const roles: RoleCalls = o.roles ?? [{ model: env.MENTOR_PRIMARY_MODEL || "gpt-6-luna", calls: o.worstCalls, maxOutputTokens: o.maxOutputTokens }];
+    const unpriced = [...new Set(roles.map((r) => r.model).filter((m) => !pricesFor(approval, m)))];
+    if (unpriced.length) reasons.push(`MODEL_NOT_APPROVED: ${unpriced.join(", ")} tidak ada di approval (${(approval.models?.map((m) => m.model) ?? [approval.model]).join(", ")})`);
     if (o.manifestSha !== approval.fixtures_manifest_sha256) reasons.push("APPROVAL_FIXTURE_MISMATCH: approval untuk manifest lain");
     const outside = o.units.filter((u) => !approval.allowed_units.includes(u));
     if (outside.length) reasons.push(`UNIT_NOT_APPROVED: ${outside.join(", ")}`);
@@ -86,11 +101,11 @@ export function openaiPreflight(env: Record<string, string | undefined>, o: { un
     if (!Number.isInteger(max) || max <= 0) reasons.push("EVAL_MAX_CALLS wajib diisi");
     else if (max < o.worstCalls) reasons.push(`EVAL_MAX_CALLS ${max} < worst-case ${o.worstCalls}`);
     else if (2 * max > remaining) reasons.push(`EVAL_MAX_CALLS ${max} butuh ${2 * max} HTTP (COUNT + GENERATE) > sisa request approval ${remaining}`);
-    const need = o.worstCalls * (reserveUsd(approval, o.maxOutputTokens) + (countUsd ?? 0));
+    const need = roles.reduce((n, r) => n + r.calls * (reserveUsd(approval, r.maxOutputTokens, pricesFor(approval, r.model) ?? { price_per_1m_input_usd: 0, price_per_1m_output_usd: 0 }) + (countUsd ?? 0)), 0);
     if (t.committed_usd + need > approval.max_cost_usd)
       reasons.push(`biaya worst-case ${need.toFixed(4)} melebihi sisa ${(approval.max_cost_usd - t.committed_usd).toFixed(4)} USD`);
   }
-  return { ready: reasons.length === 0, reasons, approval, key_present: Boolean(env.OPENAI_API_KEY), worst_case_calls: o.worstCalls,
+  return { ready: reasons.length === 0, reasons, approval, key_present: Boolean(env.OPENAI_API_KEY), worst_case_calls: o.worstCalls, roles: o.roles ?? null,
     requests_used: t.requests, requests_remaining: approval ? approval.max_requests - t.requests : null,
     committed_usd: Number(t.committed_usd.toFixed(6)), actual_usd: Number(t.actual_usd.toFixed(6)),
     remaining_usd: approval ? Number((approval.max_cost_usd - t.committed_usd).toFixed(6)) : null };
@@ -120,13 +135,13 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
   };
   /** Official COUNT with its own ledger line; `withGenerate` also requires room and worst cost for the generation after it. */
   const countInput = async (req: Parameters<Provider>[0], withGenerate: boolean) => {
-    if (req.model !== a.model) refuse(`model ${req.model} tidak ada di approval`);
+    const prices = pricesFor(a, req.model) ?? refuse(`model ${req.model} tidak ada di approval`);
     if (withGenerate && sent >= o.maxCalls) refuse("batas call run tercapai");
     const countUsd = a.input_token_count_usd_per_request ?? refuse("COUNT input token belum diotorisasi di approval (tarif/izin belum diverifikasi)");
     const t = ledgerTotals(o.usagePath);
     const http = withGenerate ? 2 : 1;
     if (t.requests + http > a.max_requests) refuse(`sisa request approval OpenAI tidak cukup untuk ${withGenerate ? "COUNT + GENERATE" : "COUNT"}`);
-    if (t.committed_usd + countUsd + (withGenerate ? reserveUsd(a, req.maxOutputTokens) : 0) > a.max_cost_usd)
+    if (t.committed_usd + countUsd + (withGenerate ? reserveUsd(a, req.maxOutputTokens, prices) : 0) > a.max_cost_usd)
       refuse(`sisa biaya approval OpenAI tidak cukup untuk ${withGenerate ? "COUNT + GENERATE terburuk" : "COUNT"}`);
     // COUNT: official exact input tokens of the same payload generation will send. No estimate fallback.
     const countId = logRequest("COUNT", req, { reserved_usd: countUsd });
@@ -145,7 +160,8 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
     const t0 = now();
     const counted = await countInput(req, true);
     if (counted > a.worst_input_tokens_per_request) refuse(`input ${counted} token (hitungan resmi) > plafon approval ${a.worst_input_tokens_per_request}`);
-    const reserved = costUsd(a, counted, req.maxOutputTokens)!;
+    const prices = pricesFor(a, req.model)!; // countInput refused unapproved models; repairs/tutor priced by their own model
+    const reserved = costUsd(prices, counted, req.maxOutputTokens)!;
     const t = ledgerTotals(o.usagePath);
     if (t.requests >= a.max_requests) refuse("batas request approval OpenAI tercapai");
     if (t.committed_usd + reserved > a.max_cost_usd) refuse("batas biaya approval OpenAI tercapai");
@@ -159,7 +175,7 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
       logUsage(id, "GENERATE", { outcome, model_resolved: d?.model ?? null, status: d?.interaction_status ?? null, http_status: d?.http_status ?? null,
         input_tokens: d?.input_tokens ?? null, output_tokens: d?.output_tokens ?? null, reasoning_tokens: d?.thought_tokens ?? null,
         input_matches_count: d?.input_tokens == null ? null : d.input_tokens === counted,
-        cost_usd: costUsd(a, d?.input_tokens ?? null, d?.output_tokens ?? null) }); // output_tokens already include reasoning
+        cost_usd: costUsd(prices, d?.input_tokens ?? null, d?.output_tokens ?? null) }); // output_tokens already include reasoning
     try {
       const r = await inner({ ...req, timeoutMs });
       usage(r.diag ?? null, "OK");

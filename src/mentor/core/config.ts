@@ -4,10 +4,12 @@ import { openaiProvider, REASONING_EFFORT } from "../providers/openai";
 import { testDoubleProvider } from "../providers/test-double";
 import type { ModelConfig } from "./generate";
 
-export type MentorConfig = ModelConfig & { apiKey: string | null; useTestProvider: boolean; dailyTurnLimit: number; imageEnabled: boolean; dailyImageLimit: number };
+export type MentorConfig = ModelConfig & { observerModel: string; apiKey: string | null; useTestProvider: boolean; dailyTurnLimit: number; imageEnabled: boolean; dailyImageLimit: number };
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): MentorConfig {
   const primaryModel = env.MENTOR_PRIMARY_MODEL || "gpt-6-luna"; // D-61: OpenAI Responses for every role
+  // Image-reading role (TA3 observer); tutor and text keep primaryModel. Same OpenAI adapter for both (D-61).
+  const observerModel = env.MENTOR_OBSERVER_MODEL || primaryModel;
   const fallbackModel = env.MENTOR_FALLBACK_MODEL || null;
   // Enable only after the fallback model passed capability check + critical evals (TA1 §5.6).
   const fallbackEnabled = env.MENTOR_FALLBACK_ENABLED === "true";
@@ -18,7 +20,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 256 || maxOutputTokens > 8_192)
     throw new MentorError("PROVIDER_UNCONFIGURED", "MENTOR_MAX_OUTPUT_TOKENS harus bilangan bulat 256–8192.");
   // Fail closed instead of sending a Gemini model name to OpenAI (e.g. a stale MENTOR_PRIMARY_MODEL in .env.local).
-  if (!(env.MENTOR_TEST_PROVIDER === "1" && env.NODE_ENV !== "production") && [primaryModel, fallbackModel].some((m) => m?.startsWith("gemini-")))
+  if (!(env.MENTOR_TEST_PROVIDER === "1" && env.NODE_ENV !== "production") && [primaryModel, observerModel, fallbackModel].some((m) => m?.startsWith("gemini-")))
     throw new MentorError("PROVIDER_UNCONFIGURED", "Model Gemini tidak berlaku untuk provider OpenAI (D-61); set MENTOR_PRIMARY_MODEL=gpt-6-luna.");
   if (fallbackEnabled && fallbackModel === primaryModel)
     throw new MentorError("PROVIDER_UNCONFIGURED", "MENTOR_FALLBACK_MODEL tidak boleh sama dengan primary model.");
@@ -30,6 +32,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     imageEnabled: env.MENTOR_IMAGE_ENABLED === "true", // TA3; default off
     dailyImageLimit: Number(env.MENTOR_DAILY_IMAGE_LIMIT) || 10, // candidate (TA3 §3.1)
     primaryModel,
+    observerModel,
     fallbackModel,
     fallbackEnabled,
     attemptDeadlineMs: 30_000,

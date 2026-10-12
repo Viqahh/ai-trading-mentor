@@ -400,6 +400,15 @@ describe("learning flow with the test double", () => {
     expect(legacy.seen).toHaveLength(0);
   });
 
+  it("the image observer model is not part of the text identity: a failed text turn retries under another observer model", async () => {
+    const conv = await createConversation(db, A);
+    const b = body(conv);
+    expect(await code(runTurn(db, A, conv.conversation_id, b, deps(counting(new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503)).p)))).toBe("PROVIDER_UNAVAILABLE");
+    const text = counting(good());
+    expect((await runTurn(db, A, conv.conversation_id, b, deps(text.p, { observerModel: "gpt-6-sol" }))).status).toBe("COMPLETED");
+    expect(text.seen.map((r) => r.model)).toEqual([cfg.primaryModel]);
+  });
+
   it("D-61 TA3 review: INVALID calls keep sanitized validation_errors in provider_calls; the public error stays generic", async () => {
     const conv = await createConversation(db, A);
     const b = body(conv);

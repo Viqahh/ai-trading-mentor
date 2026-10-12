@@ -75,8 +75,8 @@ describe("approval gate (OpenAI, D-61)", () => {
     expect(preflightTa3({ ...env, MENTOR_PRIMARY_MODEL: "gpt-other" }, { approvalPath: path, usagePath: none }).reasons).toEqual([expect.stringMatching(/MODEL_NOT_APPROVED/)]);
     const one = join(dir, "one.json");
     writeFileSync(one, JSON.stringify(approval({ allowed_units: ["T3-CLEAR#1"] })));
-    expect(preflightTa3({ ...env, EVAL_MAX_CALLS: "3" }, { approvalPath: one, usagePath: none, worst: 3, units: ["T3-CLEAR#1"] })).toMatchObject({ ready: true });
-    expect(preflightTa3({ ...env, EVAL_MAX_CALLS: "3" }, { approvalPath: one, usagePath: none, worst: 3, units: ["E22#1"] }).reasons.join()).toMatch(/UNIT_NOT_APPROVED/);
+    expect(preflightTa3({ ...env, EVAL_MAX_CALLS: "3" }, { approvalPath: one, usagePath: none, units: ["T3-CLEAR#1"] })).toMatchObject({ ready: true });
+    expect(preflightTa3({ ...env, EVAL_MAX_CALLS: "3" }, { approvalPath: one, usagePath: none, units: ["E22#1"] }).reasons.join()).toMatch(/UNIT_NOT_APPROVED/);
     copyFileSync(path, join(dir, "copy.json")); // no side effects on the repo
   });
 });
@@ -154,7 +154,7 @@ describe("runs", () => {
     expect(e23.stages.map((s) => [s.stage, s.outcome, s.calls.map((c) => c.stage)])).toEqual([["FIRST", "METADATA", ["OBSERVER"]], ["RESOLVE", "TUTOR", ["TUTOR"]]]);
     expect(e23.auto_checks.symbol_label).toEqual({ read: "BTCUSDT", truth: "WETH/USDC" }); // informational mismatch: the double is not a vision model
     // Observer calls report the requested model; the double's tutor answers report none → recorded as unknown (null), never assumed.
-    expect(r.models.resolved).toEqual(["gpt-6-luna", null]);
+    expect(r.models).toEqual({ requested: { observer: "gpt-6-luna", tutor: "gpt-6-luna" }, resolved: { observer: ["gpt-6-luna"], tutor: [null] } });
     expect(JSON.stringify(r)).not.toMatch(/iVBORw0KGgo/); // no base64 PNG in reports
   });
 });

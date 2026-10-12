@@ -26,9 +26,9 @@ it("TA3 image eval", { timeout: 60 * 60_000 }, async () => {
   if (mode === "preflight") {
     // Same remaining-unit computation as the live run: identity-matching evidence is reused, nothing else.
     const plan = planUnits({ ...sel, mode: "live", env });
-    const p = preflightTa3(env, { worst: plan.todo.reduce((n, u) => n + u.max, 0), units: plan.todo.map(unitKey) });
+    const p = preflightTa3(env, { units: plan.todo.map(unitKey) });
     console.log(JSON.stringify({ ready: p.ready, reasons: p.reasons, units: plan.todo.map(unitKey), reused: plan.reused.map(({ unit, evidence }) => ({ unit, evidence })),
-      worst_case_calls: p.worst_case_calls,
+      worst_case_calls: p.worst_case_calls, roles: p.roles,
       key_present: p.key_present, approval_present: Boolean(p.approval), openai_ledger: ledgerTotals(), requests_remaining: p.requests_remaining,
       remaining_usd: p.remaining_usd }, null, 2));
     return;

@@ -1,3 +1,13 @@
+## Active Codex review of baa71c29 — qualification failed, no full-suite rerun (12 October 2026)
+
+Read [Codex qualification review](reviews/D61-TA3-QUALIFICATION-CODEX-REVIEW.md). Offline diagnostics/prompt/spec corrections are accepted for scope; label grounding remains failed. The remaining23 units were correctly stopped. Grid-line/occluded-label geometry is a plausible trigger, not proof of the model's cognitive cause. Keep fixture/ground truth unchanged, no blacklist2260 and no further prompt bump as the next action.
+
+**One proposed next task:** observer-only comparison to gpt-6-sol on unchanged ta3-o2/schema/image/detail:auto/reasoninglow/cap1500; existing Luna result is control. CLEAR×3 first, then blurred/cropped/injection once if all CLEAR pass. Stop on first failure. Max6 generation+6 COUNT; no tutor, repair, fallback or full suite. [Single experiment handoff](reviews/D61-TA3-OBSERVER-EXPERIMENT-HANDOFF.md) includes explicit proposed owner permission; not authorized or executed by Codex itself.
+
+Shared ledger236/400 (115COUNT/121GENERATE), measured generationUSD0.0548532, committedUSD0.1928532. Main approval remains Luna/USD1. Proposed isolated Sol approval uses same schema+ledger, total248HTTP and totalUSD0.45 committed, prices2/10; worst diagnosticUSD0.2412. Preserve main approval and all historical evidence; don't assume remaining Luna slots authorize Sol.
+
+Text ta2-p6 unchanged/accepted externally, human acceptance pending; image featurefalse, GeminiPAUSED. Historical queues below are superseded.
+
 ## Active independent review of 08281f11 — takes precedence (12 October 2026)
 
 ### TA3 kualifikasi ta3-o2/ta3-p4 GAGAL (12 Okt) — antrean berikutnya

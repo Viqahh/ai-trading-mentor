@@ -650,3 +650,8 @@ Addendum diagnosis HTTP 400 (12 Oktober 2026), offline, basis 0d74191:
 - **Hasil kontrol** bukan ImageObservation, bukan unit DONE, tanpa efek coverage, tidak meluluskan gate.
 - **Live ditolak sebelum network** (`runDiag` mode live dan entry selain dry-run). Kontrol live **NOT_RUN**; approval diagnostik belum ada. Sisa 2 request approval smoke tidak dipakai.
 - **Interpretasi yang disiapkan:** A 400 → schema lengkap bukan satu-satunya kandidat; A ok/B 400 → dugaan mengarah ke schema lengkap, bagian penyebab belum terbukti; A ok/B ok → 400 tidak direproduksi, schema saja tidak menjelaskan. Hasil lain inkonklusif. Tidak ada yang membuktikan kualitas observer/tutor atau bahwa HTTP 400 sudah diperbaiki.
+
+Addendum review b24f123 (12 Oktober 2026), offline:
+- **Accounting saat ledger gagal ditulis:** `counted` menaikkan `sent` sebelum `appendFileSync`, sehingga ledger yang gagal ditulis tetap terhitung terkirim (`requests_sent` 1, `sent=true`) walau provider tidak dipanggil. Kini baris ledger ditulis dahulu, lalu counter naik tepat sebelum provider. Regression (parent directory ledger tidak ada): provider 0 call, `requests_sent` 0, A REFUSED_BEFORE_SEND/`sent=false`, B NOT_RUN, file ledger tidak terbentuk. Gagal pada baseline (`expected 1 to be 0`), lulus setelah perbaikan.
+- **Tes tidak lagi mengunci jumlah baris ledger nyata:** tes dry-run/entry membandingkan keberadaan dan bytes `evals/ta3-image-usage.jsonl` sebelum/sesudah. Tes accounting tetap memakai ledger sementara; ledger nyata tidak ditulis.
+- Live diagnostik tetap NOT_ENABLED; penyebab HTTP 400 belum terbukti.

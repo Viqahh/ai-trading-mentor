@@ -108,6 +108,16 @@ describe("TA3 diagnosis harness", () => {
     expect(many.requests_sent).toBe(2);
   });
 
+  it("ledger write failure: nothing sent, nothing counted, B not run", async () => {
+    const usagePath = join(mkdtempSync(join(tmpdir(), "ta3diag-")), "missing-dir", "usage.jsonl");
+    const provider = vi.fn<Provider>();
+    const r = await runDiag({ mode: "mock", provider, usagePath });
+    expect(provider).toHaveBeenCalledTimes(0);
+    expect(r.requests_sent).toBe(0);
+    expect(r.results.map((x) => [x.id, x.status, x.sent])).toEqual([["A", "REFUSED_BEFORE_SEND", false], ["B", "NOT_RUN", false]]);
+    expect(existsSync(usagePath)).toBe(false);
+  });
+
   it("limiter: B waits for a free slot outside its request timeout", async () => {
     let t = 0;
     const sleeps: number[] = [];
@@ -136,6 +146,9 @@ describe("TA3 diagnosis harness", () => {
     vi.stubGlobal("fetch", f);
     const provider = vi.fn<Provider>();
     const env = { GEMINI_API_KEY: "AIzaSyFAKESENTINEL0123456789abcdef" };
+    const LEDGER = "evals/ta3-image-usage.jsonl";
+    const snapshot = () => (existsSync(LEDGER) ? readFileSync(LEDGER).toString("base64") : null);
+    const before = snapshot();
     await expect(runDiagEntry({ ...env, EVAL_MODE: "live" })).rejects.toThrow(/ditolak sebelum network/);
     await expect(runDiagEntry({ ...env, EVAL_MODE: "mock" })).rejects.toThrow(/hanya dry-run/);
     await expect(runDiag({ mode: "live", provider })).rejects.toThrow(/NOT_ENABLED/);
@@ -146,6 +159,6 @@ describe("TA3 diagnosis harness", () => {
     expect(dry.requests[0].image.sha256).toBe(dry.requests[1].image.sha256);
     expect(dry.requests[0].schema_sha256).not.toBe(dry.requests[1].schema_sha256);
     expect([f.mock.calls.length, provider.mock.calls.length]).toEqual([0, 0]);
-    expect(existsSync("evals/ta3-image-usage.jsonl") && readFileSync("evals/ta3-image-usage.jsonl", "utf8").split("\n").filter(Boolean).length).toBe(4);
+    expect(snapshot()).toEqual(before); // real ledger untouched (presence and bytes, whatever its history)
   });
 });

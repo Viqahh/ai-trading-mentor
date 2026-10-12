@@ -95,8 +95,9 @@ export async function runDiag(o: { mode?: string; provider?: Provider; usagePath
   // Same request path as the TA3 runner: cap, then a durable ledger line, then the provider. Refused = not counted.
   const counted: Provider = async (req) => {
     if (sent >= cap) throw new ProviderError("QUOTA_OR_BILLING", "Batas request diagnostik tercapai; request tidak dikirim.");
-    sent++;
+    // A failed ledger write throws here: nothing sent, nothing counted.
     if (o.usagePath) appendFileSync(o.usagePath, JSON.stringify({ kind: "request", at: new Date(now()).toISOString(), run: "ta3-diag", control: current, model: req.model }) + "\n");
+    sent++;
     return o.provider!(req);
   };
   const limiter = o.rpm ? rateLimiter(o.rpm, now, o.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))) : null;

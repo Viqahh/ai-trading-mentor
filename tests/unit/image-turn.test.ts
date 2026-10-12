@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ImageContext } from "@/mentor/contracts/context";
 import { INITIAL_STATE, LearningState, TurnRequest } from "@/mentor/contracts/turn";
-import { buildImagePrompt, OBSERVATION_JSON_SCHEMA, PROMPT_VERSION } from "@/mentor/core/compile";
+import { buildImagePrompt, IMAGE_PROMPT_VERSION, OBSERVATION_JSON_SCHEMA, PROMPT_VERSION } from "@/mentor/core/compile";
 import { toProviderSchema } from "@/mentor/contracts/turn";
 import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
 import { loadConfig } from "@/mentor/core/config";
@@ -68,7 +68,7 @@ describe("shared image budget (generate)", () => {
     const p: Provider = async () => (n++, { text: "{}", inputTokens: 1, outputTokens: 1 });
     const r = await generate(p, { ...loadConfig({}) }, { system: "s", input: "i", jsonSchema: {} }, () => ({ ok: false as const, errors: ["x"] }), () => 0);
     expect([r.ok, n]).toEqual([false, 2]);
-    expect(PROMPT_VERSION).toBe("ta2-p4");
+    expect(PROMPT_VERSION).toBe("ta2-p5");
   });
 });
 
@@ -158,6 +158,18 @@ describe("image tutor validator (img refs, numeric provenance)", () => {
     expect(d.image_observation_untrusted.readable_labels[2]).toEqual({ evidence_ref: ref("lbl-3"), text: "63,900", kind: "PRICE_AXIS", confirmed_by_user: false });
     expect(p.system).toContain("bukan ground truth");
     expect(p.system).not.toContain("Tidak ada chart pada percakapan ini");
+  });
+});
+
+describe("ta2-p5 Guide rule stays out of the image tutor prompt (ta3-p3)", () => {
+  it("image GUIDE_ME and image answers to a Guide question have no text Guide rule", () => {
+    const guide = { mode: "GUIDE" as const, learning_state: "AWAITING_ANSWER" as const, pending: { mode: "GUIDE" as const, question: "Apa bedanya wick dan close?", step: 1 }, suspended_pending: null };
+    for (const [state, action] of [[INITIAL_STATE, "GUIDE_ME"], [guide, "ASK"]] as const) {
+      const p = buildImagePrompt({ state, action, message: "m", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
+        userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [] });
+      expect(p.system).not.toContain("PERTANYAAN PANDUAN");
+    }
+    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p3");
   });
 });
 

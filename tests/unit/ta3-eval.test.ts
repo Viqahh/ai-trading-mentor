@@ -97,7 +97,7 @@ describe("runs", () => {
     const r = await runTa3();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect([r.status, r.provider_calls, r.gate, r.quality_evidence, r.human_review]).toEqual(["PREPARED", 0, "NOT_PASSED", false, "PENDING"]);
-    expect(r.versions).toEqual({ observer: "ta3-o1", observation_schema: 1, tutor_image_prompt: "ta3-p3", text_prompt_unchanged: "ta2-p4" });
+    expect(r.versions).toEqual({ observer: "ta3-o1", observation_schema: 1, tutor_image_prompt: "ta3-p3", text_prompt_unchanged: "ta2-p5" });
     expect(r.observer_request.input).not.toMatch(/WETH|2257|XAUUSD/);
     expect(reviewSheetTa3(r)).toMatch(/E25 \| 5× \| injection/);
   });

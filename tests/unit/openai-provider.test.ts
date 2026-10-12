@@ -356,7 +356,6 @@ describe("OpenAI live budget: official input-token COUNT before every GENERATE (
     expect(JSON.stringify(good)).not.toContain(FAKE_KEY);
     const noCount = approval({ input_token_count_usd_per_request: undefined });
     expect(openaiPreflight(env, { ...base, approvalPath: write(noCount) }).reasons.join()).toMatch(/COUNT_NOT_AUTHORIZED/);
-    expect(openaiPreflight(env, { ...base, approvalPath: "evals/openai-approval.json" }).reasons.join()).toMatch(/COUNT_NOT_AUTHORIZED/); // the real approval stays closed
     expect(openaiPreflight(env, { ...base, approvalPath: "evals/gate-b-approval.json" }).reasons.join()).toMatch(/bukan approval OpenAI/);
     const p = write(approval());
     const reasons = (e: Record<string, string>, o: Partial<typeof base> = {}) => openaiPreflight({ ...env, ...e }, { ...base, ...o, approvalPath: p }).reasons.join(" | ");

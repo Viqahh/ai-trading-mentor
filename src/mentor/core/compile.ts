@@ -6,7 +6,7 @@ import { ImageObservation, labelNumber, type HistoricalSnapshot, type Annotation
 import { z } from "zod";
 import { closeRelations } from "../context/historical";
 
-export const PROMPT_VERSION = "ta2-p4"; // D-53: evidence-based assessment + RSI calibration examples, wick context; keeps D-51/D-50/D-44 rules
+export const PROMPT_VERSION = "ta2-p5"; // D-61 review: Guide questions must be assessable (no topic menu/permission); keeps ta2-p4 (D-53) rules
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",
@@ -104,6 +104,9 @@ const MODE_RULES: Record<Action, string> = {
   RESOLVE_IMAGE_METADATA: "", // never a tutor mode: the tutor runs the pending's original action
 };
 
+// Text/chart Guide only (ta2-p5). Appended in buildPrompt, not in MODE_RULES, so the image tutor prompt (ta3-p3) is unchanged.
+const GUIDE_QUESTION_RULE = "PERTANYAAN PANDUAN: bila topik jelas, setiap pertanyaan panduan di follow_up adalah satu pertanyaan pemahaman tentang topik itu yang jawabannya dapat dinilai (mis. meminta murid menjelaskan perbedaan, alasan, atau menerapkan konsep pada situasi hipotetis). Jangan memakai menu topik (\"mau membahas A atau B?\") atau permintaan izin (\"mau lanjut?\") sebagai pertanyaan panduan. Bila topik user benar-benar tidak jelas, gunakan NEEDS_CLARIFICATION dengan satu pertanyaan klarifikasi; klarifikasi atau pilihan preferensi bukan jawaban yang dinilai. Bila tujuan panduan sudah terpenuhi, panduan boleh selesai tanpa pertanyaan lanjutan.";
+
 export type HistoryItem = { user: string; mentor: string; annotations?: Annotation[] };
 /** Turns of history given to the model (most recent), and the per-turn mentor text limit. */
 export const HISTORY_TURNS = 8;
@@ -133,7 +136,8 @@ export function buildPrompt(a: {
       "- evidence_refs hanya id lesson approved atau ref chart_evidence dalam DATA. Format ohlc:<snapshot_id>:<candle_id>:<field> dan level:<snapshot_id>:reference-08-open. Jangan membuat angka/ref lain.")
     .replace('- context_ids hanya boleh "ctx_text" atau kosong. annotation_proposals selalu kosong.',
       "- context_ids chart harus context.context_id snapshot yang sama. annotation_proposals maksimal 3, label teks biasa, hanya anchor ref open/high/low/close/level. Backend menentukan nomor/time/price. Untuk 'yang nomor 1', gunakan shown_annotations; jika nomor belum ada, minta klarifikasi, jangan pilih candle sendiri.");
-  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
+  const guide = mode === "GUIDE_ME" || (a.state.pending?.mode === "GUIDE" && a.state.pending.kind === undefined);
+  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${guide ? `\n${GUIDE_QUESTION_RULE}` : ""}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const input = JSON.stringify({
     DATA: {
       action: a.action,

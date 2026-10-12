@@ -1,3 +1,13 @@
+## Active Codex review of 87290ab1 — choose mixed-role candidate (12 October 2026)
+
+Read [Codex observer-Sol review](reviews/D61-TA3-OBSERVER-SOL-CODEX-REVIEW.md). Six diagnostic results accepted as sampled candidate evidence. Next one milestone: observerSol+tutorLuna role wiring, cache/image-retry identity, explicit modelpricing and role-aware preflight, then integratedCLEAR andCROPPED early, remaining22 only if both pass. No further observer prompt/detail experiment or text rerun requested.
+
+Correction: raw observation descriptions reach buildImagePrompt as untrusted data; masking protects displayed evidence, not the input descriptions. Correct the report's “tutor sees only masked” claim; no newly observed user leak or extra prompt change from this review.
+
+Currentledger248HTTP=121COUNT+127GENERATE, actualgenerationUSD0.1252912, committedUSD0.2704912. Fullworst84generations includes observerrepairs: max-costallocation48Sol+36Luna; incrementalUSD2.0592 at existing12000input ceiling, totalUSD2.3296912. Proposal416HTTP TOTAL/USD2.50TOTAL; mainapproval currently400/USD1/Luna and cannot authorize this mixedrole fullrun.
+
+[Single mixed-role handoff](reviews/D61-TA3-MIXED-ROLE-HANDOFF.md) contains proposedownerpermission; **not amended/executed byCodex**. Keepdiagnosticapproval/history intact, defaultenv/featureunchanged, no pilot/deploy. Observerta3-o2/tutorta3-p4/textta2-p6 unchanged. Humanacceptancepending; historicalqueuesbelow superseded.
+
 ## Eksperimen observer gpt-6-sol selesai — 6/6 PASS, kandidat (12 Oktober 2026) — mendahului antrean di bawah
 
 Hasil dan bukti: [AI review Sol](reviews/D61-TA3-OBSERVER-SOL-AI-REVIEW.md). Sol lolos 6/6 pada input identik; kontrol Luna gagal. Enam hasil bukan gate gambar. Approval Sol habis (248/248). Ledger: committed $0,2704912 dari USD1.

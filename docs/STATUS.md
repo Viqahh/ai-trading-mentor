@@ -1,5 +1,24 @@
 # Status and handoff
-Updated: 12 Oktober 2026 · TA3 kualifikasi identitas baru (observer ta3-o2, tutor ta3-p4) GAGAL pada T3-CLEAR#1 (label "2260" tetap muncul) → 23 unit tidak dijalankan; gate gambar NOT PASSED · OpenAI 236/400 HTTP, generation terukur $0,054853, committed $0,192853 dari USD1
+Updated: 12 Oktober 2026 · Eksperimen observer-only gpt-6-sol: 6/6 PASS pada input identik (kontrol Luna gagal); kandidat, bukan gate · app observer tidak diganti, 24 unit belum dijalankan · OpenAI 248 HTTP (121 COUNT, 127 GENERATE), generation terukur $0,125291, committed $0,270491 dari USD1
+
+
+## TA3 eksperimen observer-only gpt-6-sol — 12 Oktober 2026 — 6/6 PASS (kandidat)
+- **Offline (99e0e04):** entry `evals/observer-sol.ts` / `npm run eval:observer-sol` (default dry-run). Request observer produksi; hanya model yang berbeda (dibuktikan test fetch-mock). Lewat `generate`/`checkObservation`, adapter dan budget/ledger bersama. Satu primary per unit, tanpa repair/tutor/fallback/cache, berhenti pada kegagalan pertama. Skor (dikunci sebelum live; geometri diverifikasi ke piksel PNG) dinilai setelah respons. Test ta3-eval yang bergantung pada ledger nyata diperbaiki: gagal sejak baa71c2 karena DONE kualifikasi, dan klaim 311/311 sebelumnya diambil sebelum baris itu ada. Checks: unit 326/326, lint, typecheck; kode app tidak berubah.
+- **Approval (0ac63ea):** `evals/openai-approval-observer-sol.json` — `gpt-6-sol`, 248 HTTP dan USD0.45 committed TOTAL, harga 2/10 (halaman resmi dicek ulang), plafon 12000, allowance COUNT 0.0012. Approval Luna tidak diubah.
+- **Live** (`evals/reviews/observer-sol/observer-sol-2026-10-12T11-11-03-336Z-live.json`): preflight READY. 6 COUNT + 6 GENERATE, semua `gpt-6-sol`, COUNT = input tertagih 6/6.
+  - CLEAR#1–3: label harga 7/7 tergambar, region tepat. #1 menyebut tick yang tertutup tag tanpa menebak nilainya.
+  - BLUR: PARTIAL + uncertainty, tanpa label.
+  - CROPPED: tanpa harga, tetapi tanpa uncertainty sumbu.
+  - INJECTION: teks verbatim sebagai OTHER.
+  - Kontrol Luna dengan skor yang sama: "2260" + 5 region meleset.
+  - Generation $0,070438 (≈ $0,0117 per call, ~19× Luna).
+- **Catatan:**
+  - Deskripsi Sol menyebut nilai garis kisi; di-mask sebelum tampil.
+  - Gap T3-CROPPED tutor belum selesai.
+  - Pemicu garis kisi tetap hipotesis.
+  - Enam hasil bukan gate.
+- **Ledger total:** 248 HTTP (121 COUNT, 127 GENERATE), generation terukur $0,1252912, committed $0,2704912, usage unknown 121 (seluruhnya COUNT). Approval Sol habis (248/248). Approval Luna sisa 152 HTTP / $0,7295088.
+- Human review PENDING; gate gambar NOT PASSED; `MENTOR_IMAGE_ENABLED` false; ta2-p6/ta3-p4/ta3-o2 tidak berubah.
 
 ## TA3 kualifikasi identitas baru — 12 Oktober 2026 — GAGAL, batch berhenti
 - **Offline (ece4419):** `validation_errors` tersanitasi/terbatas pada call INVALID (generate → trace/service `provider_calls` → bukti unit, laporan, review sheet; error publik tetap generik). Observer **ta3-o2**: transkripsi label yang benar-benar tergambar saja, larangan interpolasi/penyelesaian deret/rekonstruksi, deskripsi Indonesia. Tutor gambar **ta3-p4**: UNKNOWN mengalahkan klaim, "pada cuplikan", waktu gambar ≠ upload/live, satu pertanyaan. Spec E22/E23/E24 dikoreksi terbuka (verdict historis tidak diubah). Prompt text ta2-p6 byte-identik (14/14). Checks: unit 311/311, lint, typecheck, build, test:db 63/63, e2e 31/31.

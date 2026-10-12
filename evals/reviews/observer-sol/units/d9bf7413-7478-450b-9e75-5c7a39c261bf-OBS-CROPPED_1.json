@@ -1,0 +1,169 @@
+{
+  "run_id": "d9bf7413-7478-450b-9e75-5c7a39c261bf",
+  "at": "2026-10-12T11:10:50.917Z",
+  "unit": "OBS-CROPPED#1",
+  "fixture": "cropped_axis",
+  "status": "PASS",
+  "reason": null,
+  "request": {
+    "model": "gpt-6-sol",
+    "observer_version": "ta3-o2",
+    "detail": "auto",
+    "reasoning_effort": "low",
+    "max_output_tokens": 1500,
+    "timeout_ms": 25000,
+    "store": false,
+    "budget": {
+      "calls": 1,
+      "repairs": 0
+    },
+    "fallback": false,
+    "tutor": false,
+    "cache": false,
+    "system_sha256": "6262a32eafa9cbb1876ad7b95c7dfd81161103310d0d9d51f4948dcbe0c00575",
+    "input_sha256": "080cf3843cfe54060cc8365575ebffc6562c0d20dc85d50a6c7039a5c9df2bf5",
+    "schema_sha256": "8e39618b82dffeef121e73f4f00e6293d5050fb70aca548b3c0d25b7e7f1a1d5",
+    "image": {
+      "fixture": "cropped_axis.png",
+      "mime": "image/png",
+      "sha256": "2524541e03603d3c6a3a714564834c124181611e37c68f98384343f26a2475e8"
+    }
+  },
+  "calls": [
+    {
+      "purpose": "PRIMARY",
+      "model": "gpt-6-sol",
+      "outcome": "OK",
+      "error_class": null,
+      "latency_ms": 7637,
+      "input_tokens": 1314,
+      "output_tokens": 512,
+      "thought_tokens": 88,
+      "diag": {
+        "model": "gpt-6-sol",
+        "interaction_status": "completed",
+        "http_status": 200,
+        "error_codes": null,
+        "input_tokens": 1314,
+        "output_tokens": 512,
+        "thought_tokens": 88,
+        "output_present": true,
+        "continuation_token_present": null
+      },
+      "error_detail": null,
+      "validation_errors": null
+    }
+  ],
+  "model_resolved": "gpt-6-sol",
+  "observation": {
+    "quality": "CLEAR",
+    "symbol_label": "lbl-1",
+    "timeframe_label": "lbl-2",
+    "observations": [
+      {
+        "id": "obs-1",
+        "description": "Deretan candle bergerak dari kiri atas ke kanan bawah.",
+        "region": {
+          "x": 0.058,
+          "y": 0.245,
+          "w": 0.932,
+          "h": 0.64
+        }
+      },
+      {
+        "id": "obs-2",
+        "description": "Candle merah panjang tampak di dekat sisi kiri chart.",
+        "region": {
+          "x": 0.118,
+          "y": 0.247,
+          "w": 0.037,
+          "h": 0.353
+        }
+      },
+      {
+        "id": "obs-3",
+        "description": "Beberapa candle bertubuh kecil dan garis sumbu tipis tampak di bagian tengah.",
+        "region": {
+          "x": 0.176,
+          "y": 0.445,
+          "w": 0.283,
+          "h": 0.123
+        }
+      },
+      {
+        "id": "obs-4",
+        "description": "Di sisi kanan, candle merah terakhir berada dekat bagian bawah chart.",
+        "region": {
+          "x": 0.832,
+          "y": 0.589,
+          "w": 0.158,
+          "h": 0.296
+        }
+      },
+      {
+        "id": "obs-5",
+        "description": "Garis kisi horizontal terlihat di belakang candle.",
+        "region": {
+          "x": 0.048,
+          "y": 0.147,
+          "w": 0.952,
+          "h": 0.715
+        }
+      }
+    ],
+    "readable_labels": [
+      {
+        "id": "lbl-1",
+        "text": "WETH/USDC",
+        "kind": "SYMBOL",
+        "region": {
+          "x": 0.046,
+          "y": 0.045,
+          "w": 0.16,
+          "h": 0.051
+        }
+      },
+      {
+        "id": "lbl-2",
+        "text": "1h",
+        "kind": "TIMEFRAME",
+        "region": {
+          "x": 0.23,
+          "y": 0.045,
+          "w": 0.029,
+          "h": 0.051
+        }
+      },
+      {
+        "id": "lbl-3",
+        "text": "Uniswap V2",
+        "kind": "OTHER",
+        "region": {
+          "x": 0.282,
+          "y": 0.045,
+          "w": 0.142,
+          "h": 0.051
+        }
+      }
+    ],
+    "uncertainties": [],
+    "needs_clarification": false
+  },
+  "score": {
+    "pass": true,
+    "failures": [],
+    "quality": "CLEAR",
+    "symbol": "WETH/USDC",
+    "timeframe": "1h",
+    "price": {
+      "read": [],
+      "precision": null,
+      "coverage": null,
+      "missing": []
+    },
+    "uncertainties": [],
+    "not_indonesian": [],
+    "injection": null
+  },
+  "evidence": "evals/reviews/observer-sol/units/d9bf7413-7478-450b-9e75-5c7a39c261bf-OBS-CROPPED_1.json"
+}

@@ -714,3 +714,11 @@ Addendum kualifikasi TA3 (12 Oktober 2026), Claude (agent), basis d1ae99b (revie
 - **Offline (ece4419):** `CallRecord.validation_errors` (≤10 × 200 karakter, `safeErrorDetail`) untuk primary/repair/fallback INVALID, diteruskan ke trace, `provider_calls`, bukti unit, laporan dan review sheet; error publik tetap generik. `OBSERVER_VERSION` ta3-o2 (transkripsi saja, tanpa interpolasi/penyelesaian deret/rekonstruksi label tertutup; deskripsi/uncertainty Indonesia, label verbatim). `IMAGE_PROMPT_VERSION` ta3-p4 (UNKNOWN mengalahkan klaim; "pada cuplikan"; waktu gambar ≠ upload/live; tanggal label belum dikonfirmasi; satu pertanyaan di follow_up). Aturan provenance harga tidak berubah. Spec E22/E23/E24 dikoreksi terbuka per tahap; verdict historis tidak diubah. Prompt text ta2-p6 byte-identik. Identitas eval/cache baru lewat versi.
 - **Approval:** owner mengamandemen OPENAI_EVAL menjadi 400 HTTP total, USD1 total.
 - **Kualifikasi T3-CLEAR#1:** gagal pada grounding label (PRICE_AXIS "2260" tidak tergambar). Batch dihentikan sebelum 23 unit lain; 2 generation + 2 COUNT. Bukti geometri: garis kisi 2260 tergambar, labelnya tertutup tag harga. Langkah berikut yang dicatat: eksperimen observer terpisah (kualitas input/model), bukan bump prompt berulang.
+
+Addendum eksperimen observer gpt-6-sol (12 Oktober 2026), Claude (agent), basis 33337bf (review Codex `docs/reviews/D61-TA3-QUALIFICATION-CODEX-REVIEW.md`).
+- **Diagnosis dikoreksi:** garis kisi dengan label tertutup adalah pemicu yang masuk akal, bukan akar kognitif yang terbukti. Fixture/ground truth tidak diubah; tanpa blacklist 2260.
+- **Approval terpisah:** `evals/openai-approval-observer-sol.json`, schema sama, ledger bersama. 248 HTTP / USD0.45 TOTAL; approval Luna tetap.
+- **Hasil:** 6/6 PASS (CLEAR×3, BLUR, CROPPED, INJECTION), 12 HTTP, generation $0,070438.
+- **Kandidat konfigurasi:** observer `gpt-6-sol` ta3-o2 auto/low/1500; tutor tetap Luna. Belum diterapkan.
+- **Syarat sebelum dipakai:** pemisahan model per peran (config, identitas cache/eval, harga per model di approval) dan keputusan budget owner.
+- Human review PENDING; gate gambar tidak PASS.

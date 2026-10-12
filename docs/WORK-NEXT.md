@@ -1,3 +1,17 @@
+## Eksperimen observer gpt-6-sol selesai — 6/6 PASS, kandidat (12 Oktober 2026) — mendahului antrean di bawah
+
+Hasil dan bukti: [AI review Sol](reviews/D61-TA3-OBSERVER-SOL-AI-REVIEW.md). Sol lolos 6/6 pada input identik; kontrol Luna gagal. Enam hasil bukan gate gambar. Approval Sol habis (248/248). Ledger: committed $0,2704912 dari USD1.
+
+**Satu antrean berikutnya (offline, butuh keputusan owner):**
+- Pisahkan model per peran: observer `gpt-6-sol`, tutor tetap `gpt-6-luna`. Ini mencakup:
+  - config observer terpisah dengan default tetap Luna;
+  - identitas cache/eval memuat model observer;
+  - approval dengan harga per model.
+- Owner memutuskan budget/plafon. Worst-case 24 unit pada plafon 12000 tidak muat di sisa USD1 ($0,7295); perkiraan terukur ≈ $0,35–0,42.
+- Setelah itu baru kualifikasi ulang T3-CLEAR#1 full pipeline, lalu 24 unit.
+
+Tanpa mengganti observer app, tanpa live, dan tanpa bump prompt. Gap tutor T3-CROPPED tetap terbuka.
+
 ## Active Codex review of baa71c29 — qualification failed, no full-suite rerun (12 October 2026)
 
 Read [Codex qualification review](reviews/D61-TA3-QUALIFICATION-CODEX-REVIEW.md). Offline diagnostics/prompt/spec corrections are accepted for scope; label grounding remains failed. The remaining23 units were correctly stopped. Grid-line/occluded-label geometry is a plausible trigger, not proof of the model's cognitive cause. Keep fixture/ground truth unchanged, no blacklist2260 and no further prompt bump as the next action.

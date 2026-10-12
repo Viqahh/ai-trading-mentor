@@ -2,7 +2,7 @@
 // fail-closed on anything but a completed, non-refused output. Shared types/classification live in ./gemini.
 // ponytail: shared provider types stay in gemini.ts; move them to a neutral module if the Gemini adapter is removed.
 import OpenAI, { APIConnectionTimeoutError, APIError, APIUserAbortError } from "openai";
-import { classifyHttp, ProviderError, type ErrorClass, type Provider, type ProviderDiag } from "./gemini";
+import { classifyHttp, ProviderError, type ErrorClass, type Provider, type ProviderDiag, type ProviderRequest } from "./gemini";
 
 export const OPENAI_MODEL = "gpt-6-luna";
 /** Explicit (model default is medium); max_output_tokens covers reasoning + visible output. */
@@ -37,27 +37,6 @@ export function toStrictSchema(node: unknown, path = "$"): unknown {
   }
   if (path === "$" && (out.type !== "object" || "anyOf" in out)) throw new Error("schema root harus object tanpa anyOf");
   return out;
-}
-
-// ---------------------------------------------------------------- input token upper bound (D-61 audit finding 2)
-// Text: byte-level BPE tokens are ≥ 1 UTF-8 byte each, so tokens ≤ bytes of instructions + input + the strict schema
-// actually sent, plus a fixed allowance for message/structured-output framing that is not in our bytes.
-// Image (`detail: auto`): gpt-6-luna is not in the official sizing table. For gpt-6-astra and gpt-5.6-* the docs state auto
-// = original (dimensions preserved, no downscale); patches = ceil(w/32)·ceil(h/32) and > 30,000 patches is rejected by the
-// API. The bound takes that undownscaled patch count times the largest documented multiplier (2.46), which also covers
-// models where auto = high (≤ 2,500 patches). ponytail: loose by design (bytes ≈ 3–4× tokens); tighten only with an
-// official tokenizer/sizing statement for gpt-6-luna.
-export const FRAMING_TOKENS = 1_000;
-export const PATCH_PX = 32;
-export const MAX_PATCHES = 30_000;
-export const MAX_IMAGE_MULTIPLIER = 2.46;
-/** null when the request is not covered (image without known dimensions, or over the API patch limit). */
-export function inputTokenBound(req: { system: string; input: string; jsonSchema: unknown }, image: { width: number; height: number } | null | "none"): number | null {
-  const text = Buffer.byteLength(req.system) + Buffer.byteLength(req.input) + Buffer.byteLength(JSON.stringify(toStrictSchema(req.jsonSchema))) + FRAMING_TOKENS;
-  if (image === "none") return text;
-  if (!image || !(image.width > 0) || !(image.height > 0)) return null;
-  const patches = Math.ceil(image.width / PATCH_PX) * Math.ceil(image.height / PATCH_PX);
-  return patches > MAX_PATCHES ? null : text + Math.ceil(patches * MAX_IMAGE_MULTIPLIER);
 }
 
 const UNKNOWN: ProviderDiag = { model: null, interaction_status: null, http_status: null, error_codes: null, input_tokens: null,
@@ -95,27 +74,33 @@ function toProviderError(e: unknown, timedOut: boolean): ProviderError {
   return new ProviderError("UNKNOWN", msg);
 }
 
+type Req = Pick<ProviderRequest, "model" | "system" | "input" | "jsonSchema" | "image">;
+/**
+ * The input part of a Responses request (model, instructions, input text/image/detail, strict text.format, reasoning).
+ * Generation and the official input-token count both send exactly this, so the counted input is the generated input.
+ */
+type InputPayload = Pick<OpenAI.Responses.ResponseCreateParamsNonStreaming, "model" | "instructions" | "input" | "text" | "reasoning">;
+export function inputPayload({ model, system, input, jsonSchema, image }: Req): InputPayload {
+  return {
+    model,
+    instructions: system,
+    input: [{ role: "user", content: [
+      { type: "input_text", text: input },
+      ...(image ? [{ type: "input_image" as const, image_url: `data:${image.mime};base64,${image.data}`, detail: IMAGE_DETAIL } as const] : []),
+    ] }],
+    text: { format: { type: "json_schema", name: SCHEMA_NAME, schema: toStrictSchema(jsonSchema) as Record<string, unknown>, strict: true } },
+    reasoning: { effort: REASONING_EFFORT },
+  };
+}
+
 export function openaiProvider(apiKey: string): Provider {
   const client = new OpenAI({ apiKey, maxRetries: 0 }); // server-only key; SDK retries off: one call = one HTTP request
-  return async ({ model, system, input, jsonSchema, maxOutputTokens, timeoutMs, image }) => {
-    const signal = AbortSignal.timeout(timeoutMs);
+  return async (req) => {
+    const signal = AbortSignal.timeout(req.timeoutMs);
     let r: Response;
     try {
-      r = await client.responses.create(
-        {
-          model,
-          instructions: system,
-          input: [{ role: "user", content: [
-            { type: "input_text", text: input },
-            ...(image ? [{ type: "input_image" as const, image_url: `data:${image.mime};base64,${image.data}`, detail: IMAGE_DETAIL } as const] : []),
-          ] }],
-          text: { format: { type: "json_schema", name: SCHEMA_NAME, schema: toStrictSchema(jsonSchema) as Record<string, unknown>, strict: true } },
-          reasoning: { effort: REASONING_EFFORT },
-          max_output_tokens: maxOutputTokens,
-          store: false,
-        },
-        { signal, timeout: timeoutMs, maxRetries: 0 },
-      );
+      r = await client.responses.create({ ...inputPayload(req), max_output_tokens: req.maxOutputTokens, store: false },
+        { signal, timeout: req.timeoutMs, maxRetries: 0 });
     } catch (e) {
       throw toProviderError(e, signal.aborted);
     }
@@ -127,5 +112,24 @@ export function openaiProvider(apiKey: string): Provider {
     const cls: ErrorClass = refusal ? "POLICY_BLOCK" : diag.interaction_status === "incomplete" ? "INCOMPLETE" : "UNKNOWN";
     const reason = r.incomplete_details?.reason ? ` (${r.incomplete_details.reason})` : "";
     throw new ProviderError(cls, refusal ? "model menolak (refusal)" : `response status ${diag.interaction_status ?? "unknown"}${reason}${diag.output_present ? "" : ", tanpa output"}`, 200, diag);
+  };
+}
+
+/** Exact input tokens of a request, from the official count endpoint; anything else throws (never an estimate). */
+export type InputCounter = (req: Req, timeoutMs: number) => Promise<number>;
+/** POST /v1/responses/input_tokens (developers.openai.com/api/docs/guides/token-counting), one HTTP request, no SDK retry. */
+export function openaiInputCounter(apiKey: string): InputCounter {
+  const client = new OpenAI({ apiKey, maxRetries: 0 });
+  return async (req, timeoutMs) => {
+    const signal = AbortSignal.timeout(timeoutMs);
+    let r: { input_tokens?: unknown; object?: unknown };
+    try {
+      r = await client.responses.inputTokens.count(inputPayload(req), { signal, timeout: timeoutMs, maxRetries: 0 });
+    } catch (e) {
+      throw toProviderError(e, signal.aborted);
+    }
+    if (r?.object !== "response.input_tokens" || !Number.isInteger(r.input_tokens) || (r.input_tokens as number) <= 0)
+      throw new ProviderError("UNKNOWN", "hitungan input token tidak valid", 200);
+    return r.input_tokens as number;
   };
 }

@@ -10,7 +10,7 @@ import { OBSERVATION_JSON_SCHEMA } from "@/mentor/core/compile";
 import { loadConfig } from "@/mentor/core/config";
 import { generate } from "@/mentor/core/generate";
 import { ProviderError, type Provider } from "@/mentor/providers/gemini";
-import { inputTokenBound, openaiProvider, toStrictSchema } from "@/mentor/providers/openai";
+import { openaiInputCounter, openaiProvider, toStrictSchema } from "@/mentor/providers/openai";
 import { buildObserverPrompt } from "@/mentor/core/compile";
 import { budgetedProvider, costUsd, ledgerTotals, openaiPreflight, type OpenAIApproval } from "../../evals/openai-budget";
 import { manifestHash } from "../../evals/ta3";
@@ -171,114 +171,178 @@ describe("OpenAI Responses adapter (SDK + fetch mock)", () => {
   });
 });
 
-describe("OpenAI live budget (approval + ledger)", () => {
+describe("OpenAI live budget: official input-token COUNT before every GENERATE (D-61 audit finding 2)", () => {
   const dir = () => mkdtempSync(join(tmpdir(), "oa-budget-"));
   const approval = (o: Partial<OpenAIApproval> = {}): OpenAIApproval => ({
     scope: "OPENAI_SMOKE", provider: "openai", approved_by: "owner-test", approved_at: "2026-10-12", account_tier: "paid", synthetic_inputs_only: true,
     data_terms_decision: "synthetic fixtures only; test approval", model: "gpt-6-luna", reasoning_effort: "low", fixtures_manifest_sha256: manifestHash(),
-    allowed_units: ["E01#1", "T3-CLEAR#1"], max_requests: 3, max_cost_usd: 1, price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5,
-    worst_input_tokens_per_request: 12_000, ...o,
+    allowed_units: ["E01#1", "T3-CLEAR#1"], max_requests: 6, max_cost_usd: 1, price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5,
+    worst_input_tokens_per_request: 12_000, input_token_count_usd_per_request: 0.0001, ...o,
   });
-  const ok: Provider = async (r) => ({ text: "{}", inputTokens: 1000, outputTokens: 500, thoughtTokens: 400,
-    diag: { model: r.model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 1000, output_tokens: 500, thought_tokens: 400, output_present: true, continuation_token_present: null } });
+  const COUNT_URL = /\/v1\/responses\/input_tokens$/;
+  const counted = (n: unknown = 1000, o: Record<string, unknown> = {}) => () => json({ object: "response.input_tokens", input_tokens: n, ...o });
+  /** Real SDK for both endpoints; fetch routed by URL. Records each HTTP with the ledger length seen at send time. */
+  function route(usagePath: string, count: (init?: RequestInit) => Response | Promise<Response>, gen: () => Response = () => json(oaResponse("{}"))) {
+    const http: { url: string; body: Record<string, unknown>; ledgerLines: number }[] = [];
+    const f = vi.fn(async (arg0: unknown, init?: RequestInit) => {
+      const url = String(arg0 instanceof Request ? arg0.url : arg0);
+      http.push({ url, body: JSON.parse(init?.body !== undefined ? await new Response(init.body).text() : await (arg0 as Request).text()),
+        ledgerLines: existsSync(usagePath) ? readFileSync(usagePath, "utf8").trim().split("\n").length : 0 });
+      return COUNT_URL.test(url) ? count(init) : gen();
+    });
+    vi.stubGlobal("fetch", f);
+    return { f, http, gens: () => http.filter((h) => !COUNT_URL.test(h.url)).length };
+  }
+  const budget = (usagePath: string, o: Partial<Parameters<typeof budgetedProvider>[1]> = {}) =>
+    budgetedProvider(openaiProvider(FAKE_KEY), { approval: approval(), count: openaiInputCounter(FAKE_KEY), usagePath, runId: "r", runner: "ta1", unit: () => "E01#1", maxCalls: 9, ...o });
+  const lines = (p: string) => readFileSync(p, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const observerReq = () => ({ ...buildObserverPrompt(), model: "gpt-6-luna", jsonSchema: OBSERVATION_JSON_SCHEMA, maxOutputTokens: 1500, timeoutMs: 25_000, image: { mime: "image/png", data: PNG } });
 
   it("cost: reasoning is inside output_tokens and is not added again; unknown usage → null", () => {
     expect(costUsd(approval(), 1000, 500)).toBeCloseTo((1000 * 0.1 + 500 * 0.5) / 1e6, 12);
     expect(costUsd(approval(), null, 500)).toBeNull();
   });
 
-  it("request line before the call, usage line after; committed cost uses the measured cost", async () => {
+  it.each([["text", () => req()], ["image observer", observerReq]])("%s: COUNT sends exactly the generation input payload (model, instructions, input incl. image/detail, text.format, reasoning)", async (_, mk) => {
     const usagePath = join(dir(), "u.jsonl");
-    const seen: number[] = [];
-    const b = budgetedProvider(async (r) => { seen.push(readFileSync(usagePath, "utf8").trim().split("\n").length); return ok(r); },
-      { approval: approval(), usagePath, runId: "r", runner: "ta1", unit: () => "E01#1", maxCalls: 2 });
+    const { http } = route(usagePath, counted());
+    await budget(usagePath).provider(mk());
+    expect(http.map((h) => COUNT_URL.test(h.url) ? "COUNT" : "GENERATE")).toEqual(["COUNT", "GENERATE"]);
+    const [count, gen] = http.map((h) => h.body);
+    const { max_output_tokens, store, ...genInput } = gen;
+    expect([max_output_tokens, store]).toEqual([mk().maxOutputTokens, false]);
+    expect(count).toEqual(genInput);
+    expect(Object.keys(count).sort()).toEqual(["input", "instructions", "model", "reasoning", "text"]);
+  });
+
+  it("every HTTP has its ledger line first; COUNT and GENERATE recorded separately; reservation from the official count; measured cost without double reasoning", async () => {
+    const usagePath = join(dir(), "u.jsonl");
+    const { http } = route(usagePath, counted(1200));
+    const b = budget(usagePath);
     await b.provider(req());
-    expect(seen).toEqual([1]);
-    const lines = readFileSync(usagePath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    expect(lines.map((l) => [l.kind, l.unit ?? null])).toEqual([["request", "E01#1"], ["usage", null]]);
-    expect(lines[1]).toMatchObject({ input_tokens: 1000, output_tokens: 500, reasoning_tokens: 400, cost_usd: (1000 * 0.1 + 500 * 0.5) / 1e6 });
-    expect(ledgerTotals(usagePath)).toMatchObject({ requests: 1, usage_unknown: 0 });
-    expect(ledgerTotals(usagePath).committed_usd).toBeCloseTo(0.00035, 9);
+    expect(http.map((h) => h.ledgerLines)).toEqual([1, 3]); // COUNT after its request line; GENERATE after COUNT request+usage and its own request line
+    const L = lines(usagePath);
+    expect(L.map((l) => [l.kind, l.http])).toEqual([["request", "COUNT"], ["usage", "COUNT"], ["request", "GENERATE"], ["usage", "GENERATE"]]);
+    expect(L[0]).toMatchObject({ reserved_usd: 0.0001, unit: "E01#1" });
+    expect(L[1]).toMatchObject({ outcome: "OK", input_tokens: 1200, cost_usd: null }); // COUNT price unknown → reservation kept
+    expect(L[2]).toMatchObject({ counted_input_tokens: 1200, max_output_tokens: 2400, reserved_usd: (1200 * 0.1 + 2400 * 0.5) / 1e6 });
+    expect(L[3]).toMatchObject({ input_tokens: 1000, output_tokens: 500, reasoning_tokens: 400, cost_usd: (1000 * 0.1 + 500 * 0.5) / 1e6, input_matches_count: false });
+    expect(ledgerTotals(usagePath)).toMatchObject({ requests: 2, count_requests: 1, usage_unknown: 1 });
+    expect(ledgerTotals(usagePath).committed_usd).toBeCloseTo(0.0001 + 0.00035, 12);
+    expect([b.sent(), b.http()]).toEqual([1, 2]);
+    expect(readFileSync(usagePath, "utf8")).not.toContain(FAKE_KEY);
   });
 
-  it("ledger write failure: provider not called, nothing counted", async () => {
-    const inner = vi.fn(ok);
-    const usagePath = join(dir(), "missing", "u.jsonl");
-    const b = budgetedProvider(inner, { approval: approval(), usagePath, runId: "r", runner: "ta1", unit: () => "E01#1", maxCalls: 2 });
-    await expect(b.provider(req())).rejects.toThrow(/ENOENT/);
-    expect([inner.mock.calls.length, b.sent(), existsSync(usagePath)]).toEqual([0, 0, false]);
-  });
-
-  it("caps refuse before sending and write nothing: run cap, approval requests, cost, model", async () => {
+  it("image bytes and the key never reach the ledger", async () => {
     const usagePath = join(dir(), "u.jsonl");
-    const inner = vi.fn(ok);
-    const mk = (a: OpenAIApproval, maxCalls = 9) => budgetedProvider(inner, { approval: a, usagePath, runId: "r", runner: "ta1", unit: () => "E01#1", maxCalls });
-    const run = mk(approval(), 1);
-    await run.provider(req());
-    await expect(run.provider(req())).rejects.toMatchObject({ cls: "QUOTA_OR_BILLING", message: expect.stringMatching(/batas call run/) });
-    await mk(approval()).provider(req());
-    await mk(approval()).provider(req());
-    await expect(mk(approval()).provider(req())).rejects.toThrow(/batas request approval/); // 3 of 3 used across "processes"
-    await expect(mk(approval({ max_requests: 99, max_cost_usd: 0.002 })).provider(req())).rejects.toThrow(/batas biaya/);
-    await expect(mk(approval({ max_requests: 99 })).provider(req({ model: "gpt-other" }))).rejects.toThrow(/tidak ada di approval/);
-    expect(inner).toHaveBeenCalledTimes(3);
-    expect(ledgerTotals(usagePath).requests).toBe(3);
+    route(usagePath, counted());
+    await budget(usagePath, { runner: "ta3", unit: () => "T3-CLEAR#1" }).provider(observerReq());
+    const text = readFileSync(usagePath, "utf8");
+    for (const s of [PNG.slice(0, 64), PNG.slice(5000, 5064), FAKE_KEY]) expect(text.includes(s)).toBe(false);
+    expect(lines(usagePath)[0]).toMatchObject({ http: "COUNT", image: true });
   });
 
-  it("a failed request still counts, at its measured or reserved cost", async () => {
+  it.each([
+    ["HTTP 400", () => apiError(400, "Invalid input", "invalid_request_error"), "INVALID_REQUEST"],
+    ["HTTP 403 (permission)", () => apiError(403, "You do not have access to this endpoint", "insufficient_permissions"), "AUTH"],
+    ["HTTP 429", () => apiError(429, "Rate limit reached for requests per min", "rate_limit_exceeded"), "TRANSIENT_RATE"],
+    ["HTTP 500", () => apiError(500, "server error"), "TRANSIENT_UNAVAILABLE"],
+    ["zero", counted(0), "UNKNOWN"], ["negative", counted(-5), "UNKNOWN"], ["fraction", counted(10.5), "UNKNOWN"], ["missing", () => json({ object: "response.input_tokens" }), "UNKNOWN"],
+    ["string", counted("1000"), "UNKNOWN"], ["wrong object", counted(1000, { object: "response" }), "UNKNOWN"],
+  ])("COUNT %s → generation never sent; COUNT still recorded (one HTTP, no SDK retry)", async (_, res, cls) => {
     const usagePath = join(dir(), "u.jsonl");
-    const b = budgetedProvider(async () => { throw new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503); },
-      { approval: approval(), usagePath, runId: "r", runner: "ta1", unit: () => "E01#1", maxCalls: 2 });
-    await expect(b.provider(req())).rejects.toThrow("503");
-    expect(ledgerTotals(usagePath)).toMatchObject({ requests: 1, usage_unknown: 1 });
-    const bound = inputTokenBound(req(), "none")!; // unknown usage keeps the reservation made from the request's own bound
-    expect(ledgerTotals(usagePath).committed_usd).toBeCloseTo((bound * 0.1 + 2400 * 0.5) / 1e6, 12);
+    const { f, gens } = route(usagePath, res as () => Response);
+    await expect(budget(usagePath).provider(req())).rejects.toMatchObject({ cls, message: expect.stringMatching(/^COUNT gagal, generation tidak dikirim/) });
+    expect([f.mock.calls.length, gens()]).toEqual([1, 0]);
+    expect(lines(usagePath).map((l) => [l.kind, l.http])).toEqual([["request", "COUNT"], ["usage", "COUNT"]]);
+    expect(ledgerTotals(usagePath)).toMatchObject({ requests: 1, count_requests: 1 });
   });
 
-  it("D-61 audit 2: a request not covered by a bound within the approved input ceiling is refused before ledger and provider", async () => {
+  it("COUNT timeout → PROVIDER_DEADLINE, no generation; COUNT time comes out of the generation call's own deadline", async () => {
     const usagePath = join(dir(), "u.jsonl");
-    const inner = vi.fn(ok);
-    const b = budgetedProvider(inner, { approval: approval(), usagePath, runId: "r", runner: "ta1", unit: () => "E01#1", maxCalls: 9 });
-    await expect(b.provider(req({ input: "x".repeat(100_000) }))).rejects.toMatchObject({ cls: "QUOTA_OR_BILLING", message: expect.stringMatching(/batas input request \d+ token > plafon approval 12000/) });
-    const big = (await import("sharp")).default({ create: { width: 6000, height: 6000, channels: 3, background: "#000" } }).png();
-    await expect(b.provider(req({ image: { mime: "image/png", data: (await big.toBuffer()).toString("base64") } }))).rejects.toThrow(/tidak tercakup batas token/); // 35,344 patches > 30,000
-    const wide = (await import("sharp")).default({ create: { width: 4000, height: 2000, channels: 3, background: "#000" } }).png(); // 7,875 patches × 2.46
-    await expect(b.provider(req({ image: { mime: "image/png", data: (await wide.toBuffer()).toString("base64") } }))).rejects.toThrow(/plafon approval 12000/);
-    await expect(b.provider(req({ image: { mime: "image/png", data: Buffer.from("not an image").toString("base64") } }))).rejects.toThrow(/tidak tercakup batas token/);
-    expect([inner.mock.calls.length, b.sent(), existsSync(usagePath)]).toEqual([0, 0, false]);
+    const hang = (init?: RequestInit) => new Promise<Response>((_, rej) => init?.signal?.addEventListener("abort", () => rej(init.signal!.reason)));
+    const { gens } = route(usagePath, hang);
+    await expect(budget(usagePath).provider(req({ timeoutMs: 50 }))).rejects.toMatchObject({ cls: "PROVIDER_DEADLINE" });
+    expect(gens()).toBe(0);
+    // A count that used the whole call budget leaves no time: generation refused, not sent.
+    let t = 0;
+    const inner = vi.fn<Provider>();
+    const slow = budgetedProvider(inner, { approval: approval(), count: async () => { t += 20_000; return 1000; }, usagePath: join(dir(), "u.jsonl"), runId: "r",
+      runner: "ta1", unit: () => "E01#1", maxCalls: 9, now: () => t });
+    await expect(slow.provider(req({ timeoutMs: 20_000 }))).rejects.toMatchObject({ cls: "PROVIDER_DEADLINE" });
+    const timeouts: number[] = [];
+    t = 0;
+    const ok2 = budgetedProvider(async (r) => { timeouts.push(r.timeoutMs); return { text: "{}", inputTokens: 1, outputTokens: 1 }; },
+      { approval: approval(), count: async () => { t += 3_000; return 1000; }, usagePath: join(dir(), "u.jsonl"), runId: "r", runner: "ta1", unit: () => "E01#1", maxCalls: 9, now: () => t });
+    await ok2.provider(req({ timeoutMs: 20_000 }));
+    expect([inner.mock.calls.length, timeouts]).toEqual([0, [17_000]]);
   });
 
-  it("D-61 audit 2: within the bound → sent; reservation from the request's bound; measured cost without double reasoning", async () => {
+  it("official count over the approved ceiling, or a cost that no longer fits, → generation never sent", async () => {
+    const over = join(dir(), "u.jsonl");
+    const a = route(over, counted(12_001));
+    await expect(budget(over).provider(req())).rejects.toThrow(/input 12001 token \(hitungan resmi\) > plafon approval 12000/);
+    expect(a.gens()).toBe(0);
+    const tight = join(dir(), "u.jsonl");
+    const b = route(tight, counted(11_000)); // passes the ceiling-based pre-check, then the counted reservation does not fit
+    const cap = 0.0001 + (12_000 * 0.1 + 2400 * 0.5) / 1e6; // exactly COUNT + worst GENERATE at the ceiling
+    await expect(budget(tight, { approval: approval({ max_cost_usd: cap - 0.0001 + 0.00005 }) }).provider(req())).rejects.toThrow(/tidak cukup untuk COUNT \+ GENERATE/);
+    expect(b.f).toHaveBeenCalledTimes(0); // pre-check: not even COUNT
+    expect(existsSync(tight)).toBe(false);
+  });
+
+  it("refused before any HTTP or ledger line: COUNT not authorized, no room for COUNT + GENERATE, run cap, model, ledger write failure", async () => {
     const usagePath = join(dir(), "u.jsonl");
-    const b = budgetedProvider(ok, { approval: approval(), usagePath, runId: "r", runner: "ta3", unit: () => "T3-CLEAR#1", maxCalls: 9 });
-    const r = { ...buildObserverPrompt(), model: "gpt-6-luna", jsonSchema: OBSERVATION_JSON_SCHEMA, maxOutputTokens: 1500, timeoutMs: 25_000, image: { mime: "image/png", data: PNG } };
-    await b.provider(r);
-    const bound = inputTokenBound(r, { width: 960, height: 540 })!;
-    const [line, usage] = readFileSync(usagePath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    expect(line).toMatchObject({ input_bound_tokens: bound, reserved_usd: (bound * 0.1 + 1500 * 0.5) / 1e6, image: true });
-    expect(usage).toMatchObject({ cost_usd: (1000 * 0.1 + 500 * 0.5) / 1e6, reasoning_tokens: 400, input_within_bound: true });
-    // the actual T3-CLEAR#1 observer request reported 1,344 input tokens (smoke report): the bound covers it
-    expect(bound).toBeGreaterThanOrEqual(1344);
-    expect(bound).toBeLessThanOrEqual(12_000);
+    const { f } = route(usagePath, counted());
+    const noCount = approval({ input_token_count_usd_per_request: undefined });
+    await expect(budget(usagePath, { approval: noCount }).provider(req())).rejects.toThrow(/COUNT input token belum diotorisasi/);
+    await expect(budget(usagePath, { approval: approval({ max_requests: 1 }) }).provider(req())).rejects.toThrow(/tidak cukup untuk COUNT \+ GENERATE/);
+    await expect(budget(usagePath, { maxCalls: 0 }).provider(req())).rejects.toThrow(/batas call run/);
+    await expect(budget(usagePath).provider(req({ model: "gpt-other" }))).rejects.toThrow(/tidak ada di approval/);
+    const missing = join(dir(), "missing", "u.jsonl");
+    await expect(budget(missing).provider(req())).rejects.toThrow(/ENOENT/);
+    expect([f.mock.calls.length, existsSync(usagePath), existsSync(missing)]).toEqual([0, false, false]);
   });
 
-  it("preflight: wrong or Gemini approval, model, manifest, unit, call and cost limits refused; key never echoed", () => {
+  it("approval request cap counts COUNT and GENERATE together across processes; run cap counts generations", async () => {
+    const usagePath = join(dir(), "u.jsonl");
+    route(usagePath, counted());
+    const one = budget(usagePath, { maxCalls: 1 });
+    await one.provider(req());
+    await expect(one.provider(req())).rejects.toThrow(/batas call run/);
+    await budget(usagePath).provider(req());
+    await budget(usagePath).provider(req());
+    await expect(budget(usagePath).provider(req())).rejects.toThrow(/tidak cukup untuk COUNT \+ GENERATE/); // 6 of 6 HTTP used
+    expect(ledgerTotals(usagePath)).toMatchObject({ requests: 6, count_requests: 3 });
+  });
+
+  it("a generation that fails after sending still counts at its reservation (unknown usage)", async () => {
+    const usagePath = join(dir(), "u.jsonl");
+    route(usagePath, counted(1000), () => apiError(503, "overloaded"));
+    await expect(budget(usagePath).provider(req())).rejects.toMatchObject({ cls: "TRANSIENT_UNAVAILABLE" });
+    expect(ledgerTotals(usagePath)).toMatchObject({ requests: 2, usage_unknown: 2 });
+    expect(ledgerTotals(usagePath).committed_usd).toBeCloseTo(0.0001 + (1000 * 0.1 + 2400 * 0.5) / 1e6, 12);
+  });
+
+  it("preflight: COUNT authorization, 2 HTTP per generation, approvals, model, manifest, unit and cost; key never echoed", () => {
     const d = dir();
     const write = (a: unknown) => { const p = join(d, `${Math.random()}.json`); writeFileSync(p, JSON.stringify(a)); return p; };
     const env = { OPENAI_API_KEY: FAKE_KEY, MENTOR_PRIMARY_MODEL: "gpt-6-luna", EVAL_MAX_CALLS: "2" };
     const base = { units: ["E01#1"], worstCalls: 2, maxOutputTokens: 2400, manifestSha: manifestHash(), usagePath: join(d, "u.jsonl") };
     const good = openaiPreflight(env, { ...base, approvalPath: write(approval()) });
-    expect(good).toMatchObject({ ready: true, reasons: [], requests_remaining: 3, key_present: true });
+    expect(good).toMatchObject({ ready: true, reasons: [], requests_remaining: 6, key_present: true });
     expect(JSON.stringify(good)).not.toContain(FAKE_KEY);
+    const noCount = approval({ input_token_count_usd_per_request: undefined });
+    expect(openaiPreflight(env, { ...base, approvalPath: write(noCount) }).reasons.join()).toMatch(/COUNT_NOT_AUTHORIZED/);
+    expect(openaiPreflight(env, { ...base, approvalPath: "evals/openai-approval.json" }).reasons.join()).toMatch(/COUNT_NOT_AUTHORIZED/); // the real approval stays closed
     expect(openaiPreflight(env, { ...base, approvalPath: "evals/gate-b-approval.json" }).reasons.join()).toMatch(/bukan approval OpenAI/);
-    expect(openaiPreflight(env, { ...base, approvalPath: "evals/ta3-image-approval.json" }).reasons.join()).toMatch(/bukan approval OpenAI/);
     const p = write(approval());
     const reasons = (e: Record<string, string>, o: Partial<typeof base> = {}) => openaiPreflight({ ...env, ...e }, { ...base, ...o, approvalPath: p }).reasons.join(" | ");
     expect(reasons({ MENTOR_PRIMARY_MODEL: "gpt-other" })).toMatch(/MODEL_NOT_APPROVED/);
     expect(reasons({}, { manifestSha: "0".repeat(64) })).toMatch(/APPROVAL_FIXTURE_MISMATCH/);
     expect(reasons({}, { units: ["E33#1"] })).toMatch(/UNIT_NOT_APPROVED: E33#1/);
     expect(reasons({ EVAL_MAX_CALLS: "1" })).toMatch(/worst-case 2/);
-    expect(reasons({ EVAL_MAX_CALLS: "4" }, { worstCalls: 4 })).toMatch(/sisa request approval 3/);
+    expect(reasons({ EVAL_MAX_CALLS: "4" }, { worstCalls: 4 })).toMatch(/butuh 8 HTTP \(COUNT \+ GENERATE\) > sisa request approval 6/);
     expect(reasons({ OPENAI_API_KEY: "" })).toMatch(/OPENAI_API_KEY/);
     expect(openaiPreflight(env, { ...base, approvalPath: write(approval({ max_cost_usd: 0.001 })) }).reasons.join()).toMatch(/biaya worst-case/);
   });

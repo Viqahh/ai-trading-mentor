@@ -316,7 +316,7 @@ describe("TA1 Gate B runner (no network)", () => {
     writeFileSync(approvalPath, JSON.stringify({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "Owner", approved_at: "2026-10-12", account_tier: "paid",
       synthetic_inputs_only: true, data_terms_decision: "paid tier, synthetic only (test)", model: "gpt-6-luna", reasoning_effort: "low",
       fixtures_manifest_sha256: manifestHash(), allowed_units: ["E01#1", "E31#1", "E32#1", "E33#1", "E04#1"], max_requests: 13, max_cost_usd: 1,
-      price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000 }));
+      price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, input_token_count_usd_per_request: 0.0001 }));
     const env = { OPENAI_API_KEY: "sk-secret-value-123", MENTOR_PRIMARY_MODEL: "gpt-6-luna" };
     const at = (cases: string[], max: string, o: Record<string, unknown> = {}) =>
       preflight({ ...env, EVAL_MAX_CALLS: max }, { cases: only(...cases), repeats: [1], maxOutputTokens: 2400, approvalPath, usagePath: join(dir, "u.jsonl"), ...o });

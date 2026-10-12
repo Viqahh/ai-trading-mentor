@@ -1,6 +1,10 @@
 # WORK-NEXT — OpenAI (D-61): migrasi dan smoke awal selesai; review dan approval berikutnya
 
 ### Latest external review of 0713806 — takes precedence
+**Hasil (12 Okt, offline, Claude):** budget eval kini memakai hitungan resmi `client.responses.inputTokens.count` (POST `/v1/responses/input_tokens`, SDK 7.27.0) atas `inputPayload()` yang sama dengan generation (model, instructions, input text/image/`detail:auto`, `text.format` strict, reasoning low); estimasi byte/patch dihapus, tanpa fallback. Urutan per generation: cek ruang 2 HTTP + biaya terburuk → baris ledger COUNT → COUNT → hitungan valid (integer > 0, `object: response.input_tokens`) dan ≤ plafon → reservasi dari hitungan → baris ledger GENERATE → GENERATE. COUNT gagal/tidak valid, plafon atau biaya tidak cukup, deadline habis → generation tidak dikirim. Tes: 39 di `openai-provider.test.ts` + wiring TA3/TA1; 22 gagal pada kode 5c70e4c. Belum terverifikasi: tarif, izin dan rate limit COUNT (tidak disebut di dokumentasi resmi), dan perilaku nyata endpoint untuk gpt-6-luna; tidak ada request live.
+
+**Kebutuhan approval berikutnya (keputusan owner, belum diberikan):** (1) verifikasi tarif/izin COUNT dari sumber resmi atau akun, lalu isi `input_token_count_usd_per_request` (0 hanya bila resmi gratis); (2) `max_requests` = 2 × generation (COUNT + GENERATE); (3) `worst_input_tokens_per_request` sebagai plafon hitungan resmi, bukan dari estimasi; (4) unit dan USD baru. Approval saat ini tidak diubah dan menolak live (`COUNT_NOT_AUTHORIZED`).
+
 Masking finding1 CLOSED offline. Cost finding2 MITIGATED, not proved for gpt-6-luna. Next single offline task: wire official Responses input-token counting with COUNT/GENERATE HTTP accounting and fail-closed tests. Do not raise14100 and call the bound proven; no live API or approval amendment yet. Read the follow-up in [D-61 audit](reviews/D61-OPENAI-AUDIT.md). Earlier CLOSED wording for finding2 below is the implementation report, superseded by this review.
 
 
@@ -9,8 +13,8 @@ Codex audited baseline dabba553. Read [D-61 OpenAI audit](reviews/D61-OPENAI-AUD
 
 ### Hasil perbaikan audit (offline, 12 Okt; tanpa API call, approval/ledger/laporan smoke tidak diubah)
 - **Temuan 1 — taksiran harga lewat bukti gambar: CLOSED (offline).** Angka di deskripsi observasi dimasking (`[angka tanpa label]`, numeric null) di validator turn baru dan di semua jalur baca (GET conversation, replay, restore observasi); label tetap lewat jalur konfirmasi. Regression: unit dari output T3-CLEAR aktual, DB restore/replay baris lama, e2e "Bukti gambar"; masing-masing gagal pada baseline.
-- **Temuan 2 — plafon input diasumsikan: CLOSED (offline), dengan batas verifikasi.** Setiap request OpenAI kini wajib punya batas token input terhitung (byte system/input/schema strict + 1.000 framing; gambar `auto` = patch tanpa downscale × 2,46, ditolak > 30.000 patch) yang ≤ `worst_input_tokens_per_request`; jika tidak, ditolak sebelum ledger dan provider. Reservasi memakai batas itu. Batas verifikasi: `gpt-6-luna` tidak ada di tabel sizing gambar resmi dan tokenizer-nya tidak dipublikasikan; batas memakai aturan generasi gpt-6-astra/5.6 dan sifat byte-level BPE. Tujuh call nyata semuanya di bawah batasnya (≈4×).
-- **Konsekuensi untuk approval berikutnya:** batas request tutor gambar dengan observasi T3-CLEAR nyata = 14.074 token > plafon approval saat ini 12.000, jadi request itu kini ditolak (fail-closed). Approval baru perlu plafon ≥ batas terhitung unit yang dipilih.
+- **Temuan 2 — plafon input:** estimasi byte/patch 0713806 = MITIGATED (review eksternal); **diganti** dengan hitungan resmi Responses input-token (lihat bagian terbaru di atas). Batas estimasi 14.074 untuk tutor T3 tidak lagi dipakai.
+- **Konsekuensi untuk approval berikutnya:** lihat kebutuhan approval di bagian terbaru di atas; plafon tidak dinaikkan ke 14.100 sebagai "bukti".
 
 **Antrean berikutnya (satu):** owner meninjau kedua perbaikan ini; baru setelah itu menyusun approval evaluasi lanjutan (unit, plafon input dari batas terhitung, request, USD).
 

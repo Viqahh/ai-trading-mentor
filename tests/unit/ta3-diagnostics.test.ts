@@ -31,6 +31,8 @@ function mockFetch(observer: () => Response | Promise<Response>, tutor?: (body: 
   const bodies: Body[] = [];
   const f = vi.fn(async (arg0: unknown, init?: RequestInit) => {
     const body = JSON.parse(init?.body !== undefined ? await new Response(init.body).text() : await (arg0 as Request).text()) as Body;
+    // live budget: official input-token COUNT before each generation (same input payload)
+    if (/\/responses\/input_tokens$/.test(String(arg0 instanceof Request ? arg0.url : arg0))) return json({ object: "response.input_tokens", input_tokens: 1200 });
     bodies.push(body);
     if (isObserver(body)) return observer();
     if (!tutor) throw new Error("network blocked in tests");
@@ -129,8 +131,8 @@ describe("TA3 live wiring (OpenAI budget), offline", () => {
     const approvalPath = join(d, "approval.json");
     writeFileSync(approvalPath, JSON.stringify({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "owner-test", approved_at: "2026-10-12", account_tier: "paid",
       synthetic_inputs_only: true, data_terms_decision: "synthetic fixtures only; test approval", model: "gpt-6-luna", reasoning_effort: "low",
-      fixtures_manifest_sha256: manifestHash(), allowed_units: ["T3-CLEAR#1"], max_requests: 3, max_cost_usd: 1, price_per_1m_input_usd: 0.1,
-      price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, ...o }));
+      fixtures_manifest_sha256: manifestHash(), allowed_units: ["T3-CLEAR#1"], max_requests: 6, max_cost_usd: 1, price_per_1m_input_usd: 0.1,
+      price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, input_token_count_usd_per_request: 0.0001, ...o }));
     return { approvalPath, usagePath: join(d, "usage.jsonl"), evidenceDir: join(d, "units"), env: { ...env, OPENAI_API_KEY: FAKE_KEY, EVAL_MAX_CALLS: "3" } };
   };
 
@@ -140,12 +142,13 @@ describe("TA3 live wiring (OpenAI budget), offline", () => {
     const s = setup();
     const { f } = mockFetch(() => json(response(OBS)), tutorOk);
     const r = await runTa3({ mode: "live", units: ["T3-CLEAR#1"], rpm: 0, ...s });
-    expect(f).toHaveBeenCalledTimes(2);
-    expect([r.status, r.provider, r.provider_calls]).toEqual(["LIVE_RUN", "openai", 2]);
+    expect(f).toHaveBeenCalledTimes(4); // COUNT + GENERATE for observer and tutor
+    expect([r.status, r.provider, r.provider_calls, r.http_requests]).toEqual(["LIVE_RUN", "openai", 2, 4]);
     const lines = readFileSync(s.usagePath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    expect(lines.map((l) => l.kind)).toEqual(["request", "usage", "request", "usage", "unit"]);
-    expect(lines[0]).toMatchObject({ runner: "ta3", unit: "T3-CLEAR#1", model: "gpt-6-luna", max_output_tokens: 1500, image: true });
-    expect(lines[1]).toMatchObject({ output_tokens: 300, reasoning_tokens: 40, cost_usd: (1200 * 0.1 + 300 * 0.5) / 1e6 });
+    expect(lines.map((l) => `${l.kind}:${l.http ?? ""}`)).toEqual(["request:COUNT", "usage:COUNT", "request:GENERATE", "usage:GENERATE",
+      "request:COUNT", "usage:COUNT", "request:GENERATE", "usage:GENERATE", "unit:"]);
+    expect(lines[2]).toMatchObject({ runner: "ta3", unit: "T3-CLEAR#1", model: "gpt-6-luna", max_output_tokens: 1500, image: true, counted_input_tokens: 1200 });
+    expect(lines[3]).toMatchObject({ output_tokens: 300, reasoning_tokens: 40, cost_usd: (1200 * 0.1 + 300 * 0.5) / 1e6, input_matches_count: true });
     expect(archive.map((p) => readFileSync(p).toString("base64"))).toEqual(before);
   });
 

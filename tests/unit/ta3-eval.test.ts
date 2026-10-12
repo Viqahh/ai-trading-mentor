@@ -52,8 +52,8 @@ describe("call and batch plan", () => {
 describe("approval gate (OpenAI, D-61)", () => {
   const approval = (o: Record<string, unknown> = {}) => ({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "x", approved_at: "2026-10-12", account_tier: "paid",
     synthetic_inputs_only: true, data_terms_decision: "synthetic fixtures only, paid API terms understood", model: "gpt-6-luna", reasoning_effort: "low",
-    fixtures_manifest_sha256: sha256(readFileSync(MANIFEST_PATH)), allowed_units: units().map(unitKey), max_requests: 84, max_cost_usd: 1,
-    price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, ...o });
+    fixtures_manifest_sha256: sha256(readFileSync(MANIFEST_PATH)), allowed_units: units().map(unitKey), max_requests: 168, max_cost_usd: 1,
+    price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, input_token_count_usd_per_request: 0.0001, ...o }); // COUNT + GENERATE per call
   it("live is refused without an OpenAI approval; the Gemini text and image approvals never apply", async () => {
     expect(preflightTa3(env, { approvalPath: "evals/does-not-exist.json" }).reasons.join()).toMatch(/NOT_APPROVED/);
     for (const old of ["evals/gate-b-approval.json", "evals/ta3-image-approval.json"]) {

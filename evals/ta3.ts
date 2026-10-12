@@ -16,7 +16,7 @@ import type { CallRecord } from "../src/mentor/core/generate";
 import { observeAndTeach, type ImageIO, type ImageSelector, type ImageTrace, type StoredObservation } from "../src/mentor/image-turn";
 import { OBSERVER_MAX_OUTPUT } from "../src/mentor/image-turn";
 import { ProviderError, type Provider } from "../src/mentor/providers/gemini";
-import { openaiProvider, REASONING_EFFORT } from "../src/mentor/providers/openai";
+import { openaiInputCounter, openaiProvider, REASONING_EFFORT } from "../src/mentor/providers/openai";
 import { budgetedProvider, ledgerTotals, OPENAI_USAGE_PATH, openaiPreflight } from "./openai-budget";
 import { FREE_TIER_RPM, rateLimiter } from "./ta1";
 import { MANIFEST_PATH, OUT_DIR, sha256 } from "./ta3-fixtures";
@@ -366,7 +366,7 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
       done_after_run: units().map(unitKey).filter((k) => doneAfter.has(k)) };
   };
   if (mode === "dry-run")
-    return { ...base, status: "PREPARED", provider: null as string | null, provider_calls: 0, call_records: 0, coverage: coverage([]),
+    return { ...base, status: "PREPARED", provider: null as string | null, provider_calls: 0, http_requests: 0, call_records: 0, coverage: coverage([]),
       models: { requested: cfg.primaryModel, resolved: [] as (string | null)[] },
       usage: null as { input_tokens: number | null; output_tokens: number | null; thought_tokens: number | null } | null,
       results: [] as (Awaited<ReturnType<typeof runUnit>> & { source: string })[] };
@@ -379,7 +379,7 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
   let capHit = false;
   let current = "";
   // Live: the shared OpenAI budget (run cap, approval request/USD caps, ledger line before the request).
-  const budget = mode === "live" ? budgetedProvider(openaiProvider(env.OPENAI_API_KEY!), { approval: pre.approval!, usagePath: ledger!, runId,
+  const budget = mode === "live" ? budgetedProvider(openaiProvider(env.OPENAI_API_KEY!), { approval: pre.approval!, count: openaiInputCounter(env.OPENAI_API_KEY!), usagePath: ledger!, runId,
     runner: "ta3", unit: () => current, maxCalls: cap, now }) : null;
   // Request path: run/approval cap, then a durable usage line, then the HTTP request. A request the limiter
   // cannot start before its deadline never reaches this function, so it is neither counted nor logged.
@@ -421,7 +421,8 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
   const calls = results.flatMap((r) => r.stages.flatMap((s) => s.calls));
   return {
     ...base, status: halted ? `HALTED:${halted}` : mode === "mock" ? "TEST_PROVIDER_RUN" : "LIVE_RUN", provider: mode === "mock" ? "TEST_DOUBLE" : "openai",
-    provider_calls: budget ? budget.sent() : sent, // requests actually handed to the provider
+    provider_calls: budget ? budget.sent() : sent, // generation requests actually handed to the provider
+    http_requests: budget ? budget.http() : sent, // live: + one official input-token COUNT before each generation
     call_records: calls.length, // includes calls refused before sending (limiter deadline, cap)
     coverage: coverage(results),
     models: { requested: cfg.primaryModel, resolved: [...new Set(results.flatMap((r) => r.stages.flatMap((s) => s.models_resolved)))] },

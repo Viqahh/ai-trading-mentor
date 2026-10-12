@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { loadConfig } from "../src/mentor/core/config";
-import { openaiProvider } from "../src/mentor/providers/openai";
+import { openaiInputCounter, openaiProvider } from "../src/mentor/providers/openai";
 import { budgetedProvider, OPENAI_USAGE_PATH } from "./openai-budget";
 import { loadCases, preflight, reviewSheet, runEval } from "./ta1";
 
@@ -33,7 +33,7 @@ it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
   if (mode === "live" && !pre.ready) throw new Error(`Live tidak dijalankan. Kurang:\n- ${pre.reasons.join("\n- ")}`);
   let unit = "";
   const budget = mode === "live"
-    ? budgetedProvider(openaiProvider(cfg.apiKey!), { approval: pre.approval!, usagePath: OPENAI_USAGE_PATH, runId: randomUUID(), runner: "ta1",
+    ? budgetedProvider(openaiProvider(cfg.apiKey!), { approval: pre.approval!, count: openaiInputCounter(cfg.apiKey!), usagePath: OPENAI_USAGE_PATH, runId: randomUUID(), runner: "ta1",
       unit: () => unit, maxCalls: Number(process.env.EVAL_MAX_CALLS) })
     : null;
   const report = await runEval({
@@ -53,6 +53,6 @@ it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
   writeFileSync(`${dir}/${report.run_id}.json`, JSON.stringify(report, null, 2));
   writeFileSync(`${dir}/${report.run_id}-review.md`, reviewSheet(report));
   console.log(`report: ${dir}/${report.run_id}.json (+ -review.md)`, report.status, report.budget, report.summary,
-    budget ? { requests_sent: budget.sent() } : {});
+    budget ? { generate_requests: budget.sent(), http_requests_incl_count: budget.http() } : {});
   expect(report.summary.deterministic_fail).toEqual([]);
 });

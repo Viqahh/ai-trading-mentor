@@ -22,7 +22,7 @@ Status laporan E01/E04 "INCOMPLETE" hanya karena kasus kritis direncanakan 5 rep
 
 **Perbaikan audit D-61 (offline, 12 Okt; tanpa API call):**
 - Temuan 1 (taksiran harga di bukti gambar): **CLOSED offline** — mask angka di deskripsi observasi pada validator + GET/replay/restore; label harga terkonfirmasi tidak berubah. Regression unit (output T3-CLEAR aktual), DB (baris lama), e2e UI; semuanya gagal pada baseline.
-- Temuan 2 (plafon input tidak ditegakkan): **CLOSED offline dengan batas verifikasi** — batas token input per request dihitung sebelum kirim dan wajib ≤ plafon approval, kalau tidak ditolak sebelum ledger/provider; reservasi dari batas itu. gpt-6-luna tidak ada di dokumentasi sizing gambar/tokenizer, batas memakai aturan generasi terdekat dengan margin. Batas tutor gambar T3-CLEAR nyata 14.074 > plafon 12.000 → approval baru dibutuhkan sebelum run gambar berikutnya.
+- Temuan 2 (plafon input): estimasi byte/patch (0713806) dinilai review eksternal **MITIGATED, belum terbukti**, dan kini **diganti** (12 Okt, offline) dengan hitungan resmi `POST /v1/responses/input_tokens` atas payload input yang sama persis dengan generation; tanpa fallback estimasi. Status: **mekanisme selesai dan teruji offline; verifikasi live OPEN** — tarif, izin dan rate limit COUNT tidak dinyatakan di dokumentasi resmi, sehingga approval saat ini menolak live (`COUNT_NOT_AUTHORIZED`). Rincian di addendum D-61.
 - Checks: lint, typecheck, unit 283/283, build, test:db 62/62, e2e 31/31 (DB lokal tanpa reset).
 
 **Insiden ledger (sudah diperbaiki, lihat D-61):** smoke B awalnya tercatat di ledger arsip Gemini; ledger Gemini dipulihkan ke isi commit, lima baris OpenAI direkonstruksi dan ditandai `reconstructed`; default path diperbaiki dengan regression.

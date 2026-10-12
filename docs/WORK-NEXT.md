@@ -1,3 +1,11 @@
+## Antrean aktif — bug UI mini-UAT owner, offline (12 Oktober 2026)
+
+Owner sudah mencoba upload/remove dan send; **konfirmasi bermasalah menurut owner, layout terlalu penuh di zoom100%**. Source diperiksa Codex: sukses send menghapus checkbox, caption panel selalu belum dikonfirmasi, dan SUMMARY mock juga selalu mengatakan belum dikonfirmasi meski menerima label. Request_input sudah tersedia; kehilangan data DB belum terbukti. [Satu handoff fix konfirmasi dan composer](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md).
+
+Hentikan pengulangan centang pada UI lama. Perbaiki offline dengan provider tiruan: konfirmasi per snapshot/observation tetap terlihat, pulih dari input tersimpan, tidak diwariskan ke gambar/observasi baru; status tidak kontradiktif; composer/disclosure ringkas dan dapat dipakai. Trace POST → request_input → evidence → GET sebelum klaim akar masalah lain. Setelah checks/screenshot, owner retest dua alur ini, lalu UAT lain.
+
+Eval API tetap selesai, tanpa rerun, approval atau ledger edit; last ledger368/424HTTP, committedUSD0.7104131. Acceptance formal text/gambar tetapPENDING, image produksi false. Checkpoint ini mendahului antrean lama di bawah.
+
 ## Acceptance + mini-UAT lokal — siap untuk owner (12 Oktober 2026) — mendahului antrean di bawah
 
 - **Catatan:** [D61-ACCEPTANCE-UAT](reviews/D61-ACCEPTANCE-UAT.md).

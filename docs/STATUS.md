@@ -1,3 +1,7 @@
+## Mini-UAT owner — temuan konfirmasi dan layout (12 Oktober 2026)
+
+Upload/remove dan send telah dicoba owner. Layout100% terlalu penuh; owner melaporkan checkbox sudah dikirim tetapi status tetap belum dikonfirmasi. Codex mengonfirmasi reset checkbox/caption statis/mock SUMMARY kontradiktif dari source, **bukan** membuktikan kehilangan konfirmasi DB. [Temuan dan satu handoff offline](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md). Konfirmasi/layout belum lulus; alur lainnya dan acceptance formal masihpending. Tidak ada eval/API baru atau perubahan aplikasi oleh review ini.
+
 ## Checkpoint Codex — eval TA3 diterima, lanjut acceptance/UAT (12 Oktober 2026)
 Updated: 12 Oktober 2026 · Acceptance + mini-UAT lokal disiapkan (http://127.0.0.1:3000, provider tiruan, tanpa API live); review berskor Codex: text 46 dan gambar 24/24 AI ACCEPT; human acceptance PENDING, mini-UAT owner NOT_RUN · ledger 368/424 HTTP, committed $0,7104131 (tidak berubah)
 Review baseline `a0f899b4216895bd518646befcf4b8d87b76299f`:24/24slot wajib diterima AI,0critical ditemukan. Skor22×10/10 +2×9/10; catatan jawaban tipis tidak memerlukan rerun. [Review lengkap](reviews/D61-TA3-CODEX-SCORED-REVIEW.md) menyertakan output final per-slot, source/cap dan rubrik. Dua profil resource12×1500/12×2000 tetap eksplisit; CLEAR sourcep4 tidak direlabel.

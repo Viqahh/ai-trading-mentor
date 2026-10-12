@@ -1,5 +1,9 @@
 # WORK-NEXT — OpenAI (D-61): migrasi dan smoke awal selesai; review dan approval berikutnya
 
+### Latest external review of 0713806 — takes precedence
+Masking finding1 CLOSED offline. Cost finding2 MITIGATED, not proved for gpt-6-luna. Next single offline task: wire official Responses input-token counting with COUNT/GENERATE HTTP accounting and fail-closed tests. Do not raise14100 and call the bound proven; no live API or approval amendment yet. Read the follow-up in [D-61 audit](reviews/D61-OPENAI-AUDIT.md). Earlier CLOSED wording for finding2 below is the implementation report, superseded by this review.
+
+
 ## Active external-review checkpoint (12 October 2026)
 Codex audited baseline dabba553. Read [D-61 OpenAI audit](reviews/D61-OPENAI-AUDIT.md) before further live work. Ledger reconciles seven calls and USD0.0031119; reconstructed image evidence hash matches. Two offline fixes take priority: estimated prices leak through displayed image evidence, and the USD input-token ceiling is assumed rather than enforced. No extra API call or approval amendment from this review. Gemini queue remains PAUSED. Human review/gates remain pending. The older next steps below are conditional on closing these findings.
 

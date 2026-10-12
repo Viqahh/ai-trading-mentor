@@ -42,3 +42,17 @@ One sample is not full repeat coverage. Human review remains PENDING. No scores 
 2. Meaningful regressions and relevant checks. Do not repeat successful live units just to reconfirm migration.
 3. Only after review of fixes, plan remaining identity-compatible text/image coverage and a separate paid approval. Existing smoke scope is exhausted even though six request slots remain.
 4. Gemini live remains PAUSED. Gate B and TA3 quality remain not passed; no pilot/deploy approval.
+
+## Follow-up review of 0713806 (12 October 2026)
+External AI review, not human review. No API calls or Mac suite reruns.
+
+Finding1: CLOSED for the reported numeric evidence leak. Diff confirms maskReading applied to new observation evidence, safeEnvelope on GET/replay, and safeObservation on restored observations. Label confirmation path is retained. The mask deliberately also removes non-price digits; this limitation is documented. Historical raw reports are unchanged.
+
+Finding2: MITIGATED, NOT VERIFIED as a hard input-cost bound for gpt-6-luna. The request-size guard rejects oversized/unknown-dimension requests before ledger/provider, but image sizing and multiplier2.46 are borrowed from other model families, and the framing allowance1000 is assumed. The official vision guide expressly allows other models to use different sizing. Prior measured usage below the estimate is sample evidence, not proof of an upper bound. Do not treat raising the approval ceiling to14100 as closure.
+
+One remaining queue: replace estimated budget token counting with the official Responses input-token count endpoint, using the same model/instructions/input image/detail/text.format schema as generation. Official guide:
+https://developers.openai.com/api/docs/guides/token-counting
+https://developers.openai.com/api/reference/resources/responses/subresources/input_tokens/methods/count
+It counts the full processed input, including image, schema, and framing.
+
+Implement/test this offline first. Counting is an additional HTTP request, not a generated tutor call: account for COUNT and GENERATE separately in total HTTP ledger/approval, while retaining existing generation attempt limits. Count failure/invalid count/budget excess must prevent generation. No secret/image bytes in records. Do not assume pricing or scope for COUNT; verify official terms and permissions before future live authorization. Existing approval is unchanged and no live COUNT request is authorized by this offline follow-up. No need to rework masking, prompts, migrations, or successful smoke units.

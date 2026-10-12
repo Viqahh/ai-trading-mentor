@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadConfig, providerIdentity } from "@/mentor/core/config";
 import { observerConfig } from "@/mentor/image-turn";
-import { openaiInputCounter } from "@/mentor/providers/openai";
+import { inputPayload, openaiInputCounter } from "@/mentor/providers/openai";
+import { observerRequest } from "../../evals/observer-sol";
 import { budgetedProvider, OpenAIApproval } from "../../evals/openai-budget";
 import { evalIdentity, manifestHash, preflightTa3, runTa3, unitKey, units } from "../../evals/ta3";
 
@@ -87,20 +88,39 @@ describe("role config", () => {
 });
 
 describe("mixed-role live wiring (fetch mock)", () => {
-  it("observer on Sol (cap 1500), tutor on Luna (cap 2400); COUNT carries the same input payload; each request priced by its own model", async () => {
+  it("observer on Sol (cap 2000), tutor on Luna (cap 2400); COUNT carries the same input payload; each request priced by its own model", async () => {
     const { calls } = mockFetch();
     const r = await live(["T3-CLEAR#1"]);
     expect(r.status).toBe("LIVE_RUN");
     expect(r.results[0].status).toBe("DONE");
     expect(calls.map((c) => `${c.kind}:${c.body.model}`)).toEqual([`COUNT:${SOL}`, `GENERATE:${SOL}`, `COUNT:${LUNA}`, `GENERATE:${LUNA}`]);
-    expect([isObserver(calls[1].body), calls[1].body.max_output_tokens, isObserver(calls[3].body), calls[3].body.max_output_tokens]).toEqual([true, 1500, false, 2400]);
+    expect([isObserver(calls[1].body), calls[1].body.max_output_tokens, isObserver(calls[3].body), calls[3].body.max_output_tokens]).toEqual([true, 2000, false, 2400]);
     for (const i of [0, 2]) expect(calls[i].body).toEqual(Object.fromEntries(Object.entries(calls[i + 1].body).filter(([k]) => k !== "max_output_tokens" && k !== "store")));
     const gen = ledger().filter((l) => l.http === "GENERATE");
     const cost = (m: keyof typeof PRICES, i: number, o: number) => (i * PRICES[m][0] + o * PRICES[m][1]) / 1e6;
-    expect(gen.filter((l) => l.kind === "request").map((l) => [l.model, l.reserved_usd])).toEqual([[SOL, cost(SOL, 1200, 1500)], [LUNA, cost(LUNA, 1200, 2400)]]);
+    expect(gen.filter((l) => l.kind === "request").map((l) => [l.model, l.reserved_usd])).toEqual([[SOL, cost(SOL, 1200, 2000)], [LUNA, cost(LUNA, 1200, 2400)]]);
     expect(gen.filter((l) => l.kind === "usage").map((l) => [l.model_resolved, l.cost_usd])).toEqual([[SOL, cost(SOL, 1200, 300)], [LUNA, cost(LUNA, 1200, 300)]]);
     expect(r.models).toEqual({ requested: { observer: SOL, tutor: LUNA }, resolved: { observer: [SOL], tutor: [LUNA] } });
     expect(r.identity).toMatchObject({ model: LUNA, observer_model: SOL });
+  });
+
+  it("cap 2000: the observer request differs from the cap-1500 request only in max_output_tokens (system/input/image/schema/model/reasoning/store equal)", async () => {
+    const { calls } = mockFetch();
+    await live(["T3-CLEAR#1"]);
+    const at1500 = { ...inputPayload({ model: SOL, ...observerRequest("clear") }), max_output_tokens: 1500, store: false };
+    expect(calls[1].body).toEqual({ ...at1500, max_output_tokens: 2000 });
+    expect(calls[0].body).toEqual(inputPayload({ model: SOL, ...observerRequest("clear") })); // COUNT: same input as GENERATE
+  });
+
+  it("an incomplete observer response (max_output_tokens) is never repaired, continued, stored or given to a tutor: unit HALTED, rest NOT_RUN", async () => {
+    const incomplete = (b: Body) => json({ ...response('{"quality":"CLEAR","observ', b.model), status: "incomplete", incomplete_details: { reason: "max_output_tokens" },
+      usage: { input_tokens: 1200, input_tokens_details: { cached_tokens: 0 }, output_tokens: 2000, output_tokens_details: { reasoning_tokens: 90 }, total_tokens: 3200 } });
+    const { calls } = mockFetch({ observer: incomplete });
+    const r = await live(["E24#3", "E24#4"]);
+    expect([r.status, calls.map((c) => c.kind), r.coverage.not_run]).toEqual(["HALTED:INCOMPLETE", ["COUNT", "GENERATE"], ["E24#4"]]);
+    expect(r.results[0]).toMatchObject({ status: "HALTED", observation: null });
+    expect(r.results[0].stages[0].calls).toEqual([expect.objectContaining({ stage: "OBSERVER", purpose: "PRIMARY", error_class: "INCOMPLETE", output_tokens: 2000 })]);
+    expect(ledger().filter((l) => l.kind === "usage" && l.http === "GENERATE").map((l) => [l.outcome, l.cost_usd])).toEqual([["INCOMPLETE", (1200 * 2 + 2000 * 10) / 1e6]]);
   });
 
   it("an observer repair stays on Sol and is priced at Sol prices", async () => {
@@ -152,12 +172,19 @@ describe("mixed-role live wiring (fetch mock)", () => {
 });
 
 describe("role-aware preflight", () => {
-  it("full 24 units: 84 generations reserved as 48 Sol observer (cap 1500) + 36 Luna tutor (cap 2400) = USD 2.0592 incl. COUNT", () => {
-    const p = preflightTa3(env, { approvalPath: write(approval()), usagePath: ledgerPath });
-    expect(p.roles).toEqual([{ model: SOL, calls: 48, maxOutputTokens: 1500 }, { model: LUNA, calls: 36, maxOutputTokens: 2400 }]);
+  it("full 24 units: 84 generations reserved as 48 Sol observer (cap 2000) + 36 Luna tutor (cap 2400) = USD 2.2992 incl. COUNT", () => {
+    const p = preflightTa3(env, { approvalPath: write(approval({ max_cost_usd: 2.3 })), usagePath: ledgerPath });
+    expect(p.roles).toEqual([{ model: SOL, calls: 48, maxOutputTokens: 2000 }, { model: LUNA, calls: 36, maxOutputTokens: 2400 }]);
     expect(p.ready).toBe(true);
-    const short = preflightTa3(env, { approvalPath: write(approval({ max_cost_usd: 2.0591 })), usagePath: ledgerPath });
-    expect(short.reasons.join()).toMatch(/biaya worst-case 2\.0592/);
+    const short = preflightTa3(env, { approvalPath: write(approval({ max_cost_usd: 2.2991 })), usagePath: ledgerPath });
+    expect(short.reasons.join()).toMatch(/biaya worst-case 2\.2992/);
+  });
+  it("the 12-unit cap-2000 plan (3 regressions + 9 missing): 38 generations = 24 Sol + 14 Luna, worst USD 1.1352", () => {
+    const us = ["T3-CROPPED#1", "E22#1", "E23#1", "E24#3", "E24#4", "E24#5", "E25#1", "E25#2", "E25#3", "E25#4", "E25#5", "T3-NOTCHART#1"];
+    const p = preflightTa3({ ...env, EVAL_MAX_CALLS: "38" }, { approvalPath: write(approval({ max_cost_usd: 1.1353, max_requests: 76 })), usagePath: ledgerPath, units: us });
+    expect([p.ready, p.worst_case_calls, p.roles]).toEqual([true, 38, [{ model: SOL, calls: 24, maxOutputTokens: 2000 }, { model: LUNA, calls: 14, maxOutputTokens: 2400 }]]);
+    expect(preflightTa3({ ...env, EVAL_MAX_CALLS: "38" }, { approvalPath: write(approval({ max_cost_usd: 1.1351, max_requests: 76 })), usagePath: ledgerPath, units: us }).reasons.join())
+      .toMatch(/biaya worst-case 1\.1352/);
   });
   it("schema: models must repeat the main model with the same prices; legacy approvals without models stay valid", () => {
     expect(OpenAIApproval.safeParse(approval({ models: [{ model: SOL, price_per_1m_input_usd: 2, price_per_1m_output_usd: 10 }] })).success).toBe(false);

@@ -152,7 +152,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(d.image.confirmed_labels).toEqual([]);
     const row = await turnOf(conv, b.client_turn_id);
     expect(row.prompt_version).toBe(IMAGE_PROMPT_VERSION);
-    expect(row.observer_config).toEqual({ observer_version: "ta3-o2", observation_schema_version: 1, provider: "test-double", model_requested: cfg.primaryModel });
+    expect(row.observer_config).toEqual({ observer_version: "ta3-o2", observation_schema_version: 1, provider: "test-double", model_requested: cfg.primaryModel, max_output_tokens: 2000 });
     // D-61: the provider identity is bound to the turn (a retry under another provider/model/config → VERSION_CHANGED)
     expect(row.provider_config).toMatchObject({ provider: "test-double", model: cfg.primaryModel, reasoning_effort: "low" });
     expect(row.provider_calls.map((c: { stage: string }) => c.stage)).toEqual(["OBSERVER", "TUTOR"]);
@@ -197,6 +197,20 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     await runTurn(db, A, conv, await body(conv, att, { message: "turn baru" }), deps(fresh.p, { observerModel: "gemini-other" }));
     expect(fresh.count("OBSERVER")).toBe(1);
     expect((await observations(att)).map((o) => o.model_requested).sort()).toEqual([cfg.primaryModel, "gemini-other"].sort());
+  });
+
+  it("observer cap 2000 (D-61): a failed turn claimed under the cap-1500 observer_config is not retried under 2000 — refused before any call or quota", async () => {
+    const { conv, att } = await setup();
+    const b = await body(conv, att);
+    expect(await code(runTurn(db, A, conv, b, deps(scripted([new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503)], [tutor()]).p)))).toBe("PROVIDER_UNAVAILABLE");
+    const { data: row } = await db.from("mentor_turns").select("id, observer_config").eq("client_turn_id", b.client_turn_id).single();
+    const old = { ...row!.observer_config };
+    delete old.max_output_tokens; // as claimed before the cap was bound
+    await db.from("mentor_turns").update({ observer_config: old }).eq("id", row!.id);
+    const before = await usage();
+    const s = scripted([observation()], [tutor()]);
+    expect(await code(runTurn(db, A, conv, b, deps(s.p)))).toBe("STATE_CONFLICT");
+    expect([s.seen.length, await usage()]).toEqual([0, before]);
   });
 
   it("observer model different or unknown → FAILED, nothing stored, tutor not called", async () => {

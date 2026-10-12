@@ -279,7 +279,7 @@ describe("review cc415a2 — entry and reports", () => {
   it("live reports go to the tracked review folder, dry-run/mock stay local; report records actual config", async () => {
     expect([reportDir("live"), reportDir("dry-run"), reportDir("mock")]).toEqual(["evals/reviews/ta3", "evals/runs", "evals/runs"]);
     const r = await runTa3({ mode: "mock", provider: fakeProvider().p, env: { ...env3, MENTOR_MAX_OUTPUT_TOKENS: "2400" }, units: ["T3-CLEAR#1"], rpm: 5, maxCalls: 9 });
-    expect(r.config).toMatchObject({ provider: "openai", model_requested: "gpt-6-luna", max_output_tokens: 2400, observer_max_output_tokens: 1500, reasoning_effort: "low", fallback_enabled: false, rpm: 5, max_calls: 9,
+    expect(r.config).toMatchObject({ provider: "openai", model_requested: "gpt-6-luna", max_output_tokens: 2400, observer_max_output_tokens: 2000, reasoning_effort: "low", fallback_enabled: false, rpm: 5, max_calls: 9,
       require_resolved_model: true, units_selected: ["T3-CLEAR#1"] });
   });
 });

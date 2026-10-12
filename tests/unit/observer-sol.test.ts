@@ -92,7 +92,7 @@ describe("observer Sol diagnostic (fetch mock)", () => {
     const { calls } = mockFetch();
     await live();
     const [count, gen] = calls;
-    expect(gen.body).toEqual({ ...prod[0], model: SOL });
+    expect(gen.body).toEqual({ ...prod[0], model: SOL, max_output_tokens: 1500 }); // the diagnostic keeps its recorded cap; production is now 2000
     expect(count.body).toEqual(Object.fromEntries(Object.entries(gen.body).filter(([k]) => k !== "max_output_tokens" && k !== "store")));
     expect(gen.body).toMatchObject({ store: false, max_output_tokens: 1500, reasoning: { effort: "low" } });
   });

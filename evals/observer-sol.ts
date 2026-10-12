@@ -11,7 +11,9 @@ import { buildObserverPrompt, OBSERVATION_JSON_SCHEMA, OBSERVER_VERSION } from "
 import { loadConfig } from "../src/mentor/core/config";
 import { generate, type Budget } from "../src/mentor/core/generate";
 import { checkObservation } from "../src/mentor/core/validate";
-import { OBSERVER_MAX_OUTPUT, OBSERVER_TIMEOUT_MS } from "../src/mentor/image-turn";
+import { OBSERVER_TIMEOUT_MS } from "../src/mentor/image-turn";
+/** The diagnostic ran (d9bf7413) with the then-production observer cap; pinned so its record stays reproducible. */
+const OBSERVER_MAX_OUTPUT = 1_500;
 import { IMAGE_DETAIL, openaiInputCounter, openaiProvider, REASONING_EFFORT } from "../src/mentor/providers/openai";
 import { budgetedProvider, ledgerTotals, openaiPreflight, OPENAI_USAGE_PATH } from "./openai-budget";
 import { fixtureImage, loadManifest, manifestHash } from "./ta3";

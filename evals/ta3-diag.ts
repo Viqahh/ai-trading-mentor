@@ -8,7 +8,8 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { buildObserverPrompt, OBSERVATION_JSON_SCHEMA, OBSERVER_VERSION } from "../src/mentor/core/compile";
 import { safeErrorDetail } from "../src/mentor/core/generate";
-import { OBSERVER_MAX_OUTPUT, OBSERVER_TIMEOUT_MS } from "../src/mentor/image-turn";
+import { OBSERVER_TIMEOUT_MS } from "../src/mentor/image-turn";
+const OBSERVER_MAX_OUTPUT = 1_500; // archived Gemini diagnosis: the observer cap of its time, pinned
 import { ProviderError, thinkingLevelFor, type Provider, type ProviderDiag, type ProviderRequest } from "../src/mentor/providers/gemini";
 import { rateLimiter } from "./ta1";
 import { fixtureImage, manifestHash } from "./ta3";

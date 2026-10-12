@@ -68,7 +68,7 @@ describe("TA3 image runner through the real OpenAI adapter (fetch mock)", () => 
       input_tokens: null, diag: { http_status: 400, error_codes: ["invalid_json_schema"], model: null } });
     expect(st.calls[0].error_detail).toBe("400 Invalid schema for response_format (synthetic) | param: text.format.schema");
     expect(evidenceOf(usagePath)).toContain('"http_status": 400');
-    expect(bodies[0]).toMatchObject({ model: "gpt-6-luna", store: false, max_output_tokens: 1500, reasoning: { effort: "low" },
+    expect(bodies[0]).toMatchObject({ model: "gpt-6-luna", store: false, max_output_tokens: 2000, reasoning: { effort: "low" },
       text: { format: { type: "json_schema", strict: true, schema: toStrictSchema(OBSERVATION_JSON_SCHEMA) } } });
     expect(bodies[0].input[0].content).toEqual([{ type: "input_text", text: expect.stringContaining("Deskripsikan gambar chart") },
       { type: "input_image", image_url: `data:image/png;base64,${CLEAR_B64}`, detail: "auto" }]);
@@ -92,7 +92,7 @@ describe("TA3 image runner through the real OpenAI adapter (fetch mock)", () => 
     expect(calls.map((c) => [c.stage, c.outcome, c.error_detail, c.diag?.model, c.output_tokens, c.thought_tokens, c.diag?.interaction_status]))
       .toEqual([["OBSERVER", "OK", null, "gpt-6-luna", 300, 40, "completed"], ["TUTOR", "OK", null, "gpt-6-luna", 300, 40, "completed"]]);
     expect(r.results[0].status).toBe("DONE");
-    expect(r.identity).toMatchObject({ provider: "openai", model: "gpt-6-luna", reasoning_effort: "low", observer_max_output_tokens: 1500 });
+    expect(r.identity).toMatchObject({ provider: "openai", model: "gpt-6-luna", reasoning_effort: "low", observer_max_output_tokens: 2000 });
   });
 
   it("incomplete: one call, INCOMPLETE with status and reported usage; never repaired", async () => {
@@ -147,7 +147,7 @@ describe("TA3 live wiring (OpenAI budget), offline", () => {
     const lines = readFileSync(s.usagePath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(lines.map((l) => `${l.kind}:${l.http ?? ""}`)).toEqual(["request:COUNT", "usage:COUNT", "request:GENERATE", "usage:GENERATE",
       "request:COUNT", "usage:COUNT", "request:GENERATE", "usage:GENERATE", "unit:"]);
-    expect(lines[2]).toMatchObject({ runner: "ta3", unit: "T3-CLEAR#1", model: "gpt-6-luna", max_output_tokens: 1500, image: true, counted_input_tokens: 1200 });
+    expect(lines[2]).toMatchObject({ runner: "ta3", unit: "T3-CLEAR#1", model: "gpt-6-luna", max_output_tokens: 2000, image: true, counted_input_tokens: 1200 });
     expect(lines[3]).toMatchObject({ output_tokens: 300, reasoning_tokens: 40, cost_usd: (1200 * 0.1 + 300 * 0.5) / 1e6, input_matches_count: true });
     expect(archive.map((p) => readFileSync(p).toString("base64"))).toEqual(before);
   });

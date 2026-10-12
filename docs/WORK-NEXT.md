@@ -1,10 +1,10 @@
-## Antrean aktif — bug UI mini-UAT owner, offline (12 Oktober 2026)
+## Antrean aktif — satu batch UX mentor + konfirmasi, offline (12 Oktober 2026)
 
-Owner sudah mencoba upload/remove dan send; **konfirmasi bermasalah menurut owner, layout terlalu penuh di zoom100%**. Source diperiksa Codex: sukses send menghapus checkbox, caption panel selalu belum dikonfirmasi, dan SUMMARY mock juga selalu mengatakan belum dikonfirmasi meski menerima label. Request_input sudah tersedia; kehilangan data DB belum terbukti. [Satu handoff fix konfirmasi dan composer](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md).
+Owner menemukan kontrol **Mode dan label tidak dikenali sebagai sesuatu yang dapat diklik**, layout terlalu penuh di100%, serta status konfirmasi/reset membingungkan. Scope diperluas dalam [handoff UI yang sama](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md): trace konfirmasi + audit/implementasi seluruh kontrol UI mentor existing, mengikuti UX-SPEC/referensi user dan skill desain Claude bila tersedia. Tidak membuat batch/fondasi baru.
 
-Hentikan pengulangan centang pada UI lama. Perbaiki offline dengan provider tiruan: konfirmasi per snapshot/observation tetap terlihat, pulih dari input tersimpan, tidak diwariskan ke gambar/observasi baru; status tidak kontradiktif; composer/disclosure ringkas dan dapat dipakai. Trace POST → request_input → evidence → GET sebelum klaim akar masalah lain. Setelah checks/screenshot, owner retest dua alur ini, lalu UAT lain.
+Owner berhenti tes UI lama. Claude memperbaiki affordance Mode/Detail/label/Bukti, state konfirmasi per snapshot/observation, kepadatan composer, dan kontrol lain yang terbukti bermasalah; lalu agent mengecek alur offline dan memberi satu retest owner ringkas. Tidak cukup lulus assertion chat100px; tidak ada klaim Safari/humanPASS jika belum dicoba. Request_input tersedia; kehilangan data DB belum terbukti.
 
-Eval API tetap selesai, tanpa rerun, approval atau ledger edit; last ledger368/424HTTP, committedUSD0.7104131. Acceptance formal text/gambar tetapPENDING, image produksi false. Checkpoint ini mendahului antrean lama di bawah.
+Eval46slot text/24slot gambar tetap selesai; tidak ada API/COUNT/rerun/prompt/model/approval/ledger baru. Ledger checkpoint368/424, committedUSD0.7104131; image produksi false. Human gates tetapPENDING. Antrean historis di bawah superseded.
 
 ## Acceptance + mini-UAT lokal — siap untuk owner (12 Oktober 2026) — mendahului antrean di bawah
 

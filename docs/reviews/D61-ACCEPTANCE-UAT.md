@@ -17,6 +17,12 @@ Tiga hasil supplemental cap 1500 bersifat opsional. Kegagalan historis (CROPPED 
 - Bila server sudah berhenti (sesi agent selesai), jalankan perintah di atas dari folder repo.
 - **Batas provider tiruan:** pembacaan gambar selalu sama, yaitu CLEAR, label BTCUSDT · 1h dan satu label harga 64,250.5, apa pun gambarnya. Jadi UI bisa menguji mekanisme, bukan kualitas. Perilaku buram, bukan-chart, cropped dan injeksi dari model nyata ada di review berskor di atas.
 
+## Checkpoint owner23:49 WIB — UAT dimulai, fix UX didahulukan
+
+Owner mencoba upload/remove dan send, lalu menemukan composer terlalu tinggi pada zoom100%, kontrol Mode/label tidak dikenali sebagai clickable, dan konfirmasi sudah dicentang/dikirim tetapi status tetap belum dikonfirmasi. Konfirmasi/layout belum diterima. Source root menyimpan request_input; DB data loss belum dibuktikan.
+
+[Satu batch UX fix](D61-TA3-UAT-UI-FIX-HANDOFF.md) kini mendahului tes berikutnya. Agent memeriksa flow offline sebelum meminta satu retest owner. Baris NOT_RUN di bawah adalah panduan awal; checkpoint ini memperbarui status owner menjadi IN_PROGRESS dengan temuan, bukan PASS.
+
 ## Yang benar-benar dicek agent (browser bawaan Claude, Chromium, viewport desktop)
 - `/login` 200, root → `/login`; login akun dev A berhasil; banner "TEST PROVIDER · bukan AI nyata" dan tombol Upload Image terlihat.
 - Upload PNG sintetis (canvas 960×540, dibuat di halaman): preview tampil "Belum dianalisis · 15 KB · 960×540px", ada Symbol/Timeframe opsional dan Hapus gambar, serta tombol berganti menjadi Ganti gambar.
@@ -41,5 +47,5 @@ Masalah nyata yang ditemukan agent selama persiapan: tidak ada.
 ## Keputusan owner (diisi viqah)
 - Acceptance text (46 slot): PENDING
 - Acceptance gambar (24 slot, dua profil cap observer): PENDING
-- Mini-UAT (enam alur di atas): NOT_RUN
+- Mini-UAT: IN_PROGRESS; upload/remove dan send dicoba owner, konfirmasi/layout memiliki temuan; alur lainnya belum diselesaikan owner.
 - Di luar scope: pilot, gambar user nyata, aktivasi image produksi, deploy, merge, gate kualitas chart historis TA2 dan persetujuan materi draft.

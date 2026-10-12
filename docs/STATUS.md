@@ -1,6 +1,8 @@
-## Mini-UAT owner — temuan konfirmasi dan layout (12 Oktober 2026)
+## Mini-UAT owner — UX controls dan konfirmasi belum diterima (12 Oktober 2026)
 
-Upload/remove dan send telah dicoba owner. Layout100% terlalu penuh; owner melaporkan checkbox sudah dikirim tetapi status tetap belum dikonfirmasi. Codex mengonfirmasi reset checkbox/caption statis/mock SUMMARY kontradiktif dari source, **bukan** membuktikan kehilangan konfirmasi DB. [Temuan dan satu handoff offline](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md). Konfirmasi/layout belum lulus; alur lainnya dan acceptance formal masihpending. Tidak ada eval/API baru atau perubahan aplikasi oleh review ini.
+Owner sudah mencoba upload/remove dan send. Mode dan label tampak seperti teks biasa yang tidak diketahui bisa dibuka; layout terlalu penuh pada100%; centang/send masih menampilkan status belum dikonfirmasi. Source menunjukkan summary dengan display:flex tanpa indikator jelas, checkbox direset saat sukses, caption statis dan mock SUMMARY kontradiktif. Kehilangan data DB belum terbukti.
+
+[Satu handoff diperluas](reviews/D61-TA3-UAT-UI-FIX-HANDOFF.md): skill desain/front-end Claude bila tersedia, UX-SPEC existing, perbaikan kontrol UI mentor dan konfirmasi, checks offline lalu satu retest owner. Tidak membuka ulang eval text/image atau mengubah API/model/prompt/approval. Human acceptance masihPENDING; image produksi false.
 
 ## Checkpoint Codex — eval TA3 diterima, lanjut acceptance/UAT (12 Oktober 2026)
 Updated: 12 Oktober 2026 · Acceptance + mini-UAT lokal disiapkan (http://127.0.0.1:3000, provider tiruan, tanpa API live); review berskor Codex: text 46 dan gambar 24/24 AI ACCEPT; human acceptance PENDING, mini-UAT owner NOT_RUN · ledger 368/424 HTTP, committed $0,7104131 (tidak berubah)

@@ -1,13 +1,14 @@
 // `npm run eval:ta3`            → dry-run (default, no network); report in evals/runs/ (local).
 // `npm run eval:ta3:preflight`  → live prerequisites and remaining approved image calls (no network, no secret values).
 // `EVAL_MODE=mock`              → same pipeline with the test double (harness check only, not evidence).
-// `EVAL_MODE=live EVAL_BATCH=<n> EVAL_MAX_CALLS=<worst of batch>` (or EVAL_UNITS=E23#4,E23#5 / EVAL_CASES=E24) →
-//   refused unless evals/ta3-image-approval.json and preflight pass; report in evals/reviews/ta3/ (tracked);
-//   every sent request is appended to evals/ta3-image-usage.jsonl before it is sent; each unit's result is stored in
+// `EVAL_MODE=live EVAL_UNITS=T3-CLEAR#1 EVAL_MAX_CALLS=3 MENTOR_PRIMARY_MODEL=gpt-6-luna` (OpenAI, D-61) →
+//   refused unless evals/openai-approval.json covers the units and preflight passes; report in evals/reviews/ta3/ (tracked);
+//   every sent request is appended to evals/openai-usage.jsonl before it is sent; each unit's result is stored in
 //   evals/reviews/ta3/units/ before its ledger line; a rerun reuses only DONE evidence with the same identity.
 import { expect, it } from "vitest";
 import { testDoubleProvider } from "../src/mentor/providers/test-double";
-import { planUnits, preflightTa3, runTa3, unitKey, usedImageCalls, writeReport } from "./ta3";
+import { ledgerTotals } from "./openai-budget";
+import { planUnits, preflightTa3, runTa3, unitKey, writeReport } from "./ta3";
 
 it("TA3 image eval", { timeout: 60 * 60_000 }, async () => {
   try {
@@ -25,10 +26,11 @@ it("TA3 image eval", { timeout: 60 * 60_000 }, async () => {
   if (mode === "preflight") {
     // Same remaining-unit computation as the live run: identity-matching evidence is reused, nothing else.
     const plan = planUnits({ ...sel, mode: "live", env });
-    const p = preflightTa3(env, { worst: plan.todo.reduce((n, u) => n + u.max, 0) });
+    const p = preflightTa3(env, { worst: plan.todo.reduce((n, u) => n + u.max, 0), units: plan.todo.map(unitKey) });
     console.log(JSON.stringify({ ready: p.ready, reasons: p.reasons, units: plan.todo.map(unitKey), reused: plan.reused.map(({ unit, evidence }) => ({ unit, evidence })),
       worst_case_calls: p.worst_case_calls,
-      key_present: Boolean(env.GEMINI_API_KEY), approval_present: Boolean(p.approval), image_calls_used: usedImageCalls() }, null, 2));
+      key_present: p.key_present, approval_present: Boolean(p.approval), openai_ledger: ledgerTotals(), requests_remaining: p.requests_remaining,
+      remaining_usd: p.remaining_usd }, null, 2));
     return;
   }
   const report = await runTa3({ mode, env, ...sel, ...(mode === "mock" ? { provider: testDoubleProvider } : {}) });

@@ -383,6 +383,23 @@ describe("learning flow with the test double", () => {
     expect(seen).toHaveLength(0);
   });
 
+  it("D-61: a failed turn is never re-run under another provider/model/config, nor a pre-binding (Gemini-era) turn", async () => {
+    const conv = await createConversation(db, A);
+    const b = body(conv);
+    expect(await code(runTurn(db, A, conv.conversation_id, b, deps(counting(new ProviderError("TRANSIENT_UNAVAILABLE", "503", 503)).p)))).toBe("PROVIDER_UNAVAILABLE");
+    const row = (await db.from("mentor_turns").select("provider_config").eq("client_turn_id", b.client_turn_id).single()).data!;
+    expect(row.provider_config).toEqual({ provider: "openai", model: cfg.primaryModel, reasoning_effort: "low", max_output_tokens: cfg.maxOutputTokens, fallback_model: null });
+    for (const extra of [{ primaryModel: "gpt-other" }, { maxOutputTokens: 1200 }, { useTestProvider: true }]) {
+      const { p, seen } = counting(good());
+      expect(await code(runTurn(db, A, conv.conversation_id, b, deps(p, extra))), JSON.stringify(extra)).toBe("STATE_CONFLICT");
+      expect(seen).toHaveLength(0);
+    }
+    await db.from("mentor_turns").update({ provider_config: null }).eq("client_turn_id", b.client_turn_id); // as claimed before the migration
+    const legacy = counting(good());
+    expect(await code(runTurn(db, A, conv.conversation_id, b, deps(legacy.p)))).toBe("STATE_CONFLICT");
+    expect(legacy.seen).toHaveLength(0);
+  });
+
   it("logs model, call count, latency and tokens without message content", async () => {
     const conv = await createConversation(db, A);
     await runTurn(db, A, conv.conversation_id, body(conv, { message: "rahasia-unik-123" }), deps(counting(good()).p));

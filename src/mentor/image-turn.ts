@@ -4,7 +4,7 @@ import { ImageObservation, ImageSnapshot, type MetadataResolution, type Snapshot
 import { DRAFT_JSON_SCHEMA, type Action, type LearningState, type MetadataConflict, type TurnRequest } from "./contracts/turn";
 import type { Preferences } from "./contracts/preferences";
 import { buildImagePrompt, buildObserverPrompt, OBSERVATION_JSON_SCHEMA, OBSERVATION_SCHEMA_VERSION, OBSERVER_VERSION, type HistoryItem } from "./core/compile";
-import type { MentorConfig } from "./core/config";
+import { providerIdentity, type MentorConfig } from "./core/config";
 import { generate, newImageBudget, type CallRecord, type GenerateResult } from "./core/generate";
 import { metadataOutcome, resolvedBaseState, unreadableOutcome, type ImageOutcome } from "./core/state";
 import { checkImageDraft, checkObservation } from "./core/validate";
@@ -22,9 +22,10 @@ const TUTOR_TIMEOUT_MS = 20_000;
 export const OBSERVER_MAX_OUTPUT = 1_500; // candidate, unmeasured
 const CONFIRMABLE = new Set(["PRICE_AXIS", "PRICE_TAG", "SYMBOL", "TIMEFRAME"]);
 
-export type ObserverConfig = { observer_version: string; observation_schema_version: number; model_requested: string };
+export type ObserverConfig = { observer_version: string; observation_schema_version: number; provider: string; model_requested: string };
+// Provider is part of the cache identity (D-61): a test-double or another provider's reading is never reused.
 export const observerConfig = (cfg: MentorConfig): ObserverConfig =>
-  ({ observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION, model_requested: cfg.primaryModel });
+  ({ observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION, provider: providerIdentity(cfg).provider, model_requested: cfg.primaryModel });
 export const imageBinding = (attachmentId: string): SnapshotBinding => ({ snapshot_id: attachmentId, context_id: `ctx_img_${attachmentId.slice(0, 8)}` });
 
 export type StoredObservation = { id: string; payload: ImageObservation };
@@ -33,7 +34,7 @@ export type ImageSelector = Extract<TurnRequest["contexts"][number], { source_ty
 /** The compatible observation for this snapshot and observer config (TA3 §4.3), or null. */
 export async function compatibleObservation(db: SupabaseClient, userId: string, snapshotId: string, cfg: ObserverConfig, sha256: string | null): Promise<StoredObservation | null> {
   let q = db.from("mentor_image_observations").select("id, payload").eq("owner_id", userId).eq("snapshot_id", snapshotId)
-    .eq("observer_version", cfg.observer_version).eq("observation_schema_version", cfg.observation_schema_version).eq("model_requested", cfg.model_requested);
+    .eq("observer_version", cfg.observer_version).eq("observation_schema_version", cfg.observation_schema_version).eq("provider", cfg.provider).eq("model_requested", cfg.model_requested);
   if (sha256) q = q.eq("image_sha256", sha256);
   const { data, error } = await q.maybeSingle();
   if (error) throw new Error(error.message);

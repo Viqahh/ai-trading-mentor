@@ -1,14 +1,14 @@
 // TA3 HTTP 400 diagnosis harness (evals/ta3-diag.ts), offline: the real SDK adapter behind a fetch mock with a fake
-// key; any unscripted network call fails the test. Proves the A/B bodies differ only in the schema, B equals the
-// production observer request, the A → B stop rules, the request cap/ledger and redaction. Nothing here shows why the
+// key; any unscripted network call fails the test. PAUSED by D-61 (production is OpenAI); kept as the archived Gemini
+// diagnosis. Proves the A/B bodies differ only in the schema, the A → B stop rules, the request cap/ledger and redaction. Nothing here shows why the
 // provider returned HTTP 400.
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OBSERVATION_JSON_SCHEMA } from "@/mentor/core/compile";
+import { toProviderSchema } from "@/mentor/contracts/turn";
 import { geminiProvider, type Provider } from "@/mentor/providers/gemini";
-import { runTa3 } from "../../evals/ta3";
 import { MINIMAL_SCHEMA, runDiag, runDiagEntry } from "../../evals/ta3-diag";
 
 const FAKE_KEY = "test-key-not-real";
@@ -42,22 +42,18 @@ beforeEach(() => void vi.stubGlobal("fetch", vi.fn(async () => { throw new Error
 afterEach(() => vi.unstubAllGlobals());
 
 describe("TA3 diagnosis harness", () => {
-  it("A and B SDK bodies differ only in response_format.schema; B is the production observer request", async () => {
+  it("A and B SDK bodies differ only in response_format.schema (B = the Gemini-era observer request, archived by D-61)", async () => {
     const { f, bodies } = mockFetch(() => json(interaction()), () => json(interaction()));
     const r = await runDiag({ mode: "mock", provider: sdk() });
     expect(f).toHaveBeenCalledTimes(2); // A completed → B exactly once
     expect(r.results.map((x) => x.status)).toEqual(["COMPLETED", "COMPLETED"]);
     const [a, b] = bodies;
-    expect([a.response_format.schema, b.response_format.schema]).toEqual([MINIMAL_SCHEMA, OBSERVATION_JSON_SCHEMA]);
+    expect([a.response_format.schema, b.response_format.schema]).toEqual([MINIMAL_SCHEMA, toProviderSchema(OBSERVATION_JSON_SCHEMA)]);
     const noSchema = (x: Body) => ({ ...x, response_format: { ...x.response_format, schema: "<removed>" } });
     expect(noSchema(a)).toEqual(noSchema(b));
     expect(a).toMatchObject({ model: "gemini-3.6-flash", store: false, generation_config: { max_output_tokens: 1500, thinking_level: "low" } });
     expect((a.input as { data?: string }[])[1].data).toBe(CLEAR_B64);
 
-    // Production observer request (runTa3 → observeAndTeach → generate → geminiProvider), captured the same way.
-    const prod = mockFetch(() => err(400, "INVALID_ARGUMENT", "Request contains an invalid argument."));
-    await runTa3({ mode: "mock", provider: sdk(), env: { MENTOR_PRIMARY_MODEL: "gemini-3.6-flash", MENTOR_MAX_OUTPUT_TOKENS: "2400" }, units: ["T3-CLEAR#1"], usagePath: tmpLedger() });
-    expect(prod.bodies[0]).toEqual(b);
     expect(r.interpretation.verdict).toBe("A_OK_B_OK");
     expect(r).toMatchObject({ live_controls: "NOT_RUN", gate: "NOT_PASSED", coverage_effect: "NONE", image_observation: false, requests_sent: 2 });
   });

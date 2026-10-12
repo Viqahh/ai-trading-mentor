@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ERRORS } from "@/mentor/contracts/errors";
 import { DEFAULT_PREFERENCES, PreferencesPut } from "@/mentor/contracts/preferences";
-import { DRAFT_JSON_SCHEMA, INITIAL_STATE, TurnRequest } from "@/mentor/contracts/turn";
+import { DRAFT_JSON_SCHEMA, INITIAL_STATE, toProviderSchema, TurnRequest } from "@/mentor/contracts/turn";
 import { buildPrompt, checkAdditionalInstruction, compilePreferences, HISTORY_TURNS, PROMPT_VERSION, toHistoryItem } from "@/mentor/core/compile";
 import { checkDraft } from "@/mentor/core/validate";
 import { ASSESSMENT_QUESTION, loadCases } from "../../evals/ta1";
@@ -23,9 +23,10 @@ function keywords(n: unknown, out = new Set<string>()): Set<string> {
 }
 
 describe("contracts", () => {
-  it("provider JSON Schema stays inside the documented Gemini subset", () => {
-    expect([...keywords(DRAFT_JSON_SCHEMA)].filter((k) => !ALLOWED.has(k))).toEqual([]);
-    const s = DRAFT_JSON_SCHEMA as { properties: Record<string, { type: unknown }> };
+  it("Gemini adapter schema (archive path) stays inside the documented Gemini subset", () => {
+    const g = toProviderSchema(DRAFT_JSON_SCHEMA);
+    expect([...keywords(g)].filter((k) => !ALLOWED.has(k))).toEqual([]);
+    const s = g as { properties: Record<string, { type: unknown }> };
     expect(s.properties.follow_up.type).toEqual(["string", "null"]);
   });
 

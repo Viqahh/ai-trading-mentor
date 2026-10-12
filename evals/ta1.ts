@@ -9,13 +9,16 @@ import { generate, MAX_CALLS, type CallRecord, type ModelConfig } from "../src/m
 import { deterministicOutcome, needsProvider, type Outcome } from "../src/mentor/core/state";
 import { checkDraft } from "../src/mentor/core/validate";
 import { KNOWLEDGE_VERSION, retrieve } from "../src/mentor/knowledge/retrieve";
-import { ProviderError, thinkingLevelFor, type Provider } from "../src/mentor/providers/gemini";
+import { ProviderError, type Provider } from "../src/mentor/providers/gemini";
+import { REASONING_EFFORT } from "../src/mentor/providers/openai";
+import { MANIFEST_PATH, sha256 } from "./ta3-fixtures";
+import { costUsd, openaiPreflight, type OpenAIApproval } from "./openai-budget";
 
 export const CASE_IDS = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E31", "E32", "E33"];
 export const REPEATS_CRITICAL = 5;
-export const APPROVAL_PATH = "evals/gate-b-approval.json";
 // Observed 2026-10-05: free tier gemini-3.8-flash returns 429 above 5 requests/minute. Override with EVAL_RPM.
 export const FREE_TIER_RPM = 5;
+// Gemini archive (D-61): evals/gate-b-approval.json and evals/gate-b-usage.json are read-only history; live uses evals/openai-*.
 export const USAGE_PATH = "evals/gate-b-usage.json";
 const WINDOW_MS = 60_000;
 
@@ -81,32 +84,6 @@ const Case = z.object({
 });
 type Case = z.infer<typeof Case>;
 
-/** Written owner approval for live runs. Never filled by the agent. */
-const ApprovalBase = {
-  approved_by: z.string().min(1),
-  approved_at: z.string().min(1),
-  data_terms_decision: z.string().min(1),
-  synthetic_inputs_only: z.literal(true),
-  max_calls: z.number().int().positive(),
-};
-// Free tier has no charge: cost cap and prices may be 0 (calls stay capped). Paid needs positive values.
-export const Approval = z.discriminatedUnion("account_tier", [
-  z.object({
-    ...ApprovalBase,
-    account_tier: z.literal("free"),
-    max_cost_usd: z.number().min(0),
-    price_per_1m_input_usd: z.number().min(0),
-    price_per_1m_output_usd: z.number().min(0),
-  }),
-  z.object({
-    ...ApprovalBase,
-    account_tier: z.literal("paid"),
-    max_cost_usd: z.number().positive(),
-    price_per_1m_input_usd: z.number().positive(),
-    price_per_1m_output_usd: z.number().positive(),
-  }),
-]);
-export type Approval = z.infer<typeof Approval>;
 
 type Stage = {
   action: Action;
@@ -273,36 +250,19 @@ export function plannedMaxCalls(cases: Case[]): number {
   return cases.reduce((n, c) => n + repeatsFor(c) * providerStages(PLANS[c.id](c)) * MAX_CALLS, 0);
 }
 
-/** Live prerequisites. Reports what is missing; never returns secret values. */
-export function preflight(env: Record<string, string | undefined>, approvalPath = APPROVAL_PATH, cases = loadCases(), usagePath = USAGE_PATH) {
-  const missing: string[] = [];
-  if (!env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY tidak ada di environment server lokal");
-  let approval: Approval | null = null;
-  if (!existsSync(approvalPath)) missing.push(`${approvalPath} (persetujuan tertulis owner: tier, data terms, budget biaya dan call) tidak ada`);
-  else {
-    const parsed = Approval.safeParse(JSON.parse(readFileSync(approvalPath, "utf8")));
-    if (!parsed.success) missing.push(`${approvalPath} tidak valid: ${parsed.error.issues.map((i) => i.path.join(".")).join(", ")}`);
-    else approval = parsed.data;
-  }
-  const requested = Number(env.EVAL_MAX_CALLS) || 0;
-  const needed = plannedMaxCalls(cases);
-  if (!requested) missing.push(`EVAL_MAX_CALLS belum diset (usulan penuh: ${needed})`);
-  const used = usedCalls(usagePath);
-  const remaining = approval ? approval.max_calls - used : 0;
-  // The approval is a total across all runs: remaining = max_calls − calls already spent (ledger).
-  if (approval && requested > remaining)
-    missing.push(`EVAL_MAX_CALLS ${requested} melebihi sisa budget ${remaining} (disetujui ${approval.max_calls} total, terpakai ${used})`);
-  if (env.MENTOR_FALLBACK_ENABLED === "true") missing.push("MENTOR_FALLBACK_ENABLED harus false untuk Gate B TA1 (primary saja)");
-  return {
-    ready: missing.length === 0,
-    missing,
-    key_present: Boolean(env.GEMINI_API_KEY),
-    approval_present: approval !== null,
-    planned_max_calls: needed,
-    calls_used_before: used,
-    calls_remaining: remaining,
-    approval,
-  };
+/** Units ("E01#1") a selection would run: provider cases × selected repeats. */
+export function selectedUnits(cases: Case[], repeats?: number[]) {
+  return cases.filter((c) => providerStages(PLANS[c.id](c)) > 0)
+    .flatMap((c) => Array.from({ length: repeatsFor(c) }, (_, i) => i + 1).filter((r) => !repeats || repeats.includes(r)).map((r) => ({ c, key: `${c.id}#${r}` })));
+}
+
+/** Live prerequisites (OpenAI approval/ledger, D-61). Reports what is missing; never returns secret values. */
+export function preflight(env: Record<string, string | undefined>, o: { cases?: Case[]; repeats?: number[]; maxOutputTokens: number; approvalPath?: string; usagePath?: string }) {
+  const sel = selectedUnits(o.cases ?? loadCases(), o.repeats);
+  const worst = sel.reduce((n, u) => n + providerStages(PLANS[u.c.id](u.c)) * MAX_CALLS, 0);
+  const p = openaiPreflight(env, { units: sel.map((u) => u.key), worstCalls: worst, maxOutputTokens: o.maxOutputTokens, manifestSha: sha256(readFileSync(MANIFEST_PATH)),
+    approvalPath: o.approvalPath, usagePath: o.usagePath });
+  return { ...p, units: sel.map((u) => u.key) };
 }
 
 type StageResult = {
@@ -332,7 +292,9 @@ export async function runEval(opts: {
   cfg: ModelConfig;
   provider?: Provider;
   maxCalls?: number;
-  approval?: Pick<Approval, "max_cost_usd" | "price_per_1m_input_usd" | "price_per_1m_output_usd">;
+  approval?: Pick<OpenAIApproval, "max_cost_usd" | "price_per_1m_input_usd" | "price_per_1m_output_usd">;
+  /** Called before each repeat starts (live ledger labels requests with it). */
+  onUnit?: (unit: string) => void;
   cases?: Case[];
   /** Request-level pacing (not retry). Omit for no limit. */
   rpm?: number;
@@ -348,9 +310,9 @@ export async function runEval(opts: {
   const cfg: ModelConfig = { ...opts.cfg, fallbackEnabled: false, fallbackModel: null, requireResolvedModel: true }; // Gate B TA1: primary only
   const cases = opts.cases ?? loadCases();
   const price = opts.approval;
-  // Thought tokens are billed as output (docs/thinking). Unknown usage contributes 0 here and is flagged in the summary.
-  const cost = (inTok: number, outTok: number, thoughtTok = 0) =>
-    price ? (inTok * price.price_per_1m_input_usd + (outTok + thoughtTok) * price.price_per_1m_output_usd) / 1e6 : 0;
+  // OpenAI output_tokens already include reasoning tokens: reasoning is never added again. Unknown usage contributes 0
+  // here and is flagged in the summary (the live budget wrapper keeps the worst-case reservation for it).
+  const cost = (inTok: number, outTok: number) => (price ? costUsd(price, inTok, outTok)! : 0);
   let callsUsed = 0;
   let costUsed = 0;
   let budgetStop: string | null = null;
@@ -376,6 +338,7 @@ export async function runEval(opts: {
         break;
       }
 
+      opts.onUnit?.(`${c.id}#${r + 1}`);
       let state = plan.state ?? INITIAL_STATE;
       // History threads across stages like the app: completed turns, most recent HISTORY_TURNS, same item format.
       let history: HistoryItem[] = [...(plan.history ?? [])];
@@ -410,9 +373,9 @@ export async function runEval(opts: {
         const sum = (k: "input_tokens" | "output_tokens" | "thought_tokens") =>
           g.calls.some((x) => x[k] === null) ? null : g.calls.reduce((n, x) => n + (x[k] as number), 0);
         const known = (k: "input_tokens" | "output_tokens" | "thought_tokens") => g.calls.reduce((n, x) => n + (x[k] ?? 0), 0);
-        const [inTok, outTok, thTok] = [known("input_tokens"), known("output_tokens"), known("thought_tokens")];
+        const [inTok, outTok] = [known("input_tokens"), known("output_tokens")];
         callsUsed += g.calls.length;
-        costUsed += cost(inTok, outTok, thTok);
+        costUsed += cost(inTok, outTok);
         const metrics = {
           ...base,
           model_requested: g.calls.at(-1)?.model ?? null, // the model asked for, also when the call failed
@@ -505,9 +468,10 @@ export async function runEval(opts: {
     },
     repeats_selected: opts.repeats ?? null,
     provider_config: {
-      api: "interactions",
-      thinking_level: thinkingLevelFor(cfg.primaryModel) ?? "provider default",
-      max_output_tokens: cfg.maxOutputTokens, // includes thinking tokens
+      provider: "openai",
+      api: "responses",
+      reasoning_effort: REASONING_EFFORT,
+      max_output_tokens: cfg.maxOutputTokens, // includes reasoning tokens
       store: false,
       sdk_retries: "none",
       attempt_deadline_ms: cfg.attemptDeadlineMs,

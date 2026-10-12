@@ -13,7 +13,7 @@ export default defineConfig({
     timeout: 120_000,
     // Daily turn limit is covered by tests/db; a high limit keeps repeated local e2e runs from tripping it.
     // Image upload/turns are enabled only on this test server (test provider; production default stays false).
-    env: { MENTOR_TEST_PROVIDER: "1", GEMINI_API_KEY: "", MENTOR_DAILY_TURN_LIMIT: "10000", MENTOR_APP_ORIGIN: "http://127.0.0.1:3100", MENTOR_IMAGE_ENABLED: "true",
+    env: { MENTOR_TEST_PROVIDER: "1", OPENAI_API_KEY: "", GEMINI_API_KEY: "", MENTOR_DAILY_TURN_LIMIT: "10000", MENTOR_APP_ORIGIN: "http://127.0.0.1:3100", MENTOR_IMAGE_ENABLED: "true",
       MENTOR_DAILY_UPLOAD_LIMIT: "10000", MENTOR_DAILY_IMAGE_LIMIT: "10000" },
   },
 });

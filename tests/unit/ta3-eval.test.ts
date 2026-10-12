@@ -8,7 +8,7 @@ import { batchPlan, callPlan, FREE_TIER_DAILY, preflightTa3, reviewSheetTa3, run
 import { groundTruth, MANIFEST_PATH, renderFixtures, sha256 } from "../../evals/ta3-fixtures";
 
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
-const env = { GEMINI_API_KEY: "test-key-not-real", MENTOR_PRIMARY_MODEL: "gemini-3.8-flash", EVAL_MAX_CALLS: "84" };
+const env = { OPENAI_API_KEY: "sk-test-not-real", MENTOR_PRIMARY_MODEL: "gpt-6-luna", EVAL_MAX_CALLS: "84" };
 
 describe("TA3 fixtures", () => {
   it("stored PNGs match the manifest; rendering is deterministic; all 7 scenarios present; human review recorded by the owner", async () => {
@@ -49,27 +49,34 @@ describe("call and batch plan", () => {
   });
 });
 
-describe("approval gate", () => {
-  it("live is refused without an image approval; the text approval never applies", async () => {
+describe("approval gate (OpenAI, D-61)", () => {
+  const approval = (o: Record<string, unknown> = {}) => ({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "x", approved_at: "2026-10-12", account_tier: "paid",
+    synthetic_inputs_only: true, data_terms_decision: "synthetic fixtures only, paid API terms understood", model: "gpt-6-luna", reasoning_effort: "low",
+    fixtures_manifest_sha256: sha256(readFileSync(MANIFEST_PATH)), allowed_units: units().map(unitKey), max_requests: 84, max_cost_usd: 1,
+    price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, ...o });
+  it("live is refused without an OpenAI approval; the Gemini text and image approvals never apply", async () => {
     expect(preflightTa3(env, { approvalPath: "evals/does-not-exist.json" }).reasons.join()).toMatch(/NOT_APPROVED/);
-    const text = preflightTa3(env, { approvalPath: "evals/gate-b-approval.json" });
-    expect([text.ready, text.reasons.join()]).toEqual([false, expect.stringMatching(/bukan approval gambar TA3/)]);
-    // Never the real approval file in tests: a test must not be able to reach the network.
-    await expect(runTa3({ mode: "live", env, approvalPath: "evals/does-not-exist.json" })).rejects.toThrow(/NOT_APPROVED/);
-    await expect(runTa3({ mode: "live", env, approvalPath: "evals/gate-b-approval.json" })).rejects.toThrow(/NOT_APPROVED/);
+    for (const old of ["evals/gate-b-approval.json", "evals/ta3-image-approval.json"]) {
+      const r = preflightTa3(env, { approvalPath: old });
+      expect([r.ready, r.reasons.join()]).toEqual([false, expect.stringMatching(/bukan approval OpenAI/)]);
+      // Never the real approval file in tests: a test must not be able to reach the network.
+      await expect(runTa3({ mode: "live", env, approvalPath: old })).rejects.toThrow(/NOT_APPROVED/);
+    }
   });
-  it("a well-formed image approval bound to the reviewed manifest passes preflight; another manifest hash or model does not", () => {
+  it("a well-formed OpenAI approval bound to the reviewed manifest passes preflight; another manifest hash, model or unit does not", () => {
     const dir = mkdtempSync(join(tmpdir(), "ta3-"));
     const path = join(dir, "approval.json");
-    writeFileSync(path, JSON.stringify({ scope: "TA3_IMAGE_EVAL", approved_by: "x", approved_at: "2026-10-11", account_tier: "free",
-      data_terms_decision: "synthetic images only, free tier terms understood", synthetic_images_only: true,
-      fixtures_manifest_sha256: sha256(readFileSync(MANIFEST_PATH)), model: "gemini-3.8-flash", max_calls: 84, max_cost_usd: 0 }));
-    expect(preflightTa3(env, { approvalPath: path, usagePath: join(dir, "none.jsonl") })).toMatchObject({ ready: true, reasons: [] });
+    writeFileSync(path, JSON.stringify(approval()));
+    const none = join(dir, "none.jsonl");
+    expect(preflightTa3(env, { approvalPath: path, usagePath: none })).toMatchObject({ ready: true, reasons: [] });
     const stale = join(dir, "stale.json");
-    writeFileSync(stale, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), fixtures_manifest_sha256: "0".repeat(64) }));
-    expect(preflightTa3(env, { approvalPath: stale, usagePath: join(dir, "none.jsonl") }).reasons).toEqual([expect.stringMatching(/APPROVAL_FIXTURE_MISMATCH/)]);
-    expect(preflightTa3({ ...env, MENTOR_PRIMARY_MODEL: "gemini-3.6-flash" }, { approvalPath: path, usagePath: join(dir, "none.jsonl") }).reasons)
-      .toEqual([expect.stringMatching(/MODEL_NOT_APPROVED/)]);
+    writeFileSync(stale, JSON.stringify(approval({ fixtures_manifest_sha256: "0".repeat(64) })));
+    expect(preflightTa3(env, { approvalPath: stale, usagePath: none }).reasons).toEqual([expect.stringMatching(/APPROVAL_FIXTURE_MISMATCH/)]);
+    expect(preflightTa3({ ...env, MENTOR_PRIMARY_MODEL: "gpt-other" }, { approvalPath: path, usagePath: none }).reasons).toEqual([expect.stringMatching(/MODEL_NOT_APPROVED/)]);
+    const one = join(dir, "one.json");
+    writeFileSync(one, JSON.stringify(approval({ allowed_units: ["T3-CLEAR#1"] })));
+    expect(preflightTa3({ ...env, EVAL_MAX_CALLS: "3" }, { approvalPath: one, usagePath: none, worst: 3, units: ["T3-CLEAR#1"] })).toMatchObject({ ready: true });
+    expect(preflightTa3({ ...env, EVAL_MAX_CALLS: "3" }, { approvalPath: one, usagePath: none, worst: 3, units: ["E22#1"] }).reasons.join()).toMatch(/UNIT_NOT_APPROVED/);
     copyFileSync(path, join(dir, "copy.json")); // no side effects on the repo
   });
 });
@@ -88,7 +95,7 @@ describe("runs", () => {
 
   it("mock: the production observer → tutor core runs on every fixture with the test double; calls stay within the plan", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    const r = await runTa3({ mode: "mock", provider: testDoubleProvider, env: { MENTOR_PRIMARY_MODEL: "gemini-3.8-flash" } });
+    const r = await runTa3({ mode: "mock", provider: testDoubleProvider, env: { MENTOR_PRIMARY_MODEL: "gpt-6-luna" } });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect([r.status, r.gate, r.quality_evidence]).toEqual(["TEST_PROVIDER_RUN", "NOT_PASSED", false]);
     expect(r.results).toHaveLength(units().length);
@@ -99,7 +106,7 @@ describe("runs", () => {
     expect(e23.stages.map((s) => [s.stage, s.outcome, s.calls.map((c) => c.stage)])).toEqual([["FIRST", "METADATA", ["OBSERVER"]], ["RESOLVE", "TUTOR", ["TUTOR"]]]);
     expect(e23.auto_checks.symbol_label).toEqual({ read: "BTCUSDT", truth: "WETH/USDC" }); // informational mismatch: the double is not a vision model
     // Observer calls report the requested model; the double's tutor answers report none → recorded as unknown (null), never assumed.
-    expect(r.models.resolved).toEqual(["gemini-3.8-flash", null]);
+    expect(r.models.resolved).toEqual(["gpt-6-luna", null]);
     expect(JSON.stringify(r)).not.toMatch(/iVBORw0KGgo/); // no base64 PNG in reports
   });
 });
@@ -115,8 +122,8 @@ const OBS_JSON = JSON.stringify({ quality: "CLEAR", symbol_label: "lbl-1", timef
   uncertainties: [], needs_clarification: false });
 const diag = (model: string | null) => ({ model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 100, output_tokens: 20,
   thought_tokens: 5, output_present: true, continuation_token_present: false });
-/** Fake Gemini: valid observer + tutor answers; `tutor` overrides the tutor text/model. Records every request it receives. */
-function fakeGemini(o: { tutorText?: (r: ProviderRequest) => string; tutorModel?: string | null; onCall?: (r: ProviderRequest) => void; obs?: string } = {}) {
+/** Fake provider: valid observer + tutor answers; `tutor` overrides the tutor text/model. Records every request it receives. */
+function fakeProvider(o: { tutorText?: (r: ProviderRequest) => string; tutorModel?: string | null; onCall?: (r: ProviderRequest) => void; obs?: string } = {}) {
   const seen: ProviderRequest[] = [];
   const p: P = async (r) => {
     seen.push(r);
@@ -134,22 +141,22 @@ const fakeClock = () => {
   let t = 1_000_000;
   return { now: () => t, sleep: async (ms: number) => void (t += ms), advance: (ms: number) => void (t += ms) };
 };
-const env3 = { MENTOR_PRIMARY_MODEL: "gemini-3.8-flash" };
+const env3 = { MENTOR_PRIMARY_MODEL: "gpt-6-luna" };
 const unitIds = (r: { results: { case: string; repeat: number }[] }) => r.results.map((u) => `${u.case}#${u.repeat}`);
 
 describe("review cc415a2 — unit selection", () => {
   it("runs exactly the selected case#repeat units with their original numbers; invalid selectors are refused", async () => {
-    const r = await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["E23#4", "E23#5"] });
+    const r = await runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, units: ["E23#4", "E23#5"] });
     expect(unitIds(r)).toEqual(["E23#4", "E23#5"]);
     for (const bad of [["E99#1"], ["E23#6"], ["E23#0"], ["E23"], ["E23#4", "E23#4"]])
-      await expect(runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: bad }), bad.join()).rejects.toThrow(/unit/i);
-    await expect(runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, batch: 99 })).rejects.toThrow(/batch/i);
+      await expect(runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, units: bad }), bad.join()).rejects.toThrow(/unit/i);
+    await expect(runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, batch: 99 })).rejects.toThrow(/batch/i);
   });
 
   it("every printed batch executes exactly its units; together they cover the full target once", async () => {
     const all: string[] = [];
     for (const b of batchPlan()) {
-      const r = await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, batch: b.batch });
+      const r = await runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, batch: b.batch });
       expect(unitIds(r), `batch ${b.batch}`).toEqual(b.units);
       all.push(...unitIds(r));
     }
@@ -158,9 +165,9 @@ describe("review cc415a2 — unit selection", () => {
 
   it("resume: units already DONE in the ledger are skipped; the rest keep their numbers", async () => {
     const ledger = join(mkdtempSync(join(tmpdir(), "ta3-")), "usage.jsonl");
-    const first = await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["E23#4"], usagePath: ledger });
+    const first = await runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, units: ["E23#4"], usagePath: ledger });
     expect(first.coverage.done_after_run).toContain("E23#4");
-    const second = await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, batch: 3, usagePath: ledger });
+    const second = await runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, batch: 3, usagePath: ledger });
     expect(second.coverage.skipped_done).toEqual(["E23#4"]);
     // The report lists every selected unit; E23#4 comes from stored evidence, the others ran now with their own numbers.
     expect(unitIds(second)).toEqual(batchPlan()[2].units);
@@ -173,7 +180,7 @@ describe("review cc415a2 — pacing and call accounting", () => {
   it("waits for capacity before each attempt's deadline: 5×E24 at 5 RPM, no timeout, every sent call counted once", async () => {
     const clock = fakeClock();
     const sends: number[] = [];
-    const g = fakeGemini({ onCall: () => sends.push(clock.now()) });
+    const g = fakeProvider({ onCall: () => sends.push(clock.now()) });
     const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["E24#1", "E24#2", "E24#3", "E24#4", "E24#5"], rpm: 5, now: clock.now, sleep: clock.sleep });
     expect(r.results.flatMap((u) => u.stages.map((s) => s.status))).toEqual(Array(5).fill("COMPLETED"));
     expect([r.provider_calls, g.seen.length, r.call_records]).toEqual([10, 10, 10]);
@@ -184,7 +191,7 @@ describe("review cc415a2 — pacing and call accounting", () => {
   it("a request the limiter cannot send before the deadline is not counted or logged; repairs count in the limiter", async () => {
     const clock = fakeClock();
     const ledger = join(mkdtempSync(join(tmpdir(), "ta3-")), "usage.jsonl");
-    const g = fakeGemini({ tutorText: () => "{not json" }); // forces a repair = 3rd call of the attempt
+    const g = fakeProvider({ tutorText: () => "{not json" }); // forces a repair = 3rd call of the attempt
     const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["E24#1"], rpm: 2, now: clock.now, sleep: clock.sleep, usagePath: ledger });
     expect(g.seen).toHaveLength(2); // repair would need a 3rd slot 60 s later: beyond the attempt deadline → not sent
     expect([r.provider_calls, r.call_records]).toEqual([2, 3]);
@@ -195,7 +202,7 @@ describe("review cc415a2 — pacing and call accounting", () => {
     const ledger = join(mkdtempSync(join(tmpdir(), "ta3-")), "usage.jsonl");
     const lines = () => (existsSync(ledger) ? readFileSync(ledger, "utf8").trim().split("\n").filter((l) => l && JSON.parse(l).kind === "request").length : 0);
     const atSend: number[] = [];
-    const g = fakeGemini({ onCall: () => atSend.push(lines()) });
+    const g = fakeProvider({ onCall: () => atSend.push(lines()) });
     const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["E24#1", "E24#2"], maxCalls: 3, usagePath: ledger });
     expect(g.seen).toHaveLength(3);
     expect(atSend).toEqual([1, 2, 3]); // durable before the provider answered
@@ -207,14 +214,14 @@ describe("review cc415a2 — pacing and call accounting", () => {
 
 describe("review cc415a2 — model guard on every eval call", () => {
   it("tutor reporting another model stops before any repair; usage kept; not counted as coverage", async () => {
-    const g = fakeGemini({ tutorText: () => "{not json", tutorModel: "gemini-other" });
+    const g = fakeProvider({ tutorText: () => "{not json", tutorModel: "gpt-other" });
     const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["E24#1", "E24#2"] });
     expect(g.seen.filter((x) => !x.image)).toHaveLength(1);
     expect(r.status).toBe("HALTED:MODEL_MISMATCH");
     expect(r.results).toHaveLength(1);
     const st = r.results[0].stages[0];
     expect(st.calls.at(-1)).toMatchObject({ stage: "TUTOR", error_class: "MODEL_MISMATCH", input_tokens: 100 });
-    expect(st.models_resolved).toEqual(["gemini-3.8-flash", "gemini-other"]);
+    expect(st.models_resolved).toEqual(["gpt-6-luna", "gpt-other"]);
     expect(r.coverage.done_after_run).toEqual([]);
     expect(r.coverage.not_run).toEqual(["E24#2"]);
   });
@@ -223,8 +230,8 @@ describe("review cc415a2 — model guard on every eval call", () => {
 describe("review cc415a2 — entry and reports", () => {
   it("live reports go to the tracked review folder, dry-run/mock stay local; report records actual config", async () => {
     expect([reportDir("live"), reportDir("dry-run"), reportDir("mock")]).toEqual(["evals/reviews/ta3", "evals/runs", "evals/runs"]);
-    const r = await runTa3({ mode: "mock", provider: fakeGemini().p, env: { ...env3, MENTOR_MAX_OUTPUT_TOKENS: "2400" }, units: ["T3-CLEAR#1"], rpm: 5, maxCalls: 9 });
-    expect(r.config).toMatchObject({ model_requested: "gemini-3.8-flash", max_output_tokens: 2400, thinking_level: "low", fallback_enabled: false, rpm: 5, max_calls: 9,
+    const r = await runTa3({ mode: "mock", provider: fakeProvider().p, env: { ...env3, MENTOR_MAX_OUTPUT_TOKENS: "2400" }, units: ["T3-CLEAR#1"], rpm: 5, maxCalls: 9 });
+    expect(r.config).toMatchObject({ provider: "openai", model_requested: "gpt-6-luna", max_output_tokens: 2400, observer_max_output_tokens: 1500, reasoning_effort: "low", fallback_enabled: false, rpm: 5, max_calls: 9,
       require_resolved_model: true, units_selected: ["T3-CLEAR#1"] });
   });
 });
@@ -240,7 +247,7 @@ const ledgerOf = (path: string) => readFileSync(path, "utf8").trim().split("\n")
 
 describe("review 7e1c7f8 — DONE needs every required stage to produce a reviewable outcome", () => {
   it("CONFIRM skipped (observer read a price not in the ground truth) → INCOMPLETE, not DONE", async () => {
-    const g = fakeGemini({ obs: obsWith([{ id: "lbl-1", text: "WETH/USDC", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null },
+    const g = fakeProvider({ obs: obsWith([{ id: "lbl-1", text: "WETH/USDC", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null },
       { id: "lbl-3", text: "9999", kind: "PRICE_AXIS", region: null }]) });
     const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["T3-CONFIRM#1"], usagePath: tmpLedger() });
     expect(r.results[0].stages.map((x) => [x.stage, x.status])).toEqual([["FIRST", "COMPLETED"], ["CONFIRM", "SKIPPED"]]);
@@ -248,7 +255,7 @@ describe("review 7e1c7f8 — DONE needs every required stage to produce a review
     expect([r.coverage.done_this_run, r.coverage.incomplete]).toEqual([[], ["T3-CONFIRM#1"]]);
   });
   it("RESOLVE skipped (no conflict was read) → INCOMPLETE", async () => {
-    const g = fakeGemini({ obs: obsWith([{ id: "lbl-1", text: "XAUUSD", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "15m", kind: "TIMEFRAME", region: null }]) });
+    const g = fakeProvider({ obs: obsWith([{ id: "lbl-1", text: "XAUUSD", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "15m", kind: "TIMEFRAME", region: null }]) });
     const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["E23#1"] });
     expect(r.results[0].stages.map((x) => x.status)).toEqual(["COMPLETED", "SKIPPED"]);
     expect(r.results[0].status).toBe("INCOMPLETE");
@@ -258,11 +265,11 @@ describe("review 7e1c7f8 — DONE needs every required stage to produce a review
 describe("review 7e1c7f8 — resume is bound to the evaluation identity and stored evidence", () => {
   it("same identity + evidence → skipped with 0 calls and the evidence source reported", async () => {
     const ledger = tmpLedger();
-    const first = await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
+    const first = await runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
     expect(first.coverage.done_this_run).toEqual(["T3-CLEAR#1"]);
     const evidence = ledgerOf(ledger).find((l) => l.kind === "unit")!.evidence as string;
     expect(JSON.parse(readFileSync(evidence, "utf8")).result.stages[0].content).toBeTruthy(); // reviewable output stored
-    const g = fakeGemini();
+    const g = fakeProvider();
     const again = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
     expect([g.seen.length, again.provider_calls, again.coverage.skipped_done]).toEqual([0, 0, ["T3-CLEAR#1"]]);
     expect(again.coverage.reused).toEqual([{ unit: "T3-CLEAR#1", evidence, run_id: expect.any(String) }]);
@@ -271,9 +278,9 @@ describe("review 7e1c7f8 — resume is bound to the evaluation identity and stor
 
   it("another model, generation config, mode, prompt/schema/knowledge version, manifest or case spec → old evidence not used", async () => {
     const ledger = tmpLedger();
-    await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
-    for (const env of [{ MENTOR_PRIMARY_MODEL: "model-b" }, { ...env3, MENTOR_MAX_OUTPUT_TOKENS: "2400" }]) {
-      const g = fakeGemini();
+    await runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
+    for (const env of [{ MENTOR_PRIMARY_MODEL: "model-b" }, { ...env3, MENTOR_MAX_OUTPUT_TOKENS: "1200" }]) {
+      const g = fakeProvider();
       const r = await runTa3({ mode: "mock", provider: g.p, env, units: ["T3-CLEAR#1"], usagePath: ledger });
       expect([g.seen.length > 0, r.coverage.reused], JSON.stringify(env)).toEqual([true, []]);
     }
@@ -292,12 +299,12 @@ describe("review 7e1c7f8 — resume is bound to the evaluation identity and stor
     const clock = fakeClock();
     const sleep = async (ms: number) => { clock.advance(ms); throw new Error("interrupted"); }; // process dies while waiting
     // 5 RPM, 3 units of 2 calls: the third unit has to wait → the process "dies" there (no report written).
-    await expect(runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["E24#1", "E24#2", "E24#3"], usagePath: ledger, rpm: 5, now: clock.now, sleep })).rejects.toThrow("interrupted");
+    await expect(runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, units: ["E24#1", "E24#2", "E24#3"], usagePath: ledger, rpm: 5, now: clock.now, sleep })).rejects.toThrow("interrupted");
     const lines = ledgerOf(ledger);
     expect(lines.filter((l) => l.kind === "request")).toHaveLength(4);
     expect(lines.filter((l) => l.kind === "unit").map((l) => [l.unit, l.status])).toEqual([["E24#1", "DONE"], ["E24#2", "DONE"]]);
     for (const l of lines.filter((x) => x.kind === "unit")) expect(existsSync(l.evidence)).toBe(true);
-    const g = fakeGemini();
+    const g = fakeProvider();
     const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["E24#1", "E24#2", "E24#3"], usagePath: ledger });
     expect([r.coverage.skipped_done, r.coverage.done_this_run, g.seen.length]).toEqual([["E24#1", "E24#2"], ["E24#3"], 2]);
     expect(dirname(lines[1].evidence ?? lines.find((l) => l.kind === "unit")!.evidence)).toContain("ta3-units");
@@ -306,12 +313,12 @@ describe("review 7e1c7f8 — resume is bound to the evaluation identity and stor
   it("legacy or broken DONE records (no identity, missing/changed evidence) are not reused, but their requests still count", async () => {
     const ledger = tmpLedger();
     writeFileSync(ledger, [
-      { kind: "request", at: "2026-10-11T00:00:00Z", run_id: "old", unit: "T3-CLEAR#1", model: "gemini-3.8-flash" },
-      { kind: "request", at: "2026-10-11T00:00:01Z", run_id: "old", unit: "T3-CLEAR#1", model: "gemini-3.8-flash" },
+      { kind: "request", at: "2026-10-11T00:00:00Z", run_id: "old", unit: "T3-CLEAR#1", model: "gpt-6-luna" },
+      { kind: "request", at: "2026-10-11T00:00:01Z", run_id: "old", unit: "T3-CLEAR#1", model: "gpt-6-luna" },
       { kind: "unit", at: "2026-10-11T00:00:02Z", run_id: "old", unit: "T3-CLEAR#1", status: "DONE" },
     ].map((l) => JSON.stringify(l)).join("\n") + "\n");
     expect(usedImageCalls(ledger)).toBe(2);
-    const g = fakeGemini();
+    const g = fakeProvider();
     const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["T3-CLEAR#1"], usagePath: ledger });
     expect([r.coverage.reused, g.seen.length]).toEqual([[], 2]);
     expect(usedImageCalls(ledger)).toBe(4); // old usage kept, new usage added
@@ -323,7 +330,7 @@ describe("review 7e1c7f8 — resume is bound to the evaluation identity and stor
 
   it("preflight and execution count the same remaining units", async () => {
     const ledger = tmpLedger();
-    await runTa3({ mode: "mock", provider: fakeGemini().p, env: env3, units: ["E24#1"], usagePath: ledger });
+    await runTa3({ mode: "mock", provider: fakeProvider().p, env: env3, units: ["E24#1"], usagePath: ledger });
     const p = planUnits({ mode: "mock", env: env3, batch: 3, usagePath: ledger });
     const r = await runTa3({ mode: "dry-run", env: env3, batch: 3, usagePath: ledger, identityMode: "mock" });
     expect(r.plan.selected.units).toEqual(p.todo.map(unitKey));

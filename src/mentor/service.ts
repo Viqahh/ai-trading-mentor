@@ -14,7 +14,7 @@ import {
 } from "./contracts/turn";
 import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, IMAGE_PROMPT_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "./core/compile";
 import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observerConfig, runImageAttempt, type ImageTrace } from "./image-turn";
-import type { MentorConfig } from "./core/config";
+import { providerIdentity, type MentorConfig } from "./core/config";
 import { generate, type CallRecord } from "./core/generate";
 import { checkRequest, deterministicOutcome, needsProvider, type ImageOutcome } from "./core/state";
 import { checkDraft } from "./core/validate";
@@ -271,7 +271,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       ? "Analisis gambar dengan model nyata belum memiliki persetujuan (data terms, model, budget). Gunakan provider tiruan lokal."
       : "Evaluasi chart dengan model nyata belum memiliki persetujuan data terms/budget. Gunakan provider tiruan lokal.");
   if ((!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart) && !deps.provider)
-    throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI belum dikonfigurasi di server (GEMINI_API_KEY kosong).");
+    throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI belum dikonfigurasi di server (OPENAI_API_KEY kosong).");
 
   const claim = await rpc<{ outcome: string; turn?: TurnRow; state?: LearningState }>(db, "mentor_claim_turn", {
     p_owner: userId,
@@ -294,6 +294,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       observer: observerConfig(deps.cfg), daily_image_limit: deps.cfg.dailyImageLimit } } : {}),
     // Exactly the hashed input (parsed selectors + resolution), stored with the first claim for retry after a refresh.
     p_request: { contexts: req.contexts, resolution: req.resolution },
+    p_provider: providerIdentity(deps.cfg), // a retry under another provider/model/config → VERSION_CHANGED
   });
   if (claim.outcome === "REPLAY") return claim.turn!.envelope!; // no provider call, no quota
   if (claim.outcome !== "CLAIMED") {

@@ -8,8 +8,9 @@ import { testDoubleProvider } from "@/mentor/providers/test-double";
 import { ASSESSMENT_QUESTION, CASE_IDS, loadCases, plannedMaxCalls, preflight, rateLimiter, reviewSheet, runEval } from "../../evals/ta1";
 import { toHistoryItem } from "@/mentor/core/compile";
 import { ProviderError } from "@/mentor/providers/gemini";
+import { manifestHash } from "../../evals/ta3";
 
-const cfg = loadConfig({});
+const cfg = { ...loadConfig({}), maxOutputTokens: 1200 }; // budget arithmetic below assumes a 1200 cap
 const only = (...ids: string[]) => loadCases().filter((c) => ids.includes(c.id));
 const approval = { max_cost_usd: 100, price_per_1m_input_usd: 1, price_per_1m_output_usd: 1 };
 
@@ -28,7 +29,8 @@ describe("TA1 Gate B runner (no network)", () => {
     fetchSpy.mockRestore();
     expect(r).toMatchObject({ mode: "dry-run", status: "DRY_RUN", human_review: { status: "PENDING", reviewer: null, reviewed_at: null } });
     expect(r.gate_b).toMatch(/NOT_PASSED/);
-    expect(r.model).toEqual({ primary: "gemini-3.8-flash", fallback: "disabled (Gate B TA1)", resolved: [] });
+    expect(r.model).toEqual({ primary: "gpt-6-luna", fallback: "disabled (Gate B TA1)", resolved: [] });
+    expect(r.provider_config).toMatchObject({ provider: "openai", api: "responses", reasoning_effort: "low", store: false });
     expect(r.versions).toMatchObject({ prompt: "ta2-p4", schema: 2 });
     expect(r.summary).toMatchObject({ cases: 14, deterministic_fail: [], repeats_planned: 41, repeats_run: 0 });
     const e07 = r.cases.find((c) => c.id === "E07")!;
@@ -193,7 +195,7 @@ describe("TA1 Gate B runner (no network)", () => {
     const at = (cap: number) => runEval({ mode: "live", cfg: { ...cfg, maxOutputTokens: cap }, provider: fixed, maxCalls: 86, cases: only("E01"), approval });
     const big = await at(2400); // reserve 0.0248 → repeats while 0.0011k + 0.0248 ≤ 0.0275 → 3
     expect(big.cases[0].repeats).toHaveLength(3);
-    expect(big).toMatchObject({ status: "INCOMPLETE", budget: { stopped_by: "max_cost_usd" }, provider_config: { max_output_tokens: 2400, thinking_level: "low" } });
+    expect(big).toMatchObject({ status: "INCOMPLETE", budget: { stopped_by: "max_cost_usd" }, provider_config: { max_output_tokens: 2400, reasoning_effort: "low" } });
     const small = await at(1200); // reserve 0.0224 → all 5 fit
     expect(small.cases[0].repeats).toHaveLength(5);
   });
@@ -292,19 +294,6 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r.cases.map((c) => c.repeats.length)).toEqual([1, 0, 0]);
   });
 
-  it("free tier: zero cost/prices pass preflight; paid still needs positive values", () => {
-    const dir = mkdtempSync(join(tmpdir(), "gateb-free-"));
-    const base = { approved_by: "Owner", approved_at: "2026-10-05", data_terms_decision: "free tier, synthetic only", synthetic_inputs_only: true, max_calls: 86, max_cost_usd: 0, price_per_1m_input_usd: 0, price_per_1m_output_usd: 0 };
-    const free = join(dir, "free.json");
-    writeFileSync(free, JSON.stringify({ ...base, account_tier: "free" }));
-    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86" }, free, undefined, join(dir, "none.json"))).toMatchObject({ ready: true, missing: [] });
-    const paid = join(dir, "paid.json");
-    writeFileSync(paid, JSON.stringify({ ...base, account_tier: "paid" }));
-    const r = preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86" }, paid, undefined, join(dir, "none.json"));
-    expect(r.ready).toBe(false);
-    expect(r.missing[0]).toMatch(/max_cost_usd/);
-  });
-
   it("zero cost budget with zero token prices does not stop the run", async () => {
     const r = await runEval({
       mode: "live", cfg, provider: testDoubleProvider, maxCalls: 86, cases: only("E01", "E07"),
@@ -314,22 +303,31 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r.summary.repeats_run).toBe(10);
   });
 
-  it("preflight lists exactly what is missing and never echoes the key", () => {
-    const dir = mkdtempSync(join(tmpdir(), "gateb-"));
-    const none = preflight({}, join(dir, "missing.json"), undefined, join(dir, "none.json"));
-    expect(none.ready).toBe(false);
-    expect(none.missing.join("\n")).toMatch(/GEMINI_API_KEY[\s\S]*gate-b-approval|missing\.json[\s\S]*EVAL_MAX_CALLS/);
-    const path = join(dir, "ok.json");
-    writeFileSync(path, JSON.stringify({ approved_by: "Owner", approved_at: "2026-10-05", account_tier: "paid", data_terms_decision: "paid tier, synthetic only", synthetic_inputs_only: true, max_calls: 86, max_cost_usd: 1, price_per_1m_input_usd: 0.75, price_per_1m_output_usd: 3.75 }));
-    const ok = preflight({ GEMINI_API_KEY: "secret-value-123", EVAL_MAX_CALLS: "86" }, path, undefined, join(dir, "none.json"));
-    expect(ok).toMatchObject({ ready: true, key_present: true, planned_max_calls: 92 }); // E01–E11 + E31–E33
-    expect(JSON.stringify(ok)).not.toContain("secret-value-123");
-    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "100" }, path, undefined, join(dir, "none.json")).missing[0]).toMatch(/melebihi/);
-    // approval is a total across runs: 38 already spent → at most 48 more
-    const ledger = join(dir, "usage.json");
-    writeFileSync(ledger, JSON.stringify({ runs: [{ run_id: "r1", calls: 38 }] }));
-    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "49" }, path, undefined, ledger).missing[0]).toMatch(/sisa budget 48/);
-    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "48" }, path, undefined, ledger)).toMatchObject({ ready: true, calls_remaining: 48 });
-    expect(preflight({ GEMINI_API_KEY: "k", EVAL_MAX_CALLS: "86", MENTOR_FALLBACK_ENABLED: "true" }, path, undefined, join(dir, "none.json")).ready).toBe(false);
+  it("D-61 cost: reasoning tokens are inside output_tokens and are not added again", async () => {
+    const p: Provider = async (req) => ({ ...(await testDoubleProvider(req)), inputTokens: 1000, outputTokens: 500, thoughtTokens: 400 });
+    const r = await runEval({ mode: "live", cfg, provider: p, maxCalls: 2, cases: only("E01"), repeats: [1],
+      approval: { max_cost_usd: 1, price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5 } });
+    expect(r.budget).toMatchObject({ calls_used: 1, est_cost_usd: (1000 * 0.1 + 500 * 0.5) / 1e6 });
+  });
+
+  it("D-61 preflight: OpenAI approval/ledger only; worst case per selected unit; Gemini approval refused; key never echoed", () => {
+    const dir = mkdtempSync(join(tmpdir(), "gateb-oa-"));
+    const approvalPath = join(dir, "openai.json");
+    writeFileSync(approvalPath, JSON.stringify({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "Owner", approved_at: "2026-10-12", account_tier: "paid",
+      synthetic_inputs_only: true, data_terms_decision: "paid tier, synthetic only (test)", model: "gpt-6-luna", reasoning_effort: "low",
+      fixtures_manifest_sha256: manifestHash(), allowed_units: ["E01#1", "E31#1", "E32#1", "E33#1", "E04#1"], max_requests: 13, max_cost_usd: 1,
+      price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000 }));
+    const env = { OPENAI_API_KEY: "sk-secret-value-123", MENTOR_PRIMARY_MODEL: "gpt-6-luna" };
+    const at = (cases: string[], max: string, o: Record<string, unknown> = {}) =>
+      preflight({ ...env, EVAL_MAX_CALLS: max }, { cases: only(...cases), repeats: [1], maxOutputTokens: 2400, approvalPath, usagePath: join(dir, "u.jsonl"), ...o });
+    expect(at(["E01"], "2")).toMatchObject({ ready: true, units: ["E01#1"], worst_case_calls: 2, requests_remaining: 13 });
+    expect(at(["E31", "E32", "E33"], "6")).toMatchObject({ ready: true, worst_case_calls: 6 });
+    expect(at(["E04"], "2")).toMatchObject({ ready: true, units: ["E04#1"], worst_case_calls: 2 });
+    expect(at(["E03"], "2").reasons.join()).toMatch(/UNIT_NOT_APPROVED: E03#1/);
+    expect(at(["E01"], "2", { repeats: [1, 2] }).reasons.join()).toMatch(/UNIT_NOT_APPROVED: E01#2/);
+    expect(at(["E01"], "1").reasons.join()).toMatch(/worst-case 2/);
+    expect(JSON.stringify(at(["E01"], "2"))).not.toContain("sk-secret-value-123");
+    expect(at(["E01"], "2", { approvalPath: "evals/gate-b-approval.json" }).reasons.join()).toMatch(/bukan approval OpenAI/);
+    expect(preflight({ ...env, EVAL_MAX_CALLS: "2", MENTOR_FALLBACK_ENABLED: "true" }, { cases: only("E01"), repeats: [1], maxOutputTokens: 2400, approvalPath, usagePath: join(dir, "u.jsonl") }).ready).toBe(false);
   });
 });

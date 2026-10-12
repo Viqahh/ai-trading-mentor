@@ -1,0 +1,18 @@
+{
+  "scope": "OPENAI_SMOKE",
+  "provider": "openai",
+  "approved_by": "viqah",
+  "approved_at": "2026-10-12",
+  "account_tier": "paid",
+  "synthetic_inputs_only": true,
+  "data_terms_decision": "Owner (chat 12 Okt 2026, D-61) memilih OpenAI API berbayar untuk uji awal dengan input sintetis dan fixture yang sudah direview saja; data API tidak dipakai training secara default; store=false bukan Zero Data Retention dan abuse-monitoring logs dapat disimpan hingga 30 hari. Bukan approval evaluasi penuh, chart live tambahan atau gambar user nyata.",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "low",
+  "fixtures_manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+  "allowed_units": ["E01#1", "T3-CLEAR#1", "E31#1", "E32#1", "E33#1", "E04#1"],
+  "max_requests": 13,
+  "max_cost_usd": 1,
+  "price_per_1m_input_usd": 0.10,
+  "price_per_1m_output_usd": 0.50,
+  "worst_input_tokens_per_request": 12000
+}

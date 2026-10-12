@@ -218,4 +218,5 @@ export function toProviderSchema(node: unknown): unknown {
   return out;
 }
 
-export const DRAFT_JSON_SCHEMA = toProviderSchema(z.toJSONSchema(TutorDraft));
+/** Provider-neutral (zod JSON Schema); each adapter converts it to its own documented subset. */
+export const DRAFT_JSON_SCHEMA = z.toJSONSchema(TutorDraft);

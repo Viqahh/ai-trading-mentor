@@ -1,4 +1,5 @@
-// TA3 HTTP 400 diagnosis harness (offline). Two observer requests through the production adapter (geminiProvider)
+// TA3 HTTP 400 diagnosis harness (offline). PAUSED by D-61: the app now uses OpenAI; this stays the archived Gemini diagnosis.
+// Two observer requests through the Gemini adapter (geminiProvider)
 // that differ ONLY in response_format.schema: A = a minimal object schema, B = the production OBSERVATION_JSON_SCHEMA.
 // Everything else is the production observer request (image-turn.ts): clear.png (hash-verified), buildObserverPrompt,
 // model, output cap, timeout, thinking level, store=false, retries none (the last three are set by the adapter).

@@ -39,7 +39,7 @@ const ACTION_LABEL: Record<Action, string> = {
 };
 const ASSESSMENT = { CORRECT: "Tepat", PARTIAL: "Sebagian tepat", INCORRECT: "Belum tepat" };
 const ERROR_TEXT: Record<string, string> = {
-  PROVIDER_UNCONFIGURED: "Mentor AI belum dikonfigurasi di server (GEMINI_API_KEY kosong). Belum ada jawaban AI yang bisa dibuat.",
+  PROVIDER_UNCONFIGURED: "Mentor AI belum dikonfigurasi di server (OPENAI_API_KEY kosong). Belum ada jawaban AI yang bisa dibuat.",
   PROVIDER_TIMEOUT: "Mentor terlalu lama merespons. Pesanmu tetap tersimpan; coba lagi.",
   PROVIDER_UNAVAILABLE: "Mentor sedang tidak tersedia.",
   OUTPUT_INVALID: "Jawaban mentor tidak lolos pemeriksaan, jadi tidak ditampilkan.",

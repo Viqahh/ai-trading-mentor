@@ -36,6 +36,7 @@ const DETAIL_MAX = 400;
 export function safeErrorDetail(message: string): string {
   return message
     .replace(/AIza[0-9A-Za-z_-]{8,}/g, "[redacted-key]")
+    .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, "[redacted-key]") // OpenAI keys (sk-, sk-proj-)
     .replace(/\bbearer\s+[^\s,;&"']+/gi, "Bearer [redacted]")
     .replace(/\b(x-goog-api-key|api[_-]?key|key|token|access_token|authorization|bearer)(\s*[=:]\s*|\s+)("?)[^\s,;&"']+/gi, "$1=[redacted]")
     .replace(/[A-Za-z0-9+/_-]{40,}={0,2}/g, "[redacted-data]")
@@ -121,7 +122,7 @@ export async function generate<T>(
         diag,
         error_detail: safeErrorDetail(e instanceof Error ? e.message : String(e)),
       });
-      return { ok: false as const, cls, message: e instanceof Error ? e.message : String(e) };
+      return { ok: false as const, cls, message: safeErrorDetail(e instanceof Error ? e.message : String(e)) }; // reports/logs only ever see the sanitized text
     }
   };
   const remaining = () => deadline - now();

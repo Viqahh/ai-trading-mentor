@@ -21,8 +21,9 @@ async function one<T = Record<string, unknown>>(sql: string, params: unknown[] =
 const claim = async (o: Record<string, unknown>) =>
   (
     await one<{ r: Rec }>(
-      `select public.mentor_claim_turn($1,$2,$3,$4,'ASK','m','[]'::jsonb,$5,$6,$9,$10,$11,$7,$8,45) as r`,
-      [o.owner ?? A, o.conv, o.id, o.hash ?? "h", o.sv ?? 0, o.rev ?? 0, o.needs ?? true, o.limit ?? 100, o.kv ?? "k", o.pv ?? "p", o.sch ?? 1],
+      `select public.mentor_claim_turn($1,$2,$3,$4,'ASK','m','[]'::jsonb,$5,$6,$9,$10,$11,$7,$8,45,null,null,$12::jsonb) as r`,
+      [o.owner ?? A, o.conv, o.id, o.hash ?? "h", o.sv ?? 0, o.rev ?? 0, o.needs ?? true, o.limit ?? 100, o.kv ?? "k", o.pv ?? "p", o.sch ?? 1,
+        o.prov === undefined ? null : JSON.stringify(o.prov)],
     )
   ).r;
 const finish = async (o: Record<string, unknown>) =>
@@ -145,6 +146,25 @@ describe("migration SQL (PGlite)", () => {
     }
   });
 
+  it("D-61: a retry under another provider/model/config, or of a turn claimed before provider binding, is rejected", async () => {
+    const conv = await newConv();
+    const OPENAI = { provider: "openai", model: "gpt-6-luna", reasoning_effort: "low", max_output_tokens: 2400, fallback_model: null };
+    for (const [first, retry] of [[null, OPENAI], [OPENAI, { ...OPENAI, model: "other" }], [OPENAI, { ...OPENAI, provider: "test-double" }],
+      [OPENAI, { ...OPENAI, max_output_tokens: 1200 }]] as const) {
+      const id = uuid();
+      const t = await claim({ conv, id, prov: first ?? undefined });
+      expect(t.turn.provider_config).toEqual(first);
+      await finish({ turn: t.turn.id, token: t.turn.attempt_token, status: "FAILED", error: { code: "PROVIDER_UNAVAILABLE", retryable: true } });
+      expect((await claim({ conv, id, prov: retry })).outcome).toBe("VERSION_CHANGED");
+      expect(await one("select status, attempt_count from mentor_turns where id=$1", [t.turn.id])).toEqual({ status: "FAILED", attempt_count: 1 });
+      if (first) {
+        const again = await claim({ conv, id, prov: first }); // same identity still retries
+        expect(again.outcome).toBe("CLAIMED");
+        await finish({ turn: t.turn.id, token: again.turn.attempt_token, status: "FAILED", error: { code: "X", retryable: false } });
+      }
+    }
+  });
+
   it.each(["ta1-p1", "ta1-p2", "ta1-p3", "ta2-p1", "ta2-p2", "ta2-p3"])("a failed %s turn is rejected under the current prompt version (ta2-p4) before re-claim", async (old) => {
     expect(PROMPT_VERSION).toBe("ta2-p4");
     const conv = await newConv();
@@ -236,7 +256,7 @@ describe('TA2 snapshot SQL',()=> {
 });
 
 describe("TA3 image SQL (PGlite)", () => {
-  const OBS = { observer_version: "ta3-o1", observation_schema_version: 1, model_requested: "m1" };
+  const OBS = { observer_version: "ta3-o1", observation_schema_version: 1, provider: "test-double", model_requested: "m1" };
   const newUser = async () => (await one<{ id: string }>("insert into auth.users values (gen_random_uuid()) returning id")).id;
   const draft = async (owner: string, conv: string, size = 100, caps: { user?: number; global?: number; daily?: number } = {}) =>
     (await one<{ r: Rec }>("select public.mentor_put_draft($1,$2,$3,'image/png',10,10,$4,$5,$6,86400) as r",
@@ -374,6 +394,7 @@ describe("TA3 image SQL (PGlite)", () => {
     await pg.query("update mentor_attachments set expires_at=$2 where id=$1", [a.id, keep]);
     expect((await imgClaim({ owner: u, conv, att: a.id, id, observer: { ...OBS, model_requested: "m2" } })).outcome).toBe("VERSION_CHANGED");
     expect((await imgClaim({ owner: u, conv, att: a.id, id, observer: { ...OBS, observer_version: "ta3-o2" } })).outcome).toBe("VERSION_CHANGED");
+    expect((await imgClaim({ owner: u, conv, att: a.id, id, observer: { ...OBS, provider: "openai" } })).outcome).toBe("VERSION_CHANGED");
     const r = await imgClaim({ owner: u, conv, att: a.id, id, claimed: { symbol: "XRP", timeframe: null } }); // claims frozen; hash is the guard
     expect(r.outcome).toBe("CLAIMED");
     expect(r.turn.attempt_count).toBe(2);
@@ -457,6 +478,7 @@ describe("TA3 image SQL (PGlite)", () => {
     expect((await save({ owner: B, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id })).outcome).toBe("STALE_ATTEMPT");
     expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id, identity: { model_resolved: "m9" } })).outcome).toBe("MODEL_MISMATCH");
     expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id, identity: { model_requested: "m2", model_resolved: "m2" } })).outcome).toBe("VERSION_CHANGED");
+    expect((await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id, identity: { provider: "openai" } })).outcome).toBe("VERSION_CHANGED");
     expect(await count()).toBe(0);
     const first = await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id });
     const second = await save({ owner: u, turn: cur.turn.id, token: cur.turn.attempt_token, snap: a.id });
@@ -465,6 +487,13 @@ describe("TA3 image SQL (PGlite)", () => {
     expect(first.observation.image_sha256).toBe(a.sha256);
     expect(await count()).toBe(1);
     await expect(pg.query("update mentor_image_observations set payload='{}' where id=$1", [first.observation.id])).rejects.toThrow(/immutable/);
+    // The cache identity includes the provider: another provider's reading is a separate row, never the same one.
+    const copy = (prov: string) => pg.query(`insert into mentor_image_observations (owner_id, snapshot_id, image_sha256, observer_version, observation_schema_version,
+      provider, model_requested, model_resolved, turn_id, payload) select owner_id, snapshot_id, image_sha256, observer_version, observation_schema_version,
+      $2, model_requested, model_resolved, turn_id, payload from mentor_image_observations where id=$1`, [first.observation.id, prov]);
+    await copy("openai");
+    await expect(copy("test-double")).rejects.toThrow(/duplicate key/);
+    await pg.query("delete from mentor_image_observations where snapshot_id=$1 and provider='openai'", [a.id]);
     // Worker whose lease ran out: the image can be deleted; its late save and finish are both fenced.
     await pg.query("update mentor_turns set lease_expires_at = now() - interval '1 second' where id=$1", [cur.turn.id]);
     expect((await del(u, a.id)).status).toBe("DELETED");

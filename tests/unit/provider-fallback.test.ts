@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadConfig } from "@/mentor/core/config";
+import { getProvider, loadConfig, providerIdentity } from "@/mentor/core/config";
 import { generate, type ModelConfig } from "@/mentor/core/generate";
 import { classifyHttp, geminiProvider, ProviderError, type Provider, type ProviderRequest } from "@/mentor/providers/gemini";
 
@@ -171,13 +171,25 @@ describe("fallback mechanics (mock; proves mechanics, not model quality)", () =>
 
   it("config: fallback enabled without model, or equal to primary, is a clear error; disabled by default", () => {
     expect(() => loadConfig({ MENTOR_FALLBACK_ENABLED: "true" })).toThrow(/MENTOR_FALLBACK_MODEL/);
-    expect(() => loadConfig({ MENTOR_FALLBACK_ENABLED: "true", MENTOR_FALLBACK_MODEL: "gemini-3.8-flash" })).toThrow(/sama/);
+    expect(() => loadConfig({ MENTOR_FALLBACK_ENABLED: "true", MENTOR_FALLBACK_MODEL: "gpt-6-luna" })).toThrow(/sama/);
     expect(loadConfig({}).fallbackEnabled).toBe(false);
     expect(loadConfig({ MENTOR_TEST_PROVIDER: "1", NODE_ENV: "production" }).useTestProvider).toBe(false);
   });
 
-  it("output cap: default 1200, MENTOR_MAX_OUTPUT_TOKENS candidate 2400, invalid values rejected", () => {
-    expect(loadConfig({}).maxOutputTokens).toBe(1200);
+  it("D-61: OpenAI is the app provider; server-only key; a Gemini model name fails closed instead of reaching OpenAI", () => {
+    expect(loadConfig({}).primaryModel).toBe("gpt-6-luna");
+    expect(loadConfig({ OPENAI_API_KEY: "sk-test", GEMINI_API_KEY: "g" }).apiKey).toBe("sk-test");
+    expect(loadConfig({ GEMINI_API_KEY: "g", NEXT_PUBLIC_OPENAI_API_KEY: "x" }).apiKey).toBeNull();
+    expect(() => loadConfig({ MENTOR_PRIMARY_MODEL: "gemini-3.8-flash" })).toThrow(/Gemini tidak berlaku/);
+    expect(loadConfig({ MENTOR_PRIMARY_MODEL: "gemini-3.8-flash", MENTOR_TEST_PROVIDER: "1" }).useTestProvider).toBe(true);
+    expect(getProvider(loadConfig({}))).toBeNull(); // no key → PROVIDER_UNCONFIGURED, never a fake answer
+    expect(providerIdentity(loadConfig({}))).toEqual({ provider: "openai", model: "gpt-6-luna", reasoning_effort: "low", max_output_tokens: 2400, fallback_model: null });
+    expect(providerIdentity(loadConfig({ MENTOR_TEST_PROVIDER: "1" })).provider).toBe("test-double");
+  });
+
+  it("output cap: default 2400 (D-61 candidate), other values configurable, invalid values rejected", () => {
+    expect(loadConfig({}).maxOutputTokens).toBe(2400);
+    expect(loadConfig({ MENTOR_MAX_OUTPUT_TOKENS: "1200" }).maxOutputTokens).toBe(1200);
     expect(loadConfig({ MENTOR_MAX_OUTPUT_TOKENS: "2400" }).maxOutputTokens).toBe(2400);
     for (const bad of ["abc", "100", "9000", "1200.5"]) expect(() => loadConfig({ MENTOR_MAX_OUTPUT_TOKENS: bad })).toThrow(/MENTOR_MAX_OUTPUT_TOKENS/);
   });

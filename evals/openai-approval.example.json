@@ -1,0 +1,18 @@
+{
+  "scope": "OPENAI_SMOKE",
+  "provider": "openai",
+  "approved_by": "<owner>",
+  "approved_at": "YYYY-MM-DD",
+  "account_tier": "paid",
+  "synthetic_inputs_only": true,
+  "data_terms_decision": "<owner decision on OpenAI API data terms for synthetic inputs>",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "low",
+  "fixtures_manifest_sha256": "<sha256 of fixtures/ta3/manifest.json>",
+  "allowed_units": ["E01#1"],
+  "max_requests": 2,
+  "max_cost_usd": 1,
+  "price_per_1m_input_usd": 0.10,
+  "price_per_1m_output_usd": 0.50,
+  "worst_input_tokens_per_request": 12000
+}

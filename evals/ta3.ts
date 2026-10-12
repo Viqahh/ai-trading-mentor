@@ -1,12 +1,11 @@
 // TA3 image eval runner (TA3 §7–§9). Dry-run (default) checks fixtures, inputs, call plan and batch plan with no
 // provider and no network. "mock" exercises the same pipeline with the test double (harness check only).
-// "live" is refused unless a separate image approval exists; the text approval (gate-b-approval.json) never applies.
+// "live" (OpenAI, D-61) is refused unless evals/openai-approval.json covers the selected units; Gemini approvals never apply.
 // The run executes the production observer → tutor core (observeAndTeach) with an in-memory store; no second pipeline.
 // Nothing here can pass a quality gate: human review of every output is required.
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { z } from "zod";
 import { DEFAULT_PREFERENCES } from "../src/mentor/contracts/preferences";
 import { ImageSnapshot, type MetadataResolution } from "../src/mentor/contracts/context";
 import { INITIAL_STATE, RESPONSE_SCHEMA_VERSION, type Action, type LearningState } from "../src/mentor/contracts/turn";
@@ -15,10 +14,14 @@ import { buildObserverPrompt, IMAGE_PROMPT_VERSION, OBSERVATION_JSON_SCHEMA, OBS
 import { loadConfig, type MentorConfig } from "../src/mentor/core/config";
 import type { CallRecord } from "../src/mentor/core/generate";
 import { observeAndTeach, type ImageIO, type ImageSelector, type ImageTrace, type StoredObservation } from "../src/mentor/image-turn";
-import { geminiProvider, ProviderError, thinkingLevelFor, type Provider } from "../src/mentor/providers/gemini";
+import { OBSERVER_MAX_OUTPUT } from "../src/mentor/image-turn";
+import { ProviderError, type Provider } from "../src/mentor/providers/gemini";
+import { openaiProvider, REASONING_EFFORT } from "../src/mentor/providers/openai";
+import { budgetedProvider, ledgerTotals, OPENAI_USAGE_PATH, openaiPreflight } from "./openai-budget";
 import { FREE_TIER_RPM, rateLimiter } from "./ta1";
 import { MANIFEST_PATH, OUT_DIR, sha256 } from "./ta3-fixtures";
 
+// Gemini image approval/ledger: archive only (D-61), never read or written by live runs.
 export const IMAGE_APPROVAL_PATH = "evals/ta3-image-approval.json";
 export const IMAGE_USAGE_PATH = "evals/ta3-image-usage.jsonl";
 export const REPEATS_CRITICAL = 5;
@@ -145,20 +148,8 @@ export function batchPlan(us = units(), daily = FREE_TIER_DAILY) {
   return batches;
 }
 
-// ---------------------------------------------------------------- approval (image only)
+// ---------------------------------------------------------------- approval and ledger (OpenAI, evals/openai-budget.ts)
 
-export const ImageApproval = z.object({
-  scope: z.literal("TA3_IMAGE_EVAL"),
-  approved_by: z.string().min(1),
-  approved_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  account_tier: z.literal("free"),
-  data_terms_decision: z.string().min(20),
-  synthetic_images_only: z.literal(true),
-  fixtures_manifest_sha256: z.string().regex(/^[a-f0-9]{64}$/), // binds the approval to one reviewed fixture set
-  model: z.string().min(1),
-  max_calls: z.number().int().positive(),
-  max_cost_usd: z.literal(0),
-}).strict();
 
 // Image usage ledger (JSONL, append-only): one {kind:"request"} line per HTTP request, written right before it is sent,
 // and one {kind:"unit"} line per finished unit. An interrupted run keeps every request it already made.
@@ -170,7 +161,8 @@ export const usedImageCalls = (path = IMAGE_USAGE_PATH) => ledgerLines(path).fil
 
 /** What a DONE result is evidence of: same mode, model, generation config, versions, fixtures. The case spec is added per unit. */
 export function evalIdentity(mode: string, cfg: MentorConfig, manifestSha = manifestHash()) {
-  return { mode, model: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens, thinking_level: thinkingLevelFor(cfg.primaryModel),
+  return { mode, provider: "openai", api: "responses", model: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens,
+    observer_max_output_tokens: OBSERVER_MAX_OUTPUT, reasoning_effort: REASONING_EFFORT,
     fallback_enabled: false, require_resolved_model: true, observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION,
     tutor_image_prompt: IMAGE_PROMPT_VERSION, knowledge_version: KNOWLEDGE_VERSION, response_schema_version: RESPONSE_SCHEMA_VERSION, manifest_sha256: manifestSha };
 }
@@ -195,7 +187,7 @@ export function planUnits(o: { mode: string; env?: Record<string, string | undef
   const selected = selectUnits(o);
   const cfg: MentorConfig = { ...(o.cfg ?? loadConfig(o.env ?? {})), fallbackEnabled: false, requireResolvedModel: true }; // guard every eval call
   const identity = evalIdentity(o.mode, cfg);
-  const ledger = o.usagePath === undefined ? (o.mode === "live" ? IMAGE_USAGE_PATH : null) : o.usagePath;
+  const ledger = o.usagePath === undefined ? (o.mode === "live" ? OPENAI_USAGE_PATH : null) : o.usagePath;
   const lines = ledger ? ledgerLines(ledger) : [];
   const hashOf = (id: string) => identityHash(identity, cases.find((c) => c.id === id)!);
   const reused = selected.flatMap((u) => reusable(lines, unitKey(u), hashOf(u.case)) ?? []);
@@ -203,31 +195,15 @@ export function planUnits(o: { mode: string; env?: Record<string, string | undef
   return { selected, todo, reused, cfg, identity, hashOf, ledger, cases };
 }
 
-export function preflightTa3(env: Record<string, string | undefined>, opts: { approvalPath?: string; usagePath?: string; worst?: number } = {}) {
-  const approvalPath = opts.approvalPath ?? IMAGE_APPROVAL_PATH;
-  const reasons: string[] = [];
+export function preflightTa3(env: Record<string, string | undefined>, opts: { approvalPath?: string; usagePath?: string; worst?: number; units?: string[] } = {}) {
   const worst = opts.worst ?? callPlan().worst_total;
-  let approval: z.infer<typeof ImageApproval> | null = null;
-  if (!existsSync(approvalPath)) reasons.push(`NOT_APPROVED: ${approvalPath} tidak ada (approval text gate-b tidak berlaku untuk gambar)`);
-  else {
-    const p = ImageApproval.safeParse(JSON.parse(readFileSync(approvalPath, "utf8")));
-    if (!p.success) reasons.push(`NOT_APPROVED: approval bukan approval gambar TA3 yang valid (${p.error.issues.map((i) => i.path.join(".") || i.message).join(", ")})`);
-    else approval = p.data;
-  }
+  // Reservation per request uses the larger cap (tutor cap vs observer 1500).
+  const maxOutputTokens = Math.max(Number(env.MENTOR_MAX_OUTPUT_TOKENS) || 2_400, OBSERVER_MAX_OUTPUT);
+  const p = openaiPreflight(env, { units: opts.units ?? units().map(unitKey), worstCalls: worst, maxOutputTokens, manifestSha: manifestHash(),
+    approvalPath: opts.approvalPath, usagePath: opts.usagePath ?? OPENAI_USAGE_PATH });
   const m = loadManifest();
-  if (m.review_status !== "REVIEWED") reasons.push(`FIXTURES_NOT_REVIEWED: manifest review_status=${m.review_status}`);
-  if (approval) {
-    if (approval.fixtures_manifest_sha256 !== manifestHash()) reasons.push("APPROVAL_FIXTURE_MISMATCH: approval untuk manifest lain");
-    if ((env.MENTOR_PRIMARY_MODEL || "gemini-3.8-flash") !== approval.model) reasons.push(`MODEL_NOT_APPROVED: ${env.MENTOR_PRIMARY_MODEL} ≠ ${approval.model}`);
-    const max = Number(env.EVAL_MAX_CALLS);
-    const remaining = approval.max_calls - usedImageCalls(opts.usagePath);
-    if (!Number.isInteger(max) || max <= 0) reasons.push("EVAL_MAX_CALLS wajib diisi");
-    else if (max < worst) reasons.push(`EVAL_MAX_CALLS ${max} < worst-case ${worst} untuk unit terpilih`);
-    else if (max > remaining) reasons.push(`EVAL_MAX_CALLS ${max} > sisa approval ${remaining}`);
-  }
-  if (!env.GEMINI_API_KEY) reasons.push("GEMINI_API_KEY kosong");
-  if (env.MENTOR_FALLBACK_ENABLED === "true") reasons.push("fallback harus false");
-  return { ready: reasons.length === 0, reasons, worst_case_calls: worst, approval };
+  const reasons = [...p.reasons, ...(m.review_status !== "REVIEWED" ? [`FIXTURES_NOT_REVIEWED: manifest review_status=${m.review_status}`] : [])];
+  return { ...p, ready: reasons.length === 0, reasons, worst_case_calls: worst };
 }
 
 // ---------------------------------------------------------------- execution (same core as the service)
@@ -242,8 +218,8 @@ type StageResult = {
 /** In-memory ImageIO for one unit: the snapshot exists only here; nothing is written to Supabase. */
 function memoryIO(snap: ImageSnapshot, png: Buffer, history: HistoryItem[]): ImageIO & { observation: () => StoredObservation | null } {
   // Same compatibility identity as the DB cache: observer version, schema version, requested model.
-  const key = (c: { observer_version: string; observation_schema_version: number; model_requested: string }) =>
-    JSON.stringify([c.observer_version, c.observation_schema_version, c.model_requested]);
+  const key = (c: { observer_version: string; observation_schema_version: number; provider: string; model_requested: string }) =>
+    JSON.stringify([c.observer_version, c.observation_schema_version, c.provider, c.model_requested]);
   let saved: { obs: StoredObservation; key: string } | null = null;
   const resolutions: MetadataResolution[] = [];
   return {
@@ -360,9 +336,9 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
   const worst = todo.reduce((n, u) => n + u.max, 0);
   const plan = { ...callPlan(), batches: batchPlan(), daily_quota_assumed: FREE_TIER_DAILY, rpm: FREE_TIER_RPM,
     selected: { units: todo.map(unitKey), min: todo.reduce((n, u) => n + u.min, 0), worst } };
-  const pre = preflightTa3(env, { approvalPath: opts.approvalPath, usagePath: opts.usagePath, worst });
+  const pre = preflightTa3(env, { approvalPath: opts.approvalPath, usagePath: opts.usagePath ?? ledger ?? undefined, worst, units: todo.map(unitKey) });
   const rpm = opts.rpm ?? (mode === "live" ? Number(env.EVAL_RPM) || FREE_TIER_RPM : null);
-  const remaining = pre.approval ? pre.approval.max_calls - usedImageCalls(ledger ?? undefined) : Infinity;
+  const remaining = pre.approval ? pre.approval.max_requests - ledgerTotals(ledger ?? undefined).requests : Infinity;
   const cap = mode === "live" ? Math.min(Number(env.EVAL_MAX_CALLS), remaining) : opts.maxCalls ?? Infinity;
   const observer = buildObserverPrompt();
   const base = {
@@ -370,7 +346,8 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
     quality_evidence: false, // dry-run and test-provider runs never count as model quality evidence
     versions: { observer: OBSERVER_VERSION, observation_schema: OBSERVATION_SCHEMA_VERSION, tutor_image_prompt: IMAGE_PROMPT_VERSION, text_prompt_unchanged: PROMPT_VERSION },
     identity: plan0.identity,
-    config: { model_requested: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens, thinking_level: thinkingLevelFor(cfg.primaryModel), fallback_enabled: false,
+    config: { provider: "openai", model_requested: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens, observer_max_output_tokens: OBSERVER_MAX_OUTPUT,
+      reasoning_effort: REASONING_EFFORT, fallback_enabled: false,
       require_resolved_model: true, rpm, max_calls: Number.isFinite(cap) ? cap : null, units_selected: todo.map(unitKey) },
     fixtures: { manifest: MANIFEST_PATH, manifest_sha256: manifestHash(), review_status: m.review_status, files_verified: true },
     plan, preflight: { ready: pre.ready, reasons: pre.reasons },
@@ -398,20 +375,22 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
 
   const now = opts.now ?? Date.now;
   const runId = randomUUID();
-  const inner = mode === "live" ? geminiProvider(env.GEMINI_API_KEY!) : opts.provider!;
   let sent = 0;
   let capHit = false;
   let current = "";
+  // Live: the shared OpenAI budget (run cap, approval request/USD caps, ledger line before the request).
+  const budget = mode === "live" ? budgetedProvider(openaiProvider(env.OPENAI_API_KEY!), { approval: pre.approval!, usagePath: ledger!, runId,
+    runner: "ta3", unit: () => current, maxCalls: cap, now }) : null;
   // Request path: run/approval cap, then a durable usage line, then the HTTP request. A request the limiter
   // cannot start before its deadline never reaches this function, so it is neither counted nor logged.
-  const counted: Provider = async (req) => {
+  const counted: Provider = budget ? budget.provider : async (req) => {
     if (sent >= cap) {
       capHit = true;
       throw new ProviderError("QUOTA_OR_BILLING", "Batas call run/approval tercapai; request tidak dikirim.");
     }
     sent++;
     if (ledger) appendFileSync(ledger, JSON.stringify({ kind: "request", at: new Date(now()).toISOString(), run_id: runId, unit: current, model: req.model }) + "\n");
-    return inner(req);
+    return opts.provider!(req);
   };
   const limiter = rpm ? rateLimiter(rpm, now, opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))) : null;
   const provider = limiter ? limiter.wrap(counted) : counted; // every request incl. repairs passes the limiter
@@ -441,8 +420,8 @@ export async function runTa3(opts: { mode?: string; env?: Record<string, string 
   }
   const calls = results.flatMap((r) => r.stages.flatMap((s) => s.calls));
   return {
-    ...base, status: halted ? `HALTED:${halted}` : mode === "mock" ? "TEST_PROVIDER_RUN" : "LIVE_RUN", provider: mode === "mock" ? "TEST_DOUBLE" : "gemini",
-    provider_calls: sent, // requests actually handed to the provider
+    ...base, status: halted ? `HALTED:${halted}` : mode === "mock" ? "TEST_PROVIDER_RUN" : "LIVE_RUN", provider: mode === "mock" ? "TEST_DOUBLE" : "openai",
+    provider_calls: budget ? budget.sent() : sent, // requests actually handed to the provider
     call_records: calls.length, // includes calls refused before sending (limiter deadline, cap)
     coverage: coverage(results),
     models: { requested: cfg.primaryModel, resolved: [...new Set(results.flatMap((r) => r.stages.flatMap((s) => s.models_resolved)))] },

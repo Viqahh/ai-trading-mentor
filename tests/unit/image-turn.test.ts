@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ImageContext } from "@/mentor/contracts/context";
 import { INITIAL_STATE, LearningState, TurnRequest } from "@/mentor/contracts/turn";
 import { buildImagePrompt, OBSERVATION_JSON_SCHEMA, PROMPT_VERSION } from "@/mentor/core/compile";
+import { toProviderSchema } from "@/mentor/contracts/turn";
 import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
 import { loadConfig } from "@/mentor/core/config";
 import { generate, newImageBudget } from "@/mentor/core/generate";
@@ -87,7 +88,7 @@ describe("Gemini adapter: image + structured output request (fetch mock)", () =>
     expect(sent).toMatchObject({
       model: "gemini-3.8-flash", store: false,
       input: [{ type: "text", text: "baca" }, { type: "image", data, mime_type: "image/png" }],
-      response_format: { type: "text", mime_type: "application/json", schema: OBSERVATION_JSON_SCHEMA },
+      response_format: { type: "text", mime_type: "application/json", schema: toProviderSchema(OBSERVATION_JSON_SCHEMA) },
       generation_config: { max_output_tokens: 1500, thinking_level: "low" },
     });
     expect(r.diag).toMatchObject({ model: "gemini-3.8-flash", input_tokens: 300 });

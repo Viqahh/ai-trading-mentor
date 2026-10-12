@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { toProviderSchema } from "../contracts/turn";
 
 export type ErrorClass =
   | "TRANSIENT_UNAVAILABLE"
@@ -167,7 +168,7 @@ export function geminiProvider(apiKey: string): Provider {
           model,
           system_instruction: system,
           input: content,
-          response_format: { type: "text", mime_type: "application/json", schema: jsonSchema as Record<string, unknown> },
+          response_format: { type: "text", mime_type: "application/json", schema: toProviderSchema(jsonSchema) as Record<string, unknown> },
           store: false,
           generation_config: { max_output_tokens: maxOutputTokens, ...(thinking ? { thinking_level: thinking } : {}) },
         },

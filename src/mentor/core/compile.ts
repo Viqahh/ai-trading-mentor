@@ -3,7 +3,6 @@ import type { Action, Content, LearningState } from "../contracts/turn";
 import type { Lesson } from "../knowledge/retrieve";
 import { allowedIntents, effectiveAction } from "./state";
 import { ImageObservation, labelNumber, type HistoricalSnapshot, type Annotation, type ImageContext, type MetadataResolution } from "../contracts/context";
-import { toProviderSchema } from "../contracts/turn";
 import { z } from "zod";
 import { closeRelations } from "../context/historical";
 
@@ -166,7 +165,7 @@ export function buildPrompt(a: {
 export const IMAGE_PROMPT_VERSION = "ta3-p3";
 export const OBSERVER_VERSION = "ta3-o1";
 export const OBSERVATION_SCHEMA_VERSION = 1;
-export const OBSERVATION_JSON_SCHEMA = toProviderSchema(z.toJSONSchema(ImageObservation));
+export const OBSERVATION_JSON_SCHEMA = z.toJSONSchema(ImageObservation); // provider-neutral; adapters convert
 
 const OBSERVER_SYSTEM = `Kamu adalah pembaca screenshot chart untuk aplikasi belajar trading. Tugasmu HANYA mendeskripsikan apa yang terlihat pada gambar terlampir sebagai JSON sesuai schema. Kamu tidak mengajar, tidak menganalisis peluang, dan tidak memberi signal.
 ATURAN:

@@ -510,7 +510,8 @@ Fixture eval kualitas (bukan mock):
 - [x] Diagnostik validator (`validation_errors`), observer ta3-o2, tutor ta3-p4 dan koreksi spec E22/E23/E24 (offline, ece4419).
 - [ ] Kualifikasi identitas baru: T3-CLEAR#1 GAGAL (label "2260" tidak tergambar tetap dibaca) → 23 unit belum dijalankan; perlu eksperimen observer terpisah (WORK-NEXT).
 - [x] Eksperimen observer-only `gpt-6-sol` (owner, approval terpisah 248/USD0.45 total): 6/6 PASS pada input identik (CLEAR×3 label harga 7/7 tergambar, region tepat; blur/crop tanpa harga; injeksi sebagai OTHER). Kontrol Luna gagal. Kandidat, bukan gate — `docs/reviews/D61-TA3-OBSERVER-SOL-AI-REVIEW.md`.
-- [ ] Pemisahan model per peran (observer Sol / tutor Luna: config, identitas cache/eval, harga per model di approval) dan keputusan budget owner; lalu kualifikasi ulang T3-CLEAR#1 full pipeline sebelum 24 unit. Gap tutor T3-CROPPED belum selesai.
+- [x] Pemisahan model per peran (observer Sol / tutor Luna: config, cache/retry binding, identitas eval, harga per model di approval, preflight per peran; 50358f5) dan amandemen budget owner 416/USD2.50.
+- [ ] Kualifikasi mixed-role: T3-CLEAR#1 DONE (AI accept); T3-CROPPED#1 gagal must "sumbu harga/waktu tidak terlihat" → 22 unit NOT_RUN. Perlu perbaikan tutor cropped (keputusan owner), lalu ulang CLEAR → CROPPED → 22.
 - [ ] Human review semua output gambar; Gate kualitas (blockers §7). Temuan non-critical menunggu keputusan owner (observer "2260", bahasa observer, E24 tanggal, gap T3-CROPPED).
 - [ ] Acceptance akhir/penutupan engineering TA3 setelah runtime dan bukti terkait selesai. Mock/dry-run/DONE bukan kualitas PASS.
 

@@ -1,6 +1,22 @@
 # Status and handoff
-Updated: 12 Oktober 2026 · Eksperimen observer-only gpt-6-sol: 6/6 PASS pada input identik (kontrol Luna gagal); kandidat, bukan gate · app observer tidak diganti, 24 unit belum dijalankan · OpenAI 248 HTTP (121 COUNT, 127 GENERATE), generation terukur $0,125291, committed $0,270491 dari USD1
+Updated: 12 Oktober 2026 · TA3 mixed-role (observer gpt-6-sol + tutor gpt-6-luna): T3-CLEAR#1 DONE/AI accept, T3-CROPPED#1 gagal must (sumbu tidak disebut) → STOP, 22 NOT_RUN · OpenAI 256/416 HTTP (125 COUNT, 131 GENERATE), generation terukur $0,1487648, committed $0,2987648 dari USD2,50
 
+
+## TA3 mixed-role — 12 Oktober 2026 — berhenti di T3-CROPPED#1
+- **Offline (50358f5):**
+  - Observer memakai `MENTOR_OBSERVER_MODEL` (default = primary), termasuk cache dan binding retry gambar; tutor/text tetap primary.
+  - Approval punya `models` dengan harga eksplisit; harga dipilih per `req.model`, termasuk repair.
+  - Preflight peran: 48 Sol + 36 Luna.
+  - Live berhenti pada unit tidak selesai atau label harga tidak tergambar.
+  - Koreksi docs soal deskripsi mentah yang sampai ke tutor.
+  - Checks: lint, typecheck, unit 337/337, build, test:db 64/64, e2e 31/31. Prompt tidak berubah.
+- **Approval utama:** 416 HTTP / USD2,50 TOTAL, dicatat di commit terpisah. Preflight READY untuk 24 unit, worst $2,0592, tanpa reuse.
+- **Live:**
+  - T3-CLEAR#1 (`ta3-2026-10-12T12-09-22-124Z-live`): DONE. Label 7/7 tergambar dan region tepat; tutor VALID, "pada cuplikan", tanpa angka/sinyal.
+  - T3-CROPPED#1 (`ta3-2026-10-12T12-10-02-960Z-live`): DONE mekanis, tetapi tutor tidak menyebut sumbu harga/waktu yang tidak terlihat. Gagal must → **STOP**, 22 NOT_RUN.
+- **Biaya:** 8 HTTP; generation $0,0234736; COUNT 4 × $0,0012; reservasi sebelum kirim $0,0433966. COUNT = input tertagih 4/4.
+- **Ledger total:** 256 HTTP (125 COUNT, 131 GENERATE); generation terukur $0,1487648; committed $0,2987648; usage unknown 125 (semuanya COUNT).
+- Human review PENDING; gate gambar NOT PASSED; `MENTOR_IMAGE_ENABLED` false.
 
 ## TA3 eksperimen observer-only gpt-6-sol — 12 Oktober 2026 — 6/6 PASS (kandidat)
 - **Offline (99e0e04):** entry `evals/observer-sol.ts` / `npm run eval:observer-sol` (default dry-run). Request observer produksi; hanya model yang berbeda (dibuktikan test fetch-mock). Lewat `generate`/`checkObservation`, adapter dan budget/ledger bersama. Satu primary per unit, tanpa repair/tutor/fallback/cache, berhenti pada kegagalan pertama. Skor (dikunci sebelum live; geometri diverifikasi ke piksel PNG) dinilai setelah respons. Test ta3-eval yang bergantung pada ledger nyata diperbaiki: gagal sejak baa71c2 karena DONE kualifikasi, dan klaim 311/311 sebelumnya diambil sebelum baris itu ada. Checks: unit 326/326, lint, typecheck; kode app tidak berubah.

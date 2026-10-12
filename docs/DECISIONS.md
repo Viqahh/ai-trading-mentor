@@ -722,3 +722,11 @@ Addendum eksperimen observer gpt-6-sol (12 Oktober 2026), Claude (agent), basis 
 - **Kandidat konfigurasi:** observer `gpt-6-sol` ta3-o2 auto/low/1500; tutor tetap Luna. Belum diterapkan.
 - **Syarat sebelum dipakai:** pemisahan model per peran (config, identitas cache/eval, harga per model di approval) dan keputusan budget owner.
 - Human review PENDING; gate gambar tidak PASS.
+
+Addendum TA3 mixed-role (12 Oktober 2026), Claude (agent), basis 73bf589 (review Codex `docs/reviews/D61-TA3-OBSERVER-SOL-CODEX-REVIEW.md`).
+- **Peran model (50358f5):** `MENTOR_OBSERVER_MODEL` (default = primary) hanya untuk observer, yaitu generate, `observerConfig`, cache dan binding retry gambar. Tutor/text tetap `MENTOR_PRIMARY_MODEL`; identitas provider text tidak berubah. Default app, `.env` dan flag tidak diubah.
+- **Approval:** opsional `models` dengan harga eksplisit per model; approval single-model tetap valid. Preflight TA3 memakai alokasi peran termahal (24 unit: 48 observer + 36 tutor).
+- **Koreksi docs:** tutor menerima deskripsi observasi mentah sebagai data untrusted; masking hanya melindungi evidence yang tampil.
+- **Approval utama diamandemen owner:** 416 HTTP / USD2.50 TOTAL, observer gpt-6-sol, tutor gpt-6-luna. Approval diagnostik Sol diarsipkan tanpa diedit.
+- **Live:** T3-CLEAR#1 DONE (AI accept). T3-CROPPED#1 DONE tetapi gagal must "sumbu tidak terlihat" → stop, 22 NOT_RUN. 8 HTTP, generation $0,0234736.
+- Human review PENDING; gate gambar tidak PASS; `MENTOR_IMAGE_ENABLED` false.

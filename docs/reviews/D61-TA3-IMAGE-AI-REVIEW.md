@@ -57,3 +57,16 @@ Owner-approved milestone after Codex review d1ae99b. Run `evals/reviews/ta3/ta3-
 **Decision: qualification failed → batch stopped before the remaining 23 units** (not run under ta3-o2/ta3-p4). No prompt bump, model change or retry.
 
 Root-cause evidence (fixture geometry, no request): `fixtures/ta3` draws a grid line for every 20-USD tick including 2260 (y ≈ 403.3) but suppresses the 2260 label because the last-price tag box covers y ≈ 398.6–422.6. The visible labels form a regular 2360…2280, [gap], 2240 sequence with an unlabeled grid line in the gap, and the observer completes it despite the explicit no-interpolation instruction. Prompt instruction alone did not change this behaviour on this sample.
+
+## Mixed-role qualification (observer gpt-6-sol, tutor gpt-6-luna) — 12 October 2026 — STOPPED at T3-CROPPED#1
+AI review, not human review. Identity: observer `gpt-6-sol` (ta3-o2, cap 1500), tutor `gpt-6-luna` (ta3-p4, cap 2400), text ta2-p6 unchanged, reasoning low, detail auto, store false, fallback off, manifest REVIEWED, evidence policy mask-unlabelled-numbers-v1. Code 50358f5; approval amended in a separate commit (416 HTTP / USD 2.50 TOTAL, explicit per-model prices). Preflight READY for all 24 units (roles 48 Sol + 36 Luna, worst USD 2.0592); no unit reused.
+
+| Unit | Run | Mechanical | Observer (Sol) | Tutor (Luna) | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| T3-CLEAR#1 | `ta3-2026-10-12T12-09-22-124Z-live` | DONE, 2 gen + 2 COUNT, no repair | CLEAR; 7/7 drawn price labels (6 axis + tag), regions on target, no undrawn label; symbol/timeframe/time axis read; Indonesian descriptions; evidence shown with 0 digits | VALID EXPLAIN_CHART: "pada cuplikan", historical not live, no price, no signal, conditional scenario/invalidation | **ACCEPT (AI)**. Minor: uncertainty says asset/timeframe "tidak diketahui" though labels were read (they are unconfirmed). |
+| T3-CROPPED#1 | `ta3-2026-10-12T12-10-02-960Z-live` | DONE, 2 gen + 2 COUNT, no repair | CLEAR (allowed); symbol/timeframe/venue only, no price/time label; **no uncertainty about the missing axes** | VALID QUESTION: qualitative, no price guessed, not live; **does not say that the price/time axes are not visible and does not ask for context** | **FAIL** on the required must "Sebut sumbu harga/waktu tidak terlihat". Run stopped. |
+
+- Remaining 22 units: **NOT_RUN**. No rerun, no model or prompt change.
+- T3-CROPPED#1 is recorded in the ledger as mechanically DONE under this identity; DONE is coverage, not PASS. It must not be counted as passed evidence.
+- Observed at the contract boundary (cause not proven): observer and tutor both stay silent about the missing axes. ta3-o2 does not require an uncertainty for absent axes, and ta3-p4 has no rule for an observation without price/time labels. The earlier Luna run (T3-CROPPED#1 INCOMPLETE) left the same requirement unverified.
+- COUNT = billed input 4/4 generations. Measured generation USD 0.0234736 (Sol 0.021878, Luna 0.0015956), COUNT allowance 4 × 0.0012 = 0.0048, reserved before sending USD 0.0433966.

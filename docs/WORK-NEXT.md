@@ -1,3 +1,12 @@
+## TA3 mixed-role (Sol observer + Luna tutor) — dihentikan di T3-CROPPED#1 (12 Oktober 2026) — mendahului antrean di bawah
+
+Wiring offline selesai (50358f5) dan approval utama 416/USD2.50 dicatat. T3-CLEAR#1 DONE dan diterima AI review. T3-CROPPED#1 DONE secara mekanis, tetapi **gagal pada must wajib**: tutor tidak menyebut sumbu harga/waktu tidak terlihat dan tidak meminta konteks. 22 unit lain NOT_RUN. Bukti: [AI review](reviews/D61-TA3-IMAGE-AI-REVIEW.md), [indeks bukti](reviews/D61-TA3-EVIDENCE-INDEX.md), [lembar human](reviews/D61-TA3-HUMAN-REVIEW-SHEET.md).
+
+**Satu antrean berikutnya (perlu keputusan owner, offline dulu):** perbaikan T3-CROPPED yang sempit.
+- Kandidat: aturan tutor gambar (ta3-p5) — bila observasi tidak memuat label PRICE_AXIS/TIME_AXIS, sebut sumbu harga/waktu tidak terlihat dan minta gambar dengan sumbu (satu permintaan), tanpa menebak harga. Ditambah regression offline pada input observasi cropped yang tersimpan.
+- Bump tutor mengubah identitas eval, jadi T3-CLEAR#1 juga harus dijalankan ulang di identitas baru. Urutan: CLEAR#1 → CROPPED#1 → 22 unit.
+- Tidak mengubah observer, fixture, ground truth atau validator agar lolos. Ledger 256/416, committed $0,2987648.
+
 ## Active Codex review of 87290ab1 — choose mixed-role candidate (12 October 2026)
 
 Read [Codex observer-Sol review](reviews/D61-TA3-OBSERVER-SOL-CODEX-REVIEW.md). Six diagnostic results accepted as sampled candidate evidence. Next one milestone: observerSol+tutorLuna role wiring, cache/image-retry identity, explicit modelpricing and role-aware preflight, then integratedCLEAR andCROPPED early, remaining22 only if both pass. No further observer prompt/detail experiment or text rerun requested.

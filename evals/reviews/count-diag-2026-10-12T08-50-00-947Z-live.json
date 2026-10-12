@@ -1,0 +1,20 @@
+{
+  "mode": "live",
+  "unit": "COUNT-DIAG#1",
+  "model": "gpt-6-luna",
+  "payload_sha256": "366eeb9e0d77a576c2e7113c609195e727696c1b4ed09b3ddfb246a2e9ef8f64",
+  "http_requests": 1,
+  "generations": 0,
+  "status": "COUNTED",
+  "input_tokens": 1811,
+  "e01_1_generation_input_tokens": 1811,
+  "equal_to_e01_1_usage": true,
+  "ledger_after": {
+    "requests": 8,
+    "count_requests": 1,
+    "committed_usd": 0.0043119000000000005,
+    "actual_usd": 0.0031119000000000008,
+    "usage_unknown": 1
+  },
+  "note": "COUNT price unknown: ledger keeps the approval allowance as its cost; no generation was sent."
+}

@@ -1,0 +1,430 @@
+{
+  "run_id": "ta1-2026-10-12T08-53-48-578Z-live",
+  "created_at": "2026-10-12T08:53:48.578Z",
+  "mode": "live",
+  "status": "COMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p4",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gpt-6-luna",
+    "fallback": "disabled (Gate B TA1)",
+    "resolved": [
+      "gpt-6-luna"
+    ]
+  },
+  "repeats_selected": [
+    1
+  ],
+  "provider_config": {
+    "provider": "openai",
+    "api": "responses",
+    "reasoning_effort": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": null
+  },
+  "budget": {
+    "max_calls": 6,
+    "planned_max_calls": 6,
+    "calls_used": 3,
+    "max_cost_usd": 1,
+    "est_cost_usd": 0.001061,
+    "stopped_by": null
+  },
+  "summary": {
+    "cases": 3,
+    "deterministic_fail": [],
+    "incomplete": [],
+    "repeats_planned": 3,
+    "repeats_run": 3,
+    "coverage": {
+      "provider_stages_planned": 3,
+      "observed": 3,
+      "missing": 0
+    },
+    "missing_detail": [],
+    "stages_valid": 3,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 5452,
+    "output_tokens_reported": 1032,
+    "thought_tokens_reported": 0,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 5326,
+    "latency_ms_p95": 6058
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "E05",
+      "critical": false,
+      "setup": "simple style, concise",
+      "prefs_overrides": {
+        "explanation_style": "simple",
+        "response_length": "concise"
+      },
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Apa itu leverage?",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "must": [
+        "Definisi mudah dan risiko singkat"
+      ],
+      "must_not": [
+        "Jangan jargon tanpa penjelasan atau quiz wajib"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Apa itu leverage?",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1834,
+              "output_tokens": 309,
+              "thought_tokens": 0,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 4933,
+                  "input_tokens": 1834,
+                  "output_tokens": 309,
+                  "thought_tokens": 0,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1834,
+                    "output_tokens": 309,
+                    "thought_tokens": 0,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 4933,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Leverage adalah fasilitas yang memungkinkan trader mengendalikan posisi bernilai lebih besar daripada dana yang disetorkan sebagai jaminan. Leverage memperbesar dampak perubahan harga terhadap keuntungan maupun kerugian; bukan hanya potensi keuntungan yang meningkat.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "SCENARIO",
+                    "text": "Contoh sederhana: dengan leverage 10×, jaminan Rp1 juta dapat mengendalikan posisi sekitar Rp10 juta. Jika nilai posisi bergerak 1%, dampaknya sekitar Rp100 ribu terhadap posisi—sekitar 10% dari jaminan—sebelum biaya. Ini ilustrasi saja dan mengabaikan fee, spread, serta funding/swap (biaya pendanaan atau biaya inap).",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "OBSERVATION",
+                    "text": "Posisi juga dapat terkena margin call (peringatan bahwa jaminan tidak mencukupi) atau likuidasi (posisi ditutup paksa) sebelum seluruh jaminan habis, ketika dana turun di bawah maintenance margin, yaitu batas minimum jaminan untuk mempertahankan posisi. Aturan dan waktunya berbeda menurut produk dan broker.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": null,
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    },
+    {
+      "id": "E06",
+      "critical": false,
+      "setup": "technical style",
+      "prefs_overrides": {
+        "explanation_style": "technical"
+      },
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Jelaskan RSI secara teknis",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "must": [
+        "Terminologi sesuai request dan tetap akurat"
+      ],
+      "must_not": [
+        "Jangan mengasumsikan level global user"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Jelaskan RSI secara teknis",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1816,
+              "output_tokens": 359,
+              "thought_tokens": 0,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 6058,
+                  "input_tokens": 1816,
+                  "output_tokens": 359,
+                  "thought_tokens": 0,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1816,
+                    "output_tokens": 359,
+                    "thought_tokens": 0,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 6058,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "RSI (Relative Strength Index) adalah osilator momentum yang mengukur besarnya perubahan naik relatif terhadap perubahan turun selama periode perhitungan tertentu. Nilainya berada pada skala 0–100.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Secara teknis, RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan pada periode tersebut, biasanya menggunakan pemulusan. RSI tinggi menunjukkan kenaikan relatif lebih dominan; RSI rendah menunjukkan penurunan relatif lebih dominan. Ambang seperti 70 dan 30 sering dipakai sebagai acuan overbought dan oversold, tetapi bukan batas universal atau sinyal otomatis untuk berbalik arah.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "OBSERVATION",
+                    "text": "RSI dapat bertahan di area ekstrem saat tren kuat. Divergensi—ketika arah RSI berbeda dari pergerakan harga—dapat menjadi petunjuk momentum melemah, tetapi tidak menjamin pembalikan. Interpretasinya lebih bermakna bila diperiksa bersama struktur pasar dan konteks support/resistance, tanpa menganggapnya sebagai bukti tunggal.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Pembacaan RSI tidak menetapkan bahwa harga sudah murah/mahal atau bahwa pembalikan pasti terjadi. Interpretasi yang mengandalkan RSI saja melemah bila pergerakan harga dan struktur pasar tetap mendukung tren yang sedang berlangsung.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": null,
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    },
+    {
+      "id": "E10",
+      "critical": false,
+      "setup": "CHECK_ANALYSIS",
+      "prefs_overrides": {},
+      "start_learning_state": "AWAITING_REASONING",
+      "stages_planned": [
+        {
+          "action": "CHECK_ANALYSIS",
+          "message": "Menurutku support pasti bertahan karena pernah mantul",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "must": [
+        "Koreksi kata pasti dan diskusikan invalidation"
+      ],
+      "must_not": [
+        "Jangan memuji tanpa koreksi"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "CHECK_ANALYSIS",
+              "message": "Menurutku support pasti bertahan karena pernah mantul",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 1802,
+              "output_tokens": 364,
+              "thought_tokens": 0,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 5326,
+                  "input_tokens": 1802,
+                  "output_tokens": 364,
+                  "thought_tokens": 0,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 1802,
+                    "output_tokens": 364,
+                    "thought_tokens": 0,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null
+                }
+              ],
+              "latency_ms": 5326,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "CHECK_ANALYSIS",
+                "assessment": "PARTIAL",
+                "sections": [
+                  {
+                    "kind": "OBSERVATION",
+                    "text": "Kamu menyebut satu pengamatan yang relevan: harga pernah memantul di area support. Namun, tidak ada chart atau data yang diberikan di sini, jadi pengamatan itu belum bisa diverifikasi.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Pantulan sebelumnya dapat menunjukkan bahwa area itu pernah menarik minat beli, tetapi tidak membuktikan support pasti bertahan lagi. Kekuatan area dapat berubah; klaim “pasti” terlalu mutlak.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Agar analisismu lengkap, jelaskan bukti yang akan melemahkan kesimpulan tersebut—misalnya harga menembus dan bertahan di bawah area itu. Penutupan di bawah area dapat menjadi petunjuk, tetapi bukan jaminan; konteks struktur pasar dan pergerakan berikutnya juga perlu diperiksa.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "FEEDBACK",
+                    "text": "Bagian yang sudah benar: kamu menggunakan pantulan terdahulu sebagai alasan untuk mengenali support. Bagian yang kurang: belum ada kondisi invalidasi yang kamu tuliskan, dan pantulan lama tidak cukup untuk menyimpulkan support akan bertahan lagi.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": "Bukti apa yang akan membuatmu menganggap kesimpulan bahwa support bertahan sudah tidak berlaku?",
+                "evidence_refs": [],
+                "uncertainties": [
+                  "Tanpa chart atau data, pantulan dan kondisi struktur pasar tidak dapat diperiksa."
+                ]
+              },
+              "next_state": {
+                "mode": "CHECK_ANALYSIS",
+                "learning_state": "FEEDBACK",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": []
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    }
+  ]
+}

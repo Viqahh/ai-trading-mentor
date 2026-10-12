@@ -169,7 +169,7 @@ describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p4)", () =>
         userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [] });
       expect(p.system).not.toContain("PERTANYAAN PANDUAN");
     }
-    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p4");
+    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p5");
   });
 });
 
@@ -184,6 +184,46 @@ describe("tutor image ta3-p4 rules (D-61 TA3 review)", () => {
     expect(p.system).toMatch(/Maksimal satu pertanyaan, hanya di follow_up/);
     // price provenance unchanged: numbers only from confirmed PRICE_AXIS/PRICE_TAG labels
     expect(p.system).toContain("kecuali nilai label harga (PRICE_AXIS/PRICE_TAG) di confirmed_labels yang di-cite di section itu");
+  });
+});
+
+describe("tutor image ta3-p5: conditional axis-label limitation (D-61 mixed-role review)", () => {
+  const lbl = (kind: string, text: string) => ({ kind, text, region: null });
+  const obsWith = (labels: { kind: string; text: string; region: null }[], o: object = {}) => {
+    const r = checkObservation(JSON.stringify({ quality: "CLEAR", symbol_label: null, timeframe_label: null, observations: [{ id: "obs-1", description: "Candle turun.", region: null }],
+      readable_labels: labels.map((l, i) => ({ id: `lbl-${i + 1}`, ...l })), uncertainties: [], needs_clarification: false, ...o }));
+    if (!r.ok) throw new Error(r.errors.join());
+    return r.outcome;
+  };
+  const sys = (obs: ReturnType<typeof obsWith>, action: Parameters<typeof buildImagePrompt>[0]["action"] = "ASK", state: LearningState = INITIAL_STATE) =>
+    buildImagePrompt({ state, action, message: "m", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context, userClaimed: { symbol: null, timeframe: null },
+      observationId: OBS, observation: obs, confirmedLabelIds: [], resolutions: [] }).system;
+  const rule = (s: string) => s.match(/\nKETERBATASAN LABEL SUMBU: [^\n]*/)?.[0] ?? null;
+  const both = [lbl("SYMBOL", "WETH/USDC"), lbl("TIMEFRAME", "1h"), lbl("PRICE_AXIS", "2300"), lbl("PRICE_TAG", "2257.83"), lbl("TIME_AXIS", "03:00")];
+
+  it("both axis labels present: no rule, system identical to the body without the rule", () => {
+    expect(rule(sys(obsWith(both)))).toBeNull();
+  });
+  it("each missing axis is named; PRICE_TAG is not a price axis and TIMEFRAME is not a time axis", () => {
+    const noPrice = rule(sys(obsWith(both.filter((l) => l.kind !== "PRICE_AXIS"))))!; // tag kept
+    expect(noPrice).toMatch(/tidak memuat label PRICE_AXIS;/);
+    expect(noPrice).toMatch(/label\/skala harga tidak tersedia atau tidak terbaca/);
+    expect(noPrice).not.toMatch(/TIME_AXIS;|skala harga dan waktu/);
+    const noTime = rule(sys(obsWith(both.filter((l) => l.kind !== "TIME_AXIS"))))!; // timeframe kept
+    expect(noTime).toMatch(/tidak memuat label TIME_AXIS;.*label\/skala waktu tidak tersedia/);
+    const none = rule(sys(obsWith([lbl("SYMBOL", "WETH/USDC"), lbl("TIMEFRAME", "1h"), lbl("PRICE_TAG", "2257.83")])))!; // cropped-like
+    expect(none).toMatch(/PRICE_AXIS maupun TIME_AXIS;.*label\/skala harga dan waktu tidak tersedia.*level harga dan waktu candle tidak dapat dipastikan/);
+    const blur = rule(sys(obsWith([], { quality: "PARTIAL", uncertainties: ["Teks buram."], needs_clarification: true })))!;
+    expect(blur).toBe(none); // an observation without any label gets the same limitation (both axes)
+    for (const r of [noPrice, noTime, none])
+      expect(r).toMatch(/Jangan menyimpulkan bahwa sumbu tidak ada atau gambar terpotong\. Penjelasan kualitatif tetap boleh, tanpa menebak angka\. follow_up berisi satu permintaan screenshot .* itu satu-satunya pertanyaan\.$/);
+  });
+  it("only for a plain explanation/question: Guide/Practice/Check and answers to a pending lesson question are unchanged", () => {
+    const cropped = obsWith([lbl("SYMBOL", "WETH/USDC")]);
+    for (const a of ["ASK", "EXPLAIN_CHART", "EXPLAIN_DIRECTLY"] as const) expect(rule(sys(cropped, a))).not.toBeNull();
+    for (const a of ["GUIDE_ME", "PRACTICE", "CHECK_ANALYSIS"] as const) expect(rule(sys(cropped, a))).toBeNull();
+    const guide = { mode: "GUIDE" as const, learning_state: "AWAITING_ANSWER" as const, pending: { mode: "GUIDE" as const, question: "Apa arti candle merah?", step: 1 }, suspended_pending: null };
+    expect(rule(sys(cropped, "ASK", guide))).toBeNull();
   });
 });
 

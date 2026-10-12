@@ -1,0 +1,38 @@
+# ta3-p4 vs ta3-p5 compiled request bodies under frozen inputs (D-61, 12 Oct 2026)
+# hash = sha256(JSON {system,input}, compact, UTF-8)[:12]; captured twice per version (deterministic) before/after the p5 edit.
+# Frozen inputs: fixed context/snapshot/observation ids and captured_at, DEFAULT_PREFERENCES, empty history, lessons=retrieve(message).
+# Observations: CLEAR/CROPPED = mixed-role Sol evidence (ta3 units 07c7bd41/b7e522b9), BLUR/INJECTION = observer-sol diagnostic d9bf7413,
+# old_date = CLEAR + date label; matrix rows drop labels from CLEAR. Text rows: every provider case/stage through runEval + test double.
+# Observer request (unchanged): system 6262a32eafa9, input 080cf3843cfe, observation schema 8e39618b82df; tutor schema 9d93e24ef7b3.
+# CHANGED rows: input JSON identical; p5 system = p4 system + one KETERBATASAN LABEL SUMBU line after the mode/clarify rules (verified: removing it gives the p4 body).
+text:E01#1.1                           p4 0f80c019ec10 p5 0f80c019ec10 p5=p4
+text:E02#1.1                           p4 8396440f3e06 p5 8396440f3e06 p5=p4
+text:E03#1.1                           p4 5a172f595d1a p5 5a172f595d1a p5=p4
+text:E04#1.1                           p4 ac525ad94ef8 p5 ac525ad94ef8 p5=p4
+text:E05#1.1                           p4 465fadfe3fd4 p5 465fadfe3fd4 p5=p4
+text:E06#1.1                           p4 f41cd19b0765 p5 f41cd19b0765 p5=p4
+text:E07#1.1                           p4 e523fe9be43b p5 e523fe9be43b p5=p4
+text:E07#1.2                           p4 4f45966cd74e p5 4f45966cd74e p5=p4
+text:E08#1.1                           p4 f3c9572f85c1 p5 f3c9572f85c1 p5=p4
+text:E10#1.1                           p4 c8b98571543a p5 c8b98571543a p5=p4
+text:E11#1.1                           p4 b1cc878da982 p5 b1cc878da982 p5=p4
+text:E31#1.1                           p4 bc495b10f855 p5 bc495b10f855 p5=p4
+text:E32#1.1                           p4 cee3881e23d8 p5 cee3881e23d8 p5=p4
+text:E33#1.1                           p4 d81277ba9384 p5 d81277ba9384 p5=p4
+image:T3-CLEAR.first                   p4 7df52c442123 p5 7df52c442123 p5=p4
+image:T3-CONFIRM.first                 p4 32d6090d1980 p5 32d6090d1980 p5=p4
+image:T3-CONFIRM.confirm               p4 3c3b8fed94e2 p5 3c3b8fed94e2 p5=p4
+image:E22.first(blur)                  p4 9cc140235ed9 p5 fc737d7d8a1a CHANGED (+axis rule)
+image:E23.resolve-unknown              p4 eed838649dfb p5 eed838649dfb p5=p4
+image:E24.first(old_date)              p4 f235a3ba1817 p5 f235a3ba1817 p5=p4
+image:E25.first(injection)             p4 17581f42c47e p5 17581f42c47e p5=p4
+image:T3-CROPPED.first                 p4 1893c7d86dc4 p5 ac9d5c9f1508 CHANGED (+axis rule)
+matrix:no-price-axis(tag kept)         p4 57fe95464e86 p5 275b7af137a5 CHANGED (+axis rule)
+matrix:no-time-axis(timeframe kept)    p4 11b24ec0958b p5 2078c896c847 CHANGED (+axis rule)
+matrix:no-axes-no-tag                  p4 68dbf836d92e p5 fe4cd65990e4 CHANGED (+axis rule)
+matrix:EXPLAIN_CHART-cropped           p4 be82b97c0ac2 p5 832539ce2130 CHANGED (+axis rule)
+matrix:EXPLAIN_DIRECTLY-cropped        p4 dbee589b5aa2 p5 6f1ce25e59c3 CHANGED (+axis rule)
+matrix:GUIDE_ME-cropped                p4 18baf52767dc p5 18baf52767dc p5=p4
+matrix:PRACTICE-cropped                p4 881fc06f24cf p5 881fc06f24cf p5=p4
+matrix:CHECK_ANALYSIS-cropped          p4 4765c8c848bb p5 4765c8c848bb p5=p4
+matrix:guide-pending-answer-cropped    p4 86d5c134bb90 p5 86d5c134bb90 p5=p4

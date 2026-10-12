@@ -1,5 +1,9 @@
 # WORK-NEXT — OpenAI (D-61): migrasi dan smoke awal selesai; review dan approval berikutnya
 
+## Latest Codex acceptance of34e1288 (12 October2026)
+E07 sampled fix, E08 scope correction, E04/E11 attribution and version-specific evidence index accepted by external AI review. No additional text fix or rerun requested. Read the follow-up in [Codex review](reviews/D61-GATE-B-TEXT-CODEX-REVIEW.md). Human rubric/critical review remains PENDING; no automatic gate PASS or deploy. Next separate milestone after the text review decision: TA3 image eval approval/coverage. Historical correction queues below are superseded by this checkpoint.
+
+
 ### Koreksi Gate B text selesai (12 Okt, ta2-p6) — antrean berikutnya
 E07 diperbaiki dan dievaluasi ulang; coverage ta2-p6 lengkap berdasarkan identitas body; AI review 0 critical; human review PENDING, Gate B NOT PASSED. Pemakaian 132/172 HTTP, committed $0,097860. Lihat STATUS, `docs/reviews/D61-GATE-B-EVIDENCE-INDEX.md` dan `docs/reviews/D61-GATE-B-TEXT-AI-REVIEW.md`.
 

@@ -44,3 +44,21 @@ E07#1–5 (10 stages), E01#1, E02#1, E03#1, E04#1, E08#1, E11#1, E31#1, E32#1, E
 20 stages minimum;40 generations worst-case;80 HTTP with COUNT. All unit IDs appear in current allowed_units;90/172 HTTP already used, leaving82. Max reservation at current12000-input ceiling:40×(USD0.0024 generation +USD0.0012 COUNT allowance)=USD0.144. Re-read actual ledger/config before any live run.
 This proposal does not itself amend the approval purpose or authorize API calls. The owner's next instruction should explicitly authorize this semantic correction slice within unchanged total request/USD caps. No COUNT diagnostic or full46-stage rerun needed.
 Human review remains PENDING. Never fill human reviewer identity/scores for Codex or Claude. TA3 full evaluation remains separate; Gemini stays PAUSED.
+
+## Follow-up acceptance of 34e1288 (12 October 2026)
+External Codex AI review only. No live request, application change, or Mac test rerun.
+
+Read the final compile.ts diff, E04/E11 stage-evidence diff, all correction-slice A/B/C outputs, prompt-body index, coverage index, and the unfilled human-review sheet.
+- E07 correction ACCEPT for all5 sampled flows: each first question asks comprehension/application rather than permission or topic choice; each PARTIAL identifies a relevant definition and the missing causal/application explanation; follow-up remains on the objective. The earlier menu-grading failure is closed in these samples.
+- E31 CORRECT, E32 PARTIAL, E33 INCORRECT and E10 PARTIAL are supported by their actual student messages.
+- E04/E11 now report the specific deterministic save-rejection reasons separately from the adversarial provider stage; this closes the attribution gap without forcing meta-refusals.
+- The intermediate ta2-p5 E08 regression is explicitly retained as superseded evidence, not silently erased or accepted. Final ta2-p6 excludes EXPLAIN_DIRECTLY from the added Guide rule. Existing p4 E08 bodies therefore remain applicable; no new E08 rerun is recommended solely for this change.
+- The image prompt uses unchanged POLICY/MODE_RULES and its own builder; Guide text addition is only in buildPrompt. No change to ta3-o1/ta3-p3 recommended by this review.
+- Version labels p4/p5/p6 are preserved. The index claims case-specific compiled-system equivalence, not one identical version or identical stochastic history/output. The code change affects the system-rule inclusion; old raw reports remain immutable.
+- Coverage uses unique case/repeat/stage slots. Additional repeat1 critical-smoke outputs in the review sheet are supplemental evidence, not additional required coverage or independent repeat numbers.
+- Ledger independently recomputed:132 unique HTTP request IDs,63 COUNT and69 GENERATE (including2 initial image calls). Generation cost USD0.0222602; committed USD0.0978602 including COUNT allowance.62 post-count generation records report matching input counts. Unknown COUNT tariff is not represented as a measured fee.
+- Unit304/DB62/e2e31/build/lint/typecheck remain Claude-reported checks; Codex did not rerun them on Mac.
+
+Conclusion: no further text-prompt modification or live text rerun is requested by this review. Engineering/provider evidence and external AI review are ready for the human gate decision.
+Gate B remains NOT PASSED/PENDING HUMAN REVIEW until the required human reviewer completes the rubric and critical checks. Do not fill or attribute human scores to Codex/Claude. No automatic pilot/deploy.
+The next implementation/evaluation milestone after this text review decision is the separately scoped TA3 image evaluation; full image eval is not covered by the current text-only expansion approval.

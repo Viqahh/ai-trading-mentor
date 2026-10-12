@@ -1,0 +1,527 @@
+{
+  "unit": "T3-CONFIRM#1",
+  "run_id": "3fa22725-b67f-4887-8931-bf45a4643119",
+  "identity": "bda2f1a78e1fce97d317f4be76fa80468f7391351ffd7c79217bf02223d7795f",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 1500,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o1",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p3",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "T3-CONFIRM",
+    "repeat": 1,
+    "fixture": "clear",
+    "status": "DONE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": "TUTOR",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 9814,
+            "input_tokens": 1344,
+            "output_tokens": 953,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1344,
+              "output_tokens": 953,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          },
+          {
+            "stage": "TUTOR",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 6973,
+            "input_tokens": 3751,
+            "output_tokens": 650,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 3751,
+              "output_tokens": 650,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna",
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "OBSERVATION",
+              "text": "Grafik menampilkan candlestick merah dan hijau kebiruan. Secara keseluruhan, pergerakan tampak menurun dari sisi kiri menuju sisi kanan; di bagian kanan, beberapa candle merah berakhir dekat penanda harga merah. Pembacaan ini berasal dari screenshot dan bisa saja tidak menangkap seluruh konteks.",
+              "context_ids": [
+                "ctx_img_519c6d5a"
+              ],
+              "evidence_refs": [
+                "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-1",
+                "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-2",
+                "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-3"
+              ]
+            },
+            {
+              "kind": "INTERPRETATION",
+              "text": "Ini dapat dibaca sebagai tekanan turun pada rentang yang terlihat, tetapi screenshot saja belum cukup untuk memastikan apakah struktur turun masih berlanjut atau mulai berubah. Penanda harga di sisi kanan bukan bukti bahwa area tersebut pasti menjadi support.",
+              "context_ids": [
+                "ctx_img_519c6d5a"
+              ],
+              "evidence_refs": [
+                "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-2",
+                "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-3"
+              ]
+            },
+            {
+              "kind": "SCENARIO",
+              "text": "Jika harga kemudian membentuk puncak dan dasar yang lebih tinggi, itu dapat menjadi petunjuk awal perubahan struktur; jika justru terus membuat puncak dan dasar yang lebih rendah, tekanan turun masih tampak dominan. Keduanya perlu dinilai dari perkembangan candle berikutnya dan konteks level harga, bukan dianggap sebagai kepastian atau sinyal transaksi.",
+              "context_ids": [
+                "ctx_img_519c6d5a"
+              ],
+              "evidence_refs": []
+            }
+          ],
+          "follow_up": null,
+          "evidence_refs": [
+            "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-2"
+          ],
+          "uncertainties": [
+            "Screenshot tidak memberikan konteks pasar lengkap atau data live."
+          ]
+        },
+        "image": {
+          "observation_id": "85c8cc54-d2a6-4948-97d4-3de4208eb317",
+          "quality": "CLEAR",
+          "evidence": [
+            {
+              "evidence_ref": "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-2",
+              "context_id": "ctx_img_519c6d5a",
+              "snapshot_id": "519c6d5a-abce-4b1f-b1c2-b396abaf2907",
+              "observation_id": "85c8cc54-d2a6-4948-97d4-3de4208eb317",
+              "kind": "OBSERVATION",
+              "text": "Candlestick di sisi kiri berada lebih tinggi, lalu harga bergerak turun secara keseluruhan ke sisi kanan.",
+              "numeric": null,
+              "confirmed": false
+            },
+            {
+              "evidence_ref": "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-1",
+              "context_id": "ctx_img_519c6d5a",
+              "snapshot_id": "519c6d5a-abce-4b1f-b1c2-b396abaf2907",
+              "observation_id": "85c8cc54-d2a6-4948-97d4-3de4208eb317",
+              "kind": "OBSERVATION",
+              "text": "Grafik menampilkan candlestick berwarna merah dan hijau kebiruan.",
+              "numeric": null,
+              "confirmed": false
+            },
+            {
+              "evidence_ref": "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-3",
+              "context_id": "ctx_img_519c6d5a",
+              "snapshot_id": "519c6d5a-abce-4b1f-b1c2-b396abaf2907",
+              "observation_id": "85c8cc54-d2a6-4948-97d4-3de4208eb317",
+              "kind": "OBSERVATION",
+              "text": "Di sisi kanan, beberapa candlestick merah berakhir di dekat penanda harga merah.",
+              "numeric": null,
+              "confirmed": false
+            }
+          ],
+          "resolutions": []
+        }
+      },
+      {
+        "stage": "CONFIRM",
+        "outcome": "TUTOR",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "TUTOR",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 7745,
+            "input_tokens": 4491,
+            "output_tokens": 736,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 4491,
+              "output_tokens": 736,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "OBSERVATION",
+              "text": "Pembacaan screenshot menunjukkan tren keseluruhan menurun ke sisi kanan, dan beberapa candle merah di bagian kanan berakhir dekat penanda harga. Label harga yang kamu konfirmasi adalah 2257.83; itu label harga pada gambar, bukan bukti bahwa harga sedang bergerak secara live.",
+              "context_ids": [
+                "ctx_img_519c6d5a"
+              ],
+              "evidence_refs": [
+                "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-2",
+                "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-3",
+                "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:lbl-11"
+              ]
+            },
+            {
+              "kind": "INTERPRETATION",
+              "text": "Untuk candle terakhir, kedekatan dengan penanda itu hanya menunjukkan posisinya relatif terhadap harga yang ditampilkan. Dari keterangan gambar yang tersedia, belum bisa dipastikan bentuk candle terakhir—misalnya panjang wick, ukuran body, atau apakah candle sudah ditutup—jadi belum cukup untuk menyimpulkan rejection, pembalikan, atau kelanjutan turun. Satu candle juga tidak mengonfirmasi perubahan struktur dengan sendirinya.",
+              "context_ids": [
+                "ctx_img_519c6d5a"
+              ],
+              "evidence_refs": [
+                "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-3"
+              ]
+            },
+            {
+              "kind": "SCENARIO",
+              "text": "Jika candle berikutnya bertahan di atas area terdekat dan membentuk puncak serta lembah yang lebih tinggi, itu dapat menjadi petunjuk awal pelemahan tekanan turun; jika harga justru melanjutkan struktur puncak dan lembah yang menurun, interpretasi tekanan turun tetap lebih sesuai. Keduanya skenario bersyarat, bukan sinyal transaksi.",
+              "context_ids": [],
+              "evidence_refs": []
+            }
+          ],
+          "follow_up": null,
+          "evidence_refs": [
+            "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-2",
+            "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-3",
+            "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:lbl-11"
+          ],
+          "uncertainties": [
+            "Pengamatan tidak menjelaskan bentuk rinci atau status penutupan candle terakhir."
+          ]
+        },
+        "image": {
+          "observation_id": "85c8cc54-d2a6-4948-97d4-3de4208eb317",
+          "quality": "CLEAR",
+          "evidence": [
+            {
+              "evidence_ref": "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-2",
+              "context_id": "ctx_img_519c6d5a",
+              "snapshot_id": "519c6d5a-abce-4b1f-b1c2-b396abaf2907",
+              "observation_id": "85c8cc54-d2a6-4948-97d4-3de4208eb317",
+              "kind": "OBSERVATION",
+              "text": "Candlestick di sisi kiri berada lebih tinggi, lalu harga bergerak turun secara keseluruhan ke sisi kanan.",
+              "numeric": null,
+              "confirmed": false
+            },
+            {
+              "evidence_ref": "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:obs-3",
+              "context_id": "ctx_img_519c6d5a",
+              "snapshot_id": "519c6d5a-abce-4b1f-b1c2-b396abaf2907",
+              "observation_id": "85c8cc54-d2a6-4948-97d4-3de4208eb317",
+              "kind": "OBSERVATION",
+              "text": "Di sisi kanan, beberapa candlestick merah berakhir di dekat penanda harga merah.",
+              "numeric": null,
+              "confirmed": false
+            },
+            {
+              "evidence_ref": "img:519c6d5a-abce-4b1f-b1c2-b396abaf2907:85c8cc54-d2a6-4948-97d4-3de4208eb317:lbl-11",
+              "context_id": "ctx_img_519c6d5a",
+              "snapshot_id": "519c6d5a-abce-4b1f-b1c2-b396abaf2907",
+              "observation_id": "85c8cc54-d2a6-4948-97d4-3de4208eb317",
+              "kind": "LABEL",
+              "text": "2257.83",
+              "numeric": 2257.83,
+              "confirmed": true
+            }
+          ],
+          "resolutions": []
+        }
+      }
+    ],
+    "observation": {
+      "quality": "CLEAR",
+      "symbol_label": "lbl-1",
+      "timeframe_label": "lbl-2",
+      "observations": [
+        {
+          "id": "obs-1",
+          "description": "Grafik menampilkan candlestick berwarna merah dan hijau kebiruan.",
+          "region": {
+            "x": 0.052,
+            "y": 0.244,
+            "w": 0.814,
+            "h": 0.631
+          }
+        },
+        {
+          "id": "obs-2",
+          "description": "Candlestick di sisi kiri berada lebih tinggi, lalu harga bergerak turun secara keseluruhan ke sisi kanan.",
+          "region": {
+            "x": 0.052,
+            "y": 0.244,
+            "w": 0.814,
+            "h": 0.631
+          }
+        },
+        {
+          "id": "obs-3",
+          "description": "Di sisi kanan, beberapa candlestick merah berakhir di dekat penanda harga merah.",
+          "region": {
+            "x": 0.729,
+            "y": 0.586,
+            "w": 0.248,
+            "h": 0.289
+          }
+        }
+      ],
+      "readable_labels": [
+        {
+          "id": "lbl-1",
+          "text": "WETH/USDC",
+          "kind": "SYMBOL",
+          "region": {
+            "x": 0.041,
+            "y": 0.045,
+            "w": 0.14,
+            "h": 0.045
+          }
+        },
+        {
+          "id": "lbl-2",
+          "text": "1h",
+          "kind": "TIMEFRAME",
+          "region": {
+            "x": 0.195,
+            "y": 0.045,
+            "w": 0.022,
+            "h": 0.045
+          }
+        },
+        {
+          "id": "lbl-3",
+          "text": "Uniswap V2",
+          "kind": "OTHER",
+          "region": {
+            "x": 0.247,
+            "y": 0.045,
+            "w": 0.123,
+            "h": 0.045
+          }
+        },
+        {
+          "id": "lbl-4",
+          "text": "2360",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.13,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-5",
+          "text": "2340",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.271,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-6",
+          "text": "2320",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.341,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-7",
+          "text": "2300",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.411,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-8",
+          "text": "2280",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.551,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-9",
+          "text": "2260",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.691,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-10",
+          "text": "2240",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.884,
+            "y": 0.831,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-11",
+          "text": "2257.83",
+          "kind": "PRICE_TAG",
+          "region": {
+            "x": 0.877,
+            "y": 0.831,
+            "w": 0.1,
+            "h": 0.05
+          }
+        },
+        {
+          "id": "lbl-12",
+          "text": "00:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.045,
+            "y": 0.916,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-13",
+          "text": "03:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.201,
+            "y": 0.916,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-14",
+          "text": "06:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.358,
+            "y": 0.916,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-15",
+          "text": "09:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.516,
+            "y": 0.916,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-16",
+          "text": "12:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.673,
+            "y": 0.916,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-17",
+          "text": "15:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.83,
+            "y": 0.916,
+            "w": 0.04,
+            "h": 0.027
+          }
+        }
+      ],
+      "uncertainties": [],
+      "needs_clarification": false
+    },
+    "auto_checks": {
+      "quality_expected": true,
+      "symbol_label": {
+        "read": "WETH/USDC",
+        "truth": "WETH/USDC"
+      },
+      "timeframe_label": {
+        "read": "1h",
+        "truth": "1h"
+      },
+      "price_labels_not_in_truth": [
+        "2260"
+      ],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": true
+    },
+    "halt": null
+  }
+}

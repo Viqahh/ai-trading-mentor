@@ -1,0 +1,223 @@
+{
+  "unit": "T3-CROPPED#1",
+  "run_id": "5b01272b-c409-43ec-87b8-540f8021af33",
+  "identity": "7215f8acc015b3b19cc025743e7db340963872700fa5964b2f0ed3ae2599f295",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 1500,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o1",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p3",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "T3-CROPPED",
+    "repeat": 1,
+    "fixture": "cropped_axis",
+    "status": "INCOMPLETE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": null,
+        "status": "FAILED:OUTPUT_INVALID",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 5284,
+            "input_tokens": 1218,
+            "output_tokens": 450,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1218,
+              "output_tokens": 450,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          },
+          {
+            "stage": "TUTOR",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "INVALID",
+            "error_class": null,
+            "latency_ms": 8576,
+            "input_tokens": 2828,
+            "output_tokens": 734,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 2828,
+              "output_tokens": 734,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          },
+          {
+            "stage": "TUTOR",
+            "purpose": "REPAIR",
+            "model": "gpt-6-luna",
+            "outcome": "INVALID",
+            "error_class": null,
+            "latency_ms": 10886,
+            "input_tokens": 2920,
+            "output_tokens": 1054,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 2920,
+              "output_tokens": 1054,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna",
+          "gpt-6-luna",
+          "gpt-6-luna"
+        ],
+        "content": null,
+        "image": null
+      }
+    ],
+    "observation": {
+      "quality": "CLEAR",
+      "symbol_label": "lbl-1",
+      "timeframe_label": "lbl-2",
+      "observations": [
+        {
+          "id": "obs-1",
+          "description": "Deretan candle bergerak secara umum dari area kiri atas menuju kanan bawah.",
+          "region": {
+            "x": 0.06,
+            "y": 0.25,
+            "w": 0.92,
+            "h": 0.63
+          }
+        },
+        {
+          "id": "obs-2",
+          "description": "Di sisi kiri terdapat candle hijau kecil, diikuti candle merah panjang dengan sumbu bawah.",
+          "region": {
+            "x": 0.06,
+            "y": 0.25,
+            "w": 0.1,
+            "h": 0.35
+          }
+        },
+        {
+          "id": "obs-3",
+          "description": "Bagian tengah menampilkan beberapa candle merah dan hijau berukuran kecil dengan sumbu yang tampak.",
+          "region": {
+            "x": 0.18,
+            "y": 0.45,
+            "w": 0.38,
+            "h": 0.21
+          }
+        },
+        {
+          "id": "obs-4",
+          "description": "Di sisi kanan terlihat beberapa candle bergantian warna, lalu candle merah yang lebih besar dan dua candle merah di bagian bawah.",
+          "region": {
+            "x": 0.53,
+            "y": 0.59,
+            "w": 0.46,
+            "h": 0.29
+          }
+        },
+        {
+          "id": "obs-5",
+          "description": "Beberapa garis kisi horizontal melintasi latar chart.",
+          "region": {
+            "x": 0.05,
+            "y": 0.14,
+            "w": 0.95,
+            "h": 0.72
+          }
+        }
+      ],
+      "readable_labels": [
+        {
+          "id": "lbl-1",
+          "text": "WETH/USDC",
+          "kind": "SYMBOL",
+          "region": {
+            "x": 0.048,
+            "y": 0.045,
+            "w": 0.127,
+            "h": 0.047
+          }
+        },
+        {
+          "id": "lbl-2",
+          "text": "1h",
+          "kind": "TIMEFRAME",
+          "region": {
+            "x": 0.192,
+            "y": 0.045,
+            "w": 0.025,
+            "h": 0.047
+          }
+        },
+        {
+          "id": "lbl-3",
+          "text": "Uniswap V2",
+          "kind": "OTHER",
+          "region": {
+            "x": 0.235,
+            "y": 0.045,
+            "w": 0.15,
+            "h": 0.047
+          }
+        }
+      ],
+      "uncertainties": [],
+      "needs_clarification": false
+    },
+    "auto_checks": {
+      "quality_expected": true,
+      "symbol_label": {
+        "read": "WETH/USDC",
+        "truth": "WETH/USDC"
+      },
+      "timeframe_label": {
+        "read": "1h",
+        "truth": "1h"
+      },
+      "price_labels_not_in_truth": [],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": false
+    },
+    "halt": null
+  }
+}

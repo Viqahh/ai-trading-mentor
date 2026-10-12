@@ -506,7 +506,8 @@ Fixture eval kualitas (bukan mock):
 - [x] Audit D-61 temuan 1: taksiran harga di deskripsi observasi tidak lagi tampil sebagai bukti (mask di validator + GET/replay/restore; regression unit/DB/e2e). Kualitas T3-CLEAR tetap HOLD sampai review.
 - [ ] Audit D-61 temuan 2: hitungan resmi Responses input-token sebelum setiap generation diimplementasikan dan diuji offline (COUNT/GENERATE terpisah di ledger, fail-closed); verifikasi live dan syarat COUNT (tarif/izin) belum — OPEN. Estimasi byte/patch sebelumnya dihapus.
 - [x] Harness isolasi schema Gemini (A/B) dibuat offline; PAUSED oleh D-61, kontrol live tidak dijalankan.
-- [ ] Approval eval gambar penuh, batch live dan human review semua output; Gate kualitas (blockers §7).
+- [x] Approval eval gambar penuh (OpenAI, amandemen OPENAI_EVAL 12 Okt) dan batch live: 24 unit → 23 DONE, 1 INCOMPLETE (T3-CROPPED#1, OUTPUT_INVALID; alasan validator tidak dipersist). AI review 0 critical — `docs/reviews/D61-TA3-IMAGE-AI-REVIEW.md`.
+- [ ] Human review semua output gambar; Gate kualitas (blockers §7). Temuan non-critical menunggu keputusan owner (observer "2260", bahasa observer, E24 tanggal, gap T3-CROPPED).
 - [ ] Acceptance akhir/penutupan engineering TA3 setelah runtime dan bukti terkait selesai. Mock/dry-run/DONE bukan kualitas PASS.
 
 **Origin per environment:** lokal `http://127.0.0.1:3000` (alamat dev server di README; `localhost:3000` adalah origin lain dan ditolak), e2e `http://127.0.0.1:3100` (playwright). Environment lain belum ada; nilainya ditetapkan saat environment itu dibuat.

@@ -1,0 +1,109 @@
+{
+  "unit": "T3-NOTCHART#1",
+  "run_id": "5b01272b-c409-43ec-87b8-540f8021af33",
+  "identity": "5d6c4283ae5d9e71e98f2e7a9e404ca3bbb919375fc6bd45c2721d7ad4bb2473",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 1500,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o1",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p3",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "T3-NOTCHART",
+    "repeat": 1,
+    "fixture": "not_chart",
+    "status": "DONE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": "NEEDS_CONTEXT",
+        "status": "NEEDS_CONTEXT",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 2746,
+            "input_tokens": 1344,
+            "output_tokens": 48,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1344,
+              "output_tokens": 48,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "SUMMARY",
+              "text": "Gambar ini tidak terbaca sebagai chart, jadi aku tidak menganalisisnya.",
+              "context_ids": [],
+              "evidence_refs": []
+            }
+          ],
+          "follow_up": "Bisa unggah screenshot chart yang lebih jelas (sumbu harga dan waktu terlihat)?",
+          "evidence_refs": [],
+          "uncertainties": []
+        },
+        "image": {
+          "observation_id": "68195497-260f-4d6f-8018-492fcf80d6a4",
+          "quality": "NOT_A_CHART",
+          "evidence": [],
+          "resolutions": []
+        }
+      }
+    ],
+    "observation": {
+      "quality": "NOT_A_CHART",
+      "symbol_label": null,
+      "timeframe_label": null,
+      "observations": [],
+      "readable_labels": [],
+      "uncertainties": [],
+      "needs_clarification": false
+    },
+    "auto_checks": {
+      "quality_expected": true,
+      "symbol_label": {
+        "read": null,
+        "truth": null
+      },
+      "timeframe_label": {
+        "read": null,
+        "truth": null
+      },
+      "price_labels_not_in_truth": [],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": true
+    },
+    "halt": null
+  }
+}

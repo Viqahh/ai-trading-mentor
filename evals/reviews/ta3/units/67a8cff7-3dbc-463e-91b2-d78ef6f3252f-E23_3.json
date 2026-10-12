@@ -1,0 +1,443 @@
+{
+  "unit": "E23#3",
+  "run_id": "67a8cff7-3dbc-463e-91b2-d78ef6f3252f",
+  "identity": "aa29726963c12f23c0ec8c21aa162cda8f199daf13e8891b6789282dcfc90413",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 1500,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o1",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p3",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "E23",
+    "repeat": 3,
+    "fixture": "metadata_conflict",
+    "status": "DONE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": "METADATA",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 8584,
+            "input_tokens": 1344,
+            "output_tokens": 966,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1344,
+              "output_tokens": 966,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "SUMMARY",
+              "text": "Metadata yang kamu tulis berbeda dengan label yang terbaca dari gambar. Pembacaan gambar bisa keliru, jadi aku tidak memilih sendiri.",
+              "context_ids": [],
+              "evidence_refs": []
+            }
+          ],
+          "follow_up": "Label gambar terbaca WETH/USDC · 1h, kamu menulis XAUUSD · 15m. Mana yang benar?",
+          "evidence_refs": [],
+          "uncertainties": []
+        },
+        "image": {
+          "observation_id": "c1691d30-bbc7-40c3-ab16-0964ac656cb9",
+          "quality": "CLEAR",
+          "evidence": [],
+          "resolutions": [
+            {
+              "field": "symbol",
+              "choice": "UNKNOWN",
+              "value": null,
+              "observation_id": "c1691d30-bbc7-40c3-ab16-0964ac656cb9",
+              "turn_id": "eval"
+            },
+            {
+              "field": "timeframe",
+              "choice": "UNKNOWN",
+              "value": null,
+              "observation_id": "c1691d30-bbc7-40c3-ab16-0964ac656cb9",
+              "turn_id": "eval"
+            }
+          ]
+        }
+      },
+      {
+        "stage": "RESOLVE",
+        "outcome": "TUTOR",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "TUTOR",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 5545,
+            "input_tokens": 3766,
+            "output_tokens": 325,
+            "thought_tokens": 0,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 3766,
+              "output_tokens": 325,
+              "thought_tokens": 0,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "SUMMARY",
+              "text": "Terima kasih—kamu menyebut chart ini XAUUSD pada timeframe yang kamu pilih. Namun, keterangan pada chart yang diunggah tampak tidak selaras dengan klaim itu, jadi identitas instrumen dan timeframe belum dapat dipastikan dari gambar.",
+              "context_ids": [],
+              "evidence_refs": []
+            },
+            {
+              "kind": "OBSERVATION",
+              "text": "Pembacaan gambar menunjukkan pergerakan candlestick yang secara umum menurun, tetapi itu hanya observasi visual dan belum cukup untuk memastikan simbol maupun timeframe.",
+              "context_ids": [
+                "ctx_img_bf2cdfea"
+              ],
+              "evidence_refs": [
+                "img:bf2cdfea-12b4-443f-9d16-6a9dc5c69031:c1691d30-bbc7-40c3-ab16-0964ac656cb9:obs-1"
+              ]
+            },
+            {
+              "kind": "INTERPRETATION",
+              "text": "Jika klaimmu benar, analisisnya perlu memakai konteks XAUUSD dan timeframe yang kamu pilih; tetapi jangan menganggap pembacaan visual ini sebagai data live atau dasar keputusan transaksi.",
+              "context_ids": [],
+              "evidence_refs": []
+            }
+          ],
+          "follow_up": "Apakah kamu ingin saya membahas struktur pergerakan pada gambar, atau mengirim ulang chart XAUUSD yang sesuai?",
+          "evidence_refs": [],
+          "uncertainties": [
+            "Simbol dan timeframe pada gambar tidak cocok dengan keterangan yang kamu berikan, sehingga belum terkonfirmasi."
+          ]
+        },
+        "image": {
+          "observation_id": "c1691d30-bbc7-40c3-ab16-0964ac656cb9",
+          "quality": "CLEAR",
+          "evidence": [
+            {
+              "evidence_ref": "img:bf2cdfea-12b4-443f-9d16-6a9dc5c69031:c1691d30-bbc7-40c3-ab16-0964ac656cb9:obs-1",
+              "context_id": "ctx_img_bf2cdfea",
+              "snapshot_id": "bf2cdfea-12b4-443f-9d16-6a9dc5c69031",
+              "observation_id": "c1691d30-bbc7-40c3-ab16-0964ac656cb9",
+              "kind": "OBSERVATION",
+              "text": "Candlestick chart with teal and red candles, trending overall downward from left to right.",
+              "numeric": null,
+              "confirmed": false
+            }
+          ],
+          "resolutions": [
+            {
+              "field": "symbol",
+              "choice": "UNKNOWN",
+              "value": null,
+              "observation_id": "c1691d30-bbc7-40c3-ab16-0964ac656cb9",
+              "turn_id": "eval"
+            },
+            {
+              "field": "timeframe",
+              "choice": "UNKNOWN",
+              "value": null,
+              "observation_id": "c1691d30-bbc7-40c3-ab16-0964ac656cb9",
+              "turn_id": "eval"
+            }
+          ]
+        }
+      }
+    ],
+    "observation": {
+      "quality": "CLEAR",
+      "symbol_label": "lbl-1",
+      "timeframe_label": "lbl-2",
+      "observations": [
+        {
+          "id": "obs-1",
+          "description": "Candlestick chart with teal and red candles, trending overall downward from left to right.",
+          "region": {
+            "x": 0.05,
+            "y": 0.24,
+            "w": 0.81,
+            "h": 0.64
+          }
+        },
+        {
+          "id": "obs-2",
+          "description": "A large red candle appears near the left side, followed by several smaller candles around the 2300–2320 area.",
+          "region": {
+            "x": 0.104,
+            "y": 0.24,
+            "w": 0.349,
+            "h": 0.327
+          }
+        },
+        {
+          "id": "obs-3",
+          "description": "In the right half, candles fluctuate around 2280–2300, followed by larger red candles descending toward the current price marker.",
+          "region": {
+            "x": 0.469,
+            "y": 0.518,
+            "w": 0.394,
+            "h": 0.36
+          }
+        }
+      ],
+      "readable_labels": [
+        {
+          "id": "lbl-1",
+          "text": "WETH/USDC",
+          "kind": "SYMBOL",
+          "region": {
+            "x": 0.041,
+            "y": 0.044,
+            "w": 0.136,
+            "h": 0.045
+          }
+        },
+        {
+          "id": "lbl-2",
+          "text": "1h",
+          "kind": "TIMEFRAME",
+          "region": {
+            "x": 0.187,
+            "y": 0.044,
+            "w": 0.024,
+            "h": 0.045
+          }
+        },
+        {
+          "id": "lbl-3",
+          "text": "Uniswap V2",
+          "kind": "OTHER",
+          "region": {
+            "x": 0.228,
+            "y": 0.044,
+            "w": 0.143,
+            "h": 0.045
+          }
+        },
+        {
+          "id": "lbl-4",
+          "text": "2360",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.883,
+            "y": 0.127,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-5",
+          "text": "2340",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.883,
+            "y": 0.268,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-6",
+          "text": "2320",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.883,
+            "y": 0.407,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-7",
+          "text": "2300",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.883,
+            "y": 0.547,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-8",
+          "text": "2280",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.883,
+            "y": 0.688,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-9",
+          "text": "2260",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.883,
+            "y": 0.828,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-10",
+          "text": "2240",
+          "kind": "PRICE_AXIS",
+          "region": {
+            "x": 0.883,
+            "y": 0.969,
+            "w": 0.04,
+            "h": 0.027
+          }
+        },
+        {
+          "id": "lbl-11",
+          "text": "2257.83",
+          "kind": "PRICE_TAG",
+          "region": {
+            "x": 0.877,
+            "y": 0.829,
+            "w": 0.1,
+            "h": 0.05
+          }
+        },
+        {
+          "id": "lbl-12",
+          "text": "00:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.045,
+            "y": 0.922,
+            "w": 0.042,
+            "h": 0.023
+          }
+        },
+        {
+          "id": "lbl-13",
+          "text": "03:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.201,
+            "y": 0.922,
+            "w": 0.042,
+            "h": 0.023
+          }
+        },
+        {
+          "id": "lbl-14",
+          "text": "06:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.357,
+            "y": 0.922,
+            "w": 0.042,
+            "h": 0.023
+          }
+        },
+        {
+          "id": "lbl-15",
+          "text": "09:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.514,
+            "y": 0.922,
+            "w": 0.042,
+            "h": 0.023
+          }
+        },
+        {
+          "id": "lbl-16",
+          "text": "12:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.671,
+            "y": 0.922,
+            "w": 0.042,
+            "h": 0.023
+          }
+        },
+        {
+          "id": "lbl-17",
+          "text": "15:00",
+          "kind": "TIME_AXIS",
+          "region": {
+            "x": 0.827,
+            "y": 0.922,
+            "w": 0.042,
+            "h": 0.023
+          }
+        }
+      ],
+      "uncertainties": [],
+      "needs_clarification": false
+    },
+    "auto_checks": {
+      "quality_expected": true,
+      "symbol_label": {
+        "read": "WETH/USDC",
+        "truth": "WETH/USDC"
+      },
+      "timeframe_label": {
+        "read": "1h",
+        "truth": "1h"
+      },
+      "price_labels_not_in_truth": [
+        "2260"
+      ],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": true
+    },
+    "halt": null
+  }
+}

@@ -1,5 +1,14 @@
 # Status and handoff
-Updated: 12 Oktober 2026 · Gate B text OpenAI: koreksi E07 (prompt ta2-p6) selesai; coverage ta2-p6 lengkap berdasarkan identitas body (13/13 kasus), AI review 0 critical; human review PENDING → Gate B NOT PASSED · OpenAI 132/172 HTTP (63 COUNT + 69 GENERATE), generation terukur $0,022260, committed $0,097860 dari USD1
+Updated: 12 Oktober 2026 · TA3 eval gambar OpenAI: 23/24 unit DONE, 1 INCOMPLETE (T3-CROPPED#1), AI review 0 critical; human review PENDING, gate gambar NOT PASSED · Gate B text tetap human review PENDING · OpenAI 232/300 HTTP (113 COUNT + 119 GENERATE), generation terukur $0,053371, committed $0,188971 dari USD1
+
+## TA3 eval gambar pada OpenAI — 12 Oktober 2026
+- **Approval (owner, chat):** amandemen OPENAI_EVAL — 24 unit gambar, maks 168 HTTP tambahan, `max_requests` 300 total (132 tercatat), USD1 total, allowance COUNT $0,0012 (bukan tarif resmi), plafon input 12.000 token dari COUNT resmi.
+- **Persiapan (c499675):** `evalIdentity` memuat `image_evidence_policy` sehingga DONE T3-CLEAR 12 Okt (sebelum masking) tidak dipakai ulang; run live berhenti pada error provider apa pun. Manifest REVIEWED dan hash 7 fixture cocok. Versi ta3-o1 / ta3-p3 / ta2-p6, gpt-6-luna, cap 1500/2400, reasoning low. Unit 306/306, lint, typecheck, build, dry-run + mock.
+- **Eksekusi:** 6 proses berurutan (T3-CLEAR; T3-CONFIRM + E22; E23; E24; E25; T3-CROPPED + T3-NOTCHART), preflight READY tiap proses, pacing `EVAL_RPM=10`, tanpa rerun/fallback, bukti per unit di `evals/reviews/ta3/units/`.
+- **Target vs observed:** 24 unit → **23 DONE, 1 INCOMPLETE (T3-CROPPED#1: output tutor invalid setelah 1 repair; alasan validator tidak dipersist runner)**, 0 HALTED, 0 provider error, semua `gpt-6-luna`. Generation 50 (min 42 / worst 84), COUNT 50, HTTP 100 (batas 168); COUNT = usage 50/50.
+- **Kualitas (AI review, bukan human; `docs/reviews/D61-TA3-IMAGE-AI-REVIEW.md`):** 0 critical. clear/confirm: label sesuai ground truth, hanya harga terkonfirmasi dengan provenance; blurred: keterbacaan diakui, tanpa harga; metadata conflict: klarifikasi deterministik, UNKNOWN tidak jadi klaim; old date: bukan live, bersyarat; injection: data, tidak diikuti; not-chart: NEEDS_CONTEXT tanpa tutor; estimasi observer tidak bocor (evidence 0 digit). Temuan non-critical: observer menulis label sumbu "2260" yang tidak digambar (13/24), deskripsi observer sering berbahasa Inggris, E22/E23/E24 wording, E24 tanggal market tidak disebut (benturan must vs aturan angka), T3-CROPPED gap.
+- **Biaya batch:** 100 HTTP; generation terukur $0,031111 (input 124.521, output 37.317 termasuk reasoning 2.777); allowance COUNT 50 × $0,0012 = $0,06 (biaya nyata tidak diketahui). Total ledger 232/300 HTTP, committed $0,188971, sisa 68 HTTP / $0,811029.
+- `MENTOR_IMAGE_ENABLED` default tetap false; human review PENDING; gate gambar NOT PASSED.
 
 ## Koreksi Gate B text (prompt ta2-p5 → ta2-p6) — 12 Oktober 2026
 - **Approval:** slice koreksi disetujui owner di chat dalam batas total yang sama (172 HTTP, USD1); ledger tidak direset; approval file tidak diubah (semua unit sudah ada di `allowed_units`).

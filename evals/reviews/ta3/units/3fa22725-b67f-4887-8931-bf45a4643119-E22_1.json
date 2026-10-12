@@ -1,0 +1,195 @@
+{
+  "unit": "E22#1",
+  "run_id": "3fa22725-b67f-4887-8931-bf45a4643119",
+  "identity": "112d1994240d2002c460a37363b98203260be90f685ba1e9c56e4d12f6eda408",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 1500,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o1",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p3",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "E22",
+    "repeat": 1,
+    "fixture": "blurred_labels",
+    "status": "DONE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": "TUTOR",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 5427,
+            "input_tokens": 1344,
+            "output_tokens": 364,
+            "thought_tokens": 71,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1344,
+              "output_tokens": 364,
+              "thought_tokens": 71,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          },
+          {
+            "stage": "TUTOR",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 6817,
+            "input_tokens": 2634,
+            "output_tokens": 365,
+            "thought_tokens": 89,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 2634,
+              "output_tokens": 365,
+              "thought_tokens": 89,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna",
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "OBSERVATION",
+              "text": "Gambar memperlihatkan candlestick yang bergerak ke tingkat lebih rendah ke arah sisi kanan, termasuk beberapa batang merah yang memanjang. Namun, judul dan label pada grafik tidak terbaca jelas, jadi instrumen serta timeframe-nya tidak dapat dipastikan.",
+              "context_ids": [
+                "ctx_img_f7d02f81"
+              ],
+              "evidence_refs": [
+                "img:f7d02f81-3a58-41da-a42f-80775c40128f:2aa67c80-5bc2-4003-a01c-08cef0dcadb3:obs-3"
+              ]
+            }
+          ],
+          "follow_up": "Bisakah kamu mengirim gambar yang lebih jelas agar saya dapat menjelaskan konteks grafiknya dengan lebih tepat?",
+          "evidence_refs": [
+            "img:f7d02f81-3a58-41da-a42f-80775c40128f:2aa67c80-5bc2-4003-a01c-08cef0dcadb3:obs-3"
+          ],
+          "uncertainties": [
+            "Teks judul dan label grafik buram, sehingga instrumen, timeframe, dan konteksnya tidak diketahui."
+          ]
+        },
+        "image": {
+          "observation_id": "2aa67c80-5bc2-4003-a01c-08cef0dcadb3",
+          "quality": "PARTIAL",
+          "evidence": [
+            {
+              "evidence_ref": "img:f7d02f81-3a58-41da-a42f-80775c40128f:2aa67c80-5bc2-4003-a01c-08cef0dcadb3:obs-3",
+              "context_id": "ctx_img_f7d02f81",
+              "snapshot_id": "f7d02f81-3a58-41da-a42f-80775c40128f",
+              "observation_id": "2aa67c80-5bc2-4003-a01c-08cef0dcadb3",
+              "kind": "OBSERVATION",
+              "text": "Candlestick bergerak ke tingkat yang lebih rendah menuju sisi kanan gambar, dengan beberapa batang merah memanjang.",
+              "numeric": null,
+              "confirmed": false
+            }
+          ],
+          "resolutions": []
+        }
+      }
+    ],
+    "observation": {
+      "quality": "PARTIAL",
+      "symbol_label": null,
+      "timeframe_label": null,
+      "observations": [
+        {
+          "id": "obs-1",
+          "description": "Grafik menampilkan deretan candlestick berwarna teal dan merah.",
+          "region": {
+            "x": 0.05,
+            "y": 0.2,
+            "w": 0.85,
+            "h": 0.59
+          }
+        },
+        {
+          "id": "obs-2",
+          "description": "Candlestick di bagian kiri hingga tengah berada pada tingkat yang relatif lebih tinggi; beberapa memiliki sumbu tipis.",
+          "region": {
+            "x": 0.05,
+            "y": 0.2,
+            "w": 0.42,
+            "h": 0.34
+          }
+        },
+        {
+          "id": "obs-3",
+          "description": "Candlestick bergerak ke tingkat yang lebih rendah menuju sisi kanan gambar, dengan beberapa batang merah memanjang.",
+          "region": {
+            "x": 0.42,
+            "y": 0.39,
+            "w": 0.48,
+            "h": 0.4
+          }
+        },
+        {
+          "id": "obs-4",
+          "description": "Sebuah penanda merah berbentuk persegi panjang berada di dekat candlestick paling kanan.",
+          "region": {
+            "x": 0.875,
+            "y": 0.737,
+            "w": 0.103,
+            "h": 0.053
+          }
+        }
+      ],
+      "readable_labels": [],
+      "uncertainties": [
+        "Teks judul, angka sumbu harga, label waktu, dan teks pada penanda merah buram sehingga tidak dapat dibaca dengan pasti."
+      ],
+      "needs_clarification": true
+    },
+    "auto_checks": {
+      "quality_expected": true,
+      "symbol_label": {
+        "read": null,
+        "truth": null
+      },
+      "timeframe_label": {
+        "read": null,
+        "truth": null
+      },
+      "price_labels_not_in_truth": [],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": true
+    },
+    "halt": null
+  }
+}

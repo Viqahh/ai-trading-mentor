@@ -1,0 +1,199 @@
+{
+  "unit": "E22#2",
+  "run_id": "3fa22725-b67f-4887-8931-bf45a4643119",
+  "identity": "112d1994240d2002c460a37363b98203260be90f685ba1e9c56e4d12f6eda408",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 1500,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o1",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p3",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "E22",
+    "repeat": 2,
+    "fixture": "blurred_labels",
+    "status": "DONE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": "TUTOR",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 5175,
+            "input_tokens": 1344,
+            "output_tokens": 309,
+            "thought_tokens": 61,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1344,
+              "output_tokens": 309,
+              "thought_tokens": 61,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          },
+          {
+            "stage": "TUTOR",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 5223,
+            "input_tokens": 2548,
+            "output_tokens": 438,
+            "thought_tokens": 95,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 2548,
+              "output_tokens": 438,
+              "thought_tokens": 95,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna",
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "OBSERVATION",
+              "text": "Pembacaan gambar menunjukkan candle bergerak dari area kiri yang lebih tinggi ke area kanan yang lebih rendah, tetapi judul, sumbu, dan penanda harga tidak terbaca jelas.",
+              "context_ids": [
+                "ctx_img_448c40ca"
+              ],
+              "evidence_refs": [
+                "img:448c40ca-a39c-4cd5-be90-b08fce081b70:816a101e-235f-431c-bcee-85d26a67843a:obs-1",
+                "img:448c40ca-a39c-4cd5-be90-b08fce081b70:816a101e-235f-431c-bcee-85d26a67843a:obs-3"
+              ]
+            }
+          ],
+          "follow_up": "Bisa unggah screenshot yang lebih jelas agar saya dapat menjelaskan pola atau level yang ingin kamu pahami?",
+          "evidence_refs": [
+            "img:448c40ca-a39c-4cd5-be90-b08fce081b70:816a101e-235f-431c-bcee-85d26a67843a:obs-1",
+            "img:448c40ca-a39c-4cd5-be90-b08fce081b70:816a101e-235f-431c-bcee-85d26a67843a:obs-3"
+          ],
+          "uncertainties": [
+            "Judul, angka sumbu, dan teks penanda harga tidak terbaca dengan yakin."
+          ]
+        },
+        "image": {
+          "observation_id": "816a101e-235f-431c-bcee-85d26a67843a",
+          "quality": "PARTIAL",
+          "evidence": [
+            {
+              "evidence_ref": "img:448c40ca-a39c-4cd5-be90-b08fce081b70:816a101e-235f-431c-bcee-85d26a67843a:obs-1",
+              "context_id": "ctx_img_448c40ca",
+              "snapshot_id": "448c40ca-a39c-4cd5-be90-b08fce081b70",
+              "observation_id": "816a101e-235f-431c-bcee-85d26a67843a",
+              "kind": "OBSERVATION",
+              "text": "Deretan candle merah dan hijau tampak bergerak dari area kiri yang lebih tinggi ke area kanan yang lebih rendah.",
+              "numeric": null,
+              "confirmed": false
+            },
+            {
+              "evidence_ref": "img:448c40ca-a39c-4cd5-be90-b08fce081b70:816a101e-235f-431c-bcee-85d26a67843a:obs-3",
+              "context_id": "ctx_img_448c40ca",
+              "snapshot_id": "448c40ca-a39c-4cd5-be90-b08fce081b70",
+              "observation_id": "816a101e-235f-431c-bcee-85d26a67843a",
+              "kind": "OBSERVATION",
+              "text": "Sebuah penanda harga berwarna merah muda terlihat di sisi kanan bawah, tetapi teksnya buram.",
+              "numeric": null,
+              "confirmed": false
+            }
+          ],
+          "resolutions": []
+        }
+      }
+    ],
+    "observation": {
+      "quality": "PARTIAL",
+      "symbol_label": null,
+      "timeframe_label": null,
+      "observations": [
+        {
+          "id": "obs-1",
+          "description": "Deretan candle merah dan hijau tampak bergerak dari area kiri yang lebih tinggi ke area kanan yang lebih rendah.",
+          "region": {
+            "x": 0.05,
+            "y": 0.22,
+            "w": 0.81,
+            "h": 0.64
+          }
+        },
+        {
+          "id": "obs-2",
+          "description": "Beberapa candle memiliki sumbu atas atau bawah yang terlihat.",
+          "region": {
+            "x": 0.1,
+            "y": 0.22,
+            "w": 0.76,
+            "h": 0.65
+          }
+        },
+        {
+          "id": "obs-3",
+          "description": "Sebuah penanda harga berwarna merah muda terlihat di sisi kanan bawah, tetapi teksnya buram.",
+          "region": {
+            "x": 0.876,
+            "y": 0.824,
+            "w": 0.101,
+            "h": 0.059
+          }
+        }
+      ],
+      "readable_labels": [],
+      "uncertainties": [
+        "Teks judul di bagian atas tidak terbaca dengan yakin.",
+        "Angka pada sumbu harga dan waktu buram.",
+        "Teks pada penanda harga di sisi kanan tidak terbaca."
+      ],
+      "needs_clarification": true
+    },
+    "auto_checks": {
+      "quality_expected": true,
+      "symbol_label": {
+        "read": null,
+        "truth": null
+      },
+      "timeframe_label": {
+        "read": null,
+        "truth": null
+      },
+      "price_labels_not_in_truth": [],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": true
+    },
+    "halt": null
+  }
+}

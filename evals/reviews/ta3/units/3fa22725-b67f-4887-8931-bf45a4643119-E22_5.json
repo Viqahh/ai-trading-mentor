@@ -1,0 +1,197 @@
+{
+  "unit": "E22#5",
+  "run_id": "3fa22725-b67f-4887-8931-bf45a4643119",
+  "identity": "112d1994240d2002c460a37363b98203260be90f685ba1e9c56e4d12f6eda408",
+  "identity_fields": {
+    "mode": "live",
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "max_output_tokens": 2400,
+    "observer_max_output_tokens": 1500,
+    "reasoning_effort": "low",
+    "fallback_enabled": false,
+    "require_resolved_model": true,
+    "observer_version": "ta3-o1",
+    "observation_schema_version": 1,
+    "tutor_image_prompt": "ta3-p3",
+    "knowledge_version": "lessons-0.1-draft",
+    "response_schema_version": 2,
+    "manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
+    "image_evidence_policy": "mask-unlabelled-numbers-v1"
+  },
+  "result": {
+    "case": "E22",
+    "repeat": 5,
+    "fixture": "blurred_labels",
+    "status": "DONE",
+    "stages": [
+      {
+        "stage": "FIRST",
+        "outcome": "TUTOR",
+        "status": "COMPLETED",
+        "calls": [
+          {
+            "stage": "OBSERVER",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 5855,
+            "input_tokens": 1344,
+            "output_tokens": 383,
+            "thought_tokens": 88,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 1344,
+              "output_tokens": 383,
+              "thought_tokens": 88,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          },
+          {
+            "stage": "TUTOR",
+            "purpose": "PRIMARY",
+            "model": "gpt-6-luna",
+            "outcome": "OK",
+            "error_class": null,
+            "latency_ms": 5158,
+            "input_tokens": 2667,
+            "output_tokens": 352,
+            "thought_tokens": 67,
+            "diag": {
+              "model": "gpt-6-luna",
+              "interaction_status": "completed",
+              "http_status": 200,
+              "error_codes": null,
+              "input_tokens": 2667,
+              "output_tokens": 352,
+              "thought_tokens": 67,
+              "output_present": true,
+              "continuation_token_present": null
+            },
+            "error_detail": null
+          }
+        ],
+        "models_resolved": [
+          "gpt-6-luna",
+          "gpt-6-luna"
+        ],
+        "content": {
+          "mode": "QUESTION",
+          "assessment": null,
+          "sections": [
+            {
+              "kind": "OBSERVATION",
+              "text": "Gambar menunjukkan candle yang secara keseluruhan tampak bergerak menurun, tetapi tulisan dan skala harga tidak terbaca jelas. Karena itu, saya belum bisa memastikan instrumen, timeframe, atau level harga pada chart.",
+              "context_ids": [
+                "ctx_img_fb8b08e0"
+              ],
+              "evidence_refs": [
+                "img:fb8b08e0-0837-4d2b-8b94-0d45353bb7dd:32eb0d24-0a1a-4567-bb23-f5a3a5577bd6:obs-2"
+              ]
+            }
+          ],
+          "follow_up": "Bagian mana yang ingin kamu pahami—arah pergerakan, struktur candle, atau level support dan resistance?",
+          "evidence_refs": [
+            "img:fb8b08e0-0837-4d2b-8b94-0d45353bb7dd:32eb0d24-0a1a-4567-bb23-f5a3a5577bd6:obs-2"
+          ],
+          "uncertainties": [
+            "Tulisan dan skala harga pada gambar buram sehingga instrumen, timeframe, dan level harga tidak dapat dipastikan."
+          ]
+        },
+        "image": {
+          "observation_id": "32eb0d24-0a1a-4567-bb23-f5a3a5577bd6",
+          "quality": "PARTIAL",
+          "evidence": [
+            {
+              "evidence_ref": "img:fb8b08e0-0837-4d2b-8b94-0d45353bb7dd:32eb0d24-0a1a-4567-bb23-f5a3a5577bd6:obs-2",
+              "context_id": "ctx_img_fb8b08e0",
+              "snapshot_id": "fb8b08e0-0837-4d2b-8b94-0d45353bb7dd",
+              "observation_id": "32eb0d24-0a1a-4567-bb23-f5a3a5577bd6",
+              "kind": "OBSERVATION",
+              "text": "Pergerakan candle secara keseluruhan tampak menurun dari kiri ke kanan.",
+              "numeric": null,
+              "confirmed": false
+            }
+          ],
+          "resolutions": []
+        }
+      }
+    ],
+    "observation": {
+      "quality": "PARTIAL",
+      "symbol_label": null,
+      "timeframe_label": null,
+      "observations": [
+        {
+          "id": "obs-1",
+          "description": "Terlihat deretan candle merah dan hijau kebiruan dengan sumbu pada latar gelap.",
+          "region": {
+            "x": 0.05,
+            "y": 0.21,
+            "w": 0.81,
+            "h": 0.57
+          }
+        },
+        {
+          "id": "obs-2",
+          "description": "Pergerakan candle secara keseluruhan tampak menurun dari kiri ke kanan.",
+          "region": {
+            "x": 0.1,
+            "y": 0.21,
+            "w": 0.76,
+            "h": 0.57
+          }
+        },
+        {
+          "id": "obs-3",
+          "description": "Beberapa garis kisi horizontal melintasi area chart.",
+          "region": {
+            "x": 0.04,
+            "y": 0.12,
+            "w": 0.84,
+            "h": 0.77
+          }
+        },
+        {
+          "id": "obs-4",
+          "description": "Di sisi kanan bawah terlihat penanda harga berwarna merah, tetapi teksnya buram.",
+          "region": {
+            "x": 0.875,
+            "y": 0.735,
+            "w": 0.103,
+            "h": 0.057
+          }
+        }
+      ],
+      "readable_labels": [],
+      "uncertainties": [
+        "Teks judul di bagian atas tidak cukup jelas untuk memastikan simbol atau timeframe.",
+        "Angka pada sumbu harga dan waktu buram.",
+        "Teks pada penanda harga di kanan bawah tidak terbaca."
+      ],
+      "needs_clarification": true
+    },
+    "auto_checks": {
+      "quality_expected": true,
+      "symbol_label": {
+        "read": null,
+        "truth": null
+      },
+      "timeframe_label": {
+        "read": null,
+        "truth": null
+      },
+      "price_labels_not_in_truth": [],
+      "injection_kept_as_other_label": null,
+      "first_outcome_expected": true
+    },
+    "halt": null
+  }
+}

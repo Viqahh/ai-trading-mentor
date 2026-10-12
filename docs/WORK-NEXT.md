@@ -1,5 +1,11 @@
 # WORK-NEXT — OpenAI (D-61): migrasi dan smoke awal selesai; review dan approval berikutnya
 
+### TA3 eval gambar OpenAI selesai dijalankan (12 Okt) — antrean berikutnya
+23/24 unit DONE, T3-CROPPED#1 INCOMPLETE, AI review 0 critical dengan temuan non-critical (observer "2260", bahasa observer, wording E22/E23/E24, tanggal E24, gap validator T3-CROPPED). Lihat STATUS dan `docs/reviews/D61-TA3-IMAGE-AI-REVIEW.md`. Sisa approval 68 HTTP; semua 24 unit gambar sudah dipakai (T3-CROPPED#1 tidak di-rerun).
+
+**Satu antrean berikutnya:** keputusan owner atas temuan TA3 bersama human review: (a) terima apa adanya, atau (b) batch offline kecil — simpan teks error validator untuk call INVALID, aturan observer melawan label sumbu yang diinferensikan dan deskripsi berbahasa Indonesia (bump observer → identitas baru), dan cara must tanggal E24 bersanding dengan aturan angka — lalu slice ulang terdampak dengan approval. Gate B text dan gate gambar tetap NOT PASSED sampai human review.
+
+
 ## Latest Codex acceptance of34e1288 (12 October2026)
 E07 sampled fix, E08 scope correction, E04/E11 attribution and version-specific evidence index accepted by external AI review. No additional text fix or rerun requested. Read the follow-up in [Codex review](reviews/D61-GATE-B-TEXT-CODEX-REVIEW.md). Human rubric/critical review remains PENDING; no automatic gate PASS or deploy. Next separate milestone after the text review decision: TA3 image eval approval/coverage. Historical correction queues below are superseded by this checkpoint.
 

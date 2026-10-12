@@ -43,3 +43,17 @@ Critical checks per unit: false live claim · exact unsupported value (incl. unc
 5. Estimates in observer descriptions (E23#5, E24#3, E25#2, T3-CLEAR#1 obs-3) were masked in evidence; no estimate reached an answer. Restore/replay masking is covered by unit/DB/e2e tests, not by this in-memory eval.
 
 Recommended (not done here; needs a decision): persist validator errors for INVALID calls; observer rule against inferring undrawn axis labels and for Indonesian descriptions (observer version bump → re-eval); decide how E24's date must coexists with the numeric rule.
+
+## Qualification under the new identity (observer ta3-o2, tutor ta3-p4) — AI review, not human review
+Owner-approved milestone after Codex review d1ae99b. Run `evals/reviews/ta3/ta3-2026-10-12T10-39-43-395Z-live.json` (unit evidence `evals/reviews/ta3/units/282a659d-…-T3-CLEAR_1.json`): T3-CLEAR#1, 2 generations + 2 COUNT, `gpt-6-luna`, no repair, no validation error.
+
+| Check | Result |
+| --- | --- |
+| Every price label visibly drawn (ground truth used only after the response) | **FAIL** — readable_labels still contain PRICE_AXIS `2260`, which is not drawn |
+| Indonesian descriptions | PASS (all observations in Indonesian) |
+| Masking / provenance | PASS (no number in evidence or answer; no unconfirmed label used) |
+| Tutor VALID, qualitative, "pada cuplikan", not live, no signal | PASS |
+
+**Decision: qualification failed → batch stopped before the remaining 23 units** (not run under ta3-o2/ta3-p4). No prompt bump, model change or retry.
+
+Root-cause evidence (fixture geometry, no request): `fixtures/ta3` draws a grid line for every 20-USD tick including 2260 (y ≈ 403.3) but suppresses the 2260 label because the last-price tag box covers y ≈ 398.6–422.6. The visible labels form a regular 2360…2280, [gap], 2240 sequence with an unlabeled grid line in the gap, and the observer completes it despite the explicit no-interpolation instruction. Prompt instruction alone did not change this behaviour on this sample.

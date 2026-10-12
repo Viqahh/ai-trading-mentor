@@ -1,5 +1,13 @@
 # Status and handoff
-Updated: 12 Oktober 2026 · TA3 eval gambar OpenAI: 23/24 unit DONE, 1 INCOMPLETE (T3-CROPPED#1), AI review 0 critical; human review PENDING, gate gambar NOT PASSED · Gate B text tetap human review PENDING · OpenAI 232/300 HTTP (113 COUNT + 119 GENERATE), generation terukur $0,053371, committed $0,188971 dari USD1
+Updated: 12 Oktober 2026 · TA3 kualifikasi identitas baru (observer ta3-o2, tutor ta3-p4) GAGAL pada T3-CLEAR#1 (label "2260" tetap muncul) → 23 unit tidak dijalankan; gate gambar NOT PASSED · OpenAI 236/400 HTTP, generation terukur $0,054853, committed $0,192853 dari USD1
+
+## TA3 kualifikasi identitas baru — 12 Oktober 2026 — GAGAL, batch berhenti
+- **Offline (ece4419):** `validation_errors` tersanitasi/terbatas pada call INVALID (generate → trace/service `provider_calls` → bukti unit, laporan, review sheet; error publik tetap generik). Observer **ta3-o2**: transkripsi label yang benar-benar tergambar saja, larangan interpolasi/penyelesaian deret/rekonstruksi, deskripsi Indonesia. Tutor gambar **ta3-p4**: UNKNOWN mengalahkan klaim, "pada cuplikan", waktu gambar ≠ upload/live, satu pertanyaan. Spec E22/E23/E24 dikoreksi terbuka (verdict historis tidak diubah). Prompt text ta2-p6 byte-identik (14/14). Checks: unit 311/311, lint, typecheck, build, test:db 63/63, e2e 31/31.
+- **Approval:** amandemen owner — max_requests 400 total, USD1 total; dicatat di `evals/openai-approval.json`. Rencana: 232 terpakai + maks 168 = 400; worst biaya baru $0,3024.
+- **Kualifikasi T3-CLEAR#1** (`evals/reviews/ta3/ta3-2026-10-12T10-39-43-395Z-live.json`): DONE, 2 generation + 2 COUNT, tanpa repair; deskripsi Indonesia, masking/provenance benar, tutor VALID. **GAGAL** karena readable_labels masih memuat PRICE_AXIS "2260" yang tidak tergambar → **STOP**, 23 unit lain tidak dijalankan, tanpa bump/ganti model/retry.
+- **Akar masalah (bukti geometri fixture):** garis kisi 2260 digambar tetapi labelnya disembunyikan oleh kotak tag harga; deret label 20-an dengan satu celah dilengkapi model meski instruksi melarang. Instruksi prompt saja tidak cukup pada sampel ini.
+- **Biaya:** 4 HTTP, generation $0,001482; total 236/400 HTTP (115 COUNT, 121 GENERATE), generation terukur $0,054853, committed $0,192853, sisa 164 HTTP.
+- Human review PENDING; gate gambar NOT PASSED; `MENTOR_IMAGE_ENABLED` false.
 
 ## TA3 eval gambar pada OpenAI — 12 Oktober 2026
 - **Approval (owner, chat):** amandemen OPENAI_EVAL — 24 unit gambar, maks 168 HTTP tambahan, `max_requests` 300 total (132 tercatat), USD1 total, allowance COUNT $0,0012 (bukan tarif resmi), plafon input 12.000 token dari COUNT resmi.

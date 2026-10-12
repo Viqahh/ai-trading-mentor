@@ -507,6 +507,8 @@ Fixture eval kualitas (bukan mock):
 - [ ] Audit D-61 temuan 2: hitungan resmi Responses input-token sebelum setiap generation diimplementasikan dan diuji offline (COUNT/GENERATE terpisah di ledger, fail-closed); verifikasi live dan syarat COUNT (tarif/izin) belum — OPEN. Estimasi byte/patch sebelumnya dihapus.
 - [x] Harness isolasi schema Gemini (A/B) dibuat offline; PAUSED oleh D-61, kontrol live tidak dijalankan.
 - [x] Approval eval gambar penuh (OpenAI, amandemen OPENAI_EVAL 12 Okt) dan batch live: 24 unit → 23 DONE, 1 INCOMPLETE (T3-CROPPED#1, OUTPUT_INVALID; alasan validator tidak dipersist). AI review 0 critical — `docs/reviews/D61-TA3-IMAGE-AI-REVIEW.md`.
+- [x] Diagnostik validator (`validation_errors`), observer ta3-o2, tutor ta3-p4 dan koreksi spec E22/E23/E24 (offline, ece4419).
+- [ ] Kualifikasi identitas baru: T3-CLEAR#1 GAGAL (label "2260" tidak tergambar tetap dibaca) → 23 unit belum dijalankan; perlu eksperimen observer terpisah (WORK-NEXT).
 - [ ] Human review semua output gambar; Gate kualitas (blockers §7). Temuan non-critical menunggu keputusan owner (observer "2260", bahasa observer, E24 tanggal, gap T3-CROPPED).
 - [ ] Acceptance akhir/penutupan engineering TA3 setelah runtime dan bukti terkait selesai. Mock/dry-run/DONE bukan kualitas PASS.
 

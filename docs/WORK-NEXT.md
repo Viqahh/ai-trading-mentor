@@ -1,5 +1,11 @@
 ## Active independent review of 08281f11 — takes precedence (12 October 2026)
 
+### TA3 kualifikasi ta3-o2/ta3-p4 GAGAL (12 Okt) — antrean berikutnya
+Kualifikasi T3-CLEAR#1 gagal: observer tetap menulis label "2260" yang tidak tergambar; 23 unit tidak dijalankan. Bukti: `docs/reviews/D61-TA3-IMAGE-AI-REVIEW.md` (bagian Qualification) dan STATUS. Sisa approval 164 HTTP; jangan rerun suite.
+
+**Satu antrean berikutnya (perlu keputusan/approval owner, offline dulu):** eksperimen observer terpisah dan kecil yang menargetkan akar masalah — bandingkan kualitas input/observer pada clear.png saja (mis. `detail` gambar `high`/`original` vs `auto`, atau model observer lain yang di-scope tersendiri), ukur hanya "label harga yang tidak tergambar" terhadap ground truth sesudah respons; tanpa bump prompt lagi, tanpa memasukkan ground truth ke input, tanpa menjalankan 24 unit. Pilih konfigurasi observer berdasarkan hasil, baru lalu kualifikasi ulang T3-CLEAR#1.
+
+
 Read [Codex TA3 image review](reviews/D61-TA3-IMAGE-CODEX-REVIEW.md). **Do not accept image quality as-is:** 23/24 DONE is coverage, and 13/24 observers transcribed an undrawn PRICE_AXIS label. Current tutor masking/provenance protections worked, but user-confirmable OCR candidates are not reliably grounded. T3-CROPPED remains INCOMPLETE; exact semantic validator errors were not preserved. All five E24 observers did transcribe the visible date; tutor/spec attribution is the conflict.
 
 **One next milestone:** bounded validation diagnostics + observer visible-only transcription/Indonesian rules + image UNKNOWN/date/clarification contract, then qualification-gated evaluation under the new identity. Text ta2-p6 and accepted external text evidence stay unchanged. Run CLEAR first; stop before the remaining suite if grounding still fails. Observer/tutor bumps affect all 24 units, so do not reuse old DONE for new identity.

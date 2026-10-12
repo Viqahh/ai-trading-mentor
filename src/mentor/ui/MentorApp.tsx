@@ -97,8 +97,9 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [claims, setClaims] = useState({ symbol: "", timeframe: "" });
-  // Composer label choice for the image in use; null = unchanged, i.e. the confirmation already sent (sentConfirm).
-  const [confirm, setConfirm] = useState<string[] | null>(null);
+  // Composer label choice, bound to the reading it was made on ("snapshot:observation"); null = unchanged, i.e. the
+  // confirmation already sent (sentConfirm). A choice made on another reading is never applied (checked in `chosen`).
+  const [confirm, setConfirm] = useState<{ scope: string; ids: string[] } | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const modeOpen = panel === "mode";
   const [metaChoices, setMetaChoices] = useState<Record<string, Choice>>({});
@@ -237,7 +238,8 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
       } else {
         const err = e as ApiErr;
         if (err.code === "PREFERENCES_CONFLICT") setPrefs(await api("/api/mentor/preferences"));
-        if (err.code === "CONTEXT_CHANGED") setConfirm(null); // stale labels: only a confirmation sent on the current reading remains
+        // Rejected labels: an explicit empty choice on this reading, so the stored (rejected) confirmation is not re-applied.
+        if (err.code === "CONTEXT_CHANGED") setConfirm({ scope: readingScope, ids: [] });
         setFailed({ req, err });
         await loadConv(conv.conversation_id).catch(() => {});
       }
@@ -327,7 +329,8 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
     && !["RESOLVE_IMAGE_METADATA", "RESUME_GUIDE", "EXIT_GUIDE"].includes(t.action) && t.request) : undefined;
   const sentSel = lastSent?.request?.contexts[0];
   const sentConfirm = sentSel?.source_type === "UPLOADED_IMAGE" && sentSel.confirmed && sentSel.confirmed.observation_id === activeObservation?.id ? sentSel.confirmed.label_ids : [];
-  const chosen = confirm ?? sentConfirm;
+  const readingScope = `${activeImage?.snapshot_id}:${activeObservation?.id}`;
+  const chosen = confirm?.scope === readingScope ? confirm.ids : sentConfirm;
   const imageReady = Boolean(draftAtt || activeImage?.attachment.available);
   const pendingBinding=s?.pending?.context_binding;
   const mismatch=Boolean(pendingBinding && (isImageBinding(pendingBinding)
@@ -467,7 +470,7 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
             {draftAtt && <DraftPreview att={draftAtt} claims={claims} setClaims={setClaims} onRemove={() => removeDraft(draftAtt.attachment_id)} busy={blocked} removeRef={removeRef} />}
             {activeImage && (
               <ActiveImage key={`${activeImage.snapshot_id}:${activeObservation?.id}`} img={activeImage} observation={activeObservation} sent={sentConfirm} selected={chosen}
-                setSelected={setConfirm} busy={blocked} open={panel} setOpen={setPanel} onStop={() => { setImageId(null); setConfirm(null); setPanel(null); }} />
+                setSelected={(ids) => setConfirm({ scope: readingScope, ids })} busy={blocked} open={panel} setOpen={setPanel} onStop={() => { setImageId(null); setConfirm(null); setPanel(null); }} />
             )}
             {uploading && <p className="notice" role="status">Mengunggah gambar… Kirim dinonaktifkan sampai selesai.</p>}
             {uploadError && <p className="msg error" role="alert">{uploadError}</p>}

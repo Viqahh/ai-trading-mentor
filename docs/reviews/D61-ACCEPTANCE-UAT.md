@@ -82,6 +82,13 @@ Sesudah perbaikan:
 2. Centang 64,250.5 → kirim → follow-up → refresh. Status harus "1 label dikonfirmasi" dan konsisten.
 3. Nilai kenyamanan chat/composer pada zoom 100% dan 200%.
 
+## Dua guard konfirmasi setelah review Codex c1a6c29 (13 Oktober 2026, Claude)
+- **CONTEXT_CHANGED:** pilihan menjadi kosong eksplisit pada pembacaan itu, sehingga konfirmasi tersimpan yang baru ditolak tidak dipilih ulang. Kiriman berikutnya tanpa `confirmed`; retry tetap memakai input aslinya.
+- **Pilihan belum dikirim:** kini terikat `snapshot:observation` dan dicek sebelum dipakai. Pilihan pada pembacaan lama tidak diterapkan ke pembacaan baru meskipun ID labelnya sama.
+- **Regression e2e:** dua test (`guard:`) gagal pada c1a6c29 dengan assertion centang lama terbawa, dan lolos sekarang. Tidak ada perubahan server/DB, tabel atau endpoint.
+- **Checks:** lint, typecheck, unit 343/343, build, e2e 35/35. Test DB tidak diulang karena server/DB tidak berubah.
+- **Batas screenshot (mengikuti review):** 390×844 dan 720×450 membuktikan composer terjangkau setelah scroll di emulasi viewport, bukan langsung terlihat di layar awal, dan bukan Safari zoom nyata. Safari, mobile fisik dan Figma: NOT_CHECKED.
+
 ## Yang benar-benar dicek agent (browser bawaan Claude, Chromium, viewport desktop)
 - `/login` 200, root → `/login`; login akun dev A berhasil; banner "TEST PROVIDER · bukan AI nyata" dan tombol Upload Image terlihat.
 - Upload PNG sintetis (canvas 960×540, dibuat di halaman): preview tampil "Belum dianalisis · 15 KB · 960×540px", ada Symbol/Timeframe opsional dan Hapus gambar, serta tombol berganti menjadi Ganti gambar.

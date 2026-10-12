@@ -1,3 +1,16 @@
+## Dua guard konfirmasi selesai — menunggu retest owner (13 Oktober 2026) — mendahului antrean di bawah
+
+- **Guard:** CONTEXT_CHANGED mengosongkan pilihan secara eksplisit; pilihan belum dikirim terikat snapshot/observation.
+- **Bukti:** dua regression gagal pada c1a6c29 dan lolos sekarang; e2e 35/35. Catatan: [D61-ACCEPTANCE-UAT](reviews/D61-ACCEPTANCE-UAT.md).
+- **App mock:** http://127.0.0.1:3000.
+
+**Satu antrean aktif:** owner retest tiga langkah:
+1. temukan Mode/Detail/Periksa label;
+2. centang harga → kirim → follow-up → refresh;
+3. kenyamanan pada zoom 100% dan 200%.
+
+Setelah itu owner memberi keputusan acceptance text dan gambar. Human acceptance tetap PENDING.
+
 ## Antrean aktif — UI utama diterima; dua guard konfirmasi offline (13 Oktober 2026)
 
 Review Codex atas c1a6c29 menerima affordance/control/layout dan happy-path persistence. [Review lengkap](reviews/D61-TA3-UAT-UI-CODEX-REVIEW.md) membuktikan dua derivasi state tersisa: CONTEXT_CHANGED memakai null lalu memulihkan stored confirmation yang ditolak; draft label parent tidak memiliki snapshot/observation scope dan dapat mengikuti ID yang sama pada reading baru.

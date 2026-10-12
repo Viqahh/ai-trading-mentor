@@ -803,3 +803,69 @@ test("UAT: Mode, Detail gambar and Periksa label are visible operable controls; 
   // Not-yet-available TA4 controls explain themselves visibly instead of looking usable.
   await expect(panel(page).getByText("Pin & Compare · belum tersedia (TA4)")).toBeVisible();
 });
+
+// ---------------------------------------------------------------- Codex review c1a6c29: two confirmation guards
+const sendImageTurn = async (page: Page, seed: number) => {
+  await login(page);
+  await freshConversation(page);
+  await pickFile(page, await imagePng(seed));
+  await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+};
+
+test("guard: after CONTEXT_CHANGED the rejected stored confirmation is not re-selected; the next send carries none", async ({ page }) => {
+  await sendImageTurn(page, 94);
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  await page.getByRole("checkbox", { name: /64,250\.5/ }).check();
+  await page.getByLabel("Pesan").fill("Pakai label ini");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.locator(".image-status [role=status]")).toHaveText("1 label dikonfirmasi");
+  // The server rejects the next send's labels (reading changed server-side); GET stays unchanged.
+  await page.route("**/turns", (r) => r.request().method() === "POST"
+    ? r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "CONTEXT_CHANGED", message: "x", retryable: false }) })
+    : r.fallback());
+  const rejected = turnPost(page);
+  await page.getByLabel("Pesan").fill("Lanjut");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  expect(sentBody(await rejected).contexts[0].confirmed).toMatchObject({ label_ids: ["lbl-3"] });
+  await expect(page.getByText("Label yang dipilih berasal dari pembacaan gambar lama")).toBeVisible();
+  await page.unroute("**/turns");
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  await expect(page.getByRole("checkbox", { name: /64,250\.5/ })).not.toBeChecked();
+  const next = turnPost(page);
+  await page.getByLabel("Pesan").fill("Pertanyaan berikutnya");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  expect(sentBody(await next).contexts[0].confirmed).toBeNull();
+});
+
+test("guard: an unsent choice made on one reading is not applied to a new reading with the same label id", async ({ page }) => {
+  await sendImageTurn(page, 95);
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  await page.getByRole("checkbox", { name: /64,250\.5/ }).check(); // unsent choice on the current reading
+  // A failed send reloads the conversation; GET now shows a new reading whose lbl-3 has another value.
+  await page.route(/\/api\/mentor\/conversations\/[^/]+\?/, async (r) => {
+    const res = await r.fetch();
+    const j = await res.json();
+    const NEW = "00000000-0000-4000-8000-0000000000aa";
+    for (const i of j.images) i.observations.push({ id: NEW, payload: { ...i.observations[0].payload,
+      readable_labels: i.observations[0].payload.readable_labels.map((l: { id: string; text: string }) => (l.id === "lbl-3" ? { ...l, text: "99,999.0" } : l)) } });
+    const last = [...j.turns].reverse().find((t: { envelope?: { image?: unknown } }) => t.envelope?.image);
+    last.envelope.image.observation_id = NEW;
+    await r.fulfill({ response: res, json: j });
+  });
+  await page.route("**/turns", (r) => r.request().method() === "POST"
+    ? r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ code: "PROVIDER_UNAVAILABLE", message: "x", retryable: true }) })
+    : r.fallback());
+  await page.getByLabel("Pesan").fill("Gagal dulu");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("Mentor sedang tidak tersedia.")).toBeVisible();
+  await page.unroute("**/turns");
+  const labelsBtn = page.getByRole("button", { name: /Periksa label \(3\)/ });
+  if ((await labelsBtn.getAttribute("aria-expanded")) !== "true") await labelsBtn.click(); // a failed send keeps the panel open
+  await expect(page.getByRole("checkbox", { name: /99,999\.0/ })).not.toBeChecked(); // the old choice does not follow
+  const next = turnPost(page);
+  await page.getByLabel("Pesan").fill("Pertanyaan pada pembacaan baru");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  expect(sentBody(await next).contexts[0].confirmed).toBeNull();
+});

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DEFAULT_PREFERENCES } from "../src/mentor/contracts/preferences";
-import { ImageSnapshot, type MetadataResolution } from "../src/mentor/contracts/context";
+import { IMAGE_EVIDENCE_POLICY, ImageSnapshot, type MetadataResolution } from "../src/mentor/contracts/context";
 import { INITIAL_STATE, RESPONSE_SCHEMA_VERSION, type Action, type LearningState } from "../src/mentor/contracts/turn";
 import { KNOWLEDGE_VERSION } from "../src/mentor/knowledge/retrieve";
 import { buildObserverPrompt, IMAGE_PROMPT_VERSION, OBSERVATION_JSON_SCHEMA, OBSERVATION_SCHEMA_VERSION, OBSERVER_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "../src/mentor/core/compile";
@@ -164,7 +164,9 @@ export function evalIdentity(mode: string, cfg: MentorConfig, manifestSha = mani
   return { mode, provider: "openai", api: "responses", model: cfg.primaryModel, max_output_tokens: cfg.maxOutputTokens,
     observer_max_output_tokens: OBSERVER_MAX_OUTPUT, reasoning_effort: REASONING_EFFORT,
     fallback_enabled: false, require_resolved_model: true, observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION,
-    tutor_image_prompt: IMAGE_PROMPT_VERSION, knowledge_version: KNOWLEDGE_VERSION, response_schema_version: RESPONSE_SCHEMA_VERSION, manifest_sha256: manifestSha };
+    tutor_image_prompt: IMAGE_PROMPT_VERSION, knowledge_version: KNOWLEDGE_VERSION, response_schema_version: RESPONSE_SCHEMA_VERSION, manifest_sha256: manifestSha,
+    // DONE results from before the evidence mask (e.g. the 12 Oct T3-CLEAR smoke) are never reused as evidence of today's pipeline
+    image_evidence_policy: IMAGE_EVIDENCE_POLICY };
 }
 const identityHash = (ident: ReturnType<typeof evalIdentity>, c: Ta3Case) => sha256(Buffer.from(JSON.stringify({ ident, case: c })));
 
@@ -208,7 +210,9 @@ export function preflightTa3(env: Record<string, string | undefined>, opts: { ap
 
 // ---------------------------------------------------------------- execution (same core as the service)
 
-const HALT = new Set(["TRANSIENT_RATE", "QUOTA_OR_BILLING", "TRANSIENT_UNAVAILABLE", "MODEL_MISMATCH"]);
+// Any provider-side error ends the run (D-61 image eval): 429/503/quota/mismatch and also 400/auth/deadline/network/incomplete/
+// refusal/unknown. Invalid but completed output is a model result (repair path), not a halt.
+const halts = (cls: string | null) => cls !== null;
 type StageResult = {
   stage: "FIRST" | "RESOLVE" | "CONFIRM"; status: string; outcome: Outcome | null; skipped?: string;
   calls: Pick<CallRecord, "stage" | "purpose" | "model" | "outcome" | "error_class" | "latency_ms" | "input_tokens" | "output_tokens" | "thought_tokens" | "diag" | "error_detail">[];
@@ -275,7 +279,7 @@ export async function runUnit(c: Ta3Case, repeat: number, provider: Provider, cf
         ({ stage: s, purpose, model, outcome: oc, error_class, latency_ms, input_tokens, output_tokens, thought_tokens, diag, error_detail })),
       models_resolved: trace.calls.map((x) => x.diag?.model ?? null), content: o?.content ?? null, image: o && "image" in o ? o.image : null,
     });
-    return trace.calls.find((x) => x.error_class && HALT.has(x.error_class))?.error_class ?? null;
+    return trace.calls.find((x) => halts(x.error_class))?.error_class ?? null;
   };
 
   let halt = await run("FIRST", c.input.action, c.input.message, selector({ user_symbol: c.input.user_symbol, user_timeframe: c.input.user_timeframe }), null);

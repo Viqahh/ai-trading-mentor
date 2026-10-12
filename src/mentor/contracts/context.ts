@@ -85,6 +85,8 @@ export type ImageTurnInfo = {
  * stays; exact numbers reach the user only as readable labels, with their own confirmation status.
  */
 export const UNLABELED_NUMBER = "[angka tanpa label]";
+/** Version of the image evidence policy above; bump when what evidence may show changes (binds eval resume, D-61). */
+export const IMAGE_EVIDENCE_POLICY = "mask-unlabelled-numbers-v1";
 export const maskReading = (text: string) => text.replace(/\d+(?:[.,:]\d+)*/g, UNLABELED_NUMBER);
 /** Read boundary for envelopes stored before the mask existed (GET, replay): observation evidence is masked again. */
 export const safeImageInfo = (i: ImageTurnInfo): ImageTurnInfo =>

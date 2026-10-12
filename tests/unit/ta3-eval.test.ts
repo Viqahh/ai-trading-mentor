@@ -90,6 +90,21 @@ describe("D-61 ledger default (regression: the first OpenAI image smoke was logg
   });
 });
 
+describe("D-61 image eval: evidence policy binds resume; any provider error halts", () => {
+  it("the 12 Oct T3-CLEAR DONE (recorded before the evidence mask) is not reused for today's pipeline (real ledger, read only)", () => {
+    const plan = planUnits({ mode: "live", env, units: ["T3-CLEAR#1"] });
+    expect(plan.identity.image_evidence_policy).toBe("mask-unlabelled-numbers-v1");
+    expect([plan.reused, plan.todo.map(unitKey)]).toEqual([[], ["T3-CLEAR#1"]]);
+  });
+  it("HTTP 400 (or any provider error) stops the run before the next unit; no rerun", async () => {
+    const { ProviderError } = await import("@/mentor/providers/gemini");
+    let calls = 0;
+    const p = async () => { calls++; throw new ProviderError("INVALID_REQUEST", "400 bad", 400); };
+    const r = await runTa3({ mode: "mock", provider: p, env, units: ["E22#1", "E22#2"] });
+    expect([calls, r.status, r.coverage.not_run]).toEqual([1, "HALTED:INVALID_REQUEST", ["E22#2"]]);
+  });
+});
+
 describe("runs", () => {
   afterEach(() => vi.restoreAllMocks());
   it("dry-run: no fetch, no provider call, plan + review sheet, never quality evidence", async () => {

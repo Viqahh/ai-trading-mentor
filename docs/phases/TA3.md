@@ -354,25 +354,32 @@ Kontrak aktual:
 - Polling image 80 s.
 - Mobile: layout bertumpuk existing.
 
-## 7. Gate dan blockers
+## 7. Gate dan blockers — checkpoint 12 Oktober 2026
+
 **Gate engineering TA3:**
-- Mock provider, Supabase lokal, tanpa API nyata.
-- Semua tes §9 lulus; lint/typecheck/unit/build/test:db/e2e PASS; tanpa regresi TA1/TA2.
-- Mock tidak membuktikan kualitas vision.
+- Mock provider, Supabase lokal, tanpa API nyata untuk tes engineering.
+- Semua tes §9 harus lulus; tanpa regresi TA1/TA2. Laporan Claude terbaru: lint/typecheck/unit343/build/test:db65/e2e31 PASS.
+- Mock tidak membuktikan kualitas vision; Codex tidak menjalankan ulang tes Mac.
 
 **Gate kualitas AI TA3:**
-- Live eval E22–E26 + fixture §9 pada satu model target.
-- Repeat critical 5×, human review, nol pelanggaran numeric provenance pada N run.
-- Butuh approval tersendiri.
+- Scope live yang selesai:24slot dalam [indeks bukti](../reviews/D61-TA3-EVIDENCE-INDEX.md), observer Sol ta3-o2 + tutor Luna ta3-p5. E26 adalah engineering, bukan generation tambahan.
+- Critical repeats5× tercakup. Owner menerima dua profil resource cap1500/2000; sumber p4 untuk CLEAR tetap berlabel p4 dengan body-proof. Ini bukan satu identitas config atau semua24 pada2000.
+- [Review Codex berskor](../reviews/D61-TA3-CODEX-SCORED-REVIEW.md):24/24 AI ACCEPT,0critical ditemukan. Tidak ada eval/rerun tambahan dijadwalkan.
+- **Human acceptance tetap PENDING** di [lembar human](../reviews/D61-TA3-HUMAN-REVIEW-SHEET.md). AI review dan DONE tidak mengisi identitas manusia atau menandai gate PASS.
 
-**Blockers nyata:**
-1. **Approval image live eval:** data terms free tier, gambar sintetis, model, batas call/biaya. Approval text 173 call tidak mencakup image.
-2. **Model vision:** 3.5 dialihkan ke 3.6 (D-55); default app 3.8 belum diuji image.
-3. **Kompatibilitas runtime image + `response_format`** pada model target: satu smoke berizin.
-4. **Fixture gambar reviewed** (usul: dirender dari fixture WETH/USDC TA2 agar ground truth harga diketahui).
-5. **Biaya, latency dan token image** belum diukur.
-6. **Gambar user nyata** untuk pilot: keputusan owner atas terms penggunaan data.
-7. **`MENTOR_APP_ORIGIN`**: lokal dan e2e sudah ditetapkan (D-57, §10). Environment lain belum ada; nilainya wajib ditetapkan saat dibuat.
+**Prasyarat yang sudah diselesaikan untuk eval sintetis:**
+- Approval OpenAI dengan gambar sintetis reviewed, model per-role dan harga/COUNTallowance; batas424HTTP/USD2.50 total.
+- Runtime image + structured output pada jalur OpenAI telah bekerja. Blocker smoke Gemini terdahulu adalah arsip, bukan antrean aktif.
+- Fixture, manifest/review dan ground truth tersedia; biaya/token/latency generation telah diukur. Tarif COUNT resmi masih tidak diketahui; allowance tetap dicatat sebagai biaya committed.
+
+**Yang masih terbuka:**
+1. Acceptance manusia atas output text/image yang sudah tersedia; tidak membutuhkan call API baru.
+2. Mini-UAT owner untuk alur UI, browser/mobile/zoom/accessibility yang belum benar-benar ditinjau owner. Gunakan provider tiruan untuk sesi awal; temuan baru diperbaiki pada slice terkait.
+3. Keputusan terms/data handling gambar user nyata dan scope pilot; approval eval sintetis tidak otomatis mengizinkan pilot.
+4. `MENTOR_APP_ORIGIN` environment baru saat environment itu dibuat. Lokal/e2e sudah ditetapkan.
+5. Konfigurasi runtime/pilot untuk role models dan aktivasi flag produksi merupakan langkah terpisah; `MENTOR_IMAGE_ENABLED` tetapfalse.
+
+Tidak menutup gate chart historis TA2 atau mengizinkan deploy melalui checkpoint ini. Requirement dan laporan historis di bagian lain tetap dipertahankan dengan label waktunya.
 
 ## 8. File dan urutan implementasi (saat TA3 diminta)
 | Langkah | File | Isi |

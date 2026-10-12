@@ -1,3 +1,13 @@
+## Antrean aktif — eval selesai, acceptance dan mini-UAT tanpa API (12 Oktober 2026)
+
+Codex meninjau baseline `a0f899b4216895bd518646befcf4b8d87b76299f`: **24/24 slot gambar AI ACCEPT, 0 critical ditemukan**. [Review berskor dan semua output final](reviews/D61-TA3-CODEX-SCORED-REVIEW.md):22×10/10,2×9/10 (jawaban tipis E23#5/E25#5). Komposisi12 cap1500 +12 cap2000 sesuai keputusan owner; CLEAR sumberp4 tetapberlabelp4 dengan body-proof. Bukan satu identitas config.
+
+**Antrean eval API ditutup.** Tidak ada prompt/model/cap baru atau rerun diminta. Text ta2-p6 juga tetap diterima eksternal; human acceptance text/gambar masihPENDING, imageflagfalse. Satu milestone berikutnya: [handoff acceptance dan mini-UAT lokal](reviews/D61-TA3-ACCEPTANCE-UAT-HANDOFF.md) dengan provider tiruan, tanpa COUNT/GENERATE. Siapkan app yang dapat dicoba owner, catat keputusan nyata, dan perbaiki hanya bug yang tereproduksi. Jangan mengulang fondasi atau memalsukan tanda tangan manusia.
+
+Ledger diverifikasi read-only:368/424HTTP,181COUNT/187GENERATE, generationUSD0.4932131, committedUSD0.7104131/USD2.50; sisa56HTTP/USD1.7895869. AllowanceCOUNT bukan tarif resmi. Review ini hanya docs, tanpa API atau perubahan aplikasi/approval/ledger.
+
+TA2 chart kualitas, materi draft, Safari/Figma/zoom/mobile yang belum dicoba, terms user-image/pilot dan deploy tetap terpisah. §7TA3 diperbarui agar blocker Gemini/smoke/fixture lama tidak tampil sebagai pekerjaan aktif. Semua antrean historis di bawah superseded oleh checkpoint ini.
+
 ## TA3 observer cap 2000 — 24/24 slot punya bukti yang direview AI (12 Oktober 2026) — mendahului antrean di bawah
 
 - **Offline (906c796):** cap observer 2000 di-bind lewat `observer_config`.

@@ -1,3 +1,11 @@
+## Checkpoint Codex — eval TA3 diterima, lanjut acceptance/UAT (12 Oktober 2026)
+
+Review baseline `a0f899b4216895bd518646befcf4b8d87b76299f`:24/24slot wajib diterima AI,0critical ditemukan. Skor22×10/10 +2×9/10; catatan jawaban tipis tidak memerlukan rerun. [Review lengkap](reviews/D61-TA3-CODEX-SCORED-REVIEW.md) menyertakan output final per-slot, source/cap dan rubrik. Dua profil resource12×1500/12×2000 tetap eksplisit; CLEAR sourcep4 tidak direlabel.
+
+Antrean eval API selesai untuk bukti ini. [Satu handoff berikutnya](reviews/D61-TA3-ACCEPTANCE-UAT-HANDOFF.md):acceptance owner dan mini-UAT lokal memakai provider tiruan; tanpa biaya/API baru. Human gates text/image masihPENDING sampai keputusan nyata; featureimagefalse; bukanpilot/deploy. Engineering terbaru343unit/65DB/31e2e PASS menurut laporan Claude; Codex tidak mengulang tes Mac.
+
+Ledger independent read-only:368/424HTTP,181COUNT/187GENERATE; generationUSD0.4932131, committedUSD0.7104131/USD2.50. Tidak ada source/approval/ledger/API diubah oleh review ini. Backlog chartTA2/materi draft/realbrowser-UAT/pilot terpisah. Checkpoint ini mendahului antrean historis di bawah.
+
 # Status and handoff
 Updated: 12 Oktober 2026 · TA3 (observer gpt-6-sol + tutor gpt-6-luna ta3-p5): cap observer 2000, regresi dan 9 slot yang kurang 12/12 DONE + AI ACCEPT → 24/24 slot dengan bukti yang direview AI (dua profil cap; CLEAR ta3-p4 body-kompatibel); human acceptance PENDING, gate gambar NOT PASSED · OpenAI 368/424 HTTP (181 COUNT, 187 GENERATE), generation terukur $0,4932131, committed $0,7104131 dari USD2,50
 

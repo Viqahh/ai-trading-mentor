@@ -1,0 +1,13 @@
+# Uploaded by `vercel deploy`: only what the app builds and runs (D-61 private preview).
+.env*
+docs
+tests
+e2e
+test-results
+playwright-report
+evals/reviews
+evals/runs
+evals/*.jsonl
+evals/gate-b-*
+evals/ta3-image-*
+fixtures/ta2/**/raw

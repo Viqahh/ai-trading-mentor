@@ -564,4 +564,3 @@ describe("D-61 local real-provider permit through the service (stub permit, scri
     expect([asked, s.seen.length]).toEqual([[], 0]);
   });
 });
-

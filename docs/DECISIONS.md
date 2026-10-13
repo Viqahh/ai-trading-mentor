@@ -752,4 +752,3 @@ Addendum izin lokal OpenAI lewat aplikasi (13 Oktober 2026), Claude (agent), dar
   - Penolakan terjadi sebelum klaim/kuota/HTTP; replay tidak memanggil provider.
 - **Default berubah:** route tidak lagi memakai key OpenAI langsung tanpa permit (text juga lewat budget). Guard chart historis tetap mock-only; production tidak pernah aktif.
 - **Approval lokal:** `OPENAI_SMOKE`, 396 HTTP / USD0.9604131 TOTAL (= checkpoint 368 / USD0.7104131 + 28 HTTP / USD0.25), unit smoke saja. Unit trial owner ditambahkan dan unit smoke dicabut hanya bila smoke diterima. Plafon utama 424/USD2.50 tetap.
-

@@ -1,3 +1,15 @@
+## Smoke cloud: TEXT/IMAGE lolos, CONFIRM gagal → penyebab ref UUID rusak, fix ta3-p6 offline (14 Oktober 2026) — mendahului antrean di bawah
+
+- **Live mati:** scope disabled, env `MENTOR_PREVIEW_LIVE=off`. Ledger cloud = lokal: 394 HTTP / USD0.7728151 (export 24 baris).
+- **Penyebab:** model merusak dua UUID dalam ref gambar panjang, sehingga ref ditolak validator (primary + repair). Fix: ref pendek `img:lbl-10` dipetakan server ke provenance penuh. Regression dari bukti smoke. Validator tidak dilonggarkan.
+- **Sisa jatah:** approval 2 HTTP / USD0.0963898; CONFIRM 0. Retest tidak muat, dan `ta3-p6` adalah perubahan prompt.
+- **Rincian:** [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md).
+
+**Satu antrean aktif — keputusan owner:**
+- Setujui (a) `ta3-p6` untuk preview dan (b) satu unit `CLOUD-PREVIEW-CONFIRM#2`: +4 HTTP (max_requests 396 → 398), worst USD0.0072 dalam plafon cost existing 0.8692049.
+- Lalu deploy Preview, aktifkan scope, dan owner mengirim satu konfirmasi 2257.83 di percakapan yang sama (observer cache, 0 HTTP observer).
+- Tanpa keputusan itu, live tetap mati.
+
 ## Blocker NOT_APPROVED ditutup: approval tidak ikut bundle function turns (14 Oktober 2026) — mendahului antrean di bawah
 
 - **Penyebab:** key `outputFileTracingIncludes` berisi literal `[id]` diartikan Turbopack sebagai kelas glob, sehingga approval tidak ikut ke function. Percobaan owner ditolak sebelum claim: 0 HTTP.

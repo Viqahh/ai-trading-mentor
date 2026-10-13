@@ -99,6 +99,9 @@ export function checkObservation(text: string): { ok: true; outcome: ImageObserv
   return p.success ? { ok: true, outcome: p.data } : { ok: false, errors: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
 }
 
+/** Image ref the tutor cites: short, so it can be copied exactly; one image per turn makes it unambiguous. */
+export const imageRef = (id: string) => `img:${id}`;
+
 export type ImageCheckContext = {
   state: LearningState; action: Action; lessonIds: string[];
   context: ImageContext; observationId: string; observation: ImageObservation; confirmedLabelIds: string[];
@@ -128,19 +131,19 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   const d = parsed.data;
   const o = ctx.observation;
   const ctxId = ctx.context.context_id;
-  const prefix = `img:${ctx.context.snapshot_id}:${ctx.observationId}:`;
+  const prefix = `img:${ctx.context.snapshot_id}:${ctx.observationId}:`; // stored provenance; the tutor cites imageRef(id)
   const confirmed = new Set(ctx.confirmedLabelIds);
   const evidence = new Map<string, ImageEvidence>();
   for (const x of o.observations)
-    evidence.set(prefix + x.id, { evidence_ref: prefix + x.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
+    evidence.set(imageRef(x.id), { evidence_ref: prefix + x.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
       kind: "OBSERVATION", text: maskReading(x.description), numeric: null, confirmed: false });
   for (const l of o.readable_labels)
-    evidence.set(prefix + l.id, { evidence_ref: prefix + l.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
+    evidence.set(imageRef(l.id), { evidence_ref: prefix + l.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
       kind: "LABEL", text: l.text, numeric: labelNumber(l.text), confirmed: confirmed.has(l.id) });
   const labelNums = (c: boolean) => [...evidence.values()].filter((e) => e.kind === "LABEL" && e.confirmed === c && e.numeric !== null).map((e) => e.numeric!);
   const confirmedNums = labelNums(true);
   const unconfirmed = labelNums(false).filter((n) => !confirmedNums.includes(n));
-  const priceLabels = new Set(o.readable_labels.filter((l) => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG").map((l) => prefix + l.id));
+  const priceLabels = new Set(o.readable_labels.filter((l) => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG").map((l) => imageRef(l.id)));
   const errors: string[] = [];
   const refs = [...d.evidence_refs, ...d.sections.flatMap((s) => s.evidence_refs)];
   for (const r of refs) if (!ctx.lessonIds.includes(r) && !evidence.has(r)) errors.push(`evidence_ref tidak dikenal: ${r}`);
@@ -163,7 +166,8 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   const total = d.sections.reduce((n, s) => n + words(s.text), 0) + words(d.follow_up ?? "");
   if (total > MAX_WORDS) errors.push(`Jawaban ${total} kata melebihi batas ${MAX_WORDS}`);
   if (errors.length) return { ok: false, errors: [...new Set(errors)] };
-  const result = applyDraft(ctx.state, ctx.action, d);
+  const full = (rs: string[]) => rs.map((r) => evidence.get(r)?.evidence_ref ?? r);
+  const result = applyDraft(ctx.state, ctx.action, { ...d, evidence_refs: full(d.evidence_refs), sections: d.sections.map((s) => ({ ...s, evidence_refs: full(s.evidence_refs) })) });
   if (!result.ok) return result;
   const used = [...new Set(refs)].flatMap((r) => (evidence.has(r) ? [evidence.get(r)!] : []));
   return { ok: true, outcome: { ...result.outcome, image: { observation_id: ctx.observationId, quality: o.quality, evidence: used, resolutions: [] } } };

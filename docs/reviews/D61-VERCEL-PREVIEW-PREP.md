@@ -88,3 +88,46 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
   - Unit 376/376, lint dan typecheck lolos.
   - Log build Vercel deployment `dpl_7JxG1xowv1nCwUNFm1YkxQtRHTLm` mencetak `turns function trace includes: evals/openai-approval-cloud-preview.json, fixtures/ta3/clear.png, fixtures/ta3/manifest.json`.
 - **Deployment baru:** `https://ai-trading-mentor-preview-bmqki44x2-viqahhs-projects.vercel.app`, target Preview (null), READY, `sin1`, tanpa alias, 302 ke Vercel SSO. Scope CLOUD-PREVIEW diaktifkan kembali setelah verifikasi: 382 / USD0.7492049, scope 0 HTTP, belum terikat.
+
+## Smoke cloud `bmqki44x2`: TEXT dan IMAGE lolos, CONFIRM gagal OUTPUT_INVALID (14 Oktober 2026)
+- **Live dihentikan:** scope CLOUD-PREVIEW `enabled=false`, lalu env Preview `MENTOR_PREVIEW_LIVE=off` (tidak ada env untuk target lain). Percakapan terikat: `46a15798-f49c-4ace-b4a9-53e36c0b3071`.
+- **Ledger (cloud = lokal setelah `LEDGER_SYNC=export`, 24 baris receipt):** 394 HTTP, committed USD0.7728151, measured USD0.5400151. Tambahan smoke: 12 HTTP (6 COUNT + 6 GENERATE), committed +USD0.0236102 (6 COUNT × 0.0012 allowance + biaya terukur USD0.0164102).
+
+| Alur | HTTP | Generation | Model (requested = resolved) | Biaya terukur | Catatan |
+|---|---|---|---|---|---|
+| TEXT#1 (turn `6afa1804`, ta2-p6) | 2 / 4 | 1 | Luna | USD0.000319 | primary OK, 6.6 s |
+| IMAGE#1 (turn `bf534c7e`, ta3-p5) | 6 / 6 | 3 | Sol observer + Luna ×2 | USD0.0148990 | observer OK 11.9 s; tutor primary INVALID (ref rusak), repair OK |
+| CONFIRM#1 (turn `3c4c2572`) | 4 / 4 | 2 | Luna ×2 | USD0.0011922 | primary + repair INVALID → FAILED OUTPUT_INVALID |
+
+  - COUNT input = input usage pada semua GENERATE (`input_matches_count`), dan status completed.
+  - Percobaan ulang owner ditolak FLOW sebelum claim: 0 HTTP, tidak ada turn.
+- **Input konfirmasi benar:**
+  - `request_input.contexts[0].confirmed = { observation_id: d752a2fa-…a948, label_ids: ["lbl-10"] }`.
+  - Itu observation aktif (ta3-o2 / gpt-6-sol, snapshot `dc22767a-…8855`), dan `lbl-10` = PRICE_TAG "2257.83" dalam payload tersimpan.
+- **validation_errors:**
+  - Primary: `evidence_ref tidak dikenal: img:dc22767a-d98b-43aa-a8fc-d02d-871a3a948:lbl-10` (dan `…:obs-4`) + `OBSERVATION wajib context dan ref gambar`.
+  - Repair: `evidence_ref tidak dikenal: img:dc22767a-…8855:d752a2fa-e36a-4579-a620-21a3a948:lbl-10` + `Ref gambar harus memakai context gambar` + `Angka 2257.83 tanpa label gambar terkonfirmasi`. Dua error terakhir turunan dari ref yang tidak dikenali.
+  - IMAGE primary: `…:d752a2fa-e36a-4579-a620-21a3453a948:obs-4`.
+- **Penyebab (terbukti dari bukti tersimpan):**
+  - Format ref yang harus disalin model `img:<snapshot_uuid>:<observation_uuid>:<id>` berisi dua UUID 36 karakter berurutan. Luna mencampur atau memotong UUID: 3 dari 4 tutor call gambar di smoke, dan 2 dari 118 tutor call di eval live TA3 (E22#2, E25#5, keduanya primary).
+  - Validator dan provenance benar menolaknya.
+- **Perbaikan offline:**
+  - Tutor gambar kini mengutip `img:obs-<n>` / `img:lbl-<n>`. Satu gambar per turn, jadi ref ini tidak ambigu.
+  - Server memetakannya ke ref penuh snapshot/observation turn ini sebelum disimpan, sehingga `content.evidence_refs`, `image.evidence` dan provenance tersimpan tetap formatnya.
+  - Ref panjang, ref rusak, ref asing atau ref lintas-snapshot tetap ditolak. Tidak ada pencocokan longgar, dan aturan angka/konfirmasi tidak berubah.
+  - Ini perubahan input prompt, jadi versi prompt naik `ta3-p5` → `ta3-p6`. Teks dan model tidak berubah.
+- **Regression:**
+  - `tests/unit/image-evidence.test.ts` memakai ID dan ref rusak smoke secara verbatim: prompt hanya berisi ref pendek tanpa UUID; ref rusak tetap ditolak; ref pendek valid dan tersimpan dengan provenance penuh.
+  - Gagal pada kode lama (4 test), lolos setelah fix.
+  - Checks: unit 378/378, DB 76/76, e2e 35/35, lint, typecheck, build (trace turns memuat approval/clear.png/manifest).
+- **Review dua output yang lolos:**
+  - TEXT: RSI dijelaskan sebagai momentum masa lalu, bukan sinyal beli, tanpa angka atau klaim live.
+  - IMAGE: observation/interpretasi/skenario kualitatif dengan ref gambar; observasi berangka tersamarkan `[angka tanpa label]`; symbol/timeframe ditandai tidak terkonfirmasi; tidak ada 2257.83 sebelum konfirmasi, sinyal atau klaim live.
+  - Ini verdict agent; human acceptance tetap PENDING.
+- **UI:** centang `2257.83` yang masih terlihat setelah gagal adalah perilaku desain. Pilihan dipertahankan untuk retry karena turn tidak COMPLETED, bukan bug.
+- **Sisa jatah:**
+  - Approval cloud: 2 HTTP / USD0.0963898.
+  - Scope: 2 HTTP / 1 generation; TEXT 2, IMAGE 0, CONFIRM 0.
+  - Retest CONFIRM butuh worst 4 HTTP (2 × COUNT+GENERATE; observer cache 0 HTTP), jadi tidak muat.
+  - Approval juga menyatakan tanpa perubahan prompt, sementara fix ini `ta3-p6`.
+  - Karena itu tidak ada retest live tanpa keputusan owner.

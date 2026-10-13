@@ -1,3 +1,7 @@
+## Smoke cloud: CONFIRM gagal karena ref UUID rusak — fix ta3-p6 offline, live mati (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Smoke `bmqki44x2`: TEXT (2 HTTP) dan IMAGE (6 HTTP, tutor lolos via repair) lolos review agent; CONFIRM 2257.83 gagal OUTPUT_INVALID (4 HTTP) karena Luna merusak ref `img:<uuid>:<uuid>:lbl-10` di primary dan repair · fix ta3-p6: ref pendek, provenance penuh dipetakan server, regression dari bukti smoke · scope disabled + env off · ledger 394 / USD0,7728151 (cloud = lokal) · sisa approval 2 HTTP: retest CONFIRM butuh keputusan owner · human acceptance PENDING
+Rincian: [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md). Unit 378/378, DB 76/76, e2e 35/35, lint, typecheck, build. Tidak ada OpenAI call untuk diagnosis, reset ledger, penambahan budget atau eval ulang.
+
 ## Smoke cloud: blocker bundling approval ditutup, scope aktif kembali (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Percobaan TEXT pertama ditolak NOT_APPROVED (0 HTTP): approval tidak ikut function turns karena Turbopack mengartikan key tracing literal `[id]` sebagai glob → fix `1f706a2` (key `*`, postbuild check-trace, regression test), dibuktikan di log build Vercel · Preview `bmqki44x2` (target Preview, sin1, SSO) · scope CLOUD-PREVIEW enabled, ledger 382 / USD0,7492049, 0 HTTP cloud · menunggu tiga alur owner · human acceptance PENDING
 Rincian: [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md). Unit 376/376, lint, typecheck. Tidak ada OpenAI call, approval baru, perubahan budget/prompt/model atau eval ulang.

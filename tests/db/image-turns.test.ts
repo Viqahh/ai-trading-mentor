@@ -317,8 +317,9 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
 
     const s = scripted([observation()], [tutor({ text: "Sumbu harga yang kamu konfirmasi menunjukkan 64,250.5.", refs: (d) => [d.image.confirmed_labels[0].evidence_ref] })]);
     const env = await runTurn(db, A, conv, await body(conv, att, { contexts: confirmed(["lbl-3"]) }), deps(s.p));
-    expect(dataOf(s.seen[0].req).image.confirmed_labels).toEqual([{ evidence_ref: `img:${att}:${obs.id}:lbl-3`, text: "64,250.5", kind: "PRICE_AXIS", value: 64250.5, provenance: "image_label + user_confirmed" }]);
-    expect(env.image!.evidence.find((e) => e.kind === "LABEL")).toMatchObject({ numeric: 64250.5, confirmed: true });
+    expect(dataOf(s.seen[0].req).image.confirmed_labels).toEqual([{ evidence_ref: "img:lbl-3", text: "64,250.5", kind: "PRICE_AXIS", value: 64250.5, provenance: "image_label + user_confirmed" }]);
+    // ta3-p6: the tutor cites the short ref; the envelope keeps this turn's full provenance
+    expect(env.image!.evidence.find((e) => e.kind === "LABEL")).toMatchObject({ evidence_ref: `img:${att}:${obs.id}:lbl-3`, numeric: 64250.5, confirmed: true });
     expect(env.contexts[0]).toMatchObject({ source_type: "UPLOADED_IMAGE", symbol: null, timeframe: null });
   });
 

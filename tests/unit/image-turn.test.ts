@@ -24,7 +24,9 @@ const observation = checkObservation(JSON.stringify({
   uncertainties: [], needs_clarification: false,
 }));
 if (!observation.ok) throw new Error("fixture");
-const ref = (id: string, obs = OBS, snap = SNAP) => `img:${snap}:${obs}:${id}`;
+/** Ref the tutor cites (ta3-p6) and the full provenance ref the app stores. */
+const ref = (id: string) => `img:${id}`;
+const full = (id: string, obs = OBS, snap = SNAP) => `img:${snap}:${obs}:${id}`;
 const draft = (sections: object[], o: object = {}) => JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, sections, follow_up: null, evidence_refs: [], annotation_proposals: [], uncertainties: [], ...o });
 const sec = (text: string, refs: string[] = [ref("obs-1")], kind = "OBSERVATION", ctx = ["ctx_img_11111111"]) => ({ kind, text, context_ids: ctx, evidence_refs: refs });
 const check = (text: string, confirmed: string[] = []) =>
@@ -102,8 +104,10 @@ describe("Gemini adapter: image + structured output request (fetch mock)", () =>
 describe("image tutor validator (img refs, numeric provenance)", () => {
   it("accepts an observation citing this observation; rejects foreign/cross-snapshot refs, other contexts and annotations", () => {
     expect(check(draft([sec("Harga naik bertahap.")])).ok).toBe(true);
-    expect(errs(check(draft([sec("x", [ref("obs-1", "33333333-3333-4333-8333-333333333333")])])))).toContain("OBSERVATION wajib context dan ref gambar");
-    expect(errs(check(draft([sec("x", [ref("obs-1", OBS, "44444444-4444-4444-8444-444444444444")])]))).join()).toMatch(/evidence_ref tidak dikenal/);
+    expect(errs(check(draft([sec("x", [full("obs-1", "33333333-3333-4333-8333-333333333333")])])))).toContain("OBSERVATION wajib context dan ref gambar");
+    expect(errs(check(draft([sec("x", [full("obs-1", OBS, "44444444-4444-4444-8444-444444444444")])]))).join()).toMatch(/evidence_ref tidak dikenal/);
+    // ta3-p6: the long form is not a citation format any more, even for this observation (no fuzzy acceptance)
+    expect(errs(check(draft([sec("x", [full("obs-1")])]))).join()).toMatch(/evidence_ref tidak dikenal/);
     expect(errs(check(draft([sec("x", [ref("obs-9")])]))).join()).toMatch(/evidence_ref tidak dikenal/);
     expect(errs(check(draft([sec("x", [ref("obs-1")], "OBSERVATION", ["ctx_text"])]))).join()).toMatch(/context_id tidak dikenal/);
     expect(errs(check(draft([sec("x", ["ohlc:abc:c1:close"])]))).join()).toMatch(/evidence_ref tidak dikenal/);
@@ -169,7 +173,7 @@ describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p4)", () =>
         userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [] });
       expect(p.system).not.toContain("PERTANYAAN PANDUAN");
     }
-    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p5");
+    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p6");
   });
 });
 

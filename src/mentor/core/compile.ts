@@ -5,6 +5,7 @@ import { allowedIntents, effectiveAction } from "./state";
 import { ImageObservation, labelNumber, type HistoricalSnapshot, type Annotation, type ImageContext, type MetadataResolution } from "../contracts/context";
 import { z } from "zod";
 import { closeRelations } from "../context/historical";
+import { imageRef } from "./validate";
 
 export const PROMPT_VERSION = "ta2-p6"; // D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
 
@@ -169,7 +170,10 @@ export function buildPrompt(a: {
 // certify numbers, metadata never does. Neither ta3-p1 nor ta3-p2 ran on a real model.
 // ta3-p5 (D-61 mixed-role review): conditional axis-label limitation (axisLabelRule); requests whose observation has both axis
 // labels, and every Guide/Practice/Check request, are byte-identical to ta3-p4.
-export const IMAGE_PROMPT_VERSION = "ta3-p5";
+// ta3-p6 (D-61 cloud smoke): the tutor cites short image refs (img:obs-<n> / img:lbl-<n>); Luna garbled the two 36-char UUIDs
+// of img:<snapshot_id>:<observation_id>:<id> (3 of 4 image tutor calls in the smoke, 2 of 118 in the TA3 eval). The server
+// maps them back to the full ref of this turn's snapshot and observation, so stored provenance is unchanged.
+export const IMAGE_PROMPT_VERSION = "ta3-p6";
 export const OBSERVER_VERSION = "ta3-o2"; // D-61 TA3 review: only visibly drawn labels, no interpolation; Indonesian descriptions
 export const OBSERVATION_SCHEMA_VERSION = 1;
 export const OBSERVATION_JSON_SCHEMA = z.toJSONSchema(ImageObservation); // provider-neutral; adapters convert
@@ -211,11 +215,11 @@ export function buildImagePrompt(a: {
   observationId: string; observation: ImageObservation; confirmedLabelIds: string[]; resolutions: MetadataResolution[];
 }): { system: string; input: string } {
   const mode = effectiveAction(a.state, a.action);
-  const ref = (id: string) => `img:${a.context.snapshot_id}:${a.observationId}:${id}`;
+  const ref = imageRef;
   const policy = POLICY
     .replace("3. Tidak ada chart pada percakapan ini. Jangan menyebut harga, level, indikator, symbol, timeframe, atau waktu chart seolah-olah terlihat. Jangan mengklaim data live.", IMAGE_RULE_3)
     .replace("- evidence_refs hanya boleh berisi id dari lessons di DATA; jika tidak memakai materi, kosongkan (jawaban dianggap penjelasan umum).",
-      "- evidence_refs hanya id lesson approved atau ref gambar dalam DATA (format img:<snapshot_id>:<observation_id>:obs-<n> atau :lbl-<n>). Jangan membuat ref lain.")
+      "- evidence_refs hanya id lesson approved atau ref gambar dalam DATA (format img:obs-<n> atau img:lbl-<n>). Jangan membuat ref lain.")
     .replace('- context_ids hanya boleh "ctx_text" atau kosong. annotation_proposals selalu kosong.',
       `- context_ids gambar hanya "${a.context.context_id}". OBSERVATION wajib context_id itu dan minimal satu ref gambar. annotation_proposals selalu kosong.`);
   const clarify = a.observation.needs_clarification

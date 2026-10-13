@@ -113,7 +113,9 @@ export function openaiPreflight(env: Record<string, string | undefined>, o: { un
 
 /** Wraps the real provider. Refusals before sending throw QUOTA_OR_BILLING (runners halt on it) and write nothing. */
 export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval; count: InputCounter; usagePath: string; runId: string; runner: string;
-  unit: () => string; maxCalls: number; now?: () => number }) {
+  unit: () => string; maxCalls: number; now?: () => number;
+  /** Extra synchronous limit check right before each request line (COUNT and GENERATE); throw to refuse. No await in between. */
+  beforeRequest?: (http: "COUNT" | "GENERATE") => void }) {
   const a = o.approval;
   const now = o.now ?? Date.now;
   let sent = 0;
@@ -121,6 +123,7 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
   const refuse = (why: string): never => { throw new ProviderError("QUOTA_OR_BILLING", `${why}; request tidak dikirim.`); };
   /** Ledger line written before its HTTP request; a failed write throws, so the request is not sent. */
   const logRequest = (http: "COUNT" | "GENERATE", req: { model: string; image?: unknown }, extra: Record<string, unknown>) => {
+    o.beforeRequest?.(http);
     const id = randomUUID();
     appendFileSync(o.usagePath, JSON.stringify({ kind: "request", id, http, at: new Date(now()).toISOString(), run_id: o.runId, runner: o.runner,
       unit: o.unit(), model: req.model, image: Boolean(req.image), ...extra }) + "\n");

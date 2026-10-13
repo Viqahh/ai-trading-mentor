@@ -276,8 +276,11 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       ? "Analisis gambar dengan model nyata belum memiliki persetujuan (data terms, model, budget). Gunakan provider tiruan lokal."
       : "Evaluasi chart dengan model nyata belum memiliki persetujuan data terms/budget. Gunakan provider tiruan lokal.");
   // Permit checks (scope, account, conversation, flow budget) run before claim and quota; a replay never gets here.
+  // An image goes to the real provider only if the stored (server-hashed, owner/conversation-checked) attachment is allowed.
+  const imageHash = callsProvider && deps.live && imageSel ? (await db.from("mentor_attachments").select("sha256").eq("id", imageSel.attachment_id)
+    .eq("owner_id", userId).eq("conversation_id", conversationId).maybeSingle()).data : null;
   const provider = callsProvider && deps.live && !deps.cfg.useTestProvider
-    ? deps.live.provider(userId, conversationId, imageSel?.confirmed ? "CONFIRM" : imageSel ? "IMAGE" : "TEXT")
+    ? await deps.live.provider(userId, conversationId, imageSel?.confirmed ? "CONFIRM" : imageSel ? "IMAGE" : "TEXT", imageHash)
     : deps.provider;
   if (callsProvider && !provider)
     throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI nyata belum aktif di server ini (tanpa izin uji lokal atau OPENAI_API_KEY).");

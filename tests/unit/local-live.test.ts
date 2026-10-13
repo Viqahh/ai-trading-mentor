@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MentorError } from "@/mentor/contracts/errors";
-import { localLive, modelGuard } from "@/mentor/core/local-live";
+import { allowedImageSha256, localLive, modelGuard } from "@/mentor/core/local-live";
+import { processImage } from "@/mentor/context/image";
+import { createHash } from "node:crypto";
 import { ProviderError, type ProviderRequest } from "@/mentor/providers/gemini";
 import { manifestHash } from "../../evals/ta3";
 
@@ -44,7 +46,11 @@ function mockFetch(o: { model?: string | null; countStatus?: number } = {}) {
   return { f, kinds };
 }
 const permit = (e: Record<string, string | undefined> = env) => localLive(e, paths)!;
-const refused = (fn: () => unknown, msg: RegExp) => { try { fn(); } catch (e) { expect(e).toBeInstanceOf(MentorError); expect((e as MentorError).message).toMatch(msg); return; } throw new Error("not refused"); };
+const refused = async (fn: () => unknown, msg: RegExp) => {
+  try { await fn(); } catch (e) { expect(e).toBeInstanceOf(MentorError); expect((e as MentorError).message).toMatch(msg); return; }
+  throw new Error("not refused");
+};
+const requests = () => ledger().filter((l) => l.kind === "request");
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "live-"));
@@ -65,14 +71,14 @@ describe("activation", () => {
 
 describe("refusals before any HTTP or ledger line", () => {
   it.each([
-    ["another account", () => permit().provider("33333333-3333-4333-8333-333333333333", CONV, "TEXT"), /akun dev owner/],
-    ["unit not in the approval (owner trial before smoke acceptance)", () => permit({ ...env, MENTOR_LOCAL_LIVE: "owner" }).provider(USER, CONV, "TEXT"), /APP-OWNER-TEXT#1/],
-    ["unapproved model", () => permit({ ...env, MENTOR_PRIMARY_MODEL: "gpt-6-other" }).provider(USER, CONV, "TEXT"), /Model uji AI nyata/],
-    ["not enough request room", () => (approve({ max_requests: 3 }), permit().provider(USER, CONV, "TEXT")), /Sisa request\/biaya/],
-    ["not enough cost room", () => (approve({ max_cost_usd: 0.001 }), permit().provider(USER, CONV, "IMAGE")), /Sisa request\/biaya/],
-  ])("%s", (_n, fn, msg) => {
+    ["another account", () => permit().provider("33333333-3333-4333-8333-333333333333", CONV, "TEXT", null), /akun dev owner/],
+    ["unit not in the approval (owner trial before smoke acceptance)", () => permit({ ...env, MENTOR_LOCAL_LIVE: "owner" }).provider(USER, CONV, "TEXT", null), /APP-OWNER-TEXT#1/],
+    ["unapproved model", () => permit({ ...env, MENTOR_PRIMARY_MODEL: "gpt-6-other" }).provider(USER, CONV, "TEXT", null), /Model uji AI nyata/],
+    ["not enough request room", () => (approve({ max_requests: 3 }), permit().provider(USER, CONV, "TEXT", null)), /Sisa request\/biaya/],
+    ["not enough cost room", async () => (approve({ max_cost_usd: 0.001 }), permit().provider(USER, CONV, "IMAGE", { sha256: await allowedImageSha256() })), /Sisa request\/biaya/],
+  ])("%s", async (_n, fn, msg) => {
     const { f } = mockFetch();
-    refused(fn, msg);
+    await refused(fn, msg);
     expect([f.mock.calls.length, ledger()]).toEqual([0, []]);
   });
 });
@@ -80,33 +86,73 @@ describe("refusals before any HTTP or ledger line", () => {
 describe("budgeted calls", () => {
   it("COUNT then GENERATE with ledger lines first, bound to the conversation; the flow and scope limits survive a restart", async () => {
     const { kinds } = mockFetch();
-    await permit().provider(USER, CONV, "TEXT")(req());
+    await (await permit().provider(USER, CONV, "TEXT", null))(req());
     expect(kinds).toEqual(["COUNT", "GENERATE"]);
-    expect(ledger().filter((l) => l.kind === "request").map((l) => [l.http, l.unit, l.run_id, l.runner])).toEqual([
+    expect(requests().map((l) => [l.http, l.unit, l.run_id, l.runner])).toEqual([
       ["COUNT", "APP-SMOKE-TEXT#1", CONV, "app-local"], ["GENERATE", "APP-SMOKE-TEXT#1", CONV, "app-local"]]);
     // New permit instance = process restart: limits come from the ledger, not memory.
-    refused(() => permit().provider(USER, CONV, "TEXT"), /alur ini sudah habis/); // 1 used + worst 2 > 2
-    refused(() => permit().provider(USER, "44444444-4444-4444-8444-444444444444", "IMAGE"), /percakapan uji lain/);
-    expect(permit().provider(USER, CONV, "IMAGE")).toBeTypeOf("function"); // other flows of the same scope still allowed
+    await refused(() => permit().provider(USER, CONV, "TEXT", null), /alur ini sudah habis/); // 2 HTTP used + worst 4 > 4
+    await refused(async () => permit().provider(USER, "44444444-4444-4444-8444-444444444444", "IMAGE", { sha256: await allowedImageSha256() }), /percakapan uji lain/);
+    expect(await permit().provider(USER, CONV, "IMAGE", { sha256: await allowedImageSha256() })).toBeTypeOf("function"); // other flows still allowed
+  });
+  it("repeated COUNT failures count as HTTP: the flow stops at 4 requests, then nothing more is sent, also after a restart", async () => {
+    const { f } = mockFetch({ countStatus: 500 });
+    const p = await permit().provider(USER, CONV, "TEXT", null);
+    for (let i = 0; i < 6; i++) await expect(p(req())).rejects.toThrow();
+    expect([f.mock.calls.length, requests().length]).toEqual([4, 4]); // calls 5 and 6: refused before the request line
+    await refused(() => permit().provider(USER, CONV, "TEXT", null), /alur ini sudah habis/);
+    expect(f.mock.calls.length).toBe(4);
+  });
+  it("a provider built before the ledger grew carries no stale authorization; the scope never exceeds 14 HTTP", async () => {
+    const { f } = mockFetch({ countStatus: 500 });
+    const img = { sha256: await allowedImageSha256() };
+    const early = await permit().provider(USER, CONV, "IMAGE", img); // authorized at an empty ledger
+    const flows = [["TEXT", null], ["IMAGE", img], ["CONFIRM", img]] as const;
+    for (const [flow, image] of flows) {
+      const p = await permit().provider(USER, CONV, flow, image);
+      for (let i = 0; i < 8; i++) await p(req()).catch(() => {});
+    }
+    expect(requests().length).toBe(14); // TEXT 4 + IMAGE 6 + CONFIRM 4, all COUNT-only failures
+    await expect(early(req())).rejects.toThrow(/request tidak dikirim/);
+    for (const [flow, image] of flows) await refused(() => permit().provider(USER, CONV, flow, image), /alur ini sudah habis/);
+    expect([f.mock.calls.length, requests().length]).toEqual([14, 14]);
   });
   it("COUNT failure: no GENERATE; per-turn call cap = the flow's worst", async () => {
     const { kinds } = mockFetch({ countStatus: 500 });
-    await expect(permit().provider(USER, CONV, "TEXT")(req())).rejects.toThrow(/COUNT gagal/);
+    await expect((await permit().provider(USER, CONV, "TEXT", null))(req())).rejects.toThrow(/COUNT gagal/);
     expect(kinds).toEqual(["COUNT"]);
     mockFetch();
-    const p = permit().provider(USER, CONV, "CONFIRM");
+    const p = await permit().provider(USER, CONV, "CONFIRM", { sha256: await allowedImageSha256() });
     await p(req());
     await p(req());
     await expect(p(req())).rejects.toThrow(/batas call run/);
   });
   it.each([[null], ["gpt-6-sol"]])("model guard: a response reporting %s for a Luna request fails (usage still logged)", async (model) => {
     mockFetch({ model });
-    await expect(permit().provider(USER, CONV, "TEXT")(req())).rejects.toMatchObject({ cls: "MODEL_MISMATCH" });
+    await expect((await permit().provider(USER, CONV, "TEXT", null))(req())).rejects.toMatchObject({ cls: "MODEL_MISMATCH" });
     expect(ledger().filter((l) => l.kind === "usage" && l.http === "GENERATE").map((l) => [l.outcome, typeof l.cost_usd])).toEqual([["MODEL_MISMATCH", "number"]]);
   });
   it("modelGuard passes the requested model through unchanged", async () => {
     const r = { text: "{}", inputTokens: 1, outputTokens: 1, diag: { model: LUNA } } as Awaited<ReturnType<Parameters<typeof modelGuard>[0]>>;
     expect(await modelGuard(async () => r)(req())).toBe(r);
     await expect(modelGuard(async () => ({ ...r, diag: undefined }))(req())).rejects.toBeInstanceOf(ProviderError);
+  });
+});
+
+describe("image scope: only the REVIEWED clear fixture as stored by the upload path", () => {
+  const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+  it("the allowed hash is the re-encoded upload of clear.png (not the file bytes); other valid images and missing hashes are refused with 0 HTTP", async () => {
+    const raw = readFileSync("fixtures/ta3/clear.png");
+    const stored = sha((await processImage("image/png", raw)).data);
+    expect(await allowedImageSha256()).toBe(stored);
+    expect(sha(raw)).not.toBe(stored);
+    const { f } = mockFetch();
+    const other = sha((await processImage("image/png", readFileSync("fixtures/ta3/blurred_labels.png"))).data);
+    for (const flow of ["IMAGE", "CONFIRM"] as const) {
+      for (const image of [{ sha256: other }, { sha256: sha(raw) }, null])
+        await refused(() => permit().provider(USER, CONV, flow, image), /hanya untuk gambar sintetis/);
+      expect(await permit().provider(USER, CONV, flow, { sha256: stored })).toBeTypeOf("function");
+    }
+    expect([f.mock.calls.length, ledger()]).toEqual([0, []]);
   });
 });

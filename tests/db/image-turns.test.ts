@@ -9,7 +9,8 @@ import { loadConfig } from "@/mentor/core/config";
 import { ProviderError, type Provider, type ProviderRequest } from "@/mentor/providers/gemini";
 import { createConversation, createSnapshot, getConversation, IMAGE_LIMITS, runTurn, uploadAttachment } from "@/mentor/service";
 import { FIXTURE_ID } from "@/mentor/context/historical";
-import type { Flow, LivePermit } from "@/mentor/core/local-live";
+import { allowedImageSha256, localLive, type Flow, type LivePermit } from "@/mentor/core/local-live";
+import { readFileSync } from "node:fs";
 
 process.loadEnvFile(".env.local");
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -525,12 +526,14 @@ describe("D-61 local real-provider permit through the service (stub permit, scri
   const real = { useTestProvider: false };
   const permit = (p: Provider, refusal?: string) => {
     const asked: Flow[] = [];
-    const live: LivePermit = { scope: "smoke", provider: (_u, _c, flow) => {
+    const hashes: (string | null)[] = [];
+    const live: LivePermit = { scope: "smoke", provider: async (_u, _c, flow, image) => {
       if (refusal) throw new MentorError("FEATURE_UNAVAILABLE", refusal);
       asked.push(flow);
+      hashes.push(image?.sha256 ?? null);
       return p;
     } };
-    return { live, asked };
+    return { live, asked, hashes };
   };
   it("image on a real provider: refused without the permit; with it the permit builds the provider (IMAGE, then CONFIRM) and a replay never asks it", async () => {
     const { conv, att } = await setup();
@@ -562,5 +565,27 @@ describe("D-61 local real-provider permit through the service (stub permit, scri
       contexts: [{ source_type: "PLATFORM_DATA", context_id: snap.context.context_id, snapshot_id: snap.context.snapshot_id }], preferences_revision: 0 };
     expect(await code(runTurn(db, A, conv, chart, { ...deps(s.p, real), provider: null, live }))).toBe("FEATURE_UNAVAILABLE");
     expect([asked, s.seen.length]).toEqual([[], 0]);
+  });
+  it("the permit receives the server-side hash of the stored attachment (IMAGE and CONFIRM); a clear.png upload matches the allowed hash", async () => {
+    const conv = (await createConversation(db, A)).conversation_id;
+    const att = (await uploadAttachment(db, A, conv, { mime: "image/png", data: readFileSync("fixtures/ta3/clear.png") }, { ...IMAGE_LIMITS, dailyUploads: 10_000 })).attachment_id;
+    const s = scripted([observation()], [tutor()]);
+    const { live, hashes } = permit(s.p);
+    await runTurn(db, A, conv, await body(conv, att), { ...deps(s.p, real), provider: null, live });
+    const [obs] = await observations(att);
+    await runTurn(db, A, conv, await body(conv, att, { contexts: sel(att, { confirmed: { observation_id: obs.id, label_ids: ["lbl-3"] } }) }), { ...deps(s.p, real), provider: null, live });
+    expect(hashes).toEqual([await allowedImageSha256(), await allowedImageSha256()]);
+  });
+  it("the real permit refuses any other valid image (even named clear.png) before claim, quota and provider", async () => {
+    const { conv, att } = await setup(); // a valid PNG that is not the clear fixture
+    const before = await usage();
+    const s = scripted([observation()], [tutor()]);
+    const live = localLive({ MENTOR_LOCAL_LIVE: "smoke", NODE_ENV: "test", MENTOR_APP_ORIGIN: "http://127.0.0.1:3000", OPENAI_API_KEY: "sk-test-not-real-0000",
+      MENTOR_LOCAL_LIVE_USER: A, MENTOR_PRIMARY_MODEL: "gpt-6-luna", MENTOR_OBSERVER_MODEL: "gpt-6-sol" }, { approvalPath: "evals/does-not-exist.json", usagePath: "evals/does-not-exist.jsonl" });
+    expect(live).not.toBeNull();
+    const err = await runTurn(db, A, conv, await body(conv, att), { ...deps(s.p, real), provider: null, live }).catch((e) => e);
+    expect([err.code, err.message]).toEqual(["FEATURE_UNAVAILABLE", expect.stringMatching(/hanya untuk gambar sintetis/)]);
+    expect([s.seen.length, await usage()]).toEqual([0, before]);
+    expect((await db.from("mentor_turns").select("id").eq("conversation_id", conv)).data).toEqual([]);
   });
 });

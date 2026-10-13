@@ -1,3 +1,11 @@
+## Antrean aktif — smoke OpenAI lewat app lokal, lalu trial owner (13 Oktober 2026)
+
+Owner meminta Claude mengecek jawaban/output AI nyata sebelum owner mencoba sendiri. [Satu handoff](reviews/D61-LOCAL-OPENAI-SMOKE-HANDOFF.md) mencakup wiring budget/izin lokal minimum secara offline, tiga alur app nyata (text, gambar, konfirmasi), review hasil lalu trial owner terbatas jika lolos. Tidak mengulang eval46text/24gambar. Ini menggantikan antrean sebelumnya yang hanya meminta acceptance dari laporan.
+
+Source menunjukkan service masih memblokir image provider nyata dan getProvider belum otomatis memakai budget runner. Jangan hanya mengganti env atau menganggap eval in-memory membuktikan app siap. Scope sintetis lokal; plafon global424HTTP/USD2.50 tidak dinaikkan. Target batas tambahan28HTTP/USD0.25, terdiri smoke14 dan trial14 bersyarat, di dalam sisa ledger; baca ulang sebelum live. Codex hanya menyiapkan docs, belum mengubah app/approval atau memanggil API.
+
+Retest UI Safari tiga poin sudah selesai. Human acceptance kualitas text/gambar tetapPENDING; produksiimagefalse. Ledger checkpoint368HTTP/committedUSD0.7104131 belum berubah. Semua antrean historis di bawah superseded.
+
 ## Antrean aktif — retest UI owner selesai; acceptance kualitas (13 Oktober 2026)
 
 Owner13Okt12:30–12:36WIB melaporkan tampilan lebih baik, konfirmasi terbawa ke follow-up dan tetap setelahrefresh, serta Safari200% aman dipakai. [Catatan source/screenshot dan batas scope](reviews/D61-ACCEPTANCE-UAT.md). Retest3poin utama selesai; tidak ada UI blocker baru dilaporkan. Tidak mengulang upload/centang/UI patch/evalAPI.

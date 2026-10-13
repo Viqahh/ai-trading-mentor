@@ -1,3 +1,9 @@
+## Instruksi owner — smoke OpenAI lewat aplikasi lokal (13 Oktober 2026)
+
+Owner meminta Claude memeriksa jawaban/output AI nyata sebelum trial owner. [Handoff lengkap](reviews/D61-LOCAL-OPENAI-SMOKE-HANDOFF.md) dan WORK-NEXT kini menetapkan satu antrean: wiring izin/budget lokal minimum → tiga smoke app nyata → review agent → trial owner bersyarat. Source service masih memblokir image provider nyata; getProvider app belum memakai budget COUNT/ledger runner. Eval in-memory yang selesai tidak membuktikan integrasi app nyata.
+
+Codex menyiapkan docs saja: belum ada patch app, approval amendment, COUNT atau GENERATE. Ledger368/424 dan committedUSD0.7104131 tetap. Rencana tambahan maksimum28HTTP/USD0.25 di dalam plafon424/USD2.50, scope lokal sintetis. Retest UI mock selesai; acceptance kualitas manusia tetapPENDING dan image produksi defaultfalse. Tidak menjalankan ulang46text/24gambar.
+
 ## Retest owner Safari — tiga poin utama selesai (13 Oktober 2026)
 
 Owner melaporkan layout lebih baik, konfirmasi pada follow-up dan refresh tetap1label, serta zoom200% aman dipakai. [Catatan sumber/scope](reviews/D61-ACCEPTANCE-UAT.md). Ini retest UI mock yang selesai, bukan acceptance kualitas OpenAI46text/24gambar. Tidak ada UI blocker baru dilaporkan; formal human gates tetapPENDING. Antrean berikutnya keputusan atas review kualitas yang sudah tersedia, tanpa API atau patch baru. Mobilefisik/Figma/keyboard lengkap tidak diklaimPASS. Ledger checkpoint368/424 unchanged.

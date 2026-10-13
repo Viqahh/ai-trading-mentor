@@ -1,3 +1,10 @@
+## Blocker preview ditutup: grant service_role di cloud (14 Oktober 2026) — mendahului antrean di bawah
+
+- **Penyebab:** `GET /api/mentor/preferences` 500 karena `permission denied for table mentor_preference_revisions`. Tabel TA1 di cloud tidak punya grant `service_role`, yang di lokal tersedia lewat default privileges.
+- **Perbaikan:** migration `20261014000001` (grant eksplisit), sudah di-push ke cloud; preferensi kini termuat. AI tetap OFF.
+
+**Satu antrean aktif:** owner retest di https://ai-trading-mentor-preview-4mqr4xxju-viqahhs-projects.vercel.app — login → upload `clear.png` → refresh, lalu lapor. Bila lolos, agent menyalakan permit dan memulai smoke cloud tiga alur (maks 14 HTTP / USD0.12).
+
 ## Preview terdeploy dengan AI mati — menunggu cek login/upload owner (13 Oktober 2026) — mendahului antrean di bawah
 
 - **Preview:** https://ai-trading-mentor-preview-4mqr4xxju-viqahhs-projects.vercel.app, dilindungi Vercel SSO; env Preview saja; signup Supabase mati; Git auto-deploy dimatikan.

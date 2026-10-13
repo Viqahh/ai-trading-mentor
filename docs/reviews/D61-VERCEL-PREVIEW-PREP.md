@@ -55,3 +55,15 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
 - **Preview AI mati:** `https://ai-trading-mentor-preview-4mqr4xxju-viqahhs-projects.vercel.app` (READY, `sin1`). Tanpa login Vercel, semua path → 302 ke Vercel SSO.
 - **Belum dicek agent:** login, upload dan riwayat membutuhkan password owner. Agent tidak memasukkan password owner dan tidak membuat sesi atas nama owner, jadi pengecekan ini dilakukan owner.
 - **Ledger cloud:** tetap 382 / USD0.7492049, scope CLOUD-PREVIEW `enabled=false`. 0 request OpenAI.
+
+## Blocker "Terjadi kesalahan server" setelah login owner (14 Oktober 2026) — ditutup, AI tetap OFF
+- **Request gagal** (runtime log deployment `4mqr4xxju`): `GET /api/mentor/preferences` → 500, request_id `cedafeb0-eae8-44a2-9904-6a88ad10cc60` (sebelumnya `c1696b0f-d9b1-46e0-8ec3-f57973a7ac60`), `mentor_error`: `permission denied for table mentor_preference_revisions`.
+- **Penyebab (dicek dengan `has_table_privilege`, bukan ditebak):** di cloud `service_role` tidak punya hak apa pun atas `mentor_conversations`, `mentor_preference_revisions`, `mentor_turns` dan `mentor_usage_daily`. Migration TA1 mengandalkan default privileges stack lokal, yang tidak dipakai project cloud baru. Lokal memiliki `siud`, sehingga test lokal tidak menangkapnya.
+- **Perbaikan:** migration additive `20261014000001_service_role_table_grants.sql` dengan grant eksplisit `select, insert, update, delete` ke `service_role` untuk keempat tabel itu (sama dengan lokal). `anon`/`authenticated` tetap tanpa grant; trigger dan RLS tidak berubah. Dry-run lalu push ke `nsjyakdlrlmhcoliqddo` (ref diverifikasi).
+- **Verifikasi:**
+  - grant cloud kini `siud` di keempat tabel, `anon` tidak;
+  - `getPreferences` aplikasi terhadap cloud berhasil (revision 0, read-only); semua tabel mentor terbaca;
+  - test:db lokal hijau.
+  - Tidak perlu redeploy (perbaikan DB). 0 request OpenAI; ledger cloud tetap 382 / USD0.7492049; scope tetap disabled.
+- **Pencegahan:** sebelum deploy cloud, cek `has_table_privilege('service_role', …)` semua tabel `public` lewat `npx supabase db query --linked`.
+- **Retest owner:** login di Preview yang sama → upload `clear.png` (lihat "Belum dianalisis") → refresh (draft tetap). Belum diverifikasi agent karena membutuhkan sesi owner.

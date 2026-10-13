@@ -1,3 +1,11 @@
+## Preview terdeploy dengan AI mati — menunggu cek login/upload owner (13 Oktober 2026) — mendahului antrean di bawah
+
+- **Preview:** https://ai-trading-mentor-preview-4mqr4xxju-viqahhs-projects.vercel.app, dilindungi Vercel SSO; env Preview saja; signup Supabase mati; Git auto-deploy dimatikan.
+- **Insiden:** deployment pertama otomatis menjadi Production (domain publik, HTTP 500, tanpa env/AI). Owner disarankan menghapusnya.
+- **Rincian:** [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md).
+
+**Satu antrean aktif:** owner login ke URL Preview, upload `clear.png` (lihat preview "Belum dianalisis"), refresh (riwayat/draft tetap), lalu melapor. Setelah itu agent menyalakan permit (env on + redeploy + scope DB enabled) dan owner menjalankan tiga alur di satu percakapan; agent mereview dari DB, mematikan kill switch dan mengekspor receipt. Maks 14 HTTP / USD0.12.
+
 ## Antrean aktif — project Vercel, Auth owner dan key Preview (13 Oktober 2026)
 
 [Penutupan review Codex](reviews/D61-VERCEL-PREVIEW-PREP-CODEX-REVIEW.md) menerima guard jumlah request dan finite USD pada `0ec7f16`; tujuh cek source independen lolos dengan 0 network. Tidak meminta patch atau rerun lagi. Supabase preview (ref `nsjyakdlrlmhcoliqddo`, Singapura) sudah menerima sembilan migration dan ledger 382 / USD0.7492049; impor ulang 0 menurut laporan Claude. Scope AI masih disabled. Codex tidak menjalankan operasi cloud.

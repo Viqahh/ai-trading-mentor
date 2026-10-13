@@ -43,3 +43,15 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
   - Hobby: durasi function maks 300 s, body 4,5 MB, 1 region yang bisa diganti. Ditambahkan `vercel.json` region `sin1` (dekat database) dan `.vercel` di `.gitignore`.
   - Project dibuat lewat `vercel link` dari CLI, bukan impor Git, karena impor Git dari branch default akan langsung membuat deployment Production.
 - **Auth:** menunggu owner — matikan signup dan buat user owner sendiri di dashboard.
+
+## Deploy Preview dengan AI mati (13 Oktober 2026, malam)
+- **Linkage:** project `ai-trading-mentor-preview` (`prj_ypcJsNwfuQ1plJI9Nn7iRGmxoHY4`, team `viqahhs-projects`, Hobby) ter-link ke GitHub `Viqahh/ai-trading-mentor` dengan **Production Branch `feat/ta1-text-mentor`** dan auto-deploy. Sebelum push apa pun, `vercel.json` diberi `git.deploymentEnabled: false` (`2766c47`): push berikutnya terbukti tidak membuat deployment. Deploy hanya lewat `vercel deploy`. `.vercelignore` mengecualikan `.env*`, ledger, docs dan tests.
+- **Akun owner:** satu-satunya user Supabase Auth, `fc1d388c-e527-4e4b-9cb2-d4ec607c5161`, terkonfirmasi. Signup: awalnya `disable_signup=false`, sekarang `true` (diverifikasi lewat `/auth/v1/settings`).
+- **Env (Preview saja):** Supabase URL/anon (encrypted), service-role (sensitive), model/cap, `MENTOR_IMAGE_ENABLED=true`, `MENTOR_PREVIEW_PROJECT_ID`, `MENTOR_PREVIEW_OWNER_ID`, `MENTOR_PREVIEW_LIVE=off`, `MENTOR_APP_ORIGIN=vercel-deployment`, serta `OPENAI_API_KEY` dari owner. Tidak ada env Production.
+- **Insiden — deployment Production tidak disengaja:** deployment pertama sebuah project otomatis menjadi Production meskipun memakai `vercel deploy` tanpa `--prod` (`dpl_2dgdDqW2Ze7ggv6tjc4WBYRwKgsi`, alias `ai-trading-mentor-preview.vercel.app`).
+  - Domain itu bisa diakses publik, tetapi tanpa env sehingga hanya menghasilkan HTTP 500. Tidak ada Supabase, OpenAI atau AI (permit mensyaratkan `VERCEL_ENV=preview`).
+  - Tidak dihapus agent (penghapusan permanen); rekomendasi: owner menghapusnya di dashboard.
+- **Origin:** deploy CLI tidak punya alias branch, jadi `MENTOR_APP_ORIGIN=vercel-deployment` = `https://$VERCEL_URL` (env sistem, host tepat), dipakai upload dan permit preview (`2fc087c`). Checks: unit 375/375, build, e2e 35/35, ai-budget DB 7/7.
+- **Preview AI mati:** `https://ai-trading-mentor-preview-4mqr4xxju-viqahhs-projects.vercel.app` (READY, `sin1`). Tanpa login Vercel, semua path → 302 ke Vercel SSO.
+- **Belum dicek agent:** login, upload dan riwayat membutuhkan password owner. Agent tidak memasukkan password owner dan tidak membuat sesi atas nama owner, jadi pengecekan ini dilakukan owner.
+- **Ledger cloud:** tetap 382 / USD0.7492049, scope CLOUD-PREVIEW `enabled=false`. 0 request OpenAI.

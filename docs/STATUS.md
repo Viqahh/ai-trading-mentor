@@ -1,5 +1,5 @@
 ## Guard sync diterima; project Vercel dan akun owner pending (13 Oktober 2026)
-
+Updated: 13 Oktober 2026 · Preview Vercel terdeploy dengan AI mati (4mqr4xxju, sin1, SSO-protected, env Preview saja); Git auto-deploy dimatikan; deployment Production pertama tidak disengaja (500, tanpa env) menunggu keputusan owner · Supabase signup mati, owner fc1d388c · ledger 382 / USD0,7492049, 0 request OpenAI · human acceptance PENDING
 Source `0ec7f16` / checkpoint `5915314` memenuhi koreksi jumlah request dan finite committed USD. Tujuh cek source independen Codex lolos dengan 0 network; [review penutupan](reviews/D61-VERCEL-PREVIEW-PREP-CODEX-REVIEW.md). Checks delapan unit, lint dan typecheck berasal dari Claude. Codex tidak mengubah source atau mengirim API.
 
 Cloud menurut laporan Claude: Supabase AI-Trading-Mentor-Preview `nsjyakdlrlmhcoliqddo` / ap-southeast-1, sembilan migration additive, ledger 382 / USD0.7492049 dan reimport 0; scope Preview disabled. Vercel `viqahh` / `viqahhs-projects` login valid, belum ada project mentor. Owner menyiapkan link project, Auth owner dan key Preview, lalu Claude melanjutkan runbook yang sama. Belum ada deployment, secret Vercel atau OpenAI cloud; human quality acceptance PENDING. Codex tidak memverifikasi cloud API langsung.

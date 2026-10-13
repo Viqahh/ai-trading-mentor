@@ -1,3 +1,9 @@
+## Penutupan Codex — dua guard trial diterima (13 Oktober 2026)
+
+Source88e474e/docsd86fbd7 sesuai koreksi: COUNT+GENERATE dibatasi perHTTP dan binding dibaca ulang sebelum reservasi; hash attachmentcanonical dicek server-side sebelum claim untuk IMAGE/CONFIRM. [Review penutupan](reviews/D61-LOCAL-OPENAI-SMOKE-CODEX-REVIEW.md). Check source/hook independen dengan stubs/network0:COUNT5/6 dan instancebaru ditolak setelah4COUNTfailures. Tests364unit/DB69/e2e35/lint/typecheck/build menurutClaude. Root tidak menjalankanMac/API.
+
+Smoke app tiga alur tetapditerima; antrean hanya trialownerOpenAI nyata (Safari privat, clearfixture, tiga alur), tanpa patch/rerun. Ledger376HTTP/committedUSD0.730261/APP-OWNER0 dibaca; tidakdiubah. Human kualitasPENDING; flagproduksifalse. Vercel belumdisiapkan dari permitlokal ini.
+
 ## Review Codex smoke app — jawaban diterima, dua guard trial offline (13 Oktober 2026)
 Updated: 13 Oktober 2026 · Smoke OpenAI app PASS (agent); guard trial (HTTP per request incl. COUNT gagal, clear-only) ditutup 88e474e; trial owner READY (offline preflight), NOT_RUN · human acceptance PENDING · ledger 376 HTTP (185 COUNT, 191 GENERATE), committed $0,730261
 [Review/handoff](reviews/D61-LOCAL-OPENAI-SMOKE-CODEX-REVIEW.md): tiga jawaban smoke nyata memenuhi kriteria; ledger delapan HTTP sesuai empatgeneration+COUNT. Dua finding pada izin: guard scope menghitung GENERATE saja sehingga COUNT-only tidak mengurangi14HTTP, dan fixture clear-only belum dicek terhadap bytes server. Guard pertama direproduksi dari source dengan dependency stubs/network0. Antrean hanya koreksi offline → trial owner, tanpa rerun AI. Laporan smoke tetap diterima/immutable; formalhuman acceptancePENDING. Codex tidak menjalankan server Mac.

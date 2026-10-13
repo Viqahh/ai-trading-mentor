@@ -1,3 +1,11 @@
+## Antrean aktif — guard diterima, trial owner AI nyata (13 Oktober 2026)
+
+Codex menerima dua guard pada88e474e/d86fbd7; [penutupan review](reviews/D61-LOCAL-OPENAI-SMOKE-CODEX-REVIEW.md). Hook perHTTP memperbaiki COUNT-only dan providerstale; hashcanonical server memperbaiki clear-only. Check source Codex menolak COUNT5/6+instancebaru dengan network0. Checks364unit/69DB/35e2e berasal dari Claude. Tidak ada patch atau rerunAPI berikutnya.
+
+**Satu antrean:** owner buka jendela privat Safari → http://127.0.0.1:3000 → login devA, conversationbaru. Kirim satu konsep (RSI), upload fixtures/ta3/clear.png dan Jelaskan gambar ini, lalu konfirmasi2257.83 dan kirim pertanyaan label/refresh. Jawaban baru OpenAI; riwayat mock lama tidak berubah. Hanya tiga alur ini, jangan memakai gambarpribadi/windowlain. Jatah owner14HTTP utuh menurutledger376HTTP/APP-OWNER0 saat review; bacaulang jika sudah dipakai. ServerREADY berdasarkan laporanClaude/preflight, root tidak memeriksa prosesMac.
+
+Setelah hasil trial/keputusan nyata, siapkan Vercel Preview dengan scope/config hosting tersendiri. Humanacceptance belumdiisi agent. Semua antrean koreksi lama di bawah superseded; bukti46text/24gambar tetapdibekukan.
+
 ## Guard trial ditutup — trial owner READY (13 Oktober 2026) — mendahului antrean di bawah
 
 - **Guard (88e474e):** batas HTTP per request (termasuk COUNT gagal) dan gambar clear-only, diverifikasi offline. Detail di [laporan smoke](reviews/D61-LOCAL-OPENAI-SMOKE.md).

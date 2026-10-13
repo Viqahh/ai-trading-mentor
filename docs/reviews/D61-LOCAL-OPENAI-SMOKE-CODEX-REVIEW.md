@@ -1,3 +1,17 @@
+## Penutupan review — dua guard diterima (13 Oktober 2026)
+
+Baseline aplikasi88e474e, docs d86fbd757225bf1d059fcbe62b46bb68d1549165. Kedua finding di bawah CLOSED dalam scope lokal ini; bagian lama dipertahankan sebagai audit, bukan tugas aktif.
+
+- Hook beforeRequest berjalan sinkron sebelum setiap baris COUNT/GENERATE; membaca ulang ledger, menghitung semuaHTTP, limit perflow4/6/4, scope14 dan generation7, serta conversation binding. Provider yang dibuat lebih awal tetap tunduk pada ledger saat mengirim.
+- Source check independen Codex dengan fungsi localLive dan budgetedProvider aktual, dependency stubs/temp state dan network0: enam percobaan COUNT error hanya menghasilkan empatCOUNT,0GENERATE; requestkelima/keenam dan instancebaru ditolak. Ini check source/hook, bukan SDK/API/Mac integration.
+- IMAGE/CONFIRM menerima hash attachment server dari query owner+conversation sebelum claim. allowedImageSha256 memeriksa fixture bytes terhadap manifest dan memakai processImage yang sama untuk hash canonical. Source dan tes unit/DB menunjukkan gambar lain/missinghash/originalhash ditolak; cache/replay tidak melewati guard. Codex tidak menjalankan sharp/Supabase di Mac; bukti runtime itu dari tes Claude.
+- Tests baru mencakup COUNT-only14scope, providerstale, hashcanonical dan servicepreclaim. Lint/typecheck/unit364/build/DB69/e2e35PASS menurut laporan Claude; tidak diklaim dijalankan Codex.
+- Ledger dibaca independen:376HTTP,185COUNT,191GEN termasuk7legacy; APP-OWNER0. Smoke terdahulu tetap diterima, tanpa bayarulang.
+
+Tidak ada finding baru yang mengharuskan patch/rerun dalam scope koreksi ini. Satu antrean: owner trial tiga alur di http://127.0.0.1:3000, conversationbaru Safari privat, hanya clear.png, jatah14HTTP. Server running/READY menurut laporan Claude dan preflightoffline; Codex tidak mengakses localhost Mac. Human acceptance kualitasPENDING sampai keputusan nyata. Vercel sesudah trial dan persiapan environment tersendiri, bukan dari flaglokal.
+
+---
+
 # D-61 — review Codex: smoke aplikasi OpenAI dan dua guard trial
 
 Baseline: eda2a516f64a27098c4c69f2e009f8711e544b85 (13 Oktober 2026). Source local-live a311876; laporan dan ledger dibaca independen. Codex tidak menjalankan server Mac atau API.

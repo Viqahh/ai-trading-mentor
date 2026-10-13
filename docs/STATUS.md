@@ -1,3 +1,9 @@
+## Review Codex persiapancloud — akses pending; satu assertUSD perlu diperbaiki (13 Oktober 2026)
+
+[Review](reviews/D61-VERCEL-PREVIEW-PREP-CODEX-REVIEW.md): budgetstore/RPC/permitpreview/capupload dan scoperestriction sesuai arahhandoff. Checks366unit/76DB/35e2e menurutClaude, tidakdiulangCodex. Ledger independently382HTTP/committedUSD0.7492049; ownerIMAGE+CONFIRM, TEXT0. Belumclouddeploy.
+
+Findingentrysync: count382 sama tetapi committedlocal0.7492049/cloud0.7 masihcallbacksuccess denganequal:false. Checksource+stubs/network0. Claude tutup guardUSD+finite offline; owner menyiapkan aksesakun/targethosting. Ini satu milestoneexisting, bukan API/migrationcloud baru atau evalulang. Runtimecloud/Auth/bundling/cleanup tetapbelumdibuktikan. HumanqualityacceptancePENDING.
+
 ## Owner trial report dan handoff hosting (13 Oktober 2026)
 Updated: 13 Oktober 2026 · Vercel Preview privat: persiapan offline selesai (budget Postgres atomik, permit preview, cap upload 4 MiB), BLOCKED pada akses Vercel/Supabase cloud · trial owner lokal IMAGE+CONFIRM selesai (6 HTTP), permit lokal ditutup · ledger 382 HTTP (188 COUNT, 194 GENERATE), measured $0,5236049, committed $0,7492049 · human acceptance PENDING
 Owner menyatakan trial selesai dan loadingsekitar5–10detik (perkiraan, bukan telemetry). Tidakada finding baru selain pertanyaan latency pada chatini; bukan skor human46/24 yang dibuat agent. Dua guard lokal sudahditerima02dee29. Claude perlu rekonsiliasi ledger/turnMac trialread-only; Git terakhir376HTTP/USD0.730261 tidakdiklaim saldo sesudahtrial.

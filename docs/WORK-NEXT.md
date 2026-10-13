@@ -1,3 +1,11 @@
+## Antrean aktif — akses hosting dan satu gate rekonsiliasi offline (13 Oktober 2026)
+
+[Review Codex5b761eb](reviews/D61-VERCEL-PREVIEW-PREP-CODEX-REVIEW.md) menerima desain persiapancloud secara umum; runtimecloud belumdiuji. Satufinding kecil pada entryledger: requests sama/committedUSDbeda hanyaequal:false, tidakreject. Reproduksi sourcewithstubs/network0. Claude memperbaiki assertUSD/finite+regression offline di batchexisting; tidak mengulangAPI/DB/e2e tanpa sourcechange relevan.
+
+Owner menyiapkan loginVercel/Supabase dan targetdedicatedpreview serta Authowner. Tidak perlu mengirimsecrets atau mengulangizinCLI reversibel. Sesudah akses+gate siap, lanjut runbook yang sama sampai privatepreviewtested. Janganmenggunakan tokenlama ditolak, projectlain atau mengaktifkanAPI sebelum checkpointrequests+USDidentik.
+
+Ledgerread-only382HTTP/188COUNT/194GEN, committedUSD0.7492049. TrialownerIMAGE+CONFIRM nyata; TEXTtidakdipakai. Localpermit dibekukan, cloudbelumdeployed. Plafonpreview396/USD0.8692049 dengan14HTTP/USD0.12 tambahan tidakberubah. Humanqualityacceptance masihPENDING. Root hanya review/docs,0API.
+
 ## Vercel Preview privat — persiapan offline selesai, BLOCKED pada akses hosting (13 Oktober 2026) — mendahului antrean di bawah
 
 - **Runbook dan hasil:** [D61-VERCEL-PREVIEW-PREP](reviews/D61-VERCEL-PREVIEW-PREP.md).

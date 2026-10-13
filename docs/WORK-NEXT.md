@@ -1,3 +1,11 @@
+## Blocker NOT_APPROVED ditutup: approval tidak ikut bundle function turns (14 Oktober 2026) — mendahului antrean di bawah
+
+- **Penyebab:** key `outputFileTracingIncludes` berisi literal `[id]` diartikan Turbopack sebagai kelas glob, sehingga approval tidak ikut ke function. Percobaan owner ditolak sebelum claim: 0 HTTP.
+- **Perbaikan:** `1f706a2` (key `*`, postbuild check-trace, regression test). Log build Vercel membuktikan approval, `clear.png` dan manifest ada di trace.
+- **Rincian:** [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md).
+
+**Satu antrean aktif:** owner menjalankan tiga alur di https://ai-trading-mentor-preview-bmqki44x2-viqahhs-projects.vercel.app dalam satu percakapan (konsep → clear.png "Jelaskan gambar ini." → konfirmasi 2257.83 + pertanyaan). Setelah itu agent mereview output dari DB, mematikan kill switch, lalu mengekspor dan merekonsiliasi receipt. Maks 14 HTTP / USD0.12; ledger awal 382 / USD0.7492049.
+
 ## Blocker preview ditutup: grant service_role di cloud (14 Oktober 2026) — mendahului antrean di bawah
 
 - **Penyebab:** `GET /api/mentor/preferences` 500 karena `permission denied for table mentor_preference_revisions`. Tabel TA1 di cloud tidak punya grant `service_role`, yang di lokal tersedia lewat default privileges.

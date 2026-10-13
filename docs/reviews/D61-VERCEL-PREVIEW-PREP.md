@@ -67,3 +67,24 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
   - Tidak perlu redeploy (perbaikan DB). 0 request OpenAI; ledger cloud tetap 382 / USD0.7492049; scope tetap disabled.
 - **Pencegahan:** sebelum deploy cloud, cek `has_table_privilege('service_role', …)` semua tabel `public` lewat `npx supabase db query --linked`.
 - **Retest owner:** login di Preview yang sama → upload `clear.png` (lihat "Belum dianalisis") → refresh (draft tetap). Belum diverifikasi agent karena membutuhkan sesi owner.
+
+## Blocker NOT_APPROVED pada smoke cloud (14 Oktober 2026) — ditutup
+- **Gejala:** percobaan TEXT pertama owner di `k2lpkzxtk` ditolak dengan `NOT_APPROVED: evals/openai-approval-cloud-preview.json tidak ada`. Penolakan terjadi sebelum claim: 0 turn, 0 request OpenAI, ledger tetap 382 / USD0.7492049. Scope langsung dimatikan.
+- **Penyebab:**
+  - Next 16 membangun dengan Turbopack. Jalur `outputFileTracingIncludes` JS (`collect-build-traces`) tidak dijalankan untuk Turbopack.
+  - Turbopack mencocokkan key sebagai glob ketat, sehingga `"/api/mentor/conversations/[id]/turns"` diartikan sebagai kelas karakter `[id]` dan tidak cocok dengan route apa pun. Akibatnya include diabaikan tanpa peringatan.
+  - `clear.png` dan manifest tetap ikut karena di-`readFileSync` dengan path literal (dilacak statis). Approval dibaca lewat path parameter, sehingga tidak ikut ke function.
+  - Bukti:
+    - `route.js.nft.json` build sebelumnya berisi `clear.png` dan manifest tanpa approval.
+    - API files deployment `k2lpkzxtk` menunjukkan approval hanya ada di `src/` (upload sumber), bukan di function.
+- **Perbaikan (`1f706a2`):**
+  - Key diganti menjadi `"/api/mentor/conversations/*/turns"`.
+  - `postbuild` (`scripts/check-trace.mjs`) menggagalkan build bila trace function turns tidak memuat approval, `clear.png` atau manifest.
+  - Regression test dengan semantik glob ketat (`path.matchesGlob`): gagal pada key lama, lolos pada key baru.
+  - Guard, approval dan budget tidak berubah.
+- **Verifikasi:**
+  - Trace lokal memuat ketiga file.
+  - Simulasi cwd berisi hanya file trace: `loadOpenAIApproval` valid (reason null) dan hash canonical `clear.png` terhitung.
+  - Unit 376/376, lint dan typecheck lolos.
+  - Log build Vercel deployment `dpl_7JxG1xowv1nCwUNFm1YkxQtRHTLm` mencetak `turns function trace includes: evals/openai-approval-cloud-preview.json, fixtures/ta3/clear.png, fixtures/ta3/manifest.json`.
+- **Deployment baru:** `https://ai-trading-mentor-preview-bmqki44x2-viqahhs-projects.vercel.app`, target Preview (null), READY, `sin1`, tanpa alias, 302 ke Vercel SSO. Scope CLOUD-PREVIEW diaktifkan kembali setelah verifikasi: 382 / USD0.7492049, scope 0 HTTP, belum terikat.

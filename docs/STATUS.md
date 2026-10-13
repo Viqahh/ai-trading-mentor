@@ -1,3 +1,7 @@
+## Smoke cloud: blocker bundling approval ditutup, scope aktif kembali (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Percobaan TEXT pertama ditolak NOT_APPROVED (0 HTTP): approval tidak ikut function turns karena Turbopack mengartikan key tracing literal `[id]` sebagai glob → fix `1f706a2` (key `*`, postbuild check-trace, regression test), dibuktikan di log build Vercel · Preview `bmqki44x2` (target Preview, sin1, SSO) · scope CLOUD-PREVIEW enabled, ledger 382 / USD0,7492049, 0 HTTP cloud · menunggu tiga alur owner · human acceptance PENDING
+Rincian: [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md). Unit 376/376, lint, typecheck. Tidak ada OpenAI call, approval baru, perubahan budget/prompt/model atau eval ulang.
+
 ## Guard sync diterima; project Vercel dan akun owner pending (13 Oktober 2026)
 Updated: 14 Oktober 2026 · Blocker preview ditutup: 500 pada /api/mentor/preferences karena tabel TA1 cloud tanpa grant service_role → migration 20261014000001 (grant eksplisit) di-push, preferensi termuat · AI OFF, 0 request OpenAI · menunggu retest owner (login/upload/refresh) · ledger 382 / USD0,7492049 · human acceptance PENDING
 Source `0ec7f16` / checkpoint `5915314` memenuhi koreksi jumlah request dan finite committed USD. Tujuh cek source independen Codex lolos dengan 0 network; [review penutupan](reviews/D61-VERCEL-PREVIEW-PREP-CODEX-REVIEW.md). Checks delapan unit, lint dan typecheck berasal dari Claude. Codex tidak mengubah source atau mengirim API.

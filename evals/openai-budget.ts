@@ -111,51 +111,82 @@ export function openaiPreflight(env: Record<string, string | undefined>, o: { un
     remaining_usd: approval ? Number((approval.max_cost_usd - t.committed_usd).toFixed(6)) : null };
 }
 
-/** Wraps the real provider. Refusals before sending throw QUOTA_OR_BILLING (runners halt on it) and write nothing. */
-export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval; count: InputCounter; usagePath: string; runId: string; runner: string;
-  unit: () => string; maxCalls: number; now?: () => number;
-  /** Extra synchronous limit check right before each request line (COUNT and GENERATE); throw to refuse. No await in between. */
-  beforeRequest?: (http: "COUNT" | "GENERATE") => void }) {
-  const a = o.approval;
-  const now = o.now ?? Date.now;
-  let sent = 0;
-  let counts = 0;
-  const refuse = (why: string): never => { throw new ProviderError("QUOTA_OR_BILLING", `${why}; request tidak dikirim.`); };
-  /** Ledger line written before its HTTP request; a failed write throws, so the request is not sent. */
-  const logRequest = (http: "COUNT" | "GENERATE", req: { model: string; image?: unknown }, extra: Record<string, unknown>) => {
-    o.beforeRequest?.(http);
-    const id = randomUUID();
-    appendFileSync(o.usagePath, JSON.stringify({ kind: "request", id, http, at: new Date(now()).toISOString(), run_id: o.runId, runner: o.runner,
-      unit: o.unit(), model: req.model, image: Boolean(req.image), ...extra }) + "\n");
-    return id;
-  };
-  const logUsage = (id: string, http: "COUNT" | "GENERATE", fields: Record<string, unknown>) => {
+/** A refusal from a budget store before any request line is written (REQUESTS, COST or a store-specific reason). */
+export class BudgetRefusal extends Error {}
+/**
+ * Where request/usage lines live. reserve() checks the caps and writes the request line in one step, before the HTTP
+ * call (the file store does it synchronously, no await in between; a DB store does it in one locked transaction).
+ * usage() is best-effort: a missing usage line keeps the reservation counted.
+ */
+export type BudgetStore = {
+  reserve(r: { line: Record<string, unknown> & { id: string; http: "COUNT" | "GENERATE" }; needRequests: number; needUsd: number }): void | Promise<void>;
+  usage(line: Record<string, unknown> & { id: string }): void | Promise<void>;
+};
+/** The shared append-only JSONL ledger (evals, local app permit). `beforeRequest` = extra synchronous check, may throw. */
+export const fileStore = (path: string, a: Pick<OpenAIApproval, "max_requests" | "max_cost_usd">, beforeRequest?: (http: "COUNT" | "GENERATE") => void): BudgetStore => ({
+  reserve({ line, needRequests, needUsd }) {
+    const t = ledgerTotals(path);
+    if (t.requests + needRequests > a.max_requests) throw new BudgetRefusal("REQUESTS");
+    if (t.committed_usd + needUsd > a.max_cost_usd) throw new BudgetRefusal("COST");
+    beforeRequest?.(line.http);
+    appendFileSync(path, JSON.stringify(line) + "\n"); // a failed write throws: the request is not sent
+  },
+  usage(line) {
     try {
-      appendFileSync(o.usagePath, JSON.stringify({ kind: "usage", id, http, at: new Date(now()).toISOString(), ...fields }) + "\n");
+      appendFileSync(path, JSON.stringify(line) + "\n");
     } catch {
       // the request line already reserved its cost; a missing usage line keeps that reservation counted
     }
+  },
+});
+
+/** Wraps the real provider. Refusals before sending throw QUOTA_OR_BILLING (runners halt on it) and write nothing. */
+export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval; count: InputCounter; usagePath?: string; runId: string; runner: string;
+  unit: () => string; maxCalls: number; now?: () => number;
+  /** Extra synchronous limit check right before each request line of the file ledger (COUNT and GENERATE); throw to refuse. */
+  beforeRequest?: (http: "COUNT" | "GENERATE") => void;
+  /** Another ledger (hosted preview: Postgres). Default: the file ledger at usagePath. */
+  store?: BudgetStore }) {
+  const a = o.approval;
+  const now = o.now ?? Date.now;
+  const store = o.store ?? fileStore(o.usagePath ?? OPENAI_USAGE_PATH, a, o.beforeRequest);
+  let sent = 0;
+  let counts = 0;
+  const refuse = (why: string): never => { throw new ProviderError("QUOTA_OR_BILLING", `${why}; request tidak dikirim.`); };
+  /** Request line reserved before its HTTP request; a refusal or failed write throws, so the request is not sent. */
+  const logRequest = async (http: "COUNT" | "GENERATE", req: { model: string; image?: unknown }, extra: Record<string, unknown> & { reserved_usd: number },
+    need: { requests: number; usd: number }, refusal: (code: string) => string) => {
+    const id = randomUUID();
+    try {
+      await store.reserve({ line: { kind: "request", id, http, at: new Date(now()).toISOString(), run_id: o.runId, runner: o.runner,
+        unit: o.unit(), model: req.model, image: Boolean(req.image), ...extra }, needRequests: need.requests, needUsd: need.usd });
+    } catch (e) {
+      if (e instanceof BudgetRefusal) refuse(refusal(e.message));
+      throw e;
+    }
+    return id;
   };
+  const logUsage = (id: string, http: "COUNT" | "GENERATE", fields: Record<string, unknown>) =>
+    Promise.resolve(store.usage({ kind: "usage", id, http, at: new Date(now()).toISOString(), ...fields })).catch(() => {});
   /** Official COUNT with its own ledger line; `withGenerate` also requires room and worst cost for the generation after it. */
   const countInput = async (req: Parameters<Provider>[0], withGenerate: boolean) => {
     const prices = pricesFor(a, req.model) ?? refuse(`model ${req.model} tidak ada di approval`);
     if (withGenerate && sent >= o.maxCalls) refuse("batas call run tercapai");
     const countUsd = a.input_token_count_usd_per_request ?? refuse("COUNT input token belum diotorisasi di approval (tarif/izin belum diverifikasi)");
-    const t = ledgerTotals(o.usagePath);
-    const http = withGenerate ? 2 : 1;
-    if (t.requests + http > a.max_requests) refuse(`sisa request approval OpenAI tidak cukup untuk ${withGenerate ? "COUNT + GENERATE" : "COUNT"}`);
-    if (t.committed_usd + countUsd + (withGenerate ? reserveUsd(a, req.maxOutputTokens, prices) : 0) > a.max_cost_usd)
-      refuse(`sisa biaya approval OpenAI tidak cukup untuk ${withGenerate ? "COUNT + GENERATE terburuk" : "COUNT"}`);
     // COUNT: official exact input tokens of the same payload generation will send. No estimate fallback.
-    const countId = logRequest("COUNT", req, { reserved_usd: countUsd });
+    const what = withGenerate ? "COUNT + GENERATE" : "COUNT";
+    const countId = await logRequest("COUNT", req, { reserved_usd: countUsd },
+      { requests: withGenerate ? 2 : 1, usd: countUsd + (withGenerate ? reserveUsd(a, req.maxOutputTokens, prices) : 0) },
+      (code) => code === "REQUESTS" ? `sisa request approval OpenAI tidak cukup untuk ${what}`
+        : code === "COST" ? `sisa biaya approval OpenAI tidak cukup untuk ${withGenerate ? "COUNT + GENERATE terburuk" : "COUNT"}` : `budget menolak (${code})`);
     counts++;
     try {
       const n = await o.count(req, req.timeoutMs);
-      logUsage(countId, "COUNT", { outcome: "OK", input_tokens: n, cost_usd: null }); // COUNT price unknown: reservation kept
+      await logUsage(countId, "COUNT", { outcome: "OK", input_tokens: n, cost_usd: null }); // COUNT price unknown: reservation kept
       return n;
     } catch (e) {
       const pe = e instanceof ProviderError ? e : new ProviderError("UNKNOWN", String(e));
-      logUsage(countId, "COUNT", { outcome: pe.cls, http_status: pe.httpStatus, cost_usd: null });
+      await logUsage(countId, "COUNT", { outcome: pe.cls, http_status: pe.httpStatus, cost_usd: null });
       throw new ProviderError(pe.cls, `COUNT gagal${withGenerate ? ", generation tidak dikirim" : ""}: ${pe.message}`, pe.httpStatus, pe.diag);
     }
   };
@@ -165,13 +196,12 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
     if (counted > a.worst_input_tokens_per_request) refuse(`input ${counted} token (hitungan resmi) > plafon approval ${a.worst_input_tokens_per_request}`);
     const prices = pricesFor(a, req.model)!; // countInput refused unapproved models; repairs/tutor priced by their own model
     const reserved = costUsd(prices, counted, req.maxOutputTokens)!;
-    const t = ledgerTotals(o.usagePath);
-    if (t.requests >= a.max_requests) refuse("batas request approval OpenAI tercapai");
-    if (t.committed_usd + reserved > a.max_cost_usd) refuse("batas biaya approval OpenAI tercapai");
     const timeoutMs = req.timeoutMs - (now() - t0); // COUNT time comes out of the same call deadline
     if (timeoutMs <= 0) throw new ProviderError("PROVIDER_DEADLINE", "COUNT menghabiskan sisa waktu call; generation tidak dikirim");
 
-    const id = logRequest("GENERATE", req, { max_output_tokens: req.maxOutputTokens, counted_input_tokens: counted, reserved_usd: reserved });
+    const id = await logRequest("GENERATE", req, { max_output_tokens: req.maxOutputTokens, counted_input_tokens: counted, reserved_usd: reserved },
+      { requests: 1, usd: reserved },
+      (code) => code === "REQUESTS" ? "batas request approval OpenAI tercapai" : code === "COST" ? "batas biaya approval OpenAI tercapai" : `budget menolak (${code})`);
     sent++;
     const usage = (d: { model: string | null; interaction_status: string | null; http_status: number | null; input_tokens: number | null;
       output_tokens: number | null; thought_tokens: number | null } | null, outcome: string) =>
@@ -181,10 +211,10 @@ export function budgetedProvider(inner: Provider, o: { approval: OpenAIApproval;
         cost_usd: costUsd(prices, d?.input_tokens ?? null, d?.output_tokens ?? null) }); // output_tokens already include reasoning
     try {
       const r = await inner({ ...req, timeoutMs });
-      usage(r.diag ?? null, "OK");
+      await usage(r.diag ?? null, "OK");
       return r;
     } catch (e) {
-      usage(e instanceof ProviderError ? e.diag : null, e instanceof ProviderError ? e.cls : "UNKNOWN");
+      await usage(e instanceof ProviderError ? e.diag : null, e instanceof ProviderError ? e.cls : "UNKNOWN");
       throw e;
     }
   };

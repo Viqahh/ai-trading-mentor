@@ -1,5 +1,5 @@
 ## Owner trial report dan handoff hosting (13 Oktober 2026)
-
+Updated: 13 Oktober 2026 · Vercel Preview privat: persiapan offline selesai (budget Postgres atomik, permit preview, cap upload 4 MiB), BLOCKED pada akses Vercel/Supabase cloud · trial owner lokal IMAGE+CONFIRM selesai (6 HTTP), permit lokal ditutup · ledger 382 HTTP (188 COUNT, 194 GENERATE), measured $0,5236049, committed $0,7492049 · human acceptance PENDING
 Owner menyatakan trial selesai dan loadingsekitar5–10detik (perkiraan, bukan telemetry). Tidakada finding baru selain pertanyaan latency pada chatini; bukan skor human46/24 yang dibuat agent. Dua guard lokal sudahditerima02dee29. Claude perlu rekonsiliasi ledger/turnMac trialread-only; Git terakhir376HTTP/USD0.730261 tidakdiklaim saldo sesudahtrial.
 
 [Handoff Vercel Preview privat](reviews/D61-VERCEL-PRIVATE-PREVIEW-HANDOFF.md) disiapkan dari source: localLive menolak production/nonloopback, budget memakai filefs, Supabaseenv masihlocal dan upload5MiB melewati limitFunction4.5MB. Hosting memerlukan izinpreview eksplisit, CloudSupabase dedicated/budgetreservasiDB, auth/origin tepat dan capupload efektif4MiB. Tidak melakukan redesign/model/prompt/full eval.
@@ -53,6 +53,20 @@ Ledger independent read-only:368/424HTTP,181COUNT/187GENERATE; generationUSD0.49
 # Status and handoff
 Updated: 12 Oktober 2026 · TA3 (observer gpt-6-sol + tutor gpt-6-luna ta3-p5): cap observer 2000, regresi dan 9 slot yang kurang 12/12 DONE + AI ACCEPT → 24/24 slot dengan bukti yang direview AI (dua profil cap; CLEAR ta3-p4 body-kompatibel); human acceptance PENDING, gate gambar NOT PASSED · OpenAI 368/424 HTTP (181 COUNT, 187 GENERATE), generation terukur $0,4932131, committed $0,7104131 dari USD2,50
 
+
+## Vercel Preview privat — 13 Oktober 2026 — persiapan offline, BLOCKED hosting
+- **Inventory:** Vercel CLI tidak terpasang dan token lama ditolak (403); Supabase cloud belum login dan tidak ada project. Tidak ada deploy, migration cloud, secret atau request AI.
+- **Trial owner lokal (read-only):** IMAGE 22 s di server (Sol 12,0 + Luna 10,4) dan CONFIRM 8,1 s, keduanya COMPLETED; TEXT tidak dipakai; 6 HTTP. Server lokal dihentikan; approval lokal dibekukan pada checkpoint.
+- **Kode:**
+  - migration `20261013000001_ai_budget` (diterapkan lokal, additive);
+  - `BudgetStore` (file/cloud);
+  - `previewLive`;
+  - origin exact pada turns;
+  - `uploadCap` 4 MiB di Vercel;
+  - tracing fixture;
+  - `ledger:sync`;
+  - approval cloud-preview.
+- **Checks:** lint, typecheck, unit 366/366, build, test:db 76/76, e2e 35/35. Mutasi lock tertangkap (21 > 14).
 
 ## Smoke OpenAI lewat aplikasi lokal — 13 Oktober 2026 — PASS (agent), trial owner siap
 - **Engineering (a311876):**

@@ -523,6 +523,7 @@ Fixture eval kualitas (bukan mock):
 - [x] Sisa eval ta3-p5: 15/24 bukti; E24#3 HALTED pada cap 1500.
 - [x] Cap observer 2000 (906c796) dan kebijakan bukti dua profil: tiga regresi dan sembilan slot yang kurang 12/12 DONE, AI ACCEPT. 24/24 slot punya bukti yang direview AI (indeks bukti).
 - [x] Smoke OpenAI lewat aplikasi lokal (permit ber-budget, text/gambar/konfirmasi): SMOKE_APP_REAL_PASS oleh agent — `docs/reviews/D61-LOCAL-OPENAI-SMOKE.md`. Guard trial (HTTP per request, clear-only) ditutup 88e474e; trial owner READY, NOT_RUN.
+- [ ] Vercel Preview privat: persiapan offline selesai (budget Postgres, permit preview, cap 4 MiB; `docs/reviews/D61-VERCEL-PREVIEW-PREP.md`); deploy dan smoke cloud BLOCKED pada akses hosting.
 - [ ] Human review semua output gambar; Gate kualitas (blockers §7). Temuan non-critical menunggu keputusan owner (observer "2260", bahasa observer, E24 tanggal, gap T3-CROPPED).
 - [ ] Acceptance akhir/penutupan engineering TA3 setelah runtime dan bukti terkait selesai. Mock/dry-run/DONE bukan kualitas PASS.
 

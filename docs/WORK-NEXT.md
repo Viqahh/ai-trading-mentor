@@ -1,3 +1,18 @@
+## Vercel Preview privat — persiapan offline selesai, BLOCKED pada akses hosting (13 Oktober 2026) — mendahului antrean di bawah
+
+- **Runbook dan hasil:** [D61-VERCEL-PREVIEW-PREP](reviews/D61-VERCEL-PREVIEW-PREP.md).
+- **Selesai offline:**
+  - budget durable Postgres (reservasi atomik);
+  - permit preview dengan gating Vercel project, origin dan owner, plus kill switch;
+  - cap upload 4 MiB;
+  - bundling fixture;
+  - sync ledger;
+  - approval cloud-preview 396 / USD0.8692049.
+- **Checks:** unit 366, DB 76, e2e 35.
+- **Belum:** tidak ada deploy, migration cloud, secret, atau request AI.
+
+**Satu antrean aktif:** owner menyediakan akses hosting (lihat pertanyaan gabungan di runbook): target team/project Vercel dan login CLI, project Supabase cloud khusus preview dan login CLI, akun owner cloud. Setelah itu agent menjalankan langkah 1–5 runbook. Human acceptance PENDING.
+
 ## Antrean aktif — persiapan Vercel Preview privat AI nyata (13 Oktober 2026)
 
 Owner17:45WIB menyatakan trial sudah dicoba, kemudian17:49 memperkirakan loading5–10detik. Ini ownerreport, bukan timing terukur/acceptance rubric formal. Tidak ada bug lain yang dilaporkan pada pesan itu; tidak meminta optimasi/streaming/eval lagi. Claude perlu membaca ledger/turnMac terbaru untuk mencatat trial aktual; checkpointGit376 bukan hitungan setelahtrial.

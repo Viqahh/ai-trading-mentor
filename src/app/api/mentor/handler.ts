@@ -1,6 +1,6 @@
 import { ERRORS, MentorError } from "@/mentor/contracts/errors";
 import { adminDb, sessionUserId } from "@/mentor/storage/supabase";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, readCapped } from "@/mentor/context/image";
+import { IMAGE_TYPES, mb, readCapped, uploadCap } from "@/mentor/context/image";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Ctx = { req: Request; body: unknown; db: SupabaseClient; userId: string; requestId: string; params: Record<string, string> };
@@ -30,8 +30,9 @@ export function route(fn: (ctx: Ctx) => Promise<unknown>, opts: { accept?: "imag
         if (process.env.MENTOR_IMAGE_ENABLED !== "true") throw new MentorError("FEATURE_UNAVAILABLE", "Upload gambar belum tersedia.");
         const type = req.headers.get("content-type") ?? "";
         if (!(IMAGE_TYPES as readonly string[]).includes(type)) throw new MentorError("UNSUPPORTED_MEDIA", "Hanya JPEG, PNG atau WebP yang didukung.");
-        if (Number(req.headers.get("content-length")) > MAX_IMAGE_BYTES) throw new MentorError("FILE_TOO_LARGE", "Gambar melebihi 5 MB.");
-        body = { mime: type, data: await readCapped(req.body) };
+        const cap = uploadCap();
+        if (Number(req.headers.get("content-length")) > cap) throw new MentorError("FILE_TOO_LARGE", `Gambar melebihi ${mb(cap)}.`);
+        body = { mime: type, data: await readCapped(req.body, cap) };
       } else if (req.method === "POST" || req.method === "PUT") {
         // JSON only: a cross-site form cannot send application/json without a CORS preflight.
         if (!req.headers.get("content-type")?.startsWith("application/json"))

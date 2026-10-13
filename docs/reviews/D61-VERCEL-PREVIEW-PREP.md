@@ -1,0 +1,32 @@
+# D-61 — persiapan Vercel Preview privat (13 Oktober 2026, Claude)
+Status: **BLOCKED pada akses hosting** — semua persiapan yang tidak bergantung pada resource cloud sudah selesai. Belum ada deploy, migration cloud, secret cloud atau request OpenAI di milestone ini. Human acceptance tetap PENDING.
+
+## 1. Inventory (read-only)
+| Item | Hasil |
+| --- | --- |
+| Vercel CLI | tidak terpasang di PATH; tidak ada `.vercel/` di repo (belum ter-link) |
+| Akun Vercel | token CLI lama di mesin ini ditolak API (403) → team/project tidak dapat dibaca |
+| Supabase cloud | CLI belum login (tanpa access token), tidak ada project ter-link (`supabase/.temp/project-ref` tidak ada) |
+| Supabase lokal | migration `20261013000001_ai_budget.sql` diterapkan additive (tanpa reset) |
+| Ledger checkpoint | 382 HTTP (188 COUNT, 194 GENERATE), measured USD0.5236049, committed USD0.7492049 |
+| Trial owner lokal | percakapan owner yang sudah ada `ac34a274` (bukan jendela privat): IMAGE `52bb7496` (Sol 12,0 s + Luna 10,4 s), CONFIRM `bd9a575f` (2257.83 terkonfirmasi, Luna 8,1 s); TEXT tidak dipakai; 6 HTTP. Server lokal dihentikan per PID; approval lokal dibekukan pada checkpoint (382 / USD0.7492049) |
+
+## 2. Perubahan kode (offline)
+- **Budget durable** — migration additive `mentor_ai_requests` / `mentor_ai_usage` / `mentor_ai_scopes`, RPC `mentor_ai_state`, `mentor_ai_reserve` (satu advisory lock; semua batas global/scope/flow/generation/binding/kill switch dicek lalu baris request ditulis sebelum HTTP), `mentor_ai_record_usage` (append-only), `mentor_ai_import` (idempotent, ID asli). Hanya `service_role`; RLS aktif tanpa policy.
+- **`budgetedProvider` + `BudgetStore`** — file store (default; sinkron, pesan sama, hook lokal tetap) dan `cloudStore` (RPC). Pipeline, payload, COUNT, adapter dan rumus biaya tidak diduplikasi.
+- **Permit preview** (`previewLive`) — hanya `VERCEL_ENV=preview` dari `MENTOR_PREVIEW_PROJECT_ID`, origin tepat `https://$VERCEL_BRANCH_URL`, `MENTOR_PREVIEW_LIVE=on` + baris `mentor_ai_scopes` enabled (kill switch), satu `MENTOR_PREVIEW_OWNER_ID`; route turns menolak Origin lain. Pemeriksaan bersama dengan permit lokal (akun, clear-only, unit, binding, batas, biaya terburuk). Permit lokal tidak berubah (production tetap ditolak).
+- **Upload** — cap efektif 4 MiB di Vercel (`uploadCap`), Content-Length + stream counter + PNG hasil re-encode; klien memakai cap yang sama untuk pesan dan validasi.
+- **Bundling** — `next.config.ts` menyertakan approval preview, `fixtures/ta3/clear.png` dan manifest ke function turns; hash kanonik clear dihitung di runtime dengan sharp yang sama dengan jalur upload.
+- **Ledger** — `npm run ledger:sync` (dry-run default; `import`/`export` dengan assert target `https://<ref>.supabase.co`).
+- **Approval** — `evals/openai-approval-cloud-preview.json`: unit CLOUD-PREVIEW-TEXT/IMAGE/CONFIRM#1, 396 HTTP / USD0.8692049 TOTAL (= 382 / 0.7492049 + 14 / 0.12), di dalam 424/USD2.50.
+
+## 3. Checks (provider tiruan / fetch mock; tanpa network AI)
+lint, typecheck, unit 366/366, build, test:db 76/76, e2e 35/35. Termasuk: 25 reservasi paralel → tepat 14 (tanpa lock: 21, mutasi tertangkap); flow/global/generation/binding/kill switch/duplikat; usage unknown tetap committed; import idempotent dan export append-only; permit preview hanya untuk target yang benar, non-owner/gambar asing/kill switch 0 HTTP; dua "function" dengan COUNT gagal berhenti di cap flow; cap upload 4 MiB lewat route (Content-Length dan stream).
+Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie session di domain preview, sharp di runtime Vercel, latency, cleanup di cloud.
+
+## 4. Langkah saat akses tersedia (tidak dijalankan)
+1. Supabase cloud khusus preview: `supabase link --project-ref <ref>`; pastikan ref sesuai; `supabase db push` (migration additive, tanpa reset). Auth: signup dimatikan; owner membuat user + password sendiri di dashboard; Site URL/redirect = URL branch preview.
+2. Ledger: hentikan semua run lokal/eval; `LEDGER_SYNC=import` (CLOUD_SUPABASE_URL/SERVICE_ROLE_KEY/PROJECT_REF dari shell, tidak dicetak) → totals cloud = lokal (382 / USD0.7492049). Insert scope: `insert into mentor_ai_scopes (prefix, enabled, scope_http, scope_generations, flow_http) values ('CLOUD-PREVIEW', false, 14, 7, '{"TEXT":4,"IMAGE":6,"CONFIRM":4}')`.
+3. Vercel: project "AI Trading Mentor" (framework Next.js), region dekat region DB. Env **Preview only**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server), `OPENAI_API_KEY` (server; ditambahkan terakhir), `MENTOR_PRIMARY_MODEL=gpt-6-luna`, `MENTOR_OBSERVER_MODEL=gpt-6-sol`, `MENTOR_MAX_OUTPUT_TOKENS=2400`, `MENTOR_FALLBACK_ENABLED=false`, `MENTOR_IMAGE_ENABLED=true`, `MENTOR_APP_ORIGIN=https://<branch-url>`, `MENTOR_PREVIEW_PROJECT_ID`, `MENTOR_PREVIEW_OWNER_ID`, `MENTOR_PREVIEW_LIVE=off` (→ `on` hanya untuk smoke). Deployment Protection aktif. Tanpa `--prod`.
+4. Deploy preview → cek build/runtime/login/upload/history dengan switch off (0 HTTP AI) → aktifkan scope (DB enabled + env on) → smoke 3 alur (maks 7 generation / 14 HTTP) → matikan kill switch → `LEDGER_SYNC=export`.
+5. Cleanup lampiran: `select public.mentor_expire_attachments();` dijalankan manual di cloud (tidak ada scheduler).

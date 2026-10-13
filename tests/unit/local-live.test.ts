@@ -71,7 +71,7 @@ describe("activation", () => {
 
 describe("refusals before any HTTP or ledger line", () => {
   it.each([
-    ["another account", () => permit().provider("33333333-3333-4333-8333-333333333333", CONV, "TEXT", null), /akun dev owner/],
+    ["another account", () => permit().provider("33333333-3333-4333-8333-333333333333", CONV, "TEXT", null), /hanya untuk akun owner/],
     ["unit not in the approval (owner trial before smoke acceptance)", () => permit({ ...env, MENTOR_LOCAL_LIVE: "owner" }).provider(USER, CONV, "TEXT", null), /APP-OWNER-TEXT#1/],
     ["unapproved model", () => permit({ ...env, MENTOR_PRIMARY_MODEL: "gpt-6-other" }).provider(USER, CONV, "TEXT", null), /Model uji AI nyata/],
     ["not enough request room", () => (approve({ max_requests: 3 }), permit().provider(USER, CONV, "TEXT", null)), /Sisa request\/biaya/],

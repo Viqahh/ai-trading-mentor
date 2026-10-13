@@ -1,0 +1,154 @@
+// D-61 hosted preview budget in Postgres (mentor_ai_*) against the local Supabase stack: atomic reservation under
+// concurrency, scope/flow/global caps incl. COUNT-only failures, binding, kill switch, unknown usage, idempotent import/
+// export, and the preview permit end to end with the OpenAI SDK behind a fetch mock (Supabase keeps the real fetch).
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { allowedImageSha256, previewLive } from "@/mentor/core/local-live";
+import type { ProviderRequest } from "@/mentor/providers/gemini";
+import { exportLedger, importLedger } from "../../evals/ledger-sync";
+import { manifestHash } from "../../evals/ta3";
+
+process.loadEnvFile(".env.local");
+const realFetch = globalThis.fetch;
+const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false }, global: { fetch: (...a) => realFetch(...a) } });
+const OWNER = "11111111-1111-4111-8111-111111111111";
+const CONV = "22222222-2222-4222-8222-222222222222";
+const prefix = () => `TEST-${randomUUID().slice(0, 8).toUpperCase()}`;
+const state = async (p: string, u = "-") => (await db.rpc("mentor_ai_state", { p_prefix: p, p_unit: u })).data;
+const scope = (p: string, o: Record<string, unknown> = {}) => db.from("mentor_ai_scopes").insert({ prefix: p, enabled: true, scope_http: 14, scope_generations: 7,
+  flow_http: { TEXT: 4, IMAGE: 6, CONFIRM: 4 }, ...o });
+const reserve = (p: string, o: Record<string, unknown> = {}, max = 1e9) => db.rpc("mentor_ai_reserve", { p_id: randomUUID(), p_http: "COUNT", p_unit: `${p}-TEXT#1`,
+  p_prefix: p, p_run_id: CONV, p_runner: "test", p_model: "gpt-6-luna", p_reserved: 0.0012, p_need_requests: 1, p_need_usd: 0.0012,
+  p_max_requests: max, p_max_cost: 1e9, p_detail: {}, ...o }).then((r) => r.data as string);
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("mentor_ai_reserve", () => {
+  it("25 parallel reservations (two 'functions') never pass the scope cap of 14; COUNT-only rows count", async () => {
+    const p = prefix();
+    await scope(p, { flow_http: { TEXT: 100 } });
+    const out = await Promise.all(Array.from({ length: 25 }, () => reserve(p)));
+    expect([out.filter((x) => x === "OK").length, out.filter((x) => x === "SCOPE").length]).toEqual([14, 11]);
+    expect((await state(p)).scope_http).toBe(14);
+  });
+  it("flow cap, global request cap, generations, binding, kill switch and duplicate ids refuse without writing", async () => {
+    const p = prefix();
+    await scope(p);
+    for (let i = 0; i < 4; i++) expect(await reserve(p)).toBe("OK");
+    expect(await reserve(p)).toBe("FLOW"); // TEXT 4 HTTP
+    const n = Number((await state(p)).requests);
+    expect(await reserve(p, { p_unit: `${p}-IMAGE#1` }, n)).toBe("REQUESTS"); // global cap reached
+    expect(await reserve(p, { p_unit: `${p}-IMAGE#1`, p_run_id: "other-conversation" })).toBe("BOUND");
+    const id = randomUUID();
+    expect(await reserve(p, { p_id: id, p_unit: `${p}-IMAGE#1` })).toBe("OK");
+    expect(await reserve(p, { p_id: id, p_unit: `${p}-IMAGE#1` })).toBe("DUPLICATE");
+    await db.from("mentor_ai_scopes").update({ enabled: false }).eq("prefix", p);
+    expect(await reserve(p, { p_unit: `${p}-IMAGE#1` })).toBe("DISABLED");
+    expect((await state(p)).scope_http).toBe(5);
+  });
+  it("an unknown usage keeps the reservation committed; a measured cost replaces it", async () => {
+    const p = prefix();
+    await scope(p);
+    const before = Number((await state(p)).committed);
+    const id = randomUUID();
+    await reserve(p, { p_id: id, p_reserved: 0.5 });
+    expect(Number((await state(p)).committed) - before).toBeCloseTo(0.5, 9);
+    await db.rpc("mentor_ai_record_usage", { p_id: id, p_outcome: "OK", p_cost: 0.01, p_detail: {} });
+    expect(Number((await state(p)).committed) - before).toBeCloseTo(0.01, 9);
+  });
+});
+
+describe("ledger import/export (same ids, never counted twice)", () => {
+  it("import is idempotent; export appends only preview rows missing from the JSONL", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ledger-"));
+    const path = join(dir, "usage.jsonl");
+    const [r1, r2] = [randomUUID(), randomUUID()];
+    writeFileSync(path, [
+      { kind: "request", id: r1, http: "COUNT", at: "2026-10-13T00:00:00Z", run_id: "x", runner: "ta3", unit: "IMPORT-T#1", model: "gpt-6-luna", reserved_usd: 0.0012 },
+      { kind: "usage", id: r1, http: "COUNT", at: "2026-10-13T00:00:01Z", outcome: "OK", cost_usd: null },
+      { kind: "request", id: r2, at: "2026-10-01T00:00:00Z", run_id: "y", runner: "ta1", unit: "OLD#1", model: "gemini" }, // pre-COUNT line: no http
+      { kind: "usage", id: r2, at: "2026-10-01T00:00:01Z", outcome: "OK", cost_usd: 0.002 },
+    ].map((l) => JSON.stringify(l)).join("\n") + "\n");
+    expect((await importLedger(db, path)).inserted).toEqual({ requests: 2, usage: 2 });
+    expect((await importLedger(db, path)).inserted).toEqual({ requests: 0, usage: 0 });
+    const rows = (await db.from("mentor_ai_requests").select("id, http, imported").in("id", [r1, r2])).data!;
+    expect(rows.map((r) => [r.http, r.imported]).sort()).toEqual([["COUNT", true], ["GENERATE", true]]);
+    const p = prefix();
+    await scope(p);
+    const fresh = randomUUID();
+    await reserve(p, { p_id: fresh, p_detail: { kind: "request", id: fresh, http: "COUNT", unit: `${p}-TEXT#1` } });
+    const first = await exportLedger(db, path);
+    expect(first.appended).toBeGreaterThanOrEqual(1);
+    expect(readFileSync(path, "utf8")).toContain(fresh);
+    expect((await exportLedger(db, path)).appended).toBe(0);
+  });
+});
+
+describe("preview permit end to end (fetch-mocked OpenAI, Postgres budget)", () => {
+  let approvalPath: string;
+  let p: string;
+  const env = () => ({ VERCEL_ENV: "preview", VERCEL_PROJECT_ID: "prj_test", MENTOR_PREVIEW_PROJECT_ID: "prj_test", VERCEL_BRANCH_URL: "mentor-git-x.vercel.app",
+    MENTOR_APP_ORIGIN: "https://mentor-git-x.vercel.app", MENTOR_PREVIEW_LIVE: "on", OPENAI_API_KEY: "sk-test-not-real-0000", MENTOR_PREVIEW_OWNER_ID: OWNER,
+    MENTOR_PRIMARY_MODEL: "gpt-6-luna", MENTOR_OBSERVER_MODEL: "gpt-6-sol", MENTOR_MAX_OUTPUT_TOKENS: "2400", NODE_ENV: "production" });
+  const req = (): ProviderRequest => ({ model: "gpt-6-luna", system: "s", input: "i", jsonSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
+    maxOutputTokens: 2400, timeoutMs: 20_000 });
+  beforeAll(async () => {
+    p = prefix();
+    await scope(p);
+    const n = Number((await state(p)).requests);
+    approvalPath = join(mkdtempSync(join(tmpdir(), "prev-")), "approval.json");
+    writeFileSync(approvalPath, JSON.stringify({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "test", approved_at: "2026-10-13", account_tier: "paid",
+      synthetic_inputs_only: true, data_terms_decision: "test approval, synthetic inputs only", model: "gpt-6-luna", reasoning_effort: "low",
+      fixtures_manifest_sha256: manifestHash(), allowed_units: [`${p}-TEXT#1`, `${p}-IMAGE#1`, `${p}-CONFIRM#1`], max_requests: n + 1000, max_cost_usd: 1e6,
+      price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, input_token_count_usd_per_request: 0.0012,
+      models: [{ model: "gpt-6-luna", price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5 }, { model: "gpt-6-sol", price_per_1m_input_usd: 2, price_per_1m_output_usd: 10 }] }));
+  });
+  const mockOpenAI = (count = 200) => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: unknown) => {
+      const kind = /input_tokens$/.test(String(url)) ? "COUNT" : "GENERATE";
+      const rows = (await db.from("mentor_ai_requests").select("http").like("unit", `${p}-%`).order("at", { ascending: false }).limit(1)).data!;
+      expect(rows[0]?.http).toBe(kind); // reserved in Postgres before the HTTP call
+      seen.push(kind);
+      const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
+      if (kind === "COUNT") return count === 200 ? json({ object: "response.input_tokens", input_tokens: 900 }) : json({ error: { message: "x", type: "server_error" } }, count);
+      return json({ id: "r", object: "response", created_at: 1, status: "completed", model: "gpt-6-luna", error: null, incomplete_details: null,
+        output: [{ type: "message", id: "m", status: "completed", role: "assistant", content: [{ type: "output_text", text: "{}", annotations: [] }] }],
+        usage: { input_tokens: 900, input_tokens_details: { cached_tokens: 0 }, output_tokens: 100, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 1000 } });
+    }));
+    return seen;
+  };
+  it("only the configured preview: production, another project/origin, switch off, test provider → no permit", () => {
+    expect(previewLive(env(), db, { approvalPath, prefix: p })).not.toBeNull();
+    for (const o of [{ VERCEL_ENV: "production" }, { VERCEL_PROJECT_ID: "prj_other" }, { MENTOR_APP_ORIGIN: "https://evil.vercel.app" }, { MENTOR_PREVIEW_LIVE: "off" },
+      { MENTOR_TEST_PROVIDER: "1" }, { MENTOR_PREVIEW_OWNER_ID: undefined }, { OPENAI_API_KEY: undefined }])
+      expect(previewLive({ ...env(), ...o }, db, { approvalPath, prefix: p }), JSON.stringify(o)).toBeNull();
+  });
+  it("COUNT then GENERATE reserved in Postgres first; non-owner, foreign image and kill switch refused with 0 HTTP", async () => {
+    const seen = mockOpenAI();
+    const live = previewLive(env(), db, { approvalPath, prefix: p })!;
+    await (await live.provider(OWNER, CONV, "TEXT", null))(req());
+    expect(seen).toEqual(["COUNT", "GENERATE"]);
+    await expect(live.provider("33333333-3333-4333-8333-333333333333", CONV, "TEXT", null)).rejects.toThrow(/akun owner/);
+    await expect(live.provider(OWNER, CONV, "IMAGE", { sha256: "0".repeat(64) })).rejects.toThrow(/clear\.png/);
+    expect(await live.provider(OWNER, CONV, "IMAGE", { sha256: await allowedImageSha256() })).toBeTypeOf("function");
+    await db.from("mentor_ai_scopes").update({ enabled: false }).eq("prefix", p);
+    await expect(live.provider(OWNER, CONV, "IMAGE", { sha256: await allowedImageSha256() })).rejects.toThrow(/kill switch/);
+    await db.from("mentor_ai_scopes").update({ enabled: true }).eq("prefix", p);
+    expect(seen).toHaveLength(2);
+  });
+  it("two functions with providers built early: repeated COUNT failures stop at the flow cap (IMAGE 6) — no more HTTP", async () => {
+    const seen = mockOpenAI(500);
+    const live = previewLive(env(), db, { approvalPath, prefix: p })!;
+    const img = { sha256: await allowedImageSha256() };
+    const [a, b] = [await live.provider(OWNER, CONV, "IMAGE", img), await live.provider(OWNER, CONV, "IMAGE", img)];
+    const r = { ...req(), model: "gpt-6-sol", maxOutputTokens: 2000 };
+    await Promise.all(Array.from({ length: 5 }, () => [a(r).catch(() => {}), b(r).catch(() => {})]).flat());
+    expect(seen.length).toBe(6);
+    expect((await state(p, `${p}-IMAGE#1`)).unit_http).toBe(6);
+  });
+});

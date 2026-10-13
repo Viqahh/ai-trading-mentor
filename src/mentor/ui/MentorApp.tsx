@@ -77,7 +77,9 @@ const store = {
 
 const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c.source_type === "UPLOADED_IMAGE");
 
-export default function MentorApp({ testProvider, imageEnabled = false, liveScope = null }: { testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null }) {
+export default function MentorApp({ testProvider, imageEnabled = false, liveScope = null, maxUploadBytes = MAX_IMAGE_BYTES }: {
+  testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; maxUploadBytes?: number }) {
+  const maxMb = `${Number((maxUploadBytes / 1024 / 1024).toFixed(1))} MB`;
   const [conv, setConv] = useState<Conv | null>(null);
   const [prefs, setPrefs] = useState<{ config: Preferences; revision: number } | null>(null);
   const [draft, setDraft] = useState("");
@@ -264,7 +266,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
     if (!file || !conv || uploading || busy) return;
     setUploadError(null);
     if (!IMAGE_TYPES.includes(file.type)) return setUploadError("Hanya gambar JPEG, PNG atau WebP yang didukung.");
-    if (file.size > MAX_IMAGE_BYTES) return setUploadError("Gambar melebihi 5 MB.");
+    if (file.size > maxUploadBytes) return setUploadError(`Gambar melebihi ${maxMb}.`); // checked before upload: the platform body limit is never reached
     setUploading(true);
     try {
       // Upload only validates and stores a draft; no analysis happens before Send.
@@ -353,7 +355,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
         <strong>AI Trading Mentor</strong>
         <span className="muted">Prototype lokal</span>
         {testProvider && <span className="badge warn">TEST PROVIDER · bukan AI nyata</span>}
-        {liveScope && <span className="badge warn">OpenAI nyata · uji lokal terbatas ({liveScope === "owner" ? "trial owner" : "smoke"})</span>}
+        {liveScope && <span className="badge warn">OpenAI nyata · uji terbatas ({liveScope === "owner" ? "trial owner lokal" : liveScope === "preview" ? "preview privat" : "smoke lokal"})</span>}
         <button
           type="button"
           className="link"
@@ -498,7 +500,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
                   <button type="button" ref={uploadRef} onClick={() => fileRef.current?.click()} disabled={blocked || metadata} aria-describedby="upload-reason">
                     {draftAtt ? "Ganti gambar" : "Upload image"}
                   </button>
-                  <span id="upload-reason" className="sr-only">Satu gambar JPEG, PNG atau WebP, maks. 5 MB. Bisa juga ditarik ke area ini. Gambar baru dianalisis setelah Kirim.</span>
+                  <span id="upload-reason" className="sr-only">Satu gambar JPEG, PNG atau WebP, maks. {maxMb}. Bisa juga ditarik ke area ini. Gambar baru dianalisis setelah Kirim.</span>
                   <input ref={fileRef} type="file" accept={IMAGE_TYPES.join(",")} hidden onChange={(e) => upload(e.target.files?.[0])} aria-label="Pilih gambar chart" />
                 </>
               ) : (

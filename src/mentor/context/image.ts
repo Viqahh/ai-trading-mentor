@@ -3,6 +3,12 @@ import { MentorError } from "../contracts/errors";
 
 // TA3 §3.2. The browser's mime is not trusted: signature, full decode and a metadata-free re-encode.
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** Vercel Functions cap request/response bodies at 4.5 MB: hosted runs use 4 MiB, below it (D-61 preview). */
+export const HOSTED_IMAGE_BYTES = 4 * 1024 * 1024;
+/** Effective upload/stored-image cap: 5 MiB locally, 4 MiB on Vercel; MENTOR_MAX_UPLOAD_BYTES may only lower it. */
+export const uploadCap = (env: Record<string, string | undefined> = process.env) =>
+  Math.min(env.VERCEL ? HOSTED_IMAGE_BYTES : MAX_IMAGE_BYTES, Number(env.MENTOR_MAX_UPLOAD_BYTES) || Infinity);
+export const mb = (n: number) => `${Number((n / 1024 / 1024).toFixed(1))} MB`;
 export const MAX_SIDE = 4096;
 export const MAX_PIXELS = 16_777_216;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -15,11 +21,11 @@ const SIGNATURE: Record<ImageType, (b: Buffer) => boolean> = {
   "image/webp": (b) => b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP",
 };
 
-const tooLarge = () => new MentorError("FILE_TOO_LARGE", "Gambar melebihi 5 MB.");
+const tooLarge = (cap = uploadCap()) => new MentorError("FILE_TOO_LARGE", `Gambar melebihi ${mb(cap)}.`);
 const unreadable = (why: string) => new MentorError("IMAGE_UNREADABLE", `Gambar tidak dapat dibaca: ${why}.`);
 
 /** Reads a body stream, aborting as soon as it passes `cap` bytes, whatever Content-Length claimed. */
-export async function readCapped(body: ReadableStream<Uint8Array> | null, cap = MAX_IMAGE_BYTES): Promise<Buffer> {
+export async function readCapped(body: ReadableStream<Uint8Array> | null, cap = uploadCap()): Promise<Buffer> {
   if (!body) return Buffer.alloc(0);
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
@@ -30,7 +36,7 @@ export async function readCapped(body: ReadableStream<Uint8Array> | null, cap = 
     size += value.byteLength;
     if (size > cap) {
       await reader.cancel().catch(() => {});
-      throw tooLarge();
+      throw tooLarge(cap);
     }
     chunks.push(value);
   }
@@ -39,7 +45,7 @@ export async function readCapped(body: ReadableStream<Uint8Array> | null, cap = 
 
 export type ProcessedImage = { data: Buffer; mime: "image/png"; width: number; height: number };
 
-export async function processImage(mime: string, input: Buffer): Promise<ProcessedImage> {
+export async function processImage(mime: string, input: Buffer, cap = uploadCap()): Promise<ProcessedImage> {
   if (!(IMAGE_TYPES as readonly string[]).includes(mime) || !SIGNATURE[mime as ImageType](input))
     throw new MentorError("UNSUPPORTED_MEDIA", "Hanya JPEG, PNG atau WebP yang didukung.");
   const open = () => sharp(input, { limitInputPixels: MAX_PIXELS, failOn: "error" });
@@ -59,6 +65,6 @@ export async function processImage(mime: string, input: Buffer): Promise<Process
   } catch {
     throw unreadable("decode gagal");
   }
-  if (out.data.length > MAX_IMAGE_BYTES) throw tooLarge();
+  if (out.data.length > cap) throw tooLarge(cap); // stored bytes are served back by the content route: same cap
   return { data: out.data, mime: "image/png", width: out.info.width, height: out.info.height };
 }

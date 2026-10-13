@@ -752,3 +752,9 @@ Addendum izin lokal OpenAI lewat aplikasi (13 Oktober 2026), Claude (agent), dar
   - Penolakan terjadi sebelum klaim/kuota/HTTP; replay tidak memanggil provider.
 - **Default berubah:** route tidak lagi memakai key OpenAI langsung tanpa permit (text juga lewat budget). Guard chart historis tetap mock-only; production tidak pernah aktif.
 - **Approval lokal:** `OPENAI_SMOKE`, 396 HTTP / USD0.9604131 TOTAL (= checkpoint 368 / USD0.7104131 + 28 HTTP / USD0.25), unit smoke saja. Unit trial owner ditambahkan dan unit smoke dicabut hanya bila smoke diterima. Plafon utama 424/USD2.50 tetap.
+
+Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/reviews/D61-VERCEL-PRIVATE-PREVIEW-HANDOFF.md`.
+- **Permit lokal ditutup:** trial owner selesai; `evals/openai-approval-app-local.json` dibekukan pada checkpoint 382 HTTP / USD0.7492049.
+- **Preview:** budget pindah ke Postgres (`mentor_ai_*`, reservasi atomik di bawah satu advisory lock, impor histori dengan ID asli). Permit `previewLive` hanya untuk Vercel preview dari project dan origin yang ditetapkan, satu owner, dengan switch env dan kill switch DB. Cap upload efektif 4 MiB di Vercel.
+- **Approval cloud-preview:** unit CLOUD-PREVIEW-*, 396 / USD0.8692049 TOTAL (+14 / +0.12 di atas checkpoint), di dalam 424/USD2.50; approval lokal tidak berlaku di cloud.
+- Belum aktif: tidak ada resource cloud, deploy atau secret.

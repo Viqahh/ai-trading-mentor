@@ -1,3 +1,11 @@
+## Antrean aktif — dua guard trial lokal, offline (13 Oktober 2026)
+
+[Review Codex atas eda2a516](reviews/D61-LOCAL-OPENAI-SMOKE-CODEX-REVIEW.md) menerima tiga jawaban smoke dan kecocokan delapan request app. Dua batas belum ditegakkan: COUNT-only failures tidak mengurangi guard14HTTP/scope, dan service belum memverifikasi clear-only terhadap bytes attachment server. Reproduksi source guard15COUNT/0GENERATE tetap diterima; network0. Handoff koreksi ada dalam review yang sama.
+
+**Satu antrean:** Claude tutup dua guard offline dengan regression, lalu siap kembali trial owner memakai jatah tersisa. Tidak bayar ulang smoke, bump prompt, full eval46/24 atau API/COUNT diagnostik baru. Pertahankan hasil sukses. Scope smoke/trial tidak otomatis mencakup gambar pribadi atau Vercel.
+
+Ledger dibaca376HTTP (185COUNT,191generation termasuk7request legacy), committedUSD0.730261. Codex hanya source/ledger review dan docs; tidak menjalankan Mac atau request AI. Trial owner belum dilaporkan; human acceptance text/gambar tetapPENDING. Antrean trial-ready sebelumnya superseded sampai dua guard ditutup.
+
 ## Smoke OpenAI lewat app lokal: PASS — trial owner siap (13 Oktober 2026) — mendahului antrean di bawah
 
 - **Laporan:** [D61-LOCAL-OPENAI-SMOKE](reviews/D61-LOCAL-OPENAI-SMOKE.md).

@@ -1,3 +1,9 @@
+## Review Codex smoke app — jawaban diterima, dua guard trial offline (13 Oktober 2026)
+
+[Review/handoff](reviews/D61-LOCAL-OPENAI-SMOKE-CODEX-REVIEW.md): tiga jawaban smoke nyata memenuhi kriteria; ledger delapan HTTP sesuai empatgeneration+COUNT. Dua finding pada izin: guard scope menghitung GENERATE saja sehingga COUNT-only tidak mengurangi14HTTP, dan fixture clear-only belum dicek terhadap bytes server. Guard pertama direproduksi dari source dengan dependency stubs/network0. Antrean hanya koreksi offline → trial owner, tanpa rerun AI. Laporan smoke tetap diterima/immutable; formalhuman acceptancePENDING. Codex tidak menjalankan server Mac.
+
+Ledger376HTTP, committedUSD0.730261; source/approval/ledger tidak diubah oleh review ini. Tidak menyiapkan Vercel dari permit lokal yang terbatas. Seluruh hasil engineering/eval/UI terdahulu tetap tersedia.
+
 ## Instruksi owner — smoke OpenAI lewat aplikasi lokal (13 Oktober 2026)
 Updated: 13 Oktober 2026 · Smoke OpenAI lewat app lokal SMOKE_APP_REAL_PASS (text/gambar/konfirmasi; permit lokal ber-budget a311876) · trial owner siap, NOT_RUN · human acceptance text/gambar PENDING · ledger 376 HTTP (185 COUNT, 191 GENERATE), measured $0,508261, committed $0,730261 (approval lokal 396/USD0,9604131; utama 424/USD2,50)
 Owner meminta Claude memeriksa jawaban/output AI nyata sebelum trial owner. [Handoff lengkap](reviews/D61-LOCAL-OPENAI-SMOKE-HANDOFF.md) dan WORK-NEXT kini menetapkan satu antrean: wiring izin/budget lokal minimum → tiga smoke app nyata → review agent → trial owner bersyarat. Source service masih memblokir image provider nyata; getProvider app belum memakai budget COUNT/ledger runner. Eval in-memory yang selesai tidak membuktikan integrasi app nyata.

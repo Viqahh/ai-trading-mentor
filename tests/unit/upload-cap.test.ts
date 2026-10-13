@@ -10,6 +10,16 @@ const post = (body: BodyInit, headers: Record<string, string>) => route(async ()
   new Request("https://mentor-git-x.vercel.app/api/x", { method: "POST", body, headers: { origin: "https://mentor-git-x.vercel.app", host: "mentor-git-x.vercel.app", "content-type": "image/png", ...headers },
     duplex: "half" } as RequestInit), { params: Promise.resolve({}) });
 
+describe("upload origin", () => {
+  it("MENTOR_APP_ORIGIN=vercel-deployment accepts only this deployment's own URL", async () => {
+    Object.assign(process.env, { VERCEL: "1", VERCEL_URL: "mentor-git-x.vercel.app", MENTOR_APP_ORIGIN: "vercel-deployment", MENTOR_IMAGE_ENABLED: "true" });
+    const big = new Uint8Array(HOSTED_IMAGE_BYTES + 1);
+    expect((await post(big, { "content-length": String(big.length) })).status).toBe(413); // origin accepted, size refused
+    process.env.VERCEL_URL = "other-deployment.vercel.app";
+    expect((await post(big, { "content-length": String(big.length) })).status).toBe(403);
+  });
+});
+
 describe("upload cap", () => {
   it("5 MiB locally, 4 MiB on Vercel; MENTOR_MAX_UPLOAD_BYTES can only lower it", () => {
     expect(uploadCap({})).toBe(MAX_IMAGE_BYTES);

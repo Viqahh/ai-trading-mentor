@@ -1,5 +1,6 @@
 import { ERRORS, MentorError } from "@/mentor/contracts/errors";
 import { adminDb, sessionUserId } from "@/mentor/storage/supabase";
+import { appOrigin } from "@/mentor/core/local-live";
 import { IMAGE_TYPES, mb, readCapped, uploadCap } from "@/mentor/context/image";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -7,7 +8,7 @@ type Ctx = { req: Request; body: unknown; db: SupabaseClient; userId: string; re
 
 /**
  * Every route: same-origin check for mutations, session verified per request, typed error body.
- * accept "image" (upload route only, TA3 §3.2): raw image body, Origin must equal MENTOR_APP_ORIGIN,
+ * accept "image" (upload route only, TA3 §3.2): raw image body, Origin must equal appOrigin() (MENTOR_APP_ORIGIN, or this Vercel deployment's URL),
  * exact image Content-Type, byte-capped stream. A handler may return a Response (binary content).
  */
 export function route(fn: (ctx: Ctx) => Promise<unknown>, opts: { accept?: "image" } = {}) {
@@ -25,7 +26,7 @@ export function route(fn: (ctx: Ctx) => Promise<unknown>, opts: { accept?: "imag
       // session, the request body may no longer be readable and an already-sent turn would be lost.
       let body: unknown = undefined;
       if (opts.accept === "image") {
-        const expected = process.env.MENTOR_APP_ORIGIN;
+        const expected = appOrigin();
         if (!expected || req.headers.get("origin") !== expected) throw new MentorError("FORBIDDEN", "Origin tidak diizinkan.");
         if (process.env.MENTOR_IMAGE_ENABLED !== "true") throw new MentorError("FEATURE_UNAVAILABLE", "Upload gambar belum tersedia.");
         const type = req.headers.get("content-type") ?? "";

@@ -134,10 +134,18 @@ export const cloudStore = (db: SupabaseClient, a: Pick<OpenAIApproval, "max_requ
   },
 });
 
+/**
+ * The app's exact origin. MENTOR_APP_ORIGIN=vercel-deployment = this deployment's own URL from Vercel's system env
+ * (https://$VERCEL_URL; CLI previews have no branch alias); never a *.vercel.app wildcard or a request Host.
+ */
+export const appOrigin = (env: Record<string, string | undefined> = process.env) =>
+  env.MENTOR_APP_ORIGIN === "vercel-deployment" ? (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : undefined) : env.MENTOR_APP_ORIGIN;
+
 export function previewLive(env: Record<string, string | undefined>, db: SupabaseClient, o: { approvalPath?: string; prefix?: string } = {}): LivePermit | null {
-  const origin = env.MENTOR_APP_ORIGIN;
+  const origin = appOrigin(env);
+  const own = [env.VERCEL_URL, env.VERCEL_BRANCH_URL].filter(Boolean).map((h) => `https://${h}`); // Vercel system env only
   if (env.VERCEL_ENV !== "preview" || env.MENTOR_PREVIEW_LIVE !== "on" || !env.VERCEL_PROJECT_ID || env.VERCEL_PROJECT_ID !== env.MENTOR_PREVIEW_PROJECT_ID
-    || !env.VERCEL_BRANCH_URL || origin !== `https://${env.VERCEL_BRANCH_URL}` || env.MENTOR_TEST_PROVIDER === "1" || !env.OPENAI_API_KEY
+    || !origin || !own.includes(origin) || env.MENTOR_TEST_PROVIDER === "1" || !env.OPENAI_API_KEY
     || !env.MENTOR_PREVIEW_OWNER_ID || env.MENTOR_FALLBACK_ENABLED === "true") return null;
   const approvalPath = o.approvalPath ?? PREVIEW_APPROVAL_PATH;
   const prefix = o.prefix ?? PREVIEW_PREFIX;

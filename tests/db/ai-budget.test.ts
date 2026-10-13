@@ -124,7 +124,11 @@ describe("preview permit end to end (fetch-mocked OpenAI, Postgres budget)", () 
   };
   it("only the configured preview: production, another project/origin, switch off, test provider → no permit", () => {
     expect(previewLive(env(), db, { approvalPath, prefix: p })).not.toBeNull();
+    // vercel-deployment = this deployment's own URL (CLI previews have no branch alias)
+    expect(previewLive({ ...env(), VERCEL_BRANCH_URL: undefined, VERCEL_URL: "mentor-abc123.vercel.app", MENTOR_APP_ORIGIN: "vercel-deployment" }, db, { approvalPath, prefix: p })?.origin)
+      .toBe("https://mentor-abc123.vercel.app");
     for (const o of [{ VERCEL_ENV: "production" }, { VERCEL_PROJECT_ID: "prj_other" }, { MENTOR_APP_ORIGIN: "https://evil.vercel.app" }, { MENTOR_PREVIEW_LIVE: "off" },
+      { MENTOR_APP_ORIGIN: "vercel-deployment", VERCEL_BRANCH_URL: undefined, VERCEL_URL: undefined },
       { MENTOR_TEST_PROVIDER: "1" }, { MENTOR_PREVIEW_OWNER_ID: undefined }, { OPENAI_API_KEY: undefined }])
       expect(previewLive({ ...env(), ...o }, db, { approvalPath, prefix: p }), JSON.stringify(o)).toBeNull();
   });

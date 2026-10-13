@@ -1,3 +1,11 @@
+## Owner trial report dan handoff hosting (13 Oktober 2026)
+
+Owner menyatakan trial selesai dan loadingsekitar5–10detik (perkiraan, bukan telemetry). Tidakada finding baru selain pertanyaan latency pada chatini; bukan skor human46/24 yang dibuat agent. Dua guard lokal sudahditerima02dee29. Claude perlu rekonsiliasi ledger/turnMac trialread-only; Git terakhir376HTTP/USD0.730261 tidakdiklaim saldo sesudahtrial.
+
+[Handoff Vercel Preview privat](reviews/D61-VERCEL-PRIVATE-PREVIEW-HANDOFF.md) disiapkan dari source: localLive menolak production/nonloopback, budget memakai filefs, Supabaseenv masihlocal dan upload5MiB melewati limitFunction4.5MB. Hosting memerlukan izinpreview eksplisit, CloudSupabase dedicated/budgetreservasiDB, auth/origin tepat dan capupload efektif4MiB. Tidak melakukan redesign/model/prompt/full eval.
+
+Proposal smokehosting14HTTP/USD0.12 tambahan dalamplafonexisting424/USD2.50, bila handoff dijadikaninstruksi owner dan saldoaktual cukup. Codex tidakmengubah app/approval/ledger, tidakprovision/deploy dan tidakmengirimrequestOpenAI. Humanqualityacceptance tetapPENDING; scopeprivatepreview tidakmenjadi publicpilot/production.
+
 ## Penutupan Codex — dua guard trial diterima (13 Oktober 2026)
 
 Source88e474e/docsd86fbd7 sesuai koreksi: COUNT+GENERATE dibatasi perHTTP dan binding dibaca ulang sebelum reservasi; hash attachmentcanonical dicek server-side sebelum claim untuk IMAGE/CONFIRM. [Review penutupan](reviews/D61-LOCAL-OPENAI-SMOKE-CODEX-REVIEW.md). Check source/hook independen dengan stubs/network0:COUNT5/6 dan instancebaru ditolak setelah4COUNTfailures. Tests364unit/DB69/e2e35/lint/typecheck/build menurutClaude. Root tidak menjalankanMac/API.

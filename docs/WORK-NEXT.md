@@ -1,3 +1,11 @@
+## Antrean aktif — persiapan Vercel Preview privat AI nyata (13 Oktober 2026)
+
+Owner17:45WIB menyatakan trial sudah dicoba, kemudian17:49 memperkirakan loading5–10detik. Ini ownerreport, bukan timing terukur/acceptance rubric formal. Tidak ada bug lain yang dilaporkan pada pesan itu; tidak meminta optimasi/streaming/eval lagi. Claude perlu membaca ledger/turnMac terbaru untuk mencatat trial aktual; checkpointGit376 bukan hitungan setelahtrial.
+
+[Satu handoff Vercel](reviews/D61-VERCEL-PRIVATE-PREVIEW-HANDOFF.md) siap dikirim sebagai instruksi owner: inventory target dedicatedVercel/Supabase, adaptasi previewpermit dan budgetdurable, auth/origin/upload4MiB/cleanup, checks, previewdeploy privat dan smoke tigaalur berizin kecil. Tidak langsungproduction atau membuka gambarpribadi. Defaultguard lokal/production dipertahankan; fileledger/tmp bukan state serverless. Proposal scope14HTTP/USD0.12 tambahan tetap di dalam424/USD2.50, hanya diaktifkan saat owner mengirim handoff dan saldo aktual mencukupi.
+
+Codex hanya source/docs/researchpreparation, belum men-deploy/provisionresource/mengubahapproval atau melakukanAPI. Bila akun/resource dedicated belum tersedia, Claude menyiapkan pekerjaan independen dahulu lalu satu daftar target/akses yang benar-benar kurang. Tidak menukar provider/DB existing atau membangun fase lain. Semua antrean koreksi/retestlama di bawah superseded; bukti46/24 dan smokeapp tetapdibekukan.
+
 ## Antrean aktif — guard diterima, trial owner AI nyata (13 Oktober 2026)
 
 Codex menerima dua guard pada88e474e/d86fbd7; [penutupan review](reviews/D61-LOCAL-OPENAI-SMOKE-CODEX-REVIEW.md). Hook perHTTP memperbaiki COUNT-only dan providerstale; hashcanonical server memperbaiki clear-only. Check source Codex menolak COUNT5/6+instancebaru dengan network0. Checks364unit/69DB/35e2e berasal dari Claude. Tidak ada patch atau rerunAPI berikutnya.

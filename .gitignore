@@ -15,3 +15,6 @@ TA1-review.zip
 
 .ta2-ui-*/
 __pycache__/
+
+# Vercel CLI project link
+.vercel

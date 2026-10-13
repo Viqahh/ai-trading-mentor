@@ -1,3 +1,11 @@
+## Preview: Supabase cloud siap, menunggu project Vercel + akun owner (13 Oktober 2026) — mendahului antrean di bawah
+
+- **Supabase `nsjyakdlrlmhcoliqddo`** (AI-Trading-Mentor-Preview, ap-southeast-1): migration diterapkan, ledger diimpor dan direkonsiliasi (382 / USD0.7492049), scope CLOUD-PREVIEW disabled.
+- **Vercel:** plan Hobby, belum ada project. Region `sin1` disiapkan.
+- **Langkah owner:** [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md).
+
+**Satu antrean aktif:** owner menjalankan `npx vercel link` (project baru `ai-trading-mentor-preview` di `viqahhs-projects`), mematikan signup dan membuat user owner di Supabase Auth, menambahkan `OPENAI_API_KEY` (scope Preview) di dashboard Vercel, lalu memberi tahu agent (email atau user ID saja). Agent kemudian: env Preview non-rahasia + Supabase, deploy preview dengan switch off, cek login/upload/history, baru smoke 3 alur (maks 14 HTTP / USD0.12).
+
 ## Antrean aktif — akses hosting dan satu gate rekonsiliasi offline (13 Oktober 2026)
 
 [Review Codex5b761eb](reviews/D61-VERCEL-PREVIEW-PREP-CODEX-REVIEW.md) menerima desain persiapancloud secara umum; runtimecloud belumdiuji. Satufinding kecil pada entryledger: requests sama/committedUSDbeda hanyaequal:false, tidakreject. Reproduksi sourcewithstubs/network0. Claude memperbaiki assertUSD/finite+regression offline di batchexisting; tidak mengulangAPI/DB/e2e tanpa sourcechange relevan.

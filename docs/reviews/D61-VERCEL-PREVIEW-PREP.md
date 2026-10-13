@@ -30,3 +30,16 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
 3. Vercel: project "AI Trading Mentor" (framework Next.js), region dekat region DB. Env **Preview only**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server), `OPENAI_API_KEY` (server; ditambahkan terakhir), `MENTOR_PRIMARY_MODEL=gpt-6-luna`, `MENTOR_OBSERVER_MODEL=gpt-6-sol`, `MENTOR_MAX_OUTPUT_TOKENS=2400`, `MENTOR_FALLBACK_ENABLED=false`, `MENTOR_IMAGE_ENABLED=true`, `MENTOR_APP_ORIGIN=https://<branch-url>`, `MENTOR_PREVIEW_PROJECT_ID`, `MENTOR_PREVIEW_OWNER_ID`, `MENTOR_PREVIEW_LIVE=off` (→ `on` hanya untuk smoke). Deployment Protection aktif. Tanpa `--prod`.
 4. Deploy preview → cek build/runtime/login/upload/history dengan switch off (0 HTTP AI) → aktifkan scope (DB enabled + env on) → smoke 3 alur (maks 7 generation / 14 HTTP) → matikan kill switch → `LEDGER_SYNC=export`.
 5. Cleanup lampiran: `select public.mentor_expire_attachments();` dijalankan manual di cloud (tidak ada scheduler).
+
+## Kemajuan 13 Oktober 2026 (malam) — Supabase siap, Vercel menunggu project
+- **Guard rekonsiliasi (`0ec7f16`):** `assertReconciled` menolak jumlah atau biaya committed yang berbeda, termasuk nilai non-finite; regression gagal pada baseline.
+- **Supabase:** `ikxmwubmazbzosceiflr` adalah organization ID. Satu-satunya project di org itu adalah **AI-Trading-Mentor-Preview**, ref `nsjyakdlrlmhcoliqddo`, region ap-southeast-1, ACTIVE_HEALTHY.
+  - Project ter-link (ref diverifikasi sebelum push).
+  - `db push`: 9 migration repo diterapkan ke database yang kosong (dry-run dulu); daftar migration lokal = remote; tanpa seed atau data pengguna.
+  - Ledger diimpor dengan ID asli: 382 request / 382 usage. Rekonsiliasi cloud = JSONL (382 / USD0.7492049); impor ulang menambah 0 baris.
+  - Scope `CLOUD-PREVIEW` dibuat dalam keadaan **disabled** (14 HTTP / 7 generation / TEXT 4, IMAGE 6, CONFIRM 4), belum terikat percakapan.
+  - Service-role key diambil lewat CLI ke environment proses, tidak dicetak atau disimpan.
+- **Vercel:** akun `viqahh`, team `viqahhs-projects`, plan Hobby. Belum ada project AI Trading Mentor; project lain (VSignal, MutasiPakan, ManualBuilder, dll.) tidak dipakai.
+  - Hobby: durasi function maks 300 s, body 4,5 MB, 1 region yang bisa diganti. Ditambahkan `vercel.json` region `sin1` (dekat database) dan `.vercel` di `.gitignore`.
+  - Project dibuat lewat `vercel link` dari CLI, bukan impor Git, karena impor Git dari branch default akan langsung membuat deployment Production.
+- **Auth:** menunggu owner — matikan signup dan buat user owner sendiri di dashboard.

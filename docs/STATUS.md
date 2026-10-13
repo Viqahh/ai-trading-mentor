@@ -1,5 +1,5 @@
 ## Review Codex smoke app — jawaban diterima, dua guard trial offline (13 Oktober 2026)
-
+Updated: 13 Oktober 2026 · Smoke OpenAI app PASS (agent); guard trial (HTTP per request incl. COUNT gagal, clear-only) ditutup 88e474e; trial owner READY (offline preflight), NOT_RUN · human acceptance PENDING · ledger 376 HTTP (185 COUNT, 191 GENERATE), committed $0,730261
 [Review/handoff](reviews/D61-LOCAL-OPENAI-SMOKE-CODEX-REVIEW.md): tiga jawaban smoke nyata memenuhi kriteria; ledger delapan HTTP sesuai empatgeneration+COUNT. Dua finding pada izin: guard scope menghitung GENERATE saja sehingga COUNT-only tidak mengurangi14HTTP, dan fixture clear-only belum dicek terhadap bytes server. Guard pertama direproduksi dari source dengan dependency stubs/network0. Antrean hanya koreksi offline → trial owner, tanpa rerun AI. Laporan smoke tetap diterima/immutable; formalhuman acceptancePENDING. Codex tidak menjalankan server Mac.
 
 Ledger376HTTP, committedUSD0.730261; source/approval/ledger tidak diubah oleh review ini. Tidak menyiapkan Vercel dari permit lokal yang terbatas. Seluruh hasil engineering/eval/UI terdahulu tetap tersedia.

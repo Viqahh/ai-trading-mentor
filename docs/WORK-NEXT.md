@@ -1,3 +1,10 @@
+## Guard trial ditutup — trial owner READY (13 Oktober 2026) — mendahului antrean di bawah
+
+- **Guard (88e474e):** batas HTTP per request (termasuk COUNT gagal) dan gambar clear-only, diverifikasi offline. Detail di [laporan smoke](reviews/D61-LOCAL-OPENAI-SMOKE.md).
+- **Server:** scope owner berjalan di http://127.0.0.1:3000, jatah 14 HTTP utuh; READY menurut preflight offline.
+
+**Satu antrean aktif:** trial owner — jendela privat Safari → satu pertanyaan konsep → upload `fixtures/ta3/clear.png` → centang 2257.83 + kirim pertanyaan → refresh. Human acceptance tetap PENDING; Vercel bukan antrean aktif.
+
 ## Antrean aktif — dua guard trial lokal, offline (13 Oktober 2026)
 
 [Review Codex atas eda2a516](reviews/D61-LOCAL-OPENAI-SMOKE-CODEX-REVIEW.md) menerima tiga jawaban smoke dan kecocokan delapan request app. Dua batas belum ditegakkan: COUNT-only failures tidak mengurangi guard14HTTP/scope, dan service belum memverifikasi clear-only terhadap bytes attachment server. Reproduksi source guard15COUNT/0GENERATE tetap diterima; network0. Handoff koreksi ada dalam review yang sama.

@@ -85,3 +85,9 @@ Verdict:
 - Satu sampel per alur; tidak membuktikan kualitas umum atau gambar user nyata.
 - Chart historis tetap mock-only; production tidak aktif.
 - Safari dan mobile fisik untuk AI nyata belum dicek oleh agent.
+
+## Koreksi guard setelah review Codex eda2a51 (13 Oktober 2026, Claude) — offline, trial READY
+- **Per-request HTTP (`88e474e`):** `budgetedProvider` memanggil hook `beforeRequest` sinkron sebelum setiap baris request, tanpa await di antaranya. Permit lokal membaca ulang ledger dan menegakkan scope 14 HTTP, alur TEXT 4 / IMAGE 6 / CONFIRM 4, 7 generation dan binding conversation, termasuk untuk COUNT yang gagal dan provider yang dibuat lebih awal.
+- **Gambar clear-only:** sebelum klaim/kuota/provider, service membaca `sha256` attachment tersimpan (dicek owner + conversation). Permit hanya menerima hash `fixtures/ta3/clear.png` setelah melalui `processImage` yang sama dengan jalur upload; file dicek terhadap manifest. Hash upload clear saat smoke cocok.
+- **Regression:** gagal pada eda2a51 dan dicek dengan mutasi. Checks: lint, typecheck, unit 364/364, build, test:db 69/69, e2e 35/35. Tanpa API live; smoke sukses tidak diubah atau dibayar ulang.
+- **Preflight trial owner (offline):** APP-OWNER-TEXT/IMAGE/CONFIRM READY; unit smoke ditolak. Ledger 376 HTTP / committed USD0.730261; sisa approval 20 HTTP / USD0.2301521; jatah scope owner 14 HTTP (0 terpakai). Server owner berjalan tanpa probe; 0 baris ledger baru.

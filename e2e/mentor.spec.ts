@@ -160,7 +160,7 @@ test("PROVIDER_UNCONFIGURED is shown honestly", async ({ page }) => {
   await page.getByLabel("Pesan").fill("Apa itu support?");
   await expect(page.getByLabel("Pesan")).toHaveValue("Apa itu support?");
   await page.getByRole("button", { name: "Kirim" }).click();
-  await expect(page.getByText(/Mentor AI belum dikonfigurasi/)).toBeVisible();
+  await expect(page.getByText(/Mentor AI nyata belum aktif di server ini/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Coba lagi" })).toHaveCount(0);
 });
 

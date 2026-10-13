@@ -743,3 +743,13 @@ Addendum TA3 cap observer (12 Oktober 2026), Claude (agent), basis b1abc60 (revi
 - **Kebijakan bukti dua profil (1500/2000):** hasil 1500 yang lengkap/valid tetap bukti dengan cap aslinya. 12 slot baru di 2000, 3 hasil 1500 lama menjadi supplemental. Ini bukan klaim semua 24 unit berjalan di 2000.
 - **Live:** 12/12 DONE dan AI ACCEPT, 48 HTTP, generation $0,1679084. Batas 424/USD2,50 tidak berubah.
 - Human review PENDING; gate gambar tidak PASS; `MENTOR_IMAGE_ENABLED` false.
+
+Addendum izin lokal OpenAI lewat aplikasi (13 Oktober 2026), Claude (agent), dari `docs/reviews/D61-LOCAL-OPENAI-SMOKE-HANDOFF.md`.
+- **Permit `src/mentor/core/local-live.ts`:** aktif hanya bila proses menetapkan `MENTOR_LOCAL_LIVE=smoke|owner`, non-production, origin `http://127.0.0.1:3000`, satu akun dev (`MENTOR_LOCAL_LIVE_USER`), key ada, fallback mati.
+  - Setiap call lewat `budgetedProvider`: COUNT resmi, harga per model, baris ledger sebelum HTTP, approval `evals/openai-approval-app-local.json`.
+  - Model guard (null/mismatch = gagal) berlaku di semua call.
+  - Scope terikat ke percakapan pertama di ledger. Batas per alur (TEXT 2 / IMAGE 3 / CONFIRM 2 generation) dan per scope (7 generation) dihitung dari ledger, jadi aman terhadap restart.
+  - Penolakan terjadi sebelum klaim/kuota/HTTP; replay tidak memanggil provider.
+- **Default berubah:** route tidak lagi memakai key OpenAI langsung tanpa permit (text juga lewat budget). Guard chart historis tetap mock-only; production tidak pernah aktif.
+- **Approval lokal:** `OPENAI_SMOKE`, 396 HTTP / USD0.9604131 TOTAL (= checkpoint 368 / USD0.7104131 + 28 HTTP / USD0.25), unit smoke saja. Unit trial owner ditambahkan dan unit smoke dicabut hanya bila smoke diterima. Plafon utama 424/USD2.50 tetap.
+

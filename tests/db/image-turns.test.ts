@@ -7,7 +7,9 @@ import { MentorError } from "@/mentor/contracts/errors";
 import { IMAGE_PROMPT_VERSION } from "@/mentor/core/compile";
 import { loadConfig } from "@/mentor/core/config";
 import { ProviderError, type Provider, type ProviderRequest } from "@/mentor/providers/gemini";
-import { createConversation, getConversation, IMAGE_LIMITS, runTurn, uploadAttachment } from "@/mentor/service";
+import { createConversation, createSnapshot, getConversation, IMAGE_LIMITS, runTurn, uploadAttachment } from "@/mentor/service";
+import { FIXTURE_ID } from "@/mentor/context/historical";
+import type { Flow, LivePermit } from "@/mentor/core/local-live";
 
 process.loadEnvFile(".env.local");
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -518,3 +520,48 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect((await getConversation(db, A, conv, null)).turns[0].request).toBeNull();
   });
 });
+
+describe("D-61 local real-provider permit through the service (stub permit, scripted provider)", () => {
+  const real = { useTestProvider: false };
+  const permit = (p: Provider, refusal?: string) => {
+    const asked: Flow[] = [];
+    const live: LivePermit = { scope: "smoke", provider: (_u, _c, flow) => {
+      if (refusal) throw new MentorError("FEATURE_UNAVAILABLE", refusal);
+      asked.push(flow);
+      return p;
+    } };
+    return { live, asked };
+  };
+  it("image on a real provider: refused without the permit; with it the permit builds the provider (IMAGE, then CONFIRM) and a replay never asks it", async () => {
+    const { conv, att } = await setup();
+    const b = await body(conv, att);
+    const none = scripted([observation()], [tutor()]);
+    expect(await code(runTurn(db, A, conv, b, { ...deps(none.p, real), provider: null }))).toBe("FEATURE_UNAVAILABLE");
+    const s = scripted([observation()], [tutor()]);
+    const { live, asked } = permit(s.p);
+    expect((await runTurn(db, A, conv, b, { ...deps(s.p, real), provider: null, live })).status).toBe("COMPLETED");
+    expect([asked, s.count("OBSERVER"), s.count("TUTOR")]).toEqual([["IMAGE"], 1, 1]);
+    await runTurn(db, A, conv, b, { ...deps(s.p, real), provider: null, live }); // replay: stored envelope, no permit/provider
+    expect(asked).toEqual(["IMAGE"]);
+    const [obs] = await observations(att);
+    const c = await body(conv, att, { contexts: sel(att, { confirmed: { observation_id: obs.id, label_ids: ["lbl-3"] } }) });
+    await runTurn(db, A, conv, c, { ...deps(s.p, real), provider: null, live });
+    expect([asked, s.count("OBSERVER")]).toEqual([["IMAGE", "CONFIRM"], 1]); // cached reading: no observer call
+  });
+  it("a permit refusal happens before claim and quota; the historical chart stays mock-only even with a permit", async () => {
+    const { conv, att } = await setup();
+    const before = await usage();
+    const refusing = permit(scripted([observation()], [tutor()]).p, "Jatah uji AI nyata untuk alur ini sudah habis.");
+    expect(await code(runTurn(db, A, conv, await body(conv, att), { ...deps(scripted([observation()], [tutor()]).p, real), provider: null, live: refusing.live }))).toBe("FEATURE_UNAVAILABLE");
+    expect(await usage()).toEqual(before);
+    expect((await db.from("mentor_turns").select("id").eq("conversation_id", conv)).data).toEqual([]);
+    const snap = await createSnapshot(db, A, { conversation_id: conv, fixture_id: FIXTURE_ID });
+    const s = scripted([observation()], [tutor()]);
+    const { live, asked } = permit(s.p);
+    const chart = { client_turn_id: crypto.randomUUID(), expected_state_version: await version(conv), action: "EXPLAIN_CHART", message: "",
+      contexts: [{ source_type: "PLATFORM_DATA", context_id: snap.context.context_id, snapshot_id: snap.context.snapshot_id }], preferences_revision: 0 };
+    expect(await code(runTurn(db, A, conv, chart, { ...deps(s.p, real), provider: null, live }))).toBe("FEATURE_UNAVAILABLE");
+    expect([asked, s.seen.length]).toEqual([[], 0]);
+  });
+});
+

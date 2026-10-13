@@ -15,6 +15,7 @@ import {
 import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, IMAGE_PROMPT_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "./core/compile";
 import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observerConfig, runImageAttempt, type ImageTrace } from "./image-turn";
 import { providerIdentity, type MentorConfig } from "./core/config";
+import type { LivePermit } from "./core/local-live";
 import { generate, type CallRecord } from "./core/generate";
 import { checkRequest, deterministicOutcome, needsProvider, type ImageOutcome } from "./core/state";
 import { checkDraft } from "./core/validate";
@@ -222,7 +223,9 @@ export function requestHashOf(req: Pick<TurnRequest, "action" | "message" | "con
     : c.source_type), ...(resolution ? [resolution] : [])])).digest("hex");
 }
 
-export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number };
+export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number;
+  /** Local real-provider permit (D-61 app smoke/trial): builds the budgeted provider per turn or refuses before claim. */
+  live?: LivePermit | null };
 
 export async function runTurn(db: SupabaseClient, userId: string, conversationId: string, body: unknown, deps: TurnDeps): Promise<Envelope> {
   if (body && typeof body === "object" && "attachment_id" in body)
@@ -266,12 +269,18 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     const { data: snapRow } = await db.from("mentor_snapshots").select("fixture_hash").eq("id", imageSel.attachment_id).eq("owner_id", userId).eq("conversation_id", conversationId).maybeSingle();
     checkConfirmation(imageSel, snapRow ? await compatibleObservation(db, userId, imageSel.attachment_id, observerConfig(deps.cfg), snapRow.fixture_hash) : null);
   }
-  if ((!existing || existing.status === "FAILED") && hasChart && needsProvider(req.action, req.message, hasChart) && !deps.cfg.useTestProvider)
+  const callsProvider = (!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart);
+  // Real-provider image turns only under the local permit; historical chart stays mock-only (no live approval).
+  if (callsProvider && hasChart && !deps.cfg.useTestProvider && !(imageSel && deps.live))
     throw new MentorError("FEATURE_UNAVAILABLE", imageSel
       ? "Analisis gambar dengan model nyata belum memiliki persetujuan (data terms, model, budget). Gunakan provider tiruan lokal."
       : "Evaluasi chart dengan model nyata belum memiliki persetujuan data terms/budget. Gunakan provider tiruan lokal.");
-  if ((!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart) && !deps.provider)
-    throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI belum dikonfigurasi di server (OPENAI_API_KEY kosong).");
+  // Permit checks (scope, account, conversation, flow budget) run before claim and quota; a replay never gets here.
+  const provider = callsProvider && deps.live && !deps.cfg.useTestProvider
+    ? deps.live.provider(userId, conversationId, imageSel?.confirmed ? "CONFIRM" : imageSel ? "IMAGE" : "TEXT")
+    : deps.provider;
+  if (callsProvider && !provider)
+    throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI nyata belum aktif di server ini (tanpa izin uji lokal atau OPENAI_API_KEY).");
 
   const claim = await rpc<{ outcome: string; turn?: TurnRow; state?: LearningState }>(db, "mentor_claim_turn", {
     p_owner: userId,
@@ -325,7 +334,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       } else {
         const r = await runImageAttempt({
           db, userId, conversationId, turn, snapshotId: imageRef.snapshot_id, state, selector: imageSel!, resolution: req.resolution,
-          provider: deps.provider!, cfg: deps.cfg, now: deps.now ?? Date.now,
+          provider: provider!, cfg: deps.cfg, now: deps.now ?? Date.now,
           prefs: () => preferencesAt(db, userId, turn.preferences_revision),
           history: () => history(db, userId, conversationId, imageRef.snapshot_id), trace,
         });
@@ -344,7 +353,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
         const lessons = retrieve(`${message} ${state.pending?.question ?? ""}`);
         const prompt = buildPrompt({ state, action, message, prefs, lessons, snapshot, history: await history(db, userId, conversationId, snapshot?.context.snapshot_id ?? null) });
         const ctx = { state, action, lessonIds: lessons.map((l) => l.id), contextIds: [snapshot?.context.context_id ?? TEXT_ONLY_CONTEXT.context_id], snapshot };
-        const r = await generate(deps.provider!, deps.cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (text) => checkDraft(text, ctx));
+        const r = await generate(provider!, deps.cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (text) => checkDraft(text, ctx));
         calls = r.calls;
         modelUsed = r.modelUsed;
         modelResolved = r.modelResolved;

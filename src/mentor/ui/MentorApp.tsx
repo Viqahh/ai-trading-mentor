@@ -40,7 +40,7 @@ const ACTION_LABEL: Record<Action, string> = {
 const MODE_NAME = { QUESTION: "Tanya", EXPLAIN_CHART: "Explain Chart", GUIDE: "Guide", CHECK_ANALYSIS: "Check", PRACTICE: "Practice" };
 const ASSESSMENT = { CORRECT: "Tepat", PARTIAL: "Sebagian tepat", INCORRECT: "Belum tepat" };
 const ERROR_TEXT: Record<string, string> = {
-  PROVIDER_UNCONFIGURED: "Mentor AI belum dikonfigurasi di server (OPENAI_API_KEY kosong). Belum ada jawaban AI yang bisa dibuat.",
+  PROVIDER_UNCONFIGURED: "Mentor AI nyata belum aktif di server ini (tanpa izin uji lokal atau OPENAI_API_KEY). Belum ada jawaban AI yang bisa dibuat.",
   PROVIDER_TIMEOUT: "Mentor terlalu lama merespons. Pesanmu tetap tersimpan; coba lagi.",
   PROVIDER_UNAVAILABLE: "Mentor sedang tidak tersedia.",
   OUTPUT_INVALID: "Jawaban mentor tidak lolos pemeriksaan, jadi tidak ditampilkan.",
@@ -77,7 +77,7 @@ const store = {
 
 const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c.source_type === "UPLOADED_IMAGE");
 
-export default function MentorApp({ testProvider, imageEnabled = false }: { testProvider: boolean; imageEnabled?: boolean }) {
+export default function MentorApp({ testProvider, imageEnabled = false, liveScope = null }: { testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null }) {
   const [conv, setConv] = useState<Conv | null>(null);
   const [prefs, setPrefs] = useState<{ config: Preferences; revision: number } | null>(null);
   const [draft, setDraft] = useState("");
@@ -353,6 +353,7 @@ export default function MentorApp({ testProvider, imageEnabled = false }: { test
         <strong>AI Trading Mentor</strong>
         <span className="muted">Prototype lokal</span>
         {testProvider && <span className="badge warn">TEST PROVIDER · bukan AI nyata</span>}
+        {liveScope && <span className="badge warn">OpenAI nyata · uji lokal terbatas ({liveScope === "owner" ? "trial owner" : "smoke"})</span>}
         <button
           type="button"
           className="link"

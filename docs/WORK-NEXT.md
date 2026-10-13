@@ -1,3 +1,11 @@
+## Antrean aktif — retest UI owner selesai; acceptance kualitas (13 Oktober 2026)
+
+Owner13Okt12:30–12:36WIB melaporkan tampilan lebih baik, konfirmasi terbawa ke follow-up dan tetap setelahrefresh, serta Safari200% aman dipakai. [Catatan source/screenshot dan batas scope](reviews/D61-ACCEPTANCE-UAT.md). Retest3poin utama selesai; tidak ada UI blocker baru dilaporkan. Tidak mengulang upload/centang/UI patch/evalAPI.
+
+**Satu antrean berikutnya:** keputusan owner atas kualitas jawaban nyata yang sudah dieval, dari [review text46slot](reviews/D61-GATE-B-CODEX-SCORED-REVIEW.md) dan [review gambar24slot](reviews/D61-TA3-CODEX-SCORED-REVIEW.md). Review AI tersedia lengkap; hasil UAT mock tidak otomatis mengisi acceptance kualitas/human scores. Jika owner benar-benar review dan menerima, catat keputusan nyata; jika ada finding spesifik, scope slice terkait terlebih dahulu.
+
+Mobilefisik/Figma/keyboard lengkap dan alur owner lain belum dilaporkan; evidence agent tetap terpisah. Formalhuman GateB/gambar tetapPENDING, image produksi false. Ledger checkpoint368/424HTTP, committedUSD0.7104131 unchanged. Tidak ada request/prompt/model/source/approval/ledger edit oleh catatan ini. Semua antrean historis di bawah superseded.
+
 ## Antrean aktif — perbaikan UI ditutup; retest owner Safari (13 Oktober 2026)
 
 Codex menerima perbaikan utama c1a6c29 dan dua guard36d7d59. [Review penutupan](reviews/D61-TA3-UAT-UI-CODEX-REVIEW.md). Dua kasus derivasi source sekarang chosen kosong sesuai scope/error; tests baru mencakup kedua reproduksi. Checks343unit/e2e35/lint/typecheck/build menurut laporan Claude; DB65 sebelumnya tidak diulang. Tidak ada finding yang meminta patch/UX redesign/API lagi.

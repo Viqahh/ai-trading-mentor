@@ -1,6 +1,16 @@
 # D-61 — acceptance dan mini-UAT lokal (catatan)
 Dibuat 12 Oktober 2026 oleh Claude (agent) sesuai `D61-TA3-ACCEPTANCE-UAT-HANDOFF.md`. Catatan ini **bukan** keputusan owner: kolom keputusan tetap PENDING sampai viqah menuliskannya sendiri. Tanpa API live (0 request OpenAI/Gemini); approval, ledger (368/424 HTTP, committed USD 0.7104131), model, prompt dan flag produksi tidak diubah.
 
+## Hasil retest owner — tiga poin utama selesai (13 Oktober 2026, 12:30–12:36 WIB)
+
+Dicatat Codex dari laporan langsung viqah dan screenshot yang diberikan, bukan hasil browser Codex atau tanda tangan kualitas AI:
+
+- Owner menyatakan tampilan **lebih mending**. Screenshot `image(20261013-052957).png` menunjukkan tombol Mode/Detail/Periksa label, status1label dikonfirmasi dan evidence64,250.5 berprovenance user; jawaban berlabel TEST PROVIDER mengakui konfirmasi.
+- Screenshot `image(20261013-053435).png` menunjukkan follow-up **Lanjutkan penjelasannya** dan status konfirmasi tetap1. Owner menyatakan **klo200 juga aman gede bgt aja tulisannya**. Zoom200% adalah laporan owner di Safari; angka zoom tidak diverifikasi secara independen dari screenshot.
+- Setelah diminta refresh⌘R dan memeriksa status, owner menjawab **masih ada** pada12:36WIB. Dicatat sebagai konfirmasi tetap setelah refresh, sesuai konteks pertanyaan.
+
+**Retest owner terarah tiga poin: selesai, tanpa temuan blocker baru yang dilaporkan.** Owner UI/simulasi ini tidak menjadi acceptance46output text/24output gambar OpenAI. Kedua keputusan kualitas masihPENDING. Mobilefisik/Figma/keyboard lengkap dan kasus owner lain yang tidak dilaporkan tidak disulap menjadiPASS; tes agent untuk jalur teknis tetap dicatat terpisah.
+
 ## Sumber review (dibekukan)
 | Area | Slot wajib | Review AI | Lembar human | Keputusan owner |
 | --- | --- | --- | --- | --- |
@@ -101,17 +111,17 @@ Contoh gambar ada di `fixtures/ta3/` (clear.png, blurred_labels.png, cropped_axi
 
 | # | Alur | Langkah singkat | Yang dicek | Hasil owner |
 | --- | --- | --- | --- | --- |
-| 1 | Upload/preview/remove | Upload Image → pilih `clear.png` (atau tarik ke panel) → lihat preview → Hapus gambar → upload lagi; ulangi dengan Tab/Enter saja | Gambar terlihat sebelum kirim dan "Belum dianalisis"; remove bekerja; fokus keyboard terlihat | NOT_RUN |
-| 2 | Kirim/angka/konfirmasi | Kirim "Jelaskan gambar ini" → buka "Label terbaca dari gambar" → centang label harga 64,250.5 → kirim pertanyaan lanjutan | Sebelum konfirmasi tidak ada angka harga sebagai fakta; setelah centang, angka muncul berlabel "label dikonfirmasi user"; "bukan data live" | NOT_RUN |
+| 1 | Upload/preview/remove | Upload Image → pilih `clear.png` (atau tarik ke panel) → lihat preview → Hapus gambar → upload lagi; ulangi dengan Tab/Enter saja | Gambar terlihat sebelum kirim dan "Belum dianalisis"; remove bekerja; fokus keyboard terlihat | Upload/remove mouse PASS; keyboard owner belum dicek |
+| 2 | Kirim/angka/konfirmasi | Kirim "Jelaskan gambar ini" → buka "Label terbaca dari gambar" → centang label harga 64,250.5 → kirim pertanyaan lanjutan | Sebelum konfirmasi tidak ada angka harga sebagai fakta; setelah centang, angka muncul berlabel "label dikonfirmasi user"; "bukan data live" | Konfirmasi/follow-up/refresh PASS, laporan owner13Okt |
 | 3 | Metadata UNKNOWN | Upload baru, isi Symbol `XAUUSD` (berbeda dari label BTCUSDT) → Kirim → di kartu "Metadata gambar" pilih **Tidak tahu** → Kirim pilihan | Konflik tampil sekali; setelah Tidak tahu, identitas "tidak diketahui", XAUUSD tidak dipakai | NOT_RUN |
 | 4 | Refresh/retry/riwayat | (a) Kirim pesan berisi `[very-slow]` lalu reload saat menunggu; (b) kirim pesan berisi `[timeout]` → muncul galat → **Coba lagi**; (c) reload setelah turn selesai | (a) turn pulih setelah reload; (b) retry memakai input asli (marker sengaja membuat gagal lagi); (c) thumbnail/konteks pulih, tanpa konflik palsu | NOT_RUN |
 | 5 | Buram/bukan chart/file buruk | Upload file bukan gambar (mis. PDF/GIF) dan gambar > 5 MB; upload `not_chart.png` | File buruk ditolak dengan pesan jelas. Dengan provider tiruan, `not_chart.png` tetap dibaca CLEAR (batas mock), jadi bukan cek kualitas | NOT_RUN |
-| 6 | Mobile/keyboard/zoom | Safari: Develop → Enter Responsive Design Mode (iPhone) dan zoom ⌘+ ke 200% di desktop; buka label terbaca yang panjang | Composer tetap bisa dipakai; label tidak menutup chat; fokus/tombol jelas; kontrol tidak terpotong | NOT_RUN |
+| 6 | Mobile/keyboard/zoom | Safari: Develop → Enter Responsive Design Mode (iPhone) dan zoom ⌘+ ke 200% di desktop; buka label terbaca yang panjang | Composer tetap bisa dipakai; label tidak menutup chat; fokus/tombol jelas; kontrol tidak terpotong | Safari desktop100/200 dilaporkan aman; mobile/keyboard belum |
 
 Masalah nyata yang ditemukan agent selama persiapan: tidak ada.
 
 ## Keputusan owner (diisi viqah)
 - Acceptance text (46 slot): PENDING
 - Acceptance gambar (24 slot, dua profil cap observer): PENDING
-- Mini-UAT: IN_PROGRESS. Temuan konfirmasi/layout sudah diperbaiki agent dan menunggu retest owner; alur lain belum diselesaikan owner.
+- Mini-UAT retest terarah tiga poin: COMPLETED berdasarkan laporan owner13Okt12:30–12:36WIB. Tidak ada blocker baru dilaporkan. Kasus owner di luar tiga poin tetap berstatus belum diperiksa sebagaimana tabel.
 - Di luar scope: pilot, gambar user nyata, aktivasi image produksi, deploy, merge, gate kualitas chart historis TA2 dan persetujuan materi draft.

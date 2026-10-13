@@ -1,3 +1,7 @@
+## Retest owner Safari — tiga poin utama selesai (13 Oktober 2026)
+
+Owner melaporkan layout lebih baik, konfirmasi pada follow-up dan refresh tetap1label, serta zoom200% aman dipakai. [Catatan sumber/scope](reviews/D61-ACCEPTANCE-UAT.md). Ini retest UI mock yang selesai, bukan acceptance kualitas OpenAI46text/24gambar. Tidak ada UI blocker baru dilaporkan; formal human gates tetapPENDING. Antrean berikutnya keputusan atas review kualitas yang sudah tersedia, tanpa API atau patch baru. Mobilefisik/Figma/keyboard lengkap tidak diklaimPASS. Ledger checkpoint368/424 unchanged.
+
 ## Checkpoint Codex — perbaikan UI dan guard diterima; owner retest (13 Oktober 2026)
 
 Review source36d7d59 menerima scope snapshot/observation dan explicitempty CONTEXT_CHANGED, dengan dua regression yang tepat. [Review](reviews/D61-TA3-UAT-UI-CODEX-REVIEW.md). Perbaikan utama c1a6c29 tetap diterima; tidak ada patch/API/eval baru diminta. Laporan lint/typecheck/unit343/build/e2e35PASS dari Claude; Codex tidak menjalankan Mac. Satu antrean owner Safari3langkah di WORK-NEXT, human acceptance text/gambar masihPENDING. Ledger/approval/prompt/model/serverDB tidak diubah dalam review ini.

@@ -5,14 +5,14 @@
   "approved_at": "2026-10-13",
   "account_tier": "paid",
   "synthetic_inputs_only": true,
-  "data_terms_decision": "Instruksi owner 13 Okt 2026 (D61-LOCAL-OPENAI-SMOKE-HANDOFF): smoke aplikasi lokal dengan OpenAI nyata lewat browser -> route turns -> runTurn -> DB -> OpenAI -> validator -> UI. Hanya proses non-production MENTOR_LOCAL_LIVE=smoke|owner pada origin http://127.0.0.1:3000, akun dev owner (MENTOR_LOCAL_LIVE_USER) dan satu percakapan per scope (terikat pada pemakaian pertama di ledger). Hanya teks edukasi sintetis dan fixtures/ta3/clear.png REVIEWED; tanpa gambar pribadi/pilot. Smoke Claude maks 7 generation/14 HTTP (APP-SMOKE-TEXT/IMAGE/CONFIRM#1); trial owner maks 7 generation/14 HTTP (APP-OWNER-*#1) hanya setelah smoke diterima, dengan unit smoke dicabut. Total milestone maks 28 HTTP dan USD0.25 committed tambahan: pada checkpoint 368 HTTP / committed USD0.7104131 => max_requests 396 TOTAL dan max_cost_usd 0.9604131 TOTAL di ledger bersama; plafon approval utama 424/USD2.50 tidak dinaikkan dan approval OPENAI_EVAL lama tidak dianggap mencakup aktivasi app. Observer gpt-6-sol 2/10, tutor/text gpt-6-luna 0.10/0.50 USD per 1M; plafon input 12000 via COUNT resmi; allowance COUNT 0.0012 bukan tarif resmi; reasoning low, store false, SDK retry none, fallback off, model guard pada semua call. Tanpa perubahan model/prompt/schema/fixture/default produksi/billing, DB reset, Docker, VSignal, merge atau deploy.",
+  "data_terms_decision": "Instruksi owner 13 Okt 2026 (D61-LOCAL-OPENAI-SMOKE-HANDOFF): smoke aplikasi lokal dengan OpenAI nyata lewat browser -> route turns -> runTurn -> DB -> OpenAI -> validator -> UI. Hanya proses non-production MENTOR_LOCAL_LIVE=smoke|owner pada origin http://127.0.0.1:3000, akun dev owner (MENTOR_LOCAL_LIVE_USER) dan satu percakapan per scope (terikat pada pemakaian pertama di ledger). Hanya teks edukasi sintetis dan fixtures/ta3/clear.png REVIEWED; tanpa gambar pribadi/pilot. Smoke Claude maks 7 generation/14 HTTP (APP-SMOKE-TEXT/IMAGE/CONFIRM#1); trial owner maks 7 generation/14 HTTP (APP-OWNER-*#1) hanya setelah smoke diterima, dengan unit smoke dicabut. Total milestone maks 28 HTTP dan USD0.25 committed tambahan: pada checkpoint 368 HTTP / committed USD0.7104131 => max_requests 396 TOTAL dan max_cost_usd 0.9604131 TOTAL di ledger bersama; plafon approval utama 424/USD2.50 tidak dinaikkan dan approval OPENAI_EVAL lama tidak dianggap mencakup aktivasi app. Observer gpt-6-sol 2/10, tutor/text gpt-6-luna 0.10/0.50 USD per 1M; plafon input 12000 via COUNT resmi; allowance COUNT 0.0012 bukan tarif resmi; reasoning low, store false, SDK retry none, fallback off, model guard pada semua call. Tanpa perubahan model/prompt/schema/fixture/default produksi/billing, DB reset, Docker, VSignal, merge atau deploy. Smoke Claude 13 Okt 2026: SMOKE_APP_REAL_PASS (review agent), 8 HTTP; unit APP-SMOKE-* dicabut dan unit APP-OWNER-* (trial owner, maks 7 generation/14 HTTP) diaktifkan sesuai handoff. Batas total 396 HTTP / USD0.9604131 tidak berubah.",
   "model": "gpt-6-luna",
   "reasoning_effort": "low",
   "fixtures_manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
   "allowed_units": [
-    "APP-SMOKE-TEXT#1",
-    "APP-SMOKE-IMAGE#1",
-    "APP-SMOKE-CONFIRM#1"
+    "APP-OWNER-TEXT#1",
+    "APP-OWNER-IMAGE#1",
+    "APP-OWNER-CONFIRM#1"
   ],
   "max_requests": 396,
   "max_cost_usd": 0.9604131,

@@ -1,5 +1,5 @@
 ## Instruksi owner — smoke OpenAI lewat aplikasi lokal (13 Oktober 2026)
-
+Updated: 13 Oktober 2026 · Smoke OpenAI lewat app lokal SMOKE_APP_REAL_PASS (text/gambar/konfirmasi; permit lokal ber-budget a311876) · trial owner siap, NOT_RUN · human acceptance text/gambar PENDING · ledger 376 HTTP (185 COUNT, 191 GENERATE), measured $0,508261, committed $0,730261 (approval lokal 396/USD0,9604131; utama 424/USD2,50)
 Owner meminta Claude memeriksa jawaban/output AI nyata sebelum trial owner. [Handoff lengkap](reviews/D61-LOCAL-OPENAI-SMOKE-HANDOFF.md) dan WORK-NEXT kini menetapkan satu antrean: wiring izin/budget lokal minimum → tiga smoke app nyata → review agent → trial owner bersyarat. Source service masih memblokir image provider nyata; getProvider app belum memakai budget COUNT/ledger runner. Eval in-memory yang selesai tidak membuktikan integrasi app nyata.
 
 Codex menyiapkan docs saja: belum ada patch app, approval amendment, COUNT atau GENERATE. Ledger368/424 dan committedUSD0.7104131 tetap. Rencana tambahan maksimum28HTTP/USD0.25 di dalam plafon424/USD2.50, scope lokal sintetis. Retest UI mock selesai; acceptance kualitas manusia tetapPENDING dan image produksi defaultfalse. Tidak menjalankan ulang46text/24gambar.
@@ -33,6 +33,17 @@ Ledger independent read-only:368/424HTTP,181COUNT/187GENERATE; generationUSD0.49
 # Status and handoff
 Updated: 12 Oktober 2026 · TA3 (observer gpt-6-sol + tutor gpt-6-luna ta3-p5): cap observer 2000, regresi dan 9 slot yang kurang 12/12 DONE + AI ACCEPT → 24/24 slot dengan bukti yang direview AI (dua profil cap; CLEAR ta3-p4 body-kompatibel); human acceptance PENDING, gate gambar NOT PASSED · OpenAI 368/424 HTTP (181 COUNT, 187 GENERATE), generation terukur $0,4932131, committed $0,7104131 dari USD2,50
 
+
+## Smoke OpenAI lewat aplikasi lokal — 13 Oktober 2026 — PASS (agent), trial owner siap
+- **Engineering (a311876):**
+  - Permit lokal ber-budget: COUNT resmi, harga per model, ledger sebelum HTTP, model guard di semua call.
+  - Scope terikat ke percakapan; batas per alur dan per scope dihitung dari ledger.
+  - Route tidak lagi memakai key OpenAI tanpa permit. Chart historis tetap mock-only; production tidak aktif.
+  - Checks: lint, typecheck, unit 361/361, build, test:db 67/67, e2e 35/35.
+- **Smoke (review agent):** text PASS, gambar PASS (7 label harga tergambar, tanpa 2260, tanpa angka di jawaban/evidence), konfirmasi PASS (2257.83 dengan ref/provenance user, observer cache 0 call, refresh 0 HTTP). Model aktual sesuai peran; COUNT = input tertagih 4/4.
+- **Biaya:** 8 HTTP, generation $0,0150479.
+- **Trial owner:** unit APP-OWNER-* aktif, unit smoke dicabut; NOT_RUN.
+- **Human acceptance:** PENDING. `MENTOR_IMAGE_ENABLED` default false.
 
 ## Perbaikan UI mini-UAT — 13 Oktober 2026 — menunggu retest owner
 - **Penelusuran:** konfirmasi tersimpan di DB (`request`, evidence `confirmed: true`). Bugnya ada di klien (reset, caption statis, follow-up mengirim `null`) dan di ringkasan mock.

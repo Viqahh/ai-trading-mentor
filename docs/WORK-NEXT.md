@@ -1,3 +1,11 @@
+## Smoke OpenAI lewat app lokal: PASS — trial owner siap (13 Oktober 2026) — mendahului antrean di bawah
+
+- **Laporan:** [D61-LOCAL-OPENAI-SMOKE](reviews/D61-LOCAL-OPENAI-SMOKE.md).
+- **Hasil (review agent, bukan human acceptance):** SMOKE_APP_REAL_PASS. Text, gambar dan konfirmasi lolos lewat browser → route → runTurn → DB → OpenAI → validator → UI.
+- **Ledger:** 376 HTTP, committed $0,730261.
+
+**Satu antrean aktif:** trial owner di http://127.0.0.1:3000 (server `MENTOR_LOCAL_LIVE=owner`, maks 14 HTTP), jendela privat Safari, tiga alur: tanya konsep → upload `fixtures/ta3/clear.png` → konfirmasi 2257.83 + follow-up. Setelah itu owner memberi keputusan acceptance text dan gambar (masih PENDING). Tanpa pilot, gambar pribadi atau deploy.
+
 ## Antrean aktif — smoke OpenAI lewat app lokal, lalu trial owner (13 Oktober 2026)
 
 Owner meminta Claude mengecek jawaban/output AI nyata sebelum owner mencoba sendiri. [Satu handoff](reviews/D61-LOCAL-OPENAI-SMOKE-HANDOFF.md) mencakup wiring budget/izin lokal minimum secara offline, tiga alur app nyata (text, gambar, konfirmasi), review hasil lalu trial owner terbatas jika lolos. Tidak mengulang eval46text/24gambar. Ini menggantikan antrean sebelumnya yang hanya meminta acceptance dari laporan.

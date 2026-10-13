@@ -14,6 +14,16 @@ export function assertCloudTarget(url: string | undefined, ref: string | undefin
     throw new Error("Target bukan project Supabase cloud yang ditetapkan (CLOUD_SUPABASE_URL harus https://<CLOUD_SUPABASE_PROJECT_REF>.supabase.co).");
 }
 
+/**
+ * The cloud budget must start from exactly the same checkpoint as the JSONL: same request count AND same committed USD
+ * (finite, within 1e-9). Anything else throws, so no scope/kill switch/API is enabled on a mismatched ledger.
+ */
+export function assertReconciled(local: { requests: number; committed_usd: number }, cloud: { requests: number; committed_usd: number }) {
+  const ok = Number.isInteger(local.requests) && local.requests === cloud.requests
+    && Number.isFinite(local.committed_usd) && Number.isFinite(cloud.committed_usd) && Math.abs(cloud.committed_usd - local.committed_usd) < 1e-9;
+  if (!ok) throw new Error(`Ledger cloud tidak identik dengan JSONL: lokal ${local.requests} / USD${local.committed_usd}, cloud ${cloud.requests} / USD${cloud.committed_usd}.`);
+}
+
 export async function cloudTotals(db: SupabaseClient) {
   const { data, error } = await db.rpc("mentor_ai_state", { p_prefix: "-", p_unit: "-" });
   if (error) throw new Error(error.message);

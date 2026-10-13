@@ -4,7 +4,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, it } from "vitest";
 import { ledgerTotals } from "./openai-budget";
-import { assertCloudTarget, cloudTotals, exportLedger, importLedger } from "./ledger-sync";
+import { assertCloudTarget, assertReconciled, cloudTotals, exportLedger, importLedger } from "./ledger-sync";
 
 it("ledger sync", { timeout: 300_000 }, async () => {
   const mode = process.env.LEDGER_SYNC ?? "dry-run";
@@ -15,6 +15,6 @@ it("ledger sync", { timeout: 300_000 }, async () => {
   const r = mode === "import" ? await importLedger(db) : mode === "export" ? await exportLedger(db) : null;
   if (!r) throw new Error(`LEDGER_SYNC tidak dikenal: ${mode}`);
   const cloud = await cloudTotals(db);
-  console.log(JSON.stringify({ mode, ...r, cloud, equal: cloud.requests === r.local.requests && Math.abs(cloud.committed_usd - r.local.committed_usd) < 1e-9 }));
-  expect(cloud.requests).toBe(r.local.requests);
+  console.log(JSON.stringify({ mode, ...r, cloud }));
+  expect(() => assertReconciled(r.local, cloud)).not.toThrow(); // fail-closed: count AND committed USD
 });

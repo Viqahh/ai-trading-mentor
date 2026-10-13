@@ -1,3 +1,13 @@
+## Penutupan guard rekonsiliasi — CLOSED (13 Oktober 2026)
+
+Source `0ec7f16`, checkpoint `5915314288e82e8f88d6fb62fe15699b839bcf89`. `assertReconciled` memeriksa jumlah request yang bulat dan sama, serta kedua nilai committed USD yang finite dan sama dalam tolerance 1e-9. Entry import/export memanggil helper tersebut. Codex menjalankan tujuh cek source aktual dengan Node stripTypeScriptTypes dan 0 network: checkpoint identik diterima; beda biaya/jumlah, NaN dan Infinity ditolak. Regression 8/8, lint dan typecheck berasal dari Claude. Finding ini ditutup; tidak ada patch atau rerun AI baru yang diminta.
+
+Menurut laporan Claude dan runbook repo: akun Vercel `viqahh` / team `viqahhs-projects` sudah login, belum ada project mentor. Supabase **AI-Trading-Mentor-Preview**, ref `nsjyakdlrlmhcoliqddo`, region ap-southeast-1: sembilan migration additive diterapkan ke DB kosong; ledger 382 / USD0.7492049 cocok dan impor ulang menambah 0 baris. Scope CLOUD-PREVIEW masih disabled dan belum terikat ke conversation. Codex tidak mengakses cloud atau menjalankan migration/import sendiri.
+
+Satu antrean berikutnya: owner membuat/link project Vercel, membuat akun Auth owner dengan signup dimatikan, memasang key khusus Preview, lalu Claude melanjutkan runbook env/deploy/smoke yang sama. Belum ada deployment atau OpenAI cloud. Human acceptance tetap PENDING. Bagian finding di bawah adalah arsip yang sudah ditutup.
+
+---
+
 # D-61 — review persiapan Vercel Preview (Codex, 13 Oktober 2026)
 
 Baseline5b761eba621129024555e15ba882a46c9014884d. Source/runbook/ledger dibaca; tidak ada API, cloud account access, deployment atau tesMac dari Codex.

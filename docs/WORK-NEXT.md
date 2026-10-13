@@ -1,3 +1,14 @@
+## Antrean aktif — project Vercel, Auth owner dan key Preview (13 Oktober 2026)
+
+[Penutupan review Codex](reviews/D61-VERCEL-PREVIEW-PREP-CODEX-REVIEW.md) menerima guard jumlah request dan finite USD pada `0ec7f16`; tujuh cek source independen lolos dengan 0 network. Tidak meminta patch atau rerun lagi. Supabase preview (ref `nsjyakdlrlmhcoliqddo`, Singapura) sudah menerima sembilan migration dan ledger 382 / USD0.7492049; impor ulang 0 menurut laporan Claude. Scope AI masih disabled. Codex tidak menjalankan operasi cloud.
+
+**Satu antrean owner:**
+1. Dari folder repo, jalankan `npx vercel link`: scope `viqahhs-projects`, existing project **No**, nama `ai-trading-mentor-preview`, direktori `./`, settings default.
+2. Di Supabase preview, matikan signup dan buat akun Auth owner privat dengan auto-confirm.
+3. Di project Vercel baru, tambahkan `OPENAI_API_KEY` hanya untuk **Preview**. Beri Claude email/user ID dan konfirmasi tiga langkah, tanpa mengirim secret.
+
+Claude lalu mengisi env Preview lain, deploy Preview dengan AI mati, mengecek login/upload/history/runtime/bundle, kemudian menjalankan smoke tiga alur maksimal 14 HTTP / USD0.12. Sesudahnya matikan kill switch dan ekspor receipt. Tidak menggunakan --prod, project lain, signup publik atau gambar pribadi. Plafon 396 / USD0.8692049 tetap. Antrean koreksi lama di bawah superseded; human acceptance PENDING.
+
 ## Preview: Supabase cloud siap, menunggu project Vercel + akun owner (13 Oktober 2026) — mendahului antrean di bawah
 
 - **Supabase `nsjyakdlrlmhcoliqddo`** (AI-Trading-Mentor-Preview, ap-southeast-1): migration diterapkan, ledger diimpor dan direkonsiliasi (382 / USD0.7492049), scope CLOUD-PREVIEW disabled.

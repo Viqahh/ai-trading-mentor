@@ -1,3 +1,6 @@
+## TA5 pilot standalone: persiapan offline selesai, live belum aktif (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Keputusan owner: opsi A (teks + clear.png), 3 tester undangan, 30 HTTP / USD0,15 per tester, budget gabungan +200 HTTP / +USD1,50 (total 600 / USD2,2775737) · kode a480a96: allowlist MENTOR_PREVIEW_USERS, scope per tester dengan max_usd atomik (SCOPE_COST), persetujuan per scope, GET/POST /api/mentor/live (refresh saldo setelah kirim), unduh clear.png · migration 20261014000002 di cloud + pg_cron cleanup tiap jam · call plan quality worst 100 HTTP / USD0,6792 + pilot 90 / USD0,45 · unit 381, DB 81, e2e 40, build; 4 bundle diverifikasi (build Vercel go0g2y1mf + trace-only) · live mati; ledger 400 / USD0,7775737 · human acceptance PENDING
+
 ## TA3 ditutup; TA5 standalone PROPOSED (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Trial owner selesai: 2 turn COMPLETED di primary (teks breakout ta2-p6; konfirmasi label SYMBOL ta3-p6), 4 HTTP, +USD0,00314 · UAT fungsional owner DITERIMA · scope disabled + env off · ledger 400 / committed USD0,7775737 / measured USD0,5411737 (cloud = lokal); sisa plafon utama 24 HTTP · human acceptance rubrik 46/24 PENDING · TA4 ditunda · TA5 PROPOSED (phases/TA5.md): tester, batas, gambar non-clear, terms/retention, materi, quality checks, latency, budget gabungan
 

@@ -1,3 +1,15 @@
+## TA5 pilot standalone: persiapan offline selesai — menunggu akses dan keputusan manusia (14 Oktober 2026) — mendahului antrean di bawah
+
+- **Siap:**
+  - allowlist tester + scope per tester (30 HTTP / USD0.15, atomik), persetujuan in-app, satu percakapan per tester;
+  - UI izin/saldo diperbarui setelah kirim; cleanup pg_cron di cloud;
+  - call plan quality (holdout 10 + T5-CONFIRM ×5 + T5-SYMBOL, worst 100 HTTP / USD0.6792) + pilot 90 HTTP / USD0.45, total ≤ 200 / 1.50;
+  - approval tercatat; panduan tester; paket review manusia; bundle runtime terverifikasi.
+- **Live tetap mati.** Ledger 400 / USD0.7775737. Tidak ada call API di batch ini.
+- **Rincian:** [TA5 §9–§10](phases/TA5.md).
+
+**Satu antrean aktif:** checklist [TA5 §10](phases/TA5.md) langkah 1–3 (akun tester, "go" quality checks, review manusia). Setelah itu agent menjalankan langkah 4–7.
+
 ## TA3 ditutup; TA5 PROPOSED menunggu keputusan owner (14 Oktober 2026) — mendahului antrean di bawah
 
 - **TA3 selesai:** smoke cloud 3 alur dan trial owner, UAT fungsional owner diterima. Live mati (scope disabled, env off). Ledger 400 / USD0.7775737 (cloud = lokal); plafon 424 / USD2.50 → sisa 24 HTTP.

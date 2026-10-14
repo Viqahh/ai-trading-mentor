@@ -97,6 +97,9 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
 - Satu percakapan per tester (binding scope).
 - UI memperbarui izin dan sisa jatah setelah setiap kiriman dan saat turn selesai (`GET /api/mentor/live`). Tautan unduh clear.png (`/api/mentor/live/test-image`).
 - Migration `20261014000002` (additive; diterapkan ke cloud): pg_cron `mentor-expire-attachments` tiap jam menit ke-17.
+  - Verifikasi cloud: run 14 Okt 07:17:00 UTC `succeeded`.
+  - Saat itu belum ada yang kedaluwarsa (draft `406b4f54` habis 14:17 UTC, `21b6e89c` 15 Okt 03:53; gambar terkirim `dc22767a` 12 Nov).
+  - Efek kedaluwarsa diuji di `tests/db/attachments.test.ts`.
 - `exportLedger` kini membaca semua halaman (sebelumnya dibatasi 1000 baris PostgREST).
 
 **Akses:**

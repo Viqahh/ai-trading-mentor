@@ -221,3 +221,14 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
   - Log build Vercel: trace turns dan page lengkap. Source = commit.
   - Env live on hanya Preview.
 - **Aktif setelah verifikasi:** `access()` dari layout trace halaman = 3 alur, percakapan `46a15798…`, sisa 26 HTTP / 13 generation / USD0.15.
+
+## Trial owner selesai; TA3 ditutup (14 Oktober 2026)
+- **Turn trial** (percakapan `46a15798…`, keduanya COMPLETED di primary, tanpa repair/error; Luna requested = resolved, COUNT input = usage):
+  - `70fe700f` ta3-p6, "simbol itu maksudnya gmn?" + konfirmasi `lbl-1` (SYMBOL WETH/USDC): 4.4 s, 3256 in / 185 out, USD0.0004181. Observer cache 0 call. Jawaban edukatif tanpa angka/sinyal.
+    - Catatan kualitas (bukan blocker, dicatat ke TA5): menyebut WETH/USDC tanpa mengutip ref label; `image.evidence` kosong.
+  - `b1e7f346` ta2-p6, "apa maksudnya breakout?": 4.1 s, 1959 in / 252 out, USD0.0003219. Breakout, false breakout, konfirmasi bukan jaminan.
+- **Pemakaian trial:** 4 dari 26 HTTP (TEXT#2 2, CONFIRM#3 2, IMAGE#2 0), 2 generation, committed +USD0.00314. Sisa trial tidak dipakai dan tidak dibawa.
+- **Penutupan:**
+  - Scope `CLOUD-PREVIEW` disabled, env `MENTOR_PREVIEW_LIVE=off` (Preview saja, tidak ada env target lain).
+  - `LEDGER_SYNC=export` (+8 baris, 0 dihapus). Lokal = cloud = **400 HTTP / committed USD0.7775737** (measured USD0.5411737). Plafon utama 424 / USD2.50 → sisa 24 HTTP.
+- **Owner:** UAT fungsional diterima ("seluruh alur yang saya coba sudah bisa digunakan"). Human acceptance rubrik kualitas 46/24 tetap PENDING.

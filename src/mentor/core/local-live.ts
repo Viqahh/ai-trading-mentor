@@ -33,7 +33,9 @@ export const CLEAR_FIXTURE = "fixtures/ta3/clear.png";
 
 export type LivePermit = { scope: keyof typeof PREFIX | "preview"; /** exact request Origin required (preview) */ origin?: string;
   provider: (userId: string, conversationId: string, flow: Flow, image: { sha256: string } | null) => Promise<Provider> };
-type ScopeState = { requests: number; committed: number; scopeHttp: number; unitHttp: number; scopeGens: number; bound: string | null };
+type ScopeState = { requests: number; committed: number; scopeHttp: number; unitHttp: number; scopeGens: number; bound: string | null;
+  /** preview: the scope row's limits (owner-approved retests raise them in the DB); local: SCOPE_HTTP / SCOPE_GENERATIONS */
+  scopeHttpMax?: number; scopeGensMax?: number };
 const refuse = (msg: string): never => { throw new MentorError("FEATURE_UNAVAILABLE", msg); };
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 /**
@@ -64,12 +66,14 @@ async function admit(env: Record<string, string | undefined>, owner: string | un
     refuse(`Uji AI nyata ${label} hanya untuk gambar sintetis fixtures/ta3/clear.png; gambar lain tidak dikirim ke OpenAI.`);
   const { approval, reason } = loadOpenAIApproval(approvalPath);
   if (!approval) return refuse(`Uji AI nyata ${label} belum disetujui (${reason}).`);
-  const unit = `${prefix}-${flow}#1`;
-  if (!approval.allowed_units.includes(unit)) refuse(`Uji AI nyata untuk ${unit} tidak (lagi) diizinkan.`);
+  // The approval names the one unit per flow (e.g. CLOUD-PREVIEW-CONFIRM#2 for an approved retest); none or several = refused.
+  const units = approval.allowed_units.filter((x) => x.startsWith(`${prefix}-${flow}#`));
+  if (units.length !== 1) return refuse(`Uji AI nyata untuk ${prefix}-${flow} tidak (lagi) diizinkan.`);
+  const unit = units[0];
   const u = await state(unit);
   if (u.bound && u.bound !== conversationId) refuse("Uji AI nyata ini terikat ke percakapan uji lain. Buka percakapan itu atau hentikan uji.");
   const worst = FLOW_GENERATIONS[flow];
-  if (u.unitHttp + 2 * worst > FLOW_HTTP[flow] || u.scopeHttp + 2 * worst > SCOPE_HTTP || u.scopeGens + worst > SCOPE_GENERATIONS)
+  if (u.unitHttp + 2 * worst > FLOW_HTTP[flow] || u.scopeHttp + 2 * worst > (u.scopeHttpMax ?? SCOPE_HTTP) || u.scopeGens + worst > (u.scopeGensMax ?? SCOPE_GENERATIONS))
     refuse("Jatah uji AI nyata untuk alur ini sudah habis. App tidak beralih ke provider tiruan.");
   // Worst reservation of this flow at the approved input ceiling (observer may take 2 calls in an image attempt).
   const luna = env.MENTOR_PRIMARY_MODEL ?? "", sol = env.MENTOR_OBSERVER_MODEL ?? luna;
@@ -155,11 +159,12 @@ export function previewLive(env: Record<string, string | undefined>, db: Supabas
     origin,
     async provider(userId, conversationId, flow, image) {
       const state = async (unit: string): Promise<ScopeState> => {
-        const { data, error } = await db.rpc("mentor_ai_state", { p_prefix: prefix, p_unit: unit });
-        if (error) return refuse("Budget uji AI nyata preview tidak dapat dibaca; request tidak dikirim.");
+        const [{ data, error }, lim] = await Promise.all([db.rpc("mentor_ai_state", { p_prefix: prefix, p_unit: unit }),
+          db.from("mentor_ai_scopes").select("scope_http, scope_generations").eq("prefix", prefix).maybeSingle()]);
+        if (error || lim.error || !lim.data) return refuse("Budget uji AI nyata preview tidak dapat dibaca; request tidak dikirim.");
         if (!data.enabled) refuse("Uji AI nyata preview sedang dimatikan (kill switch).");
         return { requests: Number(data.requests), committed: Number(data.committed), scopeHttp: Number(data.scope_http), unitHttp: Number(data.unit_http),
-          scopeGens: Number(data.scope_generations), bound: data.bound ?? null };
+          scopeGens: Number(data.scope_generations), bound: data.bound ?? null, scopeHttpMax: lim.data.scope_http, scopeGensMax: lim.data.scope_generations };
       };
       const { approval, unit, worst } = await admit(env, env.MENTOR_PREVIEW_OWNER_ID, "preview", approvalPath, prefix, userId, conversationId, flow, image, state);
       return budgetedProvider(modelGuard(openaiProvider(key)), { approval, count: openaiInputCounter(key), runId: conversationId, runner: "cloud-preview",

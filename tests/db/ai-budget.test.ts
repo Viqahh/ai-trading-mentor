@@ -156,3 +156,56 @@ describe("preview permit end to end (fetch-mocked OpenAI, Postgres budget)", () 
     expect((await state(p, `${p}-IMAGE#1`)).unit_http).toBe(6);
   });
 });
+
+// D-61 owner-approved retest: the approval lists only CONFIRM#2, the scope row is raised from 14/7 to 16/8 and the global
+// cap is the ledger + 4. TEXT/IMAGE stay closed, CONFIRM#2 gets exactly its 4 HTTP (primary + repair), nothing beyond.
+describe("approved retest unit CONFIRM#2 (scope 16/8 in the DB, approval = ledger + 4)", () => {
+  it("routes CONFIRM to #2, allows exactly 4 HTTP, then refuses with 0 HTTP; TEXT/IMAGE and #1 units stay closed", async () => {
+    const p = prefix();
+    await scope(p);
+    for (const [u, n] of [["TEXT#1", 2], ["IMAGE#1", 6], ["CONFIRM#1", 4]] as const)
+      for (let i = 0; i < n; i++) expect(await reserve(p, { p_unit: `${p}-${u}`, p_http: i % 2 ? "GENERATE" : "COUNT" })).toBe("OK");
+    await db.from("mentor_ai_scopes").update({ scope_http: 16, scope_generations: 8 }).eq("prefix", p);
+    const approvalPath = join(mkdtempSync(join(tmpdir(), "retest-")), "approval.json");
+    const n = Number((await state(p)).requests);
+    writeFileSync(approvalPath, JSON.stringify({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "test", approved_at: "2026-10-14", account_tier: "paid",
+      synthetic_inputs_only: true, data_terms_decision: "test approval, synthetic inputs only", model: "gpt-6-luna", reasoning_effort: "low",
+      fixtures_manifest_sha256: manifestHash(), allowed_units: [`${p}-CONFIRM#2`], max_requests: n + 4, max_cost_usd: 1e6,
+      price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, input_token_count_usd_per_request: 0.0012,
+      models: [{ model: "gpt-6-luna", price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5 }, { model: "gpt-6-sol", price_per_1m_input_usd: 2, price_per_1m_output_usd: 10 }] }));
+    const env = { VERCEL_ENV: "preview", VERCEL_PROJECT_ID: "prj_test", MENTOR_PREVIEW_PROJECT_ID: "prj_test", VERCEL_URL: "mentor-abc.vercel.app",
+      MENTOR_APP_ORIGIN: "vercel-deployment", MENTOR_PREVIEW_LIVE: "on", OPENAI_API_KEY: "sk-test-not-real-0000", MENTOR_PREVIEW_OWNER_ID: OWNER,
+      MENTOR_PRIMARY_MODEL: "gpt-6-luna", MENTOR_OBSERVER_MODEL: "gpt-6-sol", MENTOR_MAX_OUTPUT_TOKENS: "2400" };
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: unknown) => {
+      const kind = /input_tokens$/.test(String(url)) ? "COUNT" : "GENERATE";
+      seen.push(kind);
+      const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { "content-type": "application/json" } });
+      if (kind === "COUNT") return json({ object: "response.input_tokens", input_tokens: 900 });
+      return json({ id: "r", object: "response", created_at: 1, status: "completed", model: "gpt-6-luna", error: null, incomplete_details: null,
+        output: [{ type: "message", id: "m", status: "completed", role: "assistant", content: [{ type: "output_text", text: "{}", annotations: [] }] }],
+        usage: { input_tokens: 900, input_tokens_details: { cached_tokens: 0 }, output_tokens: 100, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 1000 } });
+    }));
+    const live = previewLive(env, db, { approvalPath, prefix: p })!;
+    const img = { sha256: await allowedImageSha256() };
+    await expect(live.provider(OWNER, CONV, "TEXT", null)).rejects.toThrow(/TEXT\S* tidak \(lagi\) diizinkan/);
+    await expect(live.provider(OWNER, CONV, "IMAGE", img)).rejects.toThrow(/IMAGE\S* tidak \(lagi\) diizinkan/);
+    await expect(live.provider(OWNER, "44444444-4444-4444-8444-444444444444", "CONFIRM", img)).rejects.toThrow(/percakapan uji lain/);
+    const confirm = await live.provider(OWNER, CONV, "CONFIRM", img);
+    const r: ProviderRequest = { model: "gpt-6-luna", system: "s", input: "i", jsonSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
+      maxOutputTokens: 2400, timeoutMs: 20_000 };
+    await confirm(r); // primary
+    await confirm(r); // repair
+    await expect(confirm(r)).rejects.toThrow(); // per-turn cap = worst 2 generations
+    expect(seen).toEqual(["COUNT", "GENERATE", "COUNT", "GENERATE"]);
+    const rows = (await db.from("mentor_ai_requests").select("unit").like("unit", `${p}-%`)).data!;
+    expect(rows.filter((x) => x.unit === `${p}-CONFIRM#2`)).toHaveLength(4);
+    // a second attempt: refused before any HTTP (flow 4/4, scope 16/16, global = ledger + 4)
+    await expect(live.provider(OWNER, CONV, "CONFIRM", img)).rejects.toThrow(/alur ini sudah habis/);
+    expect(await reserve(p, { p_unit: `${p}-CONFIRM#2` })).toBe("SCOPE");
+    expect(await reserve(p, { p_unit: `${p}-TEXT#1` })).toBe("SCOPE");
+    expect(await reserve(p, { p_unit: `${p}-CONFIRM#3` }, n + 4)).toBe("REQUESTS");
+    const s = await state(p, `${p}-CONFIRM#2`);
+    expect([s.scope_http, s.scope_generations, s.unit_http, seen.length]).toEqual([16, 8, 4, 4]);
+  });
+});

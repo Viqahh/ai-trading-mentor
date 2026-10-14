@@ -302,6 +302,28 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(env.state).toEqual({ mode: "QUESTION", learning_state: "READY", pending: null, suspended_pending: null });
   });
 
+  it("D-61 retest: 'Coba lagi' on the failed ta3-p5 confirmation → VERSION_CHANGED (STATE_CONFLICT) with 0 calls; a new turn runs ta3-p6 on the cached observation", async () => {
+    const { conv, att } = await setup();
+    await runTurn(db, A, conv, await body(conv, att), deps(scripted([observation()], [tutor()]).p));
+    const [obs] = await observations(att);
+    const contexts = sel(att, { confirmed: { observation_id: obs.id, label_ids: ["lbl-3"] } });
+    const failed = await body(conv, att, { contexts, message: "apa maksudnya price tag itu?" });
+    expect(await code(runTurn(db, A, conv, failed, deps(scripted([observation()], ["bukan json", "bukan json"]).p)))).toBe("OUTPUT_INVALID");
+    await db.from("mentor_turns").update({ prompt_version: "ta3-p5" }).eq("conversation_id", conv).eq("client_turn_id", failed.client_turn_id); // as in the cloud smoke
+    const retry = scripted([observation()], [tutor()]);
+    const err = await runTurn(db, A, conv, failed, deps(retry.p)).catch((e) => e);
+    expect([err.code, err.message]).toEqual(["STATE_CONFLICT", expect.stringMatching(/^Versi prompt.*kirim sebagai pesan baru\.$/)]); // claim outcome VERSION_CHANGED
+    expect(retry.seen).toHaveLength(0);
+    const fresh = scripted([observation()], [tutor({ text: "Label yang kamu konfirmasi: 64,250.5.", refs: (d) => [d.image.confirmed_labels[0].evidence_ref] })]);
+    const next = await body(conv, att, { contexts, message: "apa maksudnya price tag itu?" });
+    const env = await runTurn(db, A, conv, next, deps(fresh.p));
+    expect(fresh.seen.map((x) => x.stage)).toEqual(["TUTOR"]); // observer cache hit: 0 observer calls
+    expect(dataOf(fresh.seen[0].req).image.confirmed_labels[0].evidence_ref).toBe("img:lbl-3");
+    expect((await turnOf(conv, next.client_turn_id)).prompt_version).toBe("ta3-p6");
+    expect(env.image).toMatchObject({ observation_id: obs.id });
+    expect(env.image!.evidence.find((e) => e.kind === "LABEL")).toMatchObject({ evidence_ref: `img:${att}:${obs.id}:lbl-3`, numeric: 64250.5, confirmed: true });
+  });
+
   it("confirmed labels: bound to the current observation; stale/foreign → CONTEXT_CHANGED and OTHER → INVALID_INPUT before any call/quota", async () => {
     const { conv, att } = await setup();
     await runTurn(db, A, conv, await body(conv, att), deps(scripted([observation()], [tutor()]).p));

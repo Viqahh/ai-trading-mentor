@@ -153,10 +153,12 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
         const p = await api<{ config: Preferences; revision: number }>("/api/mentor/preferences");
         if (!live) return;
         setPrefs(p);
-        const id = store.get();
+        // ?c=<id> opens an existing (owned, server-checked) conversation on a new origin, e.g. a new preview deployment URL.
+        const id = new URLSearchParams(window.location.search).get("c") ?? store.get();
         if (id) {
           try {
             await loadConv(id, true);
+            store.set(id);
             return;
           } catch (e) {
             if ((e as ApiErr).code !== "NOT_FOUND") throw e;

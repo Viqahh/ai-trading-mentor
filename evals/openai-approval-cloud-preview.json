@@ -2,19 +2,17 @@
   "scope": "OPENAI_SMOKE",
   "provider": "openai",
   "approved_by": "viqah",
-  "approved_at": "2026-10-13",
+  "approved_at": "2026-10-14",
   "account_tier": "paid",
   "synthetic_inputs_only": true,
-  "data_terms_decision": "Handoff owner D61-VERCEL-PRIVATE-PREVIEW (13 Okt 2026): satu smoke integrasi Vercel Preview privat, maks 7 generation / 14 HTTP dan USD0.12 committed tambahan termasuk allowance COUNT, unit CLOUD-PREVIEW-TEXT/IMAGE/CONFIRM#1. Checkpoint rekonsiliasi ledger 382 HTTP / committed USD0.7492049 => max_requests 396 TOTAL dan max_cost_usd 0.8692049 TOTAL atas ledger Postgres preview (impor histori JSONL dengan ID asli, tanpa hitung ganda); di dalam plafon utama 424/USD2.50. Hanya environment Vercel preview dari project yang ditetapkan, origin HTTPS branch tepat, satu owner cloud Auth, switch env + kill switch DB; teks edukasi sintetis dan fixtures/ta3/clear.png REVIEWED saja (hash kanonik diverifikasi server). Observer gpt-6-sol cap 2000, tutor/text gpt-6-luna cap 2400, reasoning low, store false, SDK retry none, fallback off, plafon input 12000 via COUNT resmi, allowance COUNT 0.0012 bukan tarif resmi. Approval lokal tidak berlaku di cloud. Tanpa production/promote, public signup, gambar pribadi, chart live, TA4 atau perubahan model/prompt.",
+  "data_terms_decision": "Handoff owner D61-VERCEL-PRIVATE-PREVIEW (13 Okt 2026): satu smoke integrasi Vercel Preview privat, maks 7 generation / 14 HTTP dan USD0.12 committed tambahan termasuk allowance COUNT, unit CLOUD-PREVIEW-TEXT/IMAGE/CONFIRM#1. Checkpoint rekonsiliasi ledger 382 HTTP / committed USD0.7492049 => max_requests 396 TOTAL dan max_cost_usd 0.8692049 TOTAL atas ledger Postgres preview (impor histori JSONL dengan ID asli, tanpa hitung ganda); di dalam plafon utama 424/USD2.50. Hanya environment Vercel preview dari project yang ditetapkan, origin HTTPS branch tepat, satu owner cloud Auth, switch env + kill switch DB; teks edukasi sintetis dan fixtures/ta3/clear.png REVIEWED saja (hash kanonik diverifikasi server). Observer gpt-6-sol cap 2000, tutor/text gpt-6-luna cap 2400, reasoning low, store false, SDK retry none, fallback off, plafon input 12000 via COUNT resmi, allowance COUNT 0.0012 bukan tarif resmi. Approval lokal tidak berlaku di cloud. Tanpa production/promote, public signup, gambar pribadi, chart live, TA4 atau perubahan model/prompt. | Keputusan owner 14 Okt 2026 setelah smoke (TEXT#1 2 HTTP, IMAGE#1 6 HTTP, CONFIRM#1 4 HTTP gagal OUTPUT_INVALID karena ref UUID rusak; ledger 394 HTTP / committed USD0.7728151): setuju prompt tutor gambar ta3-p6 (ref pendek img:obs-<n>/img:lbl-<n>, provenance penuh dipetakan server) untuk Preview dan satu retest unit CLOUD-PREVIEW-CONFIRM#2 maks 4 HTTP (primary + repair, observer cache) di percakapan yang sama. max_requests TOTAL 398; max_cost_usd tetap 0.8692049; ledger tidak direset. Scope DB dinaikkan 14/7 -> 16/8 hanya untuk unit ini; TEXT/IMAGE/CONFIRM#1 tidak dibuka ulang. Satu attempt, tanpa rerun otomatis; tanpa ulang eval 46/24.",
   "model": "gpt-6-luna",
   "reasoning_effort": "low",
   "fixtures_manifest_sha256": "484092e5b06167c0b628394bf39fb2fabdaa851983ec2f53730516af177fa50f",
   "allowed_units": [
-    "CLOUD-PREVIEW-TEXT#1",
-    "CLOUD-PREVIEW-IMAGE#1",
-    "CLOUD-PREVIEW-CONFIRM#1"
+    "CLOUD-PREVIEW-CONFIRM#2"
   ],
-  "max_requests": 396,
+  "max_requests": 398,
   "max_cost_usd": 0.8692049,
   "price_per_1m_input_usd": 0.1,
   "price_per_1m_output_usd": 0.5,

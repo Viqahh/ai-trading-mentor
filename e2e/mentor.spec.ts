@@ -177,6 +177,25 @@ test("user B cannot read user A's conversation", async ({ browser }) => {
   expect(await res.text()).not.toContain(id!);
 });
 
+test("?c=<id> opens the owner's existing conversation in a fresh browser (new deployment URL); another user cannot", async ({ browser }) => {
+  const a = await browser.newPage();
+  await login(a);
+  await panel(a).getByRole("button", { name: "Guide Me" }).click();
+  await expect(a.getByText("[TEST PROVIDER] Kita mulai panduan tentang candle close.")).toBeVisible();
+  const id = await a.evaluate(() => localStorage.getItem("mentor.conversation"));
+  const fresh = await (await browser.newContext()).newPage(); // empty localStorage, like another origin
+  await login(fresh);
+  await fresh.goto(`/?c=${id}`);
+  await expect(fresh.getByText("[TEST PROVIDER] Kita mulai panduan tentang candle close.")).toBeVisible();
+  expect(await fresh.evaluate(() => localStorage.getItem("mentor.conversation"))).toBe(id);
+  const b = await (await browser.newContext()).newPage();
+  await login(b, process.env.DEV_USER_B_EMAIL!);
+  await b.goto(`/?c=${id}`);
+  await expect(panel(b).getByRole("button", { name: "Guide Me" })).toBeEnabled();
+  await expect(b.getByText("[TEST PROVIDER] Kita mulai panduan tentang candle close.")).toHaveCount(0);
+  expect(await b.evaluate(() => localStorage.getItem("mentor.conversation"))).not.toBe(id);
+});
+
 for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]) {
   test(`layout ${vp.width}x${vp.height}: no horizontal overflow, controls ≥44px`, async ({ page }) => {
     await page.setViewportSize(vp);

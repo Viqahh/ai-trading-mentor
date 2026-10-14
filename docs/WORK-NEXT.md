@@ -1,3 +1,13 @@
+## Pilot TA5 tiga tester — AKTIF (14 Oktober 2026) — satu-satunya antrean aktif
+
+- **Preview:** https://ai-trading-mentor-preview-phn9vu1cs-viqahhs-projects.vercel.app (privat; Vercel SSO + Shareable Link + login Supabase + allowlist).
+- **Tester:** PILOT-T1..T3 = UUID 4c65fd92…, e0f247a8…, 041bb14e… (urutan pembuatan akun). Masing-masing 30 HTTP / USD0.15, satu percakapan, consent in-app, clear.png saja.
+- **Saat aktivasi:** ledger 466 / USD0.9242521. Acceptance owner atas 3 paket kualitas tercatat; SYMBOL known limitation.
+
+**Satu antrean aktif:**
+- owner membuat Shareable Link untuk deployment di atas dan mengirimkannya bersama [panduan tester](pilot/TA5-PILOT-GUIDE.md); tester login dan menyetujui ketentuan;
+- setelah pilot selesai atau jatah habis: agent mematikan scope/env, ekspor + rekonsiliasi, laporan latency p50/p95 dan review output.
+
 ## TA5: SYMBOL dibawa sebagai known limitation; pilot siap offline — menunggu acceptance manusia + 3 UUID tester (14 Oktober 2026) — mendahului antrean di bawah
 
 - **Keputusan owner:** T5-SYMBOL = known limitation pilot privat clear-only (bukan PASS; must historis tetap; bukan acceptance paket).

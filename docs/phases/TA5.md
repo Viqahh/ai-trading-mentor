@@ -1,5 +1,5 @@
 # TA5 — Pilot mentor standalone (PROPOSED)
-Updated: 14 Oktober 2026 · **Quality checks selesai (review AI 15/16, 0 critical); T5-SYMBOL dibawa sebagai known limitation (keputusan owner, bukan PASS). Konfigurasi pilot offline siap: scope PILOT-T1..T3 di cloud DISABLED. Menunggu acceptance manusia + 3 UUID tester; live pilot mati.** [Ringkasan acceptance](../reviews/TA5-ACCEPTANCE-SUMMARY.md) · [review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md). Ledger 466 / USD0.9242521.
+Updated: 14 Oktober 2026 · **Pilot tiga tester AKTIF di Preview phn9vu1cs (scope PILOT-T1..T3 on, consent per tester belum ada).** Acceptance owner atas 3 paket kualitas tercatat (chat 14 Okt); SYMBOL known limitation. Ledger 466 / USD0.9242521 saat aktivasi.
 
 ## 1. Tujuan dan batas
 Pilot **standalone** (mode belajar tanpa host chart): beberapa tester memakai mentor di Preview privat dengan OpenAI nyata, untuk mengukur kegunaan, kualitas jawaban, latency dan biaya pada pemakaian bebas. Pilot ini bukan rilis publik.
@@ -118,16 +118,16 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
 - Log platform Vercel/Supabase mengikuti plan masing-masing; belum diverifikasi agent.
 
 ## 10. Checklist aktivasi (berurutan; live hanya setelah semua tercentang)
-1. [ ] Owner membuat 3 akun tester di Supabase Dashboard (Authentication → Add user → auto-confirm). Password dikirim ke tester lewat kanal aman, bukan chat ini. Owner memberi agent 3 user ID.
+1. [x] Owner membuat 3 akun tester di Supabase Dashboard (Authentication → Add user → auto-confirm). Password dikirim ke tester lewat kanal aman, bukan chat ini. Owner memberi agent 3 user ID.
 2. [x] Quality checks dijalankan (14 Okt): holdout 10/10; gambar run 1 berhenti di T5-CONFIRM#3 → perbaikan 29a0fc2 → run 2 T5-CONFIRM#3–#5 + T5-SYMBOL DONE. 66/100 HTTP, ledger 466 / USD0.9242521 (lokal = cloud). [Review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md).
    - Agent menjalankan: `EVAL_SET=holdout EVAL_MODE=live EVAL_MAX_CALLS=20 npm run eval:ta1`;
    - lalu: `EVAL_SET=ta5 EVAL_MODE=live EVAL_MAX_CALLS=30 MENTOR_OBSERVER_MODEL=gpt-6-sol npm run eval:ta3`.
    - Selesai dengan review AI, tanpa rerun otomatis.
-3. [ ] Reviewer manusia mengisi [paket review](../reviews/TA5-HUMAN-REVIEW-PACKAGE.md) butir 1–3. Quality gate tercatat oleh manusia.
+3. [x] (acceptance owner via chat 14 Okt untuk ketiga paket; tanpa skor/paraf AI — [ringkasan](../reviews/TA5-ACCEPTANCE-SUMMARY.md)) Reviewer manusia mengisi [paket review](../reviews/TA5-HUMAN-REVIEW-PACKAGE.md) butir 1–3. Quality gate tercatat oleh manusia.
 4. [x] Ledger diimpor (lokal = cloud = 466 / USD0.9242521). Scope `PILOT-T1..T3` dibuat di cloud (14 Okt): **disabled**, 30 HTTP / 15 generation / flow 30 / `max_usd` 0.15, `consented_at` null, 0 pemakaian. Belum ada user yang dipetakan; `MENTOR_PREVIEW_LIVE=off`.
-5. [ ] Agent men-set env Preview `MENTOR_PREVIEW_USERS` dan `MENTOR_PREVIEW_LIVE=on`, deploy Preview, lalu memverifikasi target dan log build: trace turns, page, live dan test-image.
+5. [x] (14 Okt: allowlist 3 UUID → PILOT-T1..T3 urutan pembuatan akun, live on, deploy `dpl_9a3GHMbXQqvMrnudUQjbS7iLVpE9` = https://ai-trading-mentor-preview-phn9vu1cs-viqahhs-projects.vercel.app; Preview/READY/sin1/tanpa alias, 4 trace di log build, source = commit, 302 SSO; bukti trace-only: tester → consent wajib, owner/luar ditolak, tanpa OpenAI) Agent men-set env Preview `MENTOR_PREVIEW_USERS` dan `MENTOR_PREVIEW_LIVE=on`, deploy Preview, lalu memverifikasi target dan log build: trace turns, page, live dan test-image.
 6. [ ] Owner membuat Shareable Link untuk deployment itu dan membagikannya ke tester.
-7. [ ] Agent mengaktifkan scope tester. Tester menyetujui ketentuan di app.
+7. [~] Scope PILOT-T1..T3 diaktifkan 14 Okt (0 pemakaian, belum terikat). Persetujuan tester menunggu login tester. Tester menyetujui ketentuan di app.
 8. **Penutupan:**
    - scope dan env off;
    - `LEDGER_SYNC=export` + rekonsiliasi;

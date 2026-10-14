@@ -1,3 +1,6 @@
+## Pilot TA5 tiga tester aktif (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Acceptance owner atas Gate B 46, TA3 24 dan quality TA5 tercatat dari chat (tanpa skor/paraf AI); koreksi H06 win rate, H03 contoh, presisi wick; rubric 15/16 vs must 13/16; SYMBOL known limitation · allowlist 3 tester (Preview-only env), live on, deploy phn9vu1cs (Preview, sin1, 4 trace, 302 SSO) · bukti trace-only: tester → consent wajib, owner/luar ditolak · scope PILOT-T1..T3 aktif (30 HTTP / USD0,15, belum terikat, consent belum) · ledger 466 / USD0,9242521 · review independen Codex belum tersimpan (lampiran tidak diterima) · satu antrean: pilot tiga tester
+
 ## TA5: known limitation SYMBOL, konfigurasi pilot offline siap (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Keputusan owner: T5-SYMBOL dibawa sebagai known limitation pilot clear-only (bukan PASS, must tetap) · ringkasan acceptance untuk manusia (rekomendasi AI 15/16, 0 critical; kolom keputusan kosong) · scope PILOT-T1..T3 dibuat di cloud DISABLED (30 HTTP / USD0,15, consent null) · env live off, belum ada allowlist · ledger tetap 466 / USD0,9242521 · tanpa eval/API · menunggu acceptance manusia + 3 UUID tester
 

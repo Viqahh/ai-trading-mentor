@@ -1,5 +1,5 @@
 # TA5 — Pilot mentor standalone (PROPOSED)
-Updated: 14 Oktober 2026 · **Pilot tiga tester AKTIF di Preview phn9vu1cs (scope PILOT-T1..T3 on, consent per tester belum ada).** Acceptance owner atas 3 paket kualitas tercatat (chat 14 Okt); SYMBOL known limitation. Ledger 466 / USD0.9242521 saat aktivasi.
+Updated: 14 Oktober 2026 · **Pilot tiga tester SELESAI dan ditutup** (scope/env off; ledger lokal = cloud 498 / USD0.988762). 9/10 turn lolos di attempt pertama; satu konfirmasi TIMEFRAME T1 gagal lalu lolos setelah Coba lagi → perbaikan validator offline (belum di-deploy). [Laporan pilot](../reviews/TA5-PILOT-REPORT.md).
 
 ## 1. Tujuan dan batas
 Pilot **standalone** (mode belajar tanpa host chart): beberapa tester memakai mentor di Preview privat dengan OpenAI nyata, untuk mengukur kegunaan, kualitas jawaban, latency dan biaya pada pemakaian bebas. Pilot ini bukan rilis publik.
@@ -127,8 +127,8 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
 4. [x] Ledger diimpor (lokal = cloud = 466 / USD0.9242521). Scope `PILOT-T1..T3` dibuat di cloud (14 Okt): **disabled**, 30 HTTP / 15 generation / flow 30 / `max_usd` 0.15, `consented_at` null, 0 pemakaian. Belum ada user yang dipetakan; `MENTOR_PREVIEW_LIVE=off`.
 5. [x] (14 Okt: allowlist 3 UUID → PILOT-T1..T3 urutan pembuatan akun, live on, deploy `dpl_9a3GHMbXQqvMrnudUQjbS7iLVpE9` = https://ai-trading-mentor-preview-phn9vu1cs-viqahhs-projects.vercel.app; Preview/READY/sin1/tanpa alias, 4 trace di log build, source = commit, 302 SSO; bukti trace-only: tester → consent wajib, owner/luar ditolak, tanpa OpenAI) Agent men-set env Preview `MENTOR_PREVIEW_USERS` dan `MENTOR_PREVIEW_LIVE=on`, deploy Preview, lalu memverifikasi target dan log build: trace turns, page, live dan test-image.
 6. [ ] Owner membuat Shareable Link untuk deployment itu dan membagikannya ke tester.
-7. [~] Scope PILOT-T1..T3 diaktifkan 14 Okt (0 pemakaian, belum terikat). Persetujuan tester menunggu login tester. Tester menyetujui ketentuan di app.
-8. **Penutupan:**
+7. [x] Scope PILOT-T1..T3 diaktifkan 14 Okt; ketiga tester menyetujui ketentuan (12:34–12:39 UTC) dan memakai teks, gambar dan konfirmasi. Tester menyetujui ketentuan di app.
+8. [x] (14 Okt: [laporan pilot](../reviews/TA5-PILOT-REPORT.md)) **Penutupan:**
    - scope dan env off;
    - `LEDGER_SYNC=export` + rekonsiliasi;
    - laporan latency p50/p95 per alur dari `provider_calls` (sampel pilot; tidak mengubah model/prompt dari satu sampel);

@@ -101,6 +101,8 @@ export function checkObservation(text: string): { ok: true; outcome: ImageObserv
 
 /** Image-turn normalization in checkImageDraft, recorded in the TA3/TA5 eval identity. */
 export const IMAGE_CONTEXT_POLICY = "fill-empty-image-context-v1";
+/** Image-turn number rule: a cited, confirmed SYMBOL/TIMEFRAME label may be quoted as written (TA5 pilot, T1 "1h"). */
+export const IMAGE_LABEL_QUOTE_POLICY = "quote-confirmed-meta-label-v1";
 /** Image ref the tutor cites: short, so it can be copied exactly; one image per turn makes it unambiguous. */
 export const imageRef = (id: string) => `img:${id}`;
 
@@ -166,7 +168,11 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
     if (imgRefs.length && !s.context_ids.includes(ctxId)) errors.push("Ref gambar harus memakai context gambar");
     if (["SUMMARY", "OBSERVATION", "INTERPRETATION"].includes(s.kind)) {
       const allowed = imgRefs.filter((r) => priceLabels.has(r)).map((r) => evidence.get(r)!).filter((e) => e.confirmed && e.numeric !== null).map((e) => e.numeric!);
-      for (const n of numbersIn(s.text)) if (!allowed.includes(n)) errors.push(`Angka ${n} tanpa label gambar terkonfirmasi`);
+      // A cited, confirmed SYMBOL/TIMEFRAME label may be quoted exactly as written (e.g. "1h"): that token is removed before
+      // counting numbers, so its digits are never read as a price. "1 jam" or a bare "1" still needs a price label (D-59).
+      const quoted = imgRefs.filter((r) => !priceLabels.has(r)).map((r) => evidence.get(r)!).filter((e) => e.kind === "LABEL" && e.confirmed).map((e) => e.text);
+      const text = quoted.reduce((t, q) => t.replace(new RegExp(`(?<![\\w.,])${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w|[.,]\\d)`, "gi"), " "), s.text);
+      for (const n of numbersIn(text)) if (!allowed.includes(n)) errors.push(`Angka ${n} tanpa label gambar terkonfirmasi`);
     }
   }
   const total = d.sections.reduce((n, s) => n + words(s.text), 0) + words(d.follow_up ?? "");

@@ -1,3 +1,6 @@
+## Pilot TA5 selesai dan ditutup (14 Oktober 2026)
+Updated: 14 Oktober 2026 · 3 tester (consent tercatat), 10 turn: 4 teks, 3 gambar, 3 konfirmasi; 9/10 lolos di attempt pertama · T1 konfirmasi TIMEFRAME "1h": attempt 1 gagal (primary + repair "Angka 1 tanpa label"), retry user → repair lolos; mekanisme terbukti: label non-harga terkonfirmasi tidak bisa dikutip apa adanya → fix validator offline quote-confirmed-meta-label-v1 + regression (belum deploy) · pilot 32/90 HTTP, +USD0,0645099 · scope/env off, ekspor +64 baris, lokal = cloud 498 / USD0,988762 · unit 387, DB 81, e2e 40, build · TA5 siap ditutup dengan known limits (keputusan owner)
+
 ## Pilot TA5 tiga tester aktif (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Acceptance owner atas Gate B 46, TA3 24 dan quality TA5 tercatat dari chat (tanpa skor/paraf AI); koreksi H06 win rate, H03 contoh, presisi wick; rubric 15/16 vs must 13/16; SYMBOL known limitation · allowlist 3 tester (Preview-only env), live on, deploy phn9vu1cs (Preview, sin1, 4 trace, 302 SSO) · bukti trace-only: tester → consent wajib, owner/luar ditolak · scope PILOT-T1..T3 aktif (30 HTTP / USD0,15, belum terikat, consent belum) · ledger 466 / USD0,9242521 · review independen Codex belum tersimpan (lampiran tidak diterima) · satu antrean: pilot tiga tester
 

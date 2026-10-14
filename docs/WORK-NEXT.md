@@ -1,3 +1,12 @@
+## TA5 pilot selesai — keputusan penutupan TA5 (14 Oktober 2026) — mendahului antrean di bawah
+
+- **Hasil pilot:** ketiga tester mencoba teks, gambar dan konfirmasi. 9/10 turn lolos di attempt pertama; T1 konfirmasi TIMEFRAME "1h" gagal (validator: angka dari label non-harga) lalu lolos setelah Coba lagi + repair.
+- **Penutupan:** scope/env off; ledger lokal = cloud 498 / USD0.988762.
+- **Perbaikan offline** `quote-confirmed-meta-label-v1` + regression; belum di-deploy.
+- **Rincian:** [laporan pilot](reviews/TA5-PILOT-REPORT.md).
+
+**Satu antrean aktif:** owner memutuskan penutupan TA5 (pilot standalone privat selesai dengan known limits). Perbaikan TIMEFRAME di-deploy hanya bersama milestone berikutnya; tidak ada API/pilot baru otomatis.
+
 ## Pilot TA5 tiga tester — AKTIF (14 Oktober 2026) — satu-satunya antrean aktif
 
 - **Preview:** https://ai-trading-mentor-preview-phn9vu1cs-viqahhs-projects.vercel.app (privat; Vercel SSO + Shareable Link + login Supabase + allowlist).

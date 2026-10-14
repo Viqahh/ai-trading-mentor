@@ -167,3 +167,36 @@ describe("image context normalization (fill-empty-image-context-v1)", () => {
     }
   });
 });
+
+// TA5 pilot T1 (turn 444960dd): the tester confirmed TIMEFRAME lbl-2 "1h" and asked about it; four tutor outputs were
+// refused "Angka 1 tanpa label gambar terkonfirmasi" (texts not stored). Only price labels certify numbers, so the
+// confirmed label's own text could never be written. A cited, confirmed SYMBOL/TIMEFRAME label may now be quoted as is.
+describe("confirmed TIMEFRAME/SYMBOL label quoted as written", () => {
+  const SNAP = "30ab785c-7e46-4378-9481-c3d19dd88eda", OBS = "cc6b6928-c09d-4eda-a331-f579bd27d55d";
+  const ctx = ImageContext.parse({ ...context, context_id: "ctx_img_30ab785c", snapshot_id: SNAP });
+  const tf = observation.readable_labels.find((l) => l.kind === "TIMEFRAME")!;
+  const run = (text: string, refs: string[], confirmed = [tf.id], kind = "SUMMARY") => checkImageDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null,
+    follow_up: null, annotation_proposals: [], uncertainties: [], evidence_refs: refs, sections: [{ kind, text, context_ids: [ctx.context_id], evidence_refs: refs }] }),
+  { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: OBS, observation, confirmedLabelIds: confirmed });
+  const errs = (r: ReturnType<typeof run>) => (r.ok ? "" : r.errors.join(" | "));
+
+  it("the confirmed, cited label text passes in SUMMARY/OBSERVATION/INTERPRETATION; provenance is the label", () => {
+    expect(tf.text).toBe("1h");
+    for (const kind of ["SUMMARY", "OBSERVATION", "INTERPRETATION"]) {
+      const r = run("Timeframe 1h berarti setiap candle merangkum pergerakan harga selama satu jam.", [`img:${tf.id}`], [tf.id], kind);
+      expect(r.ok, `${kind}: ${errs(r)}`).toBe(true);
+      if (r.ok) expect(r.outcome.image!.evidence).toEqual([expect.objectContaining({ kind: "LABEL", text: "1h", confirmed: true, evidence_ref: `img:${SNAP}:${OBS}:${tf.id}` })]);
+    }
+    const sym = observation.readable_labels.find((l) => l.kind === "SYMBOL")!;
+    const both = run(`Simbol ${sym.text} dengan timeframe 1h.`, [`img:${sym.id}`, `img:${tf.id}`], [sym.id, tf.id]);
+    expect(both.ok, errs(both)).toBe(true);
+  });
+
+  it("still refused: not cited, not confirmed, other spellings, and the digit used as a price", () => {
+    expect(errs(run("Timeframe 1h berarti satu jam.", []))).toMatch(/Angka 1 tanpa label/); // not cited
+    expect(errs(run("Timeframe 1h berarti satu jam.", [`img:${tf.id}`], []))).toMatch(/Angka 1 (berasal dari label gambar yang belum dikonfirmasi|tanpa label)/);
+    expect(errs(run("Setiap candle mewakili 1 jam.", [`img:${tf.id}`]))).toMatch(/Angka 1 tanpa label/);
+    expect(errs(run("Harga terlihat berada di 1.", [`img:${tf.id}`]))).toMatch(/Angka 1 tanpa label/); // D-59: metadata never certifies a price
+    expect(errs(run("Harga 1h1 atau 11h.", [`img:${tf.id}`]))).toMatch(/Angka/); // only the exact token
+  });
+});

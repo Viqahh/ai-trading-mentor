@@ -8,7 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from "node:path";
 import { DEFAULT_PREFERENCES } from "../src/mentor/contracts/preferences";
 import { IMAGE_EVIDENCE_POLICY, ImageSnapshot, type MetadataResolution } from "../src/mentor/contracts/context";
-import { IMAGE_CONTEXT_POLICY } from "../src/mentor/core/validate";
+import { IMAGE_CONTEXT_POLICY, IMAGE_LABEL_QUOTE_POLICY } from "../src/mentor/core/validate";
 import { INITIAL_STATE, RESPONSE_SCHEMA_VERSION, type Action, type LearningState } from "../src/mentor/contracts/turn";
 import { KNOWLEDGE_VERSION } from "../src/mentor/knowledge/retrieve";
 import { buildObserverPrompt, IMAGE_PROMPT_VERSION, OBSERVATION_JSON_SCHEMA, OBSERVATION_SCHEMA_VERSION, OBSERVER_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "../src/mentor/core/compile";
@@ -187,7 +187,8 @@ export function evalIdentity(mode: string, cfg: MentorConfig, manifestSha = mani
     // DONE results from before the evidence mask (e.g. the 12 Oct T3-CLEAR smoke) are never reused as evidence of today's pipeline
     image_evidence_policy: IMAGE_EVIDENCE_POLICY,
     // from fill-empty-image-context-v1 on (D-61 TA5): results validated before it are not reused as evidence without a check
-    image_context_policy: IMAGE_CONTEXT_POLICY };
+    image_context_policy: IMAGE_CONTEXT_POLICY,
+    image_label_quote_policy: IMAGE_LABEL_QUOTE_POLICY };
 }
 const identityHash = (ident: ReturnType<typeof evalIdentity>, c: Ta3Case) => sha256(Buffer.from(JSON.stringify({ ident, case: c })));
 

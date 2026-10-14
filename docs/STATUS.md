@@ -1,3 +1,6 @@
+## TA3 ditutup; TA5 standalone PROPOSED (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Trial owner selesai: 2 turn COMPLETED di primary (teks breakout ta2-p6; konfirmasi label SYMBOL ta3-p6), 4 HTTP, +USD0,00314 · UAT fungsional owner DITERIMA · scope disabled + env off · ledger 400 / committed USD0,7775737 / measured USD0,5411737 (cloud = lokal); sisa plafon utama 24 HTTP · human acceptance rubrik 46/24 PENDING · TA4 ditunda · TA5 PROPOSED (phases/TA5.md): tester, batas, gambar non-clear, terms/retention, materi, quality checks, latency, budget gabungan
+
 ## Smoke cloud selesai; trial owner opsi A aktif (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Smoke CONFIRM#2 lolos (2 HTTP, ta3-p6, ref pendek → provenance penuh, 2257.83 terkonfirmasi) dan ditutup; ledger 396 / USD0,7744337 (cloud = lokal) · trial opsi A: jatah gabungan +26 HTTP / +13 generation / +USD0,15 (total 422 / USD0,9244337 ≤ 424 / 2,50), satu percakapan · UI "Preview pribadi · OpenAI" + sisa jatah · unit 379, DB 80, e2e 39, build, kedua bundle terverifikasi di Vercel · Preview 6hj4i0mtt aktif · human acceptance PENDING (diisi owner)
 

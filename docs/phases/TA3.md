@@ -379,6 +379,14 @@ Kontrak aktual:
 4. `MENTOR_APP_ORIGIN` environment baru saat environment itu dibuat. Lokal/e2e sudah ditetapkan.
 5. Konfigurasi runtime/pilot untuk role models dan aktivasi flag produksi merupakan langkah terpisah; `MENTOR_IMAGE_ENABLED` tetapfalse.
 
+**Penutupan 14 Oktober 2026** ([runbook](../reviews/D61-VERCEL-PREVIEW-PREP.md)):
+- Preview privat Vercel + Supabase cloud dengan OpenAI nyata.
+- Smoke 3 alur lolos: TEXT, IMAGE (tutor via repair) dan CONFIRM 2257.83. CONFIRM gagal sekali karena ref UUID rusak, lalu diperbaiki dengan ta3-p6 (ref pendek, provenance penuh) dan lolos pada retest.
+- Trial owner gabungan (opsi A) selesai: 4 HTTP terpakai.
+- UAT fungsional owner diterima.
+- Live mati; ledger 400 / USD0.7775737 (cloud = lokal).
+- Butir terbuka di atas: (1) human acceptance kualitas tetap PENDING; (2) UAT fungsional owner diterima untuk alur yang dicoba; (3)–(5) dipindah ke [TA5 PROPOSED](TA5.md).
+
 Tidak menutup gate chart historis TA2 atau mengizinkan deploy melalui checkpoint ini. Requirement dan laporan historis di bagian lain tetap dipertahankan dengan label waktunya.
 
 ## 8. File dan urutan implementasi (saat TA3 diminta)
@@ -528,3 +536,10 @@ Fixture eval kualitas (bukan mock):
 - [ ] Acceptance akhir/penutupan engineering TA3 setelah runtime dan bukti terkait selesai. Mock/dry-run/DONE bukan kualitas PASS.
 
 **Origin per environment:** lokal `http://127.0.0.1:3000` (alamat dev server di README; `localhost:3000` adalah origin lain dan ditolak), e2e `http://127.0.0.1:3100` (playwright). Environment lain belum ada; nilainya ditetapkan saat environment itu dibuat.
+- [x] Preview privat Vercel + Supabase cloud (D-61, 13–14 Okt):
+  - permit preview, reservasi Postgres atomik, cap upload 4 MiB, origin deployment, grant service_role, bundle approval di function turns dan halaman (postbuild check-trace);
+  - login kembali ke `?c=` percakapan, UI mengikuti izin aktual.
+- [x] Smoke cloud: TEXT, IMAGE, CONFIRM 2257.83 (retest ta3-p6 setelah ref UUID rusak; ref pendek dipetakan ke provenance penuh). Biaya, model dan latency tercatat di runbook.
+- [x] Trial owner jatah gabungan (opsi A, 26 HTTP / 13 generation / USD0.15; 4 HTTP terpakai), ditutup dengan scope/env off, ekspor dan rekonsiliasi (400 / USD0.7775737).
+- [x] UAT fungsional owner diterima (14 Okt, pernyataan owner).
+- [ ] Human acceptance rubrik kualitas text 46 / image 24 — PENDING (manusia, tanpa API).

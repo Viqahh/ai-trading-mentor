@@ -62,6 +62,7 @@ Jika host hanya widget screenshot: label image source; jangan memakai PLATFORM_D
 TA4 tidak menghalangi MVP TA3; integrasi asli tetap belum selesai sampai gate ini lulus.
 
 ## TA5 — Pilot and hardening (2–4 hari)
+Spec standalone: [phases/TA5.md](phases/TA5.md) — PROPOSED (14 Okt 2026); TA4 ditunda sampai host dan sumber chart tersedia.
 Dependencies: TA4 untuk pilot integrated, atau TA3 untuk standalone learning MVP pilot.
 Tasks:
 - Minimum 3 usability testers, responsive/accessibility checks.

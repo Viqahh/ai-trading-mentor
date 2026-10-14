@@ -1,3 +1,12 @@
+## TA3 ditutup; TA5 PROPOSED menunggu keputusan owner (14 Oktober 2026) — mendahului antrean di bawah
+
+- **TA3 selesai:** smoke cloud 3 alur dan trial owner, UAT fungsional owner diterima. Live mati (scope disabled, env off). Ledger 400 / USD0.7775737 (cloud = lokal); plafon 424 / USD2.50 → sisa 24 HTTP.
+- **Masih terbuka:** human acceptance rubrik 46/24 (manusia, tanpa API).
+- **Ditunda:** TA4 sampai target host dan sumber chart tersedia. Tidak ada VSignal, market feed, pin/compare atau Production.
+- **Rincian:** [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md), [TA3 §7/§10](phases/TA3.md).
+
+**Satu antrean aktif:** owner memutuskan paket keputusan [TA5 §3](phases/TA5.md) (tester, batas per tester, budget gabungan pilot, gambar selain clear.png, terms/retention, review materi). Tidak ada API baru atau penambahan budget sampai keputusan itu.
+
 ## Trial owner opsi A aktif — Preview 6hj4i0mtt (14 Oktober 2026) — mendahului antrean di bawah
 
 - **Smoke CONFIRM#2 lolos dan ditutup.** Ledger 396 / USD0.7744337 (cloud = lokal).

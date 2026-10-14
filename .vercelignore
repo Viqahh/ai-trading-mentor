@@ -11,3 +11,6 @@ evals/*.jsonl
 evals/gate-b-*
 evals/ta3-image-*
 fixtures/ta2/**/raw
+fixtures/real
+evals/private
+evals/proposals

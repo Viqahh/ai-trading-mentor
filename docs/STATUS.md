@@ -1,3 +1,6 @@
+## Persiapan chart nyata (offline) — ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED (15 Oktober 2026)
+Updated: 15 Oktober 2026 · Paket Codex REAL-IMAGE-PREP diterapkan offline (D-62): EVAL_SET=real (R01–R08, 12 unit), gate dataset sebelum HTTP, approval REAL_IMAGE_EVAL terpisah dari approval sintetis/permit app, konfirmasi gabungan harga + timeframe dari observation aktif (truth tidak dikirim), bukti di folder privat gitignored · dry-run/preflight: 46 GEN (Sol 24 + Luna 22) / 92 HTTP, worst USD1,164, ditolak (NOT_APPROVED, dataset belum ada) · unit 398, DB budget 11, lint, typecheck, build · tanpa API/deploy; ledger 498 / USD0,988762; pilot/env off · antrean: empat screenshot owner + review izin/truth
+
 ## TA5 diarsipkan; fix TIMEFRAME dipersempit (v2) (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Review eksternal 4c1e852: pengecualian kutipan v1 juga membebaskan OTHER/TIME_AXIS dan label numerik murni (9999 bisa "mengesahkan" harga; belum deploy, tidak terjadi di pilot) → v2: hanya SYMBOL/TIMEFRAME terkonfirmasi, dikutip, bertext huruf · regression reproducer gagal pada 4c1e852 (4) dan lolos sekarang · laporan pilot dikoreksi: T1 4 call tutor = 3 INVALID + 1 VALID; biaya attempt USD0,003304 / USD0,0032235 · unit 392, DB 81, e2e 40, build · scope/env off; ledger 498 / USD0,988762 · TA5 diarsipkan dengan known limits; fix TIMEFRAME belum terverifikasi live
 

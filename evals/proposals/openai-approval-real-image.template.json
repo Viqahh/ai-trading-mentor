@@ -1,0 +1,31 @@
+{
+  "_status": "NOT_APPROVED — template only. The real-image runner reads evals/openai-approval-real-image.json, never this file; the schema refuses it (null owner fields, _status key). Fill only from the owner's explicit decision after the dataset is REVIEWED.",
+  "scope": "REAL_IMAGE_EVAL",
+  "provider": "openai",
+  "approved_by": null,
+  "approved_at": null,
+  "account_tier": "paid",
+  "synthetic_inputs_only": false,
+  "dataset_id": "REAL_IMAGE_V1",
+  "data_permissions": {
+    "send_to_openai": null,
+    "store_private_evidence": null,
+    "storage_location": null,
+    "retention_terms": null
+  },
+  "data_terms_decision": null,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "low",
+  "fixtures_manifest_sha256": null,
+  "allowed_units": ["R01#1", "R02#1", "R03#1", "R04#1", "R05#1", "R06#1", "R07#1", "R08#1", "R01#2", "R01#3", "R01#4", "R01#5"],
+  "max_requests": null,
+  "max_cost_usd": null,
+  "price_per_1m_input_usd": 0.1,
+  "price_per_1m_output_usd": 0.5,
+  "worst_input_tokens_per_request": 12000,
+  "input_token_count_usd_per_request": 0.0012,
+  "models": [
+    { "model": "gpt-6-luna", "price_per_1m_input_usd": 0.1, "price_per_1m_output_usd": 0.5 },
+    { "model": "gpt-6-sol", "price_per_1m_input_usd": 2, "price_per_1m_output_usd": 10 }
+  ]
+}

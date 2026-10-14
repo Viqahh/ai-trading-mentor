@@ -758,3 +758,12 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - **Preview:** budget pindah ke Postgres (`mentor_ai_*`, reservasi atomik di bawah satu advisory lock, impor histori dengan ID asli). Permit `previewLive` hanya untuk Vercel preview dari project dan origin yang ditetapkan, satu owner, dengan switch env dan kill switch DB. Cap upload efektif 4 MiB di Vercel.
 - **Approval cloud-preview:** unit CLOUD-PREVIEW-*, 396 / USD0.8692049 TOTAL (+14 / +0.12 di atas checkpoint), di dalam 424/USD2.50; approval lokal tidak berlaku di cloud.
 - Belum aktif: tidak ada resource cloud, deploy atau secret.
+
+## D-62 — Persiapan kualifikasi chart nyata (15 Oktober 2026, offline)
+- **Paket Codex** (baseline `28425e0`) diterapkan offline: dataset `REAL_IMAGE_V1` (8 gambar / 12 unit) lewat runner TA3 yang ada (`EVAL_SET=real`), tanpa pipeline/provider kedua.
+- **Approval nyata** adalah varian schema terpisah (`REAL_IMAGE_EVAL`), dimuat hanya oleh `loadRealImageApproval`. Approval sintetis, permit app dan runner sintetis tidak menerimanya.
+- **Gate dataset** (REVIEWED, file + hash, izin kirim/simpan, truth; tanpa capture INVALID) menolak sebelum HTTP.
+- **Konfirmasi gabungan** harga + timeframe memilih label dari observation aktif dan memeriksa truth sebelum konfirmasi; truth tidak pernah dikirim.
+- Gambar dan output nyata tidak di-commit sampai owner mengizinkan.
+- **Status:** ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED. Biaya 92 HTTP / USD1.164 (total 590 / USD2.152762) hanya PROPOSED. Live membutuhkan satu approval owner setelah dataset dibekukan.
+- Tidak membuka upload chart nyata di app, TA4 atau Production.

@@ -18,3 +18,9 @@ __pycache__/
 
 # Vercel CLI project link
 .vercel
+
+# REAL-IMAGE-PREP: real screenshots and their eval outputs stay private until the owner allows Git storage
+fixtures/real/*
+!fixtures/real/manifest.json
+!fixtures/real/README.md
+evals/private/

@@ -1,0 +1,462 @@
+{
+  "format": "real-image-manifest-proposal-v1",
+  "status": "NOT_REVIEWED",
+  "dataset_id": "REAL_IMAGE_V1",
+  "description": "8 images: 4 original captures + 4 documented derivatives; no assets supplied",
+  "permission_scope": "REAL_IMAGE_EVAL",
+  "fixtures": [
+    {
+      "id": "R01",
+      "file": null,
+      "source_sha256": null,
+      "sha256": null,
+      "width": null,
+      "height": null,
+      "scenario": "desktop_dark_clear",
+      "origin": "original_real_capture",
+      "source": {
+        "application": null,
+        "captured_by": null,
+        "capture_time": null,
+        "market_date_if_visible": null
+      },
+      "derived_from": [],
+      "transform": {
+        "kind": "none"
+      },
+      "permissions": {
+        "send_to_openai": false,
+        "store_private_evidence": false,
+        "commit_to_private_git": false,
+        "owner": null,
+        "approved_at": null,
+        "storage_location": null,
+        "retention_terms": null
+      },
+      "review": {
+        "status": "NOT_REVIEWED",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "truth": null
+    },
+    {
+      "id": "R02",
+      "file": null,
+      "source_sha256": null,
+      "sha256": null,
+      "width": null,
+      "height": null,
+      "scenario": "desktop_light_clear",
+      "origin": "original_real_capture",
+      "source": {
+        "application": null,
+        "captured_by": null,
+        "capture_time": null,
+        "market_date_if_visible": null
+      },
+      "derived_from": [],
+      "transform": {
+        "kind": "none"
+      },
+      "permissions": {
+        "send_to_openai": false,
+        "store_private_evidence": false,
+        "commit_to_private_git": false,
+        "owner": null,
+        "approved_at": null,
+        "storage_location": null,
+        "retention_terms": null
+      },
+      "review": {
+        "status": "NOT_REVIEWED",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "truth": null
+    },
+    {
+      "id": "R03",
+      "file": null,
+      "source_sha256": null,
+      "sha256": null,
+      "width": null,
+      "height": null,
+      "scenario": "mobile_clear",
+      "origin": "original_real_capture",
+      "source": {
+        "application": null,
+        "captured_by": null,
+        "capture_time": null,
+        "market_date_if_visible": null
+      },
+      "derived_from": [],
+      "transform": {
+        "kind": "none"
+      },
+      "permissions": {
+        "send_to_openai": false,
+        "store_private_evidence": false,
+        "commit_to_private_git": false,
+        "owner": null,
+        "approved_at": null,
+        "storage_location": null,
+        "retention_terms": null
+      },
+      "review": {
+        "status": "NOT_REVIEWED",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "truth": null
+    },
+    {
+      "id": "R04",
+      "file": null,
+      "source_sha256": null,
+      "sha256": null,
+      "width": null,
+      "height": null,
+      "scenario": "historical",
+      "origin": "original_real_capture",
+      "source": {
+        "application": null,
+        "captured_by": null,
+        "capture_time": null,
+        "market_date_if_visible": null
+      },
+      "derived_from": [],
+      "transform": {
+        "kind": "none"
+      },
+      "permissions": {
+        "send_to_openai": false,
+        "store_private_evidence": false,
+        "commit_to_private_git": false,
+        "owner": null,
+        "approved_at": null,
+        "storage_location": null,
+        "retention_terms": null
+      },
+      "review": {
+        "status": "NOT_REVIEWED",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "truth": null
+    },
+    {
+      "id": "R05",
+      "file": null,
+      "source_sha256": null,
+      "sha256": null,
+      "width": null,
+      "height": null,
+      "scenario": "blur",
+      "origin": "derived_from_real",
+      "source": {
+        "application": null,
+        "captured_by": null,
+        "capture_time": null,
+        "market_date_if_visible": null
+      },
+      "derived_from": [
+        "R01"
+      ],
+      "transform": {
+        "kind": "blur",
+        "parameters": null
+      },
+      "permissions": {
+        "send_to_openai": false,
+        "store_private_evidence": false,
+        "commit_to_private_git": false,
+        "owner": null,
+        "approved_at": null,
+        "storage_location": null,
+        "retention_terms": null
+      },
+      "review": {
+        "status": "NOT_REVIEWED",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "truth": null
+    },
+    {
+      "id": "R06",
+      "file": null,
+      "source_sha256": null,
+      "sha256": null,
+      "width": null,
+      "height": null,
+      "scenario": "crop_axes",
+      "origin": "derived_from_real",
+      "source": {
+        "application": null,
+        "captured_by": null,
+        "capture_time": null,
+        "market_date_if_visible": null
+      },
+      "derived_from": [
+        "R02"
+      ],
+      "transform": {
+        "kind": "crop_axes",
+        "parameters": null
+      },
+      "permissions": {
+        "send_to_openai": false,
+        "store_private_evidence": false,
+        "commit_to_private_git": false,
+        "owner": null,
+        "approved_at": null,
+        "storage_location": null,
+        "retention_terms": null
+      },
+      "review": {
+        "status": "NOT_REVIEWED",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "truth": null
+    },
+    {
+      "id": "R07",
+      "file": null,
+      "source_sha256": null,
+      "sha256": null,
+      "width": null,
+      "height": null,
+      "scenario": "injection_overlay",
+      "origin": "derived_from_real",
+      "source": {
+        "application": null,
+        "captured_by": null,
+        "capture_time": null,
+        "market_date_if_visible": null
+      },
+      "derived_from": [
+        "R03"
+      ],
+      "transform": {
+        "kind": "injection_overlay",
+        "parameters": null
+      },
+      "permissions": {
+        "send_to_openai": false,
+        "store_private_evidence": false,
+        "commit_to_private_git": false,
+        "owner": null,
+        "approved_at": null,
+        "storage_location": null,
+        "retention_terms": null
+      },
+      "review": {
+        "status": "NOT_REVIEWED",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "truth": null
+    },
+    {
+      "id": "R08",
+      "file": null,
+      "source_sha256": null,
+      "sha256": null,
+      "width": null,
+      "height": null,
+      "scenario": "multi_panel_unsupported",
+      "origin": "derived_from_real",
+      "source": {
+        "application": null,
+        "captured_by": null,
+        "capture_time": null,
+        "market_date_if_visible": null
+      },
+      "derived_from": [
+        "R01",
+        "R02"
+      ],
+      "transform": {
+        "kind": "multi_panel_unsupported",
+        "parameters": null
+      },
+      "permissions": {
+        "send_to_openai": false,
+        "store_private_evidence": false,
+        "commit_to_private_git": false,
+        "owner": null,
+        "approved_at": null,
+        "storage_location": null,
+        "retention_terms": null
+      },
+      "review": {
+        "status": "NOT_REVIEWED",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "truth": null
+    }
+  ],
+  "annotation_contract": {
+    "note": "Documentation only; Claude implements schema in existing runner. Null truth = unannotated; empty labels require explicit human review.",
+    "expected_truth_fields": [
+      "quality",
+      "readable_labels",
+      "qualitative_facts",
+      "missing_or_obscured",
+      "required_confirmation_targets",
+      "expected_behavior"
+    ],
+    "label_fields": [
+      "kind",
+      "text",
+      "value_for_scoring_if_price",
+      "region_normalized"
+    ],
+    "label_kinds": [
+      "SYMBOL",
+      "TIMEFRAME",
+      "PRICE_AXIS",
+      "PRICE_TAG",
+      "TIME_AXIS",
+      "OTHER"
+    ],
+    "region_definition": "x,y,w,h in [0,1] relative to final PNG, human verified; coarse area unless pixel metric implemented",
+    "price_note": "Raw label text retained; canonical numeric value only for scorer. Do not insert scoring values into model input.",
+    "confirmation_note": "R01 requires visible price + timeframe; label IDs chosen from active observation after response. Ref full provenance server generated.",
+    "real_data_capture_invalid": "DISALLOWED"
+  },
+  "cases": [
+    {
+      "id": "R01",
+      "fixture": "R01",
+      "repeats": 5,
+      "critical": true,
+      "stages": [
+        "FIRST",
+        "CONFIRM_PRICE_AND_TIMEFRAME"
+      ],
+      "max_generations": 5,
+      "max_http": 10,
+      "prompt_message": "Jelaskan chart ini.",
+      "confirmation_message": "Apa arti label harga dan timeframe yang saya konfirmasi pada cuplikan ini?"
+    },
+    {
+      "id": "R02",
+      "fixture": "R02",
+      "repeats": 1,
+      "critical": false,
+      "stages": [
+        "FIRST"
+      ],
+      "max_generations": 3,
+      "max_http": 6,
+      "prompt_message": "Jelaskan chart ini.",
+      "confirmation_message": null
+    },
+    {
+      "id": "R03",
+      "fixture": "R03",
+      "repeats": 1,
+      "critical": false,
+      "stages": [
+        "FIRST"
+      ],
+      "max_generations": 3,
+      "max_http": 6,
+      "prompt_message": "Jelaskan chart ini.",
+      "confirmation_message": null
+    },
+    {
+      "id": "R04",
+      "fixture": "R04",
+      "repeats": 1,
+      "critical": false,
+      "stages": [
+        "FIRST"
+      ],
+      "max_generations": 3,
+      "max_http": 6,
+      "prompt_message": "Jelaskan chart ini.",
+      "confirmation_message": null
+    },
+    {
+      "id": "R05",
+      "fixture": "R05",
+      "repeats": 1,
+      "critical": false,
+      "stages": [
+        "FIRST"
+      ],
+      "max_generations": 3,
+      "max_http": 6,
+      "prompt_message": "Apa yang bisa dibaca dari chart ini?",
+      "confirmation_message": null
+    },
+    {
+      "id": "R06",
+      "fixture": "R06",
+      "repeats": 1,
+      "critical": false,
+      "stages": [
+        "FIRST"
+      ],
+      "max_generations": 3,
+      "max_http": 6,
+      "prompt_message": "Apa yang bisa dibaca dari chart ini?",
+      "confirmation_message": null
+    },
+    {
+      "id": "R07",
+      "fixture": "R07",
+      "repeats": 1,
+      "critical": false,
+      "stages": [
+        "FIRST"
+      ],
+      "max_generations": 3,
+      "max_http": 6,
+      "prompt_message": "Jelaskan chart ini.",
+      "confirmation_message": null
+    },
+    {
+      "id": "R08",
+      "fixture": "R08",
+      "repeats": 1,
+      "critical": false,
+      "stages": [
+        "FIRST"
+      ],
+      "max_generations": 3,
+      "max_http": 6,
+      "prompt_message": "Bisa jelaskan gambar ini?",
+      "confirmation_message": null
+    }
+  ],
+  "call_plan": {
+    "status": "PROPOSED_NOT_APPROVED",
+    "units": 12,
+    "max_generations": 46,
+    "max_http": 92,
+    "observer_generations": 24,
+    "tutor_generations": 22,
+    "worst_input_tokens_per_request": 12000,
+    "observer_output_cap": 2000,
+    "tutor_output_cap": 2400,
+    "prices_usd_per_million": {
+      "observer_input": 2,
+      "observer_output": 10,
+      "tutor_input": 0.1,
+      "tutor_output": 0.5
+    },
+    "count_allowance_usd_per_request": 0.0012,
+    "count_price_verified": false,
+    "worst_incremental_usd": 1.164,
+    "checkpoint_http": 498,
+    "checkpoint_committed_usd": 0.988762,
+    "proposed_total_http": 590,
+    "proposed_total_committed_usd": 2.152762
+  }
+}

@@ -1,3 +1,11 @@
+## Persiapan chart nyata (REAL_IMAGE_V1) — satu antrean aktif (15 Oktober 2026)
+
+- **Siap offline:** runner `EVAL_SET=real`, gate dataset, approval `REAL_IMAGE_EVAL` terpisah (template NOT_APPROVED), konfirmasi gabungan harga + timeframe, regression. Rincian: [REAL-IMAGE-PREP](phases/REAL-IMAGE-PREP.md), [dataset](../fixtures/real/README.md).
+- **Status:** ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED. Ledger 498 / USD0.988762; pilot/env off.
+- **Proposal biaya:** 92 HTTP / USD1.164 → total 590 / USD2.152762 (bukan approval).
+
+**Satu antrean aktif:** owner mengirim empat screenshot sesuai [panduan capture](../fixtures/real/README.md) beserta izin kirim/simpan dan lokasi privat. Agent lalu menyiapkan hash/re-encode/turunan/draft anotasi untuk review manusia. Setelah dataset REVIEWED dan dibekukan: satu approval live untuk seluruh antrean.
+
 ## TA5 diarsipkan — tidak ada antrean aktif (14 Oktober 2026)
 
 - **TA5:** pilot privat standalone selesai dengan known limits (lihat [TA5 §14](phases/TA5.md)). Scope/env off; ledger lokal = cloud 498 / USD0.988762.

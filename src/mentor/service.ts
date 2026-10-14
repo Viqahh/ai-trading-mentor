@@ -113,11 +113,11 @@ async function imageRestore(db: SupabaseClient, userId: string, conversationId: 
     if (error) throw new Error(error.message);
     return data ?? [];
   };
-  const atts = await q(db.from("mentor_attachments").select("id, status, mime, byte_size, width, height, created_at, sent_at, expires_at")
+  const atts = await q(db.from("mentor_attachments").select("id, status, mime, byte_size, width, height, created_at, sent_at, expires_at, sha256")
     .eq("conversation_id", conversationId).eq("owner_id", userId).order("created_at"));
   const now = Date.now();
   const view = (a: (typeof atts)[number]) => ({ attachment_id: a.id, status: a.status, mime: a.mime, byte_size: a.byte_size, width: a.width, height: a.height,
-    created_at: a.created_at, sent_at: a.sent_at, expires_at: a.expires_at,
+    created_at: a.created_at, sent_at: a.sent_at, expires_at: a.expires_at, sha256: a.sha256, // owner's own image; lets the UI tell the live-test image apart
     available: ["DRAFT", "SENT"].includes(a.status) && new Date(a.expires_at).getTime() > now }); // false → label "kedaluwarsa/dihapus"
   const draft = atts.find((a) => a.status === "DRAFT");
   const sentIds = atts.filter((a) => a.status !== "DRAFT").map((a) => a.id);

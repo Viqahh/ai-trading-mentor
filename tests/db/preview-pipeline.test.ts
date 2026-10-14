@@ -25,12 +25,12 @@ let approvalPath: string;
 beforeAll(async () => {
   owner = (await db.auth.admin.listUsers()).data.users.find((u) => u.email === process.env.DEV_USER_A_EMAIL)!.id;
   p = `TEST-${randomUUID().slice(0, 8).toUpperCase()}`;
-  await db.from("mentor_ai_scopes").insert({ prefix: p, enabled: true, scope_http: 14, scope_generations: 7, flow_http: { TEXT: 4, IMAGE: 6, CONFIRM: 4 } });
+  await db.from("mentor_ai_scopes").insert({ prefix: p, enabled: true, scope_http: 26, scope_generations: 13, flow_http: { TEXT: 26, IMAGE: 26, CONFIRM: 26 } }); // trial shape
   const n = Number((await db.rpc("mentor_ai_state", { p_prefix: p, p_unit: "-" })).data.requests);
   approvalPath = join(mkdtempSync(join(tmpdir(), "pipe-")), "approval.json");
   writeFileSync(approvalPath, JSON.stringify({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "test", approved_at: "2026-10-14", account_tier: "paid",
     synthetic_inputs_only: true, data_terms_decision: "test approval, synthetic inputs only", model: "gpt-6-luna", reasoning_effort: "low",
-    fixtures_manifest_sha256: manifestHash(), allowed_units: [`${p}-IMAGE#1`, `${p}-CONFIRM#2`], max_requests: n + 1000, max_cost_usd: 1e6,
+    fixtures_manifest_sha256: manifestHash(), allowed_units: [`${p}-TEXT#2`, `${p}-IMAGE#2`, `${p}-CONFIRM#3`], max_requests: n + 1000, max_cost_usd: 1e6,
     price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, input_token_count_usd_per_request: 0.0012,
     models: [{ model: "gpt-6-luna", price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5 }, { model: "gpt-6-sol", price_per_1m_input_usd: 2, price_per_1m_output_usd: 10 }] }));
 });
@@ -56,6 +56,8 @@ function mockOpenAI() {
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- DATA is the prompt's loose JSON
 function answer(d: any) {
+  if (!d.image) return { turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, evidence_refs: [], annotation_proposals: [], uncertainties: [],
+    sections: [{ kind: "SUMMARY", text: "Support adalah area harga tempat penurunan sebelumnya sering tertahan; itu bukan jaminan harga akan berbalik.", context_ids: [], evidence_refs: [] }] };
   const ctx = [d.image.context.context_id];
   const label = d.image.confirmed_labels[0];
   const obs = d.image.image_observation_untrusted.observations[0].evidence_ref;
@@ -68,7 +70,7 @@ function answer(d: any) {
 }
 
 describe("preview pipeline: free-form questions on clear.png (fetch-mocked OpenAI)", () => {
-  it("'apa maksudnya ini?' (observer + tutor), then confirm 2257.83 + 'apa maksudnya price tag itu?' (cached reading): short refs out, full provenance stored", async () => {
+  it("trial mix in one conversation: text → 'apa maksudnya ini?' (observer + tutor) → confirm 2257.83 + 'apa maksudnya price tag itu?' (cached) → text again", async () => {
     const env = { VERCEL_ENV: "preview", VERCEL_PROJECT_ID: "prj_test", MENTOR_PREVIEW_PROJECT_ID: "prj_test", VERCEL_URL: "mentor-abc.vercel.app",
       MENTOR_APP_ORIGIN: "vercel-deployment", MENTOR_PREVIEW_LIVE: "on", OPENAI_API_KEY: "sk-test-not-real-0000", MENTOR_PREVIEW_OWNER_ID: owner,
       MENTOR_PRIMARY_MODEL: "gpt-6-luna", MENTOR_OBSERVER_MODEL: "gpt-6-sol", MENTOR_MAX_OUTPUT_TOKENS: "2400" };
@@ -77,11 +79,15 @@ describe("preview pipeline: free-form questions on clear.png (fetch-mocked OpenA
     const conv = (await createConversation(db, owner)).conversation_id;
     const att = (await uploadAttachment(db, owner, conv, { mime: "image/png", data: readFileSync("fixtures/ta3/clear.png") }, { ...IMAGE_LIMITS, dailyUploads: 10_000 })).attachment_id;
     const version = async () => (await db.from("mentor_conversations").select("state_version").eq("id", conv).single()).data!.state_version as number;
-    const ask = async (message: string, confirmed?: { observation_id: string; label_ids: string[] }) => runTurn(db, owner, conv, { client_turn_id: randomUUID(),
+    const ask = async (message: string, confirmed?: { observation_id: string; label_ids: string[] }, text = false) => runTurn(db, owner, conv, { client_turn_id: randomUUID(),
       expected_state_version: await version(), action: "ASK", message, preferences_revision: (await getPreferences(db, owner)).revision,
-      contexts: [{ source_type: "UPLOADED_IMAGE", attachment_id: att, ...(confirmed ? { confirmed } : {}) }] }, deps);
+      contexts: text ? [] : [{ source_type: "UPLOADED_IMAGE", attachment_id: att, ...(confirmed ? { confirmed } : {}) }] }, deps);
 
     let sent = mockOpenAI();
+    const intro = await ask("apa itu support dalam trading?", undefined, true); // free-form text question in the same trial conversation
+    expect([intro.status, sent.map((s) => `${s.kind}:${s.model}`)]).toEqual(["COMPLETED", ["COUNT:gpt-6-luna", "GENERATE:gpt-6-luna"]]);
+
+    sent = mockOpenAI();
     const first = await ask("apa maksudnya ini?");
     expect(sent.map((s) => `${s.kind}:${s.model}`)).toEqual(["COUNT:gpt-6-sol", "GENERATE:gpt-6-sol", "COUNT:gpt-6-luna", "GENERATE:gpt-6-luna"]);
     expect(first.status).toBe("COMPLETED");
@@ -102,9 +108,14 @@ describe("preview pipeline: free-form questions on clear.png (fetch-mocked OpenA
     expect(second.image!.evidence.find((e) => e.kind === "LABEL")).toMatchObject({ evidence_ref: `img:${att}:${obsId}:${tag.id}`, snapshot_id: att, observation_id: obsId,
       numeric: 2257.83, confirmed: true });
 
+    sent = mockOpenAI();
+    expect((await ask("kalau begitu apa bedanya support dan resistance?", undefined, true)).status).toBe("COMPLETED"); // the same flow again
+    expect(sent).toHaveLength(2);
+
     const turns = (await db.from("mentor_turns").select("prompt_version, provider_calls").eq("conversation_id", conv).order("created_at")).data!;
-    expect(turns.map((t) => t.prompt_version)).toEqual(["ta3-p6", "ta3-p6"]);
+    expect(turns.map((t) => t.prompt_version)).toEqual(["ta2-p6", "ta3-p6", "ta3-p6", "ta2-p6"]);
     const units = (await db.from("mentor_ai_requests").select("unit, http").like("unit", `${p}-%`).order("at")).data!.map((r) => r.unit);
-    expect(units).toEqual([...Array(4).fill(`${p}-IMAGE#1`), ...Array(2).fill(`${p}-CONFIRM#2`)]);
+    expect(units).toEqual([...Array(2).fill(`${p}-TEXT#2`), ...Array(4).fill(`${p}-IMAGE#2`), ...Array(2).fill(`${p}-CONFIRM#3`), ...Array(2).fill(`${p}-TEXT#2`)]);
+    expect(await live.access(owner)).toMatchObject({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: conv, left: { http: 16, generations: 8 } });
   });
 });

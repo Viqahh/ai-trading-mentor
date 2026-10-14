@@ -35,11 +35,15 @@ export type LivePermit = { scope: keyof typeof PREFIX | "preview"; /** exact req
   provider: (userId: string, conversationId: string, flow: Flow, image: { sha256: string } | null) => Promise<Provider>;
   /** for the UI: what a send would be allowed to do right now (the send itself re-checks everything) */
   access: (userId: string) => Promise<LiveAccess> };
-/** flows = startable now; conversationId = the test conversation the scope is bound to; reason = first refusal, if any */
-export type LiveAccess = { flows: Flow[]; conversationId: string | null; reason: string | null };
+/**
+ * flows = startable now; conversationId = the conversation the scope is bound to; reason = why the rest is closed;
+ * left = shared remaining HTTP (COUNT + GENERATE), generations and committed USD; imageSha256 = the only image allowed.
+ */
+export type LiveAccess = { flows: Flow[]; conversationId: string | null; reason: string | null;
+  left?: { http: number; generations: number; usd: number } | null; imageSha256?: string | null };
 type ScopeState = { requests: number; committed: number; scopeHttp: number; unitHttp: number; scopeGens: number; bound: string | null;
-  /** preview: the scope row's limits (owner-approved retests raise them in the DB); local: SCOPE_HTTP / SCOPE_GENERATIONS */
-  scopeHttpMax?: number; scopeGensMax?: number };
+  /** preview: the scope row's limits (owner-approved retests/trials set them in the DB); local: SCOPE_HTTP / SCOPE_GENERATIONS / FLOW_HTTP */
+  scopeHttpMax?: number; scopeGensMax?: number; flowHttpMax?: number };
 const refuse = (msg: string): never => { throw new MentorError("FEATURE_UNAVAILABLE", msg); };
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 /**
@@ -86,7 +90,8 @@ async function room(env: Record<string, string | undefined>, label: string, appr
   const u = await state(unit);
   if (conversationId && u.bound && u.bound !== conversationId) refuse("Uji AI nyata ini terikat ke percakapan uji lain. Buka percakapan itu atau hentikan uji.");
   const worst = FLOW_GENERATIONS[flow];
-  if (u.unitHttp + 2 * worst > FLOW_HTTP[flow] || u.scopeHttp + 2 * worst > (u.scopeHttpMax ?? SCOPE_HTTP) || u.scopeGens + worst > (u.scopeGensMax ?? SCOPE_GENERATIONS))
+  const scopeHttpMax = u.scopeHttpMax ?? SCOPE_HTTP, scopeGensMax = u.scopeGensMax ?? SCOPE_GENERATIONS;
+  if (u.unitHttp + 2 * worst > (u.flowHttpMax ?? FLOW_HTTP[flow]) || u.scopeHttp + 2 * worst > scopeHttpMax || u.scopeGens + worst > scopeGensMax)
     refuse(`Jatah uji AI nyata untuk ${FLOW_NAME[flow]} sudah habis. App tidak beralih ke provider tiruan.`);
   // Worst reservation of this flow at the approved input ceiling (observer may take 2 calls in an image attempt).
   const luna = env.MENTOR_PRIMARY_MODEL ?? "", sol = env.MENTOR_OBSERVER_MODEL ?? luna;
@@ -97,19 +102,23 @@ async function room(env: Record<string, string | undefined>, label: string, appr
   const need = calls.reduce((n, [, cap], i) => n + reserveUsd(approval, cap as number, prices[i]!) + (approval.input_token_count_usd_per_request ?? Infinity), 0);
   if (u.requests + 2 * worst > approval.max_requests || u.committed + need > approval.max_cost_usd)
     refuse("Sisa request/biaya uji AI nyata tidak cukup. App tidak beralih ke provider tiruan.");
-  return { approval, unit, worst, bound: u.bound };
+  const left = { http: Math.max(0, Math.min(scopeHttpMax - u.scopeHttp, approval.max_requests - u.requests)), generations: Math.max(0, scopeGensMax - u.scopeGens),
+    usd: Math.max(0, approval.max_cost_usd - u.committed) };
+  return { approval, unit, worst, bound: u.bound, left };
 }
 
 /** Flows this account could start now (same checks as a send, minus the image), and the conversation the scope is bound to. */
 async function access(owner: string | undefined, label: string, userId: string, approvalPath: string, prefix: string,
-  check: (flow: Flow) => Promise<{ bound: string | null }>): Promise<LiveAccess> {
+  check: (flow: Flow) => Promise<{ bound: string | null; left: LiveAccess["left"] }>): Promise<LiveAccess> {
   if (!owner || userId !== owner) return { flows: [], conversationId: null, reason: `Uji AI nyata ${label} hanya untuk akun owner.` };
   const units = loadOpenAIApproval(approvalPath).approval?.allowed_units ?? [];
-  const out: LiveAccess = { flows: [], conversationId: null, reason: null };
+  const out: LiveAccess = { flows: [], conversationId: null, reason: null, left: null, imageSha256: null };
   let approvedReason: string | null = null; // why an approved flow is closed (kill switch, quota) says more than "not approved"
   for (const flow of ["TEXT", "IMAGE", "CONFIRM"] as const) {
     try {
-      out.conversationId = (await check(flow)).bound ?? out.conversationId;
+      const r = await check(flow);
+      out.conversationId = r.bound ?? out.conversationId;
+      out.left = r.left;
       out.flows.push(flow);
     } catch (e) {
       if (!(e instanceof MentorError)) throw e;
@@ -117,6 +126,7 @@ async function access(owner: string | undefined, label: string, userId: string, 
       if (units.some((u) => u.startsWith(`${prefix}-${flow}#`))) approvedReason ??= e.message;
     }
   }
+  if (out.flows.some((f) => f !== "TEXT")) out.imageSha256 = await allowedImageSha256(); // the only image a send may analyse
   return { ...out, reason: approvedReason ?? out.reason };
 }
 
@@ -190,11 +200,12 @@ export function previewLive(env: Record<string, string | undefined>, db: Supabas
   const key = env.OPENAI_API_KEY;
   const state = async (unit: string): Promise<ScopeState> => {
     const [{ data, error }, lim] = await Promise.all([db.rpc("mentor_ai_state", { p_prefix: prefix, p_unit: unit }),
-      db.from("mentor_ai_scopes").select("scope_http, scope_generations").eq("prefix", prefix).maybeSingle()]);
+      db.from("mentor_ai_scopes").select("scope_http, scope_generations, flow_http").eq("prefix", prefix).maybeSingle()]);
     if (error || lim.error || !lim.data) return refuse("Budget uji AI nyata preview tidak dapat dibaca; request tidak dikirim.");
     if (!data.enabled) refuse("Uji AI nyata preview sedang dimatikan (kill switch).");
     return { requests: Number(data.requests), committed: Number(data.committed), scopeHttp: Number(data.scope_http), unitHttp: Number(data.unit_http),
-      scopeGens: Number(data.scope_generations), bound: data.bound ?? null, scopeHttpMax: lim.data.scope_http, scopeGensMax: lim.data.scope_generations };
+      scopeGens: Number(data.scope_generations), bound: data.bound ?? null, scopeHttpMax: lim.data.scope_http, scopeGensMax: lim.data.scope_generations,
+      flowHttpMax: Number(lim.data.flow_http?.[unit.slice(prefix.length + 1).split("#")[0]]) || 0 }; // same key as mentor_ai_reserve
   };
   return {
     scope: "preview",

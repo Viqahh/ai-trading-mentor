@@ -344,7 +344,10 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
   // Live test: offer only what the server allows right now (same order as post(): draft > image in use > chart > text).
   const nextFlow: Flow | "CHART" = draftAtt ? "IMAGE" : activeImage?.attachment.available ? (chosen.length && activeObservation ? "CONFIRM" : "IMAGE")
     : useChart && snapshot ? "CHART" : "TEXT";
-  const liveBlocked = Boolean(liveAccess) && (nextFlow === "CHART" || !liveAccess!.flows.includes(nextFlow));
+  // Only the approved test image goes to OpenAI (server-checked hash); another image would be refused, so it is not offered.
+  const sendImage = draftAtt ?? activeImage?.attachment;
+  const foreignImage = Boolean(liveAccess?.imageSha256 && (nextFlow === "IMAGE" || nextFlow === "CONFIRM") && sendImage?.sha256 !== liveAccess.imageSha256);
+  const liveBlocked = Boolean(liveAccess) && (nextFlow === "CHART" || !liveAccess!.flows.includes(nextFlow) || foreignImage);
   const canUpload = imageEnabled && (!liveAccess || liveAccess.flows.includes("IMAGE"));
   const testConv = liveAccess?.conversationId ?? null;
   const pendingBinding=s?.pending?.context_binding;
@@ -368,7 +371,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
         <strong>AI Trading Mentor</strong>
         <span className="muted">Prototype lokal</span>
         {testProvider && <span className="badge warn">TEST PROVIDER · bukan AI nyata</span>}
-        {liveScope && <span className="badge warn">OpenAI nyata · uji terbatas ({liveScope === "owner" ? "trial owner lokal" : liveScope === "preview" ? "preview privat" : "smoke lokal"})</span>}
+        {liveScope && <span className="badge warn">{liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
         <button
           type="button"
           className="link"
@@ -483,9 +486,15 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => { e.preventDefault(); setDragging(false); if (canUpload && !blocked && !metadata) upload(e.dataTransfer.files[0]); }}
           >
-            {liveAccess && (liveBlocked || liveAccess.flows.length < 3) && (
+            {liveAccess && (
               <div className="guide" role="status" aria-label="Status uji AI nyata">
-                {liveAccess.flows.length === 0 ? (
+                {liveAccess.left && liveAccess.flows.length > 0 && (
+                  <p className="small">Tersedia: {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(", ")}. Sisa jatah bersama: {liveAccess.left.http} request API ·{" "}
+                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Gagal dan perbaikan otomatis ikut mengurangi jatah.</p>
+                )}
+                {foreignImage ? (
+                  <p>Preview ini hanya menganalisis gambar uji clear.png; gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar uji.</p>
+                ) : liveAccess.flows.length === 0 ? (
                   <p>Uji AI nyata sedang tidak tersedia: {liveAccess.reason ?? "tidak ada izin aktif."} Pesan tidak dikirim ke AI dan tidak diganti jawaban tiruan.</p>
                 ) : liveAccess.flows.length === 1 && liveAccess.flows[0] === "CONFIRM" ? (
                   <>
@@ -503,9 +512,9 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
                       <p>Label dipilih. Tulis pertanyaanmu tentang label itu, lalu Kirim.</p>
                     )}
                   </>
-                ) : (
-                  <p>Uji AI nyata saat ini hanya untuk {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(" dan ")}.{liveBlocked ? " Pesan seperti ini belum bisa dikirim." : ""}</p>
-                )}
+                ) : liveBlocked ? (
+                  <p>{nextFlow === "CHART" ? "Chart historis tidak memakai AI nyata di preview ini. Pilih Belajar tanpa chart." : `Pesan seperti ini (${FLOW_TEXT[nextFlow]}) sedang tidak tersedia${liveAccess.reason ? `: ${liveAccess.reason}` : "."}`}</p>
+                ) : null}
               </div>
             )}
             {draftAtt && <DraftPreview att={draftAtt} claims={claims} setClaims={setClaims} onRemove={() => removeDraft(draftAtt.attachment_id)} busy={blocked} removeRef={removeRef} />}

@@ -952,3 +952,23 @@ test("login returns only to a same-origin path (no open redirect)", async ({ pag
     await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
   }
 });
+
+test("trial UI: available flows and shared remaining allowance shown; another image is not offered for analysis; text still goes", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  await ctx.addCookies([{ name: "mentor_test_live_access", url: "http://127.0.0.1:3100", value: JSON.stringify({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: null,
+    reason: null, left: { http: 26, generations: 13, usd: 0.15 }, imageSha256: "0".repeat(64) }) }]);
+  const page = await ctx.newPage();
+  await login(page);
+  const card = page.getByRole("status", { name: "Status uji AI nyata" });
+  await expect(card).toContainText("Tersedia: pertanyaan teks, analisis gambar baru, konfirmasi label gambar. Sisa jatah bersama: 26 request API · 13 panggilan model · USD 0.1500.");
+  await expect(card).not.toContainText(/CLOUD-PREVIEW|#\d/);
+  await pickFile(page, await imagePng(12)); // not the approved test image
+  await page.getByLabel("Pesan").fill("apa maksudnya ini?");
+  await expect(card.getByText(/hanya menganalisis gambar uji clear\.png/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeDisabled();
+  await page.getByRole("button", { name: "Hapus gambar" }).click();
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeEnabled();
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("apa maksudnya ini?").first()).toBeVisible();
+  await expect(page.locator(".msg.ai").last()).toContainText("[TEST PROVIDER]");
+});

@@ -6,7 +6,7 @@ import type { MetadataConflict } from "../contracts/turn";
 
 export type Att = {
   attachment_id: string; status: "DRAFT" | "SENT" | "EXPIRED" | "DELETED"; mime: string; byte_size: number; width: number; height: number;
-  created_at: string; sent_at: string | null; expires_at: string; available: boolean;
+  created_at: string; sent_at: string | null; expires_at: string; available: boolean; sha256?: string;
 };
 export type ImageView = {
   snapshot_id: string; attachment: Att; user_claimed: { symbol: string | null; timeframe: string | null } | null;

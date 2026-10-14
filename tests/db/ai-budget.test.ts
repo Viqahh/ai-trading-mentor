@@ -192,7 +192,7 @@ describe("approved retest unit CONFIRM#2 (scope 16/8 in the DB, approval = ledge
     await expect(live.provider(OWNER, CONV, "IMAGE", img)).rejects.toThrow(/analisis gambar baru tidak \(lagi\) diizinkan/);
     await expect(live.provider(OWNER, "44444444-4444-4444-8444-444444444444", "CONFIRM", img)).rejects.toThrow(/percakapan uji lain/);
     // the UI sees the same answer as a send: only the label confirmation, in the bound conversation; nothing for others
-    expect(await live.access(OWNER)).toEqual({ flows: ["CONFIRM"], conversationId: CONV, reason: expect.stringMatching(/pertanyaan teks tidak \(lagi\) diizinkan/) });
+    expect(await live.access(OWNER)).toMatchObject({ flows: ["CONFIRM"], conversationId: CONV, left: { http: 4, generations: 2 }, reason: expect.stringMatching(/pertanyaan teks tidak \(lagi\) diizinkan/) });
     expect((await live.access("33333333-3333-4333-8333-333333333333")).flows).toEqual([]);
     const confirm = await live.provider(OWNER, CONV, "CONFIRM", img);
     const r: ProviderRequest = { model: "gpt-6-luna", system: "s", input: "i", jsonSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
@@ -215,5 +215,78 @@ describe("approved retest unit CONFIRM#2 (scope 16/8 in the DB, approval = ledge
     expect(await reserve(p, { p_unit: `${p}-CONFIRM#3` }, n + 4)).toBe("REQUESTS");
     const s = await state(p, `${p}-CONFIRM#2`);
     expect([s.scope_http, s.scope_generations, s.unit_http, seen.length]).toEqual([16, 8, 4, 4]);
+  });
+});
+
+// D-61 owner trial (option A): one shared allowance for TEXT / IMAGE (clear.png) / CONFIRM on top of the smoke's 14 HTTP / 7
+// generations: scope 40 / 20 in the DB, per-unit flow cap 26 (not one attempt), approval = ledger + 26 HTTP and + USD0.15.
+describe("owner trial: shared allowance across flows (scope 40/20, flow cap 26, approval = ledger + 26)", () => {
+  it("repeats and mixes flows, counts COUNT failures, closes each flow when its worst attempt no longer fits; never past the caps", async () => {
+    const p = prefix();
+    await scope(p, { flow_http: { TEXT: 4, IMAGE: 6, CONFIRM: 4 } });
+    for (const [u, n] of [["TEXT#1", 2], ["IMAGE#1", 6], ["CONFIRM#1", 4], ["CONFIRM#2", 2]] as const)
+      for (let i = 0; i < n; i++) expect(await reserve(p, { p_unit: `${p}-${u}`, p_http: i % 2 ? "GENERATE" : "COUNT" })).toBe("OK");
+    await db.from("mentor_ai_scopes").update({ scope_http: 40, scope_generations: 20, flow_http: { TEXT: 26, IMAGE: 26, CONFIRM: 26 } }).eq("prefix", p);
+    const s0 = await state(p);
+    const n = Number(s0.requests), committed = Number(s0.committed);
+    const approvalPath = join(mkdtempSync(join(tmpdir(), "trial-")), "approval.json");
+    writeFileSync(approvalPath, JSON.stringify({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "test", approved_at: "2026-10-14", account_tier: "paid",
+      synthetic_inputs_only: true, data_terms_decision: "test approval, synthetic inputs only", model: "gpt-6-luna", reasoning_effort: "low",
+      fixtures_manifest_sha256: manifestHash(), allowed_units: [`${p}-TEXT#2`, `${p}-IMAGE#2`, `${p}-CONFIRM#3`], max_requests: n + 26, max_cost_usd: committed + 0.15,
+      price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5, worst_input_tokens_per_request: 12000, input_token_count_usd_per_request: 0.0012,
+      models: [{ model: "gpt-6-luna", price_per_1m_input_usd: 0.1, price_per_1m_output_usd: 0.5 }, { model: "gpt-6-sol", price_per_1m_input_usd: 2, price_per_1m_output_usd: 10 }] }));
+    const env = { VERCEL_ENV: "preview", VERCEL_PROJECT_ID: "prj_test", MENTOR_PREVIEW_PROJECT_ID: "prj_test", VERCEL_URL: "mentor-abc.vercel.app",
+      MENTOR_APP_ORIGIN: "vercel-deployment", MENTOR_PREVIEW_LIVE: "on", OPENAI_API_KEY: "sk-test-not-real-0000", MENTOR_PREVIEW_OWNER_ID: OWNER,
+      MENTOR_PRIMARY_MODEL: "gpt-6-luna", MENTOR_OBSERVER_MODEL: "gpt-6-sol", MENTOR_MAX_OUTPUT_TOKENS: "2400" };
+    let countStatus = 200;
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
+      const kind = /input_tokens$/.test(String(url)) ? "COUNT" : "GENERATE";
+      seen.push(kind);
+      const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
+      if (kind === "COUNT") return countStatus === 200 ? json({ object: "response.input_tokens", input_tokens: 900 }) : json({ error: { message: "x", type: "server_error" } }, countStatus);
+      return json({ id: "r", object: "response", created_at: 1, status: "completed", model: JSON.parse(String(init?.body)).model, error: null, incomplete_details: null,
+        output: [{ type: "message", id: "m", status: "completed", role: "assistant", content: [{ type: "output_text", text: "{}", annotations: [] }] }],
+        usage: { input_tokens: 900, input_tokens_details: { cached_tokens: 0 }, output_tokens: 100, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 1000 } });
+    }));
+    const live = previewLive(env, db, { approvalPath, prefix: p })!;
+    const img = { sha256: await allowedImageSha256() };
+    const r = (model = "gpt-6-luna", maxOutputTokens = 2400): ProviderRequest => ({ model, system: "s", input: "i",
+      jsonSchema: { type: "object", properties: {}, required: [], additionalProperties: false }, maxOutputTokens, timeoutMs: 20_000 });
+
+    const a0 = await live.access(OWNER);
+    expect(a0).toMatchObject({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: CONV, left: { http: 26, generations: 13 }, imageSha256: img.sha256 });
+    expect(a0.left!.usd).toBeCloseTo(0.15, 9);
+    await expect(live.provider(OWNER, "44444444-4444-4444-8444-444444444444", "TEXT", null)).rejects.toThrow(/percakapan uji lain/); // one conversation
+    await expect(live.provider(OWNER, CONV, "IMAGE", { sha256: "0".repeat(64) })).rejects.toThrow(/clear\.png/);
+
+    for (let i = 0; i < 3; i++) await (await live.provider(OWNER, CONV, "TEXT", null))(r()); // the same flow again and again (old cap was 4 HTTP)
+    const image = await live.provider(OWNER, CONV, "IMAGE", img);
+    await image(r("gpt-6-sol", 2000)); // observer
+    await image(r()); // tutor
+    await (await live.provider(OWNER, CONV, "CONFIRM", img))(r());
+    countStatus = 500;
+    await expect((await live.provider(OWNER, CONV, "TEXT", null))(r())).rejects.toThrow(); // COUNT failure: 1 HTTP, no GENERATE
+    countStatus = 200;
+    expect(seen).toHaveLength(13);
+    expect(await live.access(OWNER)).toMatchObject({ left: { http: 13, generations: 7 } });
+
+    let more = 0;
+    for (;;) { // keep asking text questions until the shared allowance refuses
+      const t = await live.provider(OWNER, CONV, "TEXT", null).catch((e: Error) => e);
+      if (t instanceof Error) { expect(t.message).toMatch(/sudah habis|tidak cukup/); break; }
+      await t(r());
+      more++;
+    }
+    const s = await state(p);
+    expect([more, Number(s.scope_http), Number(s.scope_generations), Number(s.requests) - n]).toEqual([5, 37, 18, 23]); // 37 + worst 4 > 40
+    // 3 HTTP remain but no attempt fits: nothing is offered and the reason says so (no "3 left" that cannot be used)
+    expect(await live.access(OWNER)).toMatchObject({ flows: [], left: null, reason: expect.stringMatching(/pertanyaan teks sudah habis/) });
+    for (const u of ["TEXT#2", "IMAGE#2", "CONFIRM#3"]) {
+      expect(await reserve(p, { p_unit: `${p}-${u}` }, n + 26)).toBe("OK"); // the DB itself stops at the scope cap of 40
+    }
+    expect(await reserve(p, { p_unit: `${p}-TEXT#2` }, n + 26)).toBe("REQUESTS");
+    expect(Number((await state(p)).scope_http)).toBe(40);
+    expect(Number((await state(p)).committed) - committed).toBeLessThanOrEqual(0.15);
   });
 });

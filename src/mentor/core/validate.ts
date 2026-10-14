@@ -99,6 +99,8 @@ export function checkObservation(text: string): { ok: true; outcome: ImageObserv
   return p.success ? { ok: true, outcome: p.data } : { ok: false, errors: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
 }
 
+/** Image-turn normalization in checkImageDraft, recorded in the TA3/TA5 eval identity. */
+export const IMAGE_CONTEXT_POLICY = "fill-empty-image-context-v1";
 /** Image ref the tutor cites: short, so it can be copied exactly; one image per turn makes it unambiguous. */
 export const imageRef = (id: string) => `img:${id}`;
 
@@ -128,7 +130,6 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   }
   const parsed = TutorDraft.safeParse(json);
   if (!parsed.success) return { ok: false, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
-  const d = parsed.data;
   const o = ctx.observation;
   const ctxId = ctx.context.context_id;
   const prefix = `img:${ctx.context.snapshot_id}:${ctx.observationId}:`; // stored provenance; the tutor cites imageRef(id)
@@ -140,6 +141,11 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   for (const l of o.readable_labels)
     evidence.set(imageRef(l.id), { evidence_ref: prefix + l.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
       kind: "LABEL", text: l.text, numeric: labelNumber(l.text), confirmed: confirmed.has(l.id) });
+  // IMAGE_CONTEXT_POLICY: a section with no context_ids that cites a valid image ref of this turn gets this turn's image
+  // context from the server (the ref already pins it). Explicit wrong contexts, foreign/garbled refs and the number rules
+  // below are unchanged; no ref is created.
+  const d = { ...parsed.data, sections: parsed.data.sections.map((s) =>
+    !s.context_ids.length && s.evidence_refs.some((r) => evidence.has(r)) ? { ...s, context_ids: [ctxId] } : s) };
   const labelNums = (c: boolean) => [...evidence.values()].filter((e) => e.kind === "LABEL" && e.confirmed === c && e.numeric !== null).map((e) => e.numeric!);
   const confirmedNums = labelNums(true);
   const unconfirmed = labelNums(false).filter((n) => !confirmedNums.includes(n));

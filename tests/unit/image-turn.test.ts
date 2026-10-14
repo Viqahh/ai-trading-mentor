@@ -260,3 +260,24 @@ describe("METADATA state and RESOLVE request", () => {
     expect(requestHashOf(TurnRequest.parse({ ...base, action: "ASK", message: "m", contexts: [] }))).toBe(requestHashOf({ action: "ASK", message: "m", contexts: [] }));
   });
 });
+
+describe("INVALID output capture (synthetic evals only, opt-in)", () => {
+  it("off by default; on: sanitized and bounded on INVALID calls only, never in the error message", async () => {
+    const { generate, INVALID_OUTPUT_MAX } = await import("@/mentor/core/generate");
+    const { loadConfig } = await import("@/mentor/core/config");
+    const bad = `{"x": "sk-proj-${"a".repeat(30)} lbl-10 ${"y".repeat(5000)}"}`;
+    const provider: Provider = async (r) => ({ text: bad, inputTokens: 1, outputTokens: 1, diag: { model: r.model } as never });
+    const check = () => ({ ok: false as const, errors: ["Angka 10 tanpa label gambar terkonfirmasi"] });
+    const req = { system: "s", input: "i", jsonSchema: {} };
+    const off = await generate(provider, loadConfig({}), req, check);
+    expect(off.calls.map((c) => c.invalid_output)).toEqual([undefined, undefined]);
+    const on = await generate(provider, { ...loadConfig({}), captureInvalidOutput: true }, req, check);
+    expect(on.ok).toBe(false);
+    for (const c of on.calls) {
+      expect(c.invalid_output!.length).toBeLessThanOrEqual(INVALID_OUTPUT_MAX);
+      expect(c.invalid_output).toContain("lbl-10");
+      expect(c.invalid_output).not.toMatch(/sk-proj-a{10}/);
+    }
+    if (!on.ok) expect(on.message).not.toContain("lbl-10");
+  });
+});

@@ -11,6 +11,11 @@ export type ModelConfig = {
   maxOutputTokens: number;
   /** Eval only: a response whose provider-reported model differs from the request ends the attempt (null model is not a mismatch). */
   requireResolvedModel?: boolean;
+  /**
+   * Synthetic evals only, opt-in (runner flag EVAL_CAPTURE_INVALID=1; loadConfig never sets it): keep the INVALID output,
+   * sanitized and bounded, for diagnosis. Production and tester turns never store it; never shown in errors.
+   */
+  captureInvalidOutput?: boolean;
 };
 
 export type CallRecord = {
@@ -28,6 +33,8 @@ export type CallRecord = {
   error_detail: string | null;
   /** INVALID calls only: semantic validator errors, sanitized and bounded (never the raw output). Internal; never shown to users. */
   validation_errors: string[] | null;
+  /** INVALID calls only, and only with captureInvalidOutput: the output, sanitized and ≤ INVALID_OUTPUT_MAX chars. */
+  invalid_output?: string;
 };
 
 const DETAIL_MAX = 400;
@@ -38,7 +45,13 @@ const DETAIL_MAX = 400;
 /** At most 10 validator errors of ≤ 200 chars each, through the same sanitizer as provider errors. */
 export const boundValidationErrors = (errors: string[]) => errors.slice(0, 10).map((e) => safeErrorDetail(e).slice(0, 200));
 
+export const INVALID_OUTPUT_MAX = 4_000;
+export const boundInvalidOutput = (text: string) => redact(text).slice(0, INVALID_OUTPUT_MAX);
+
 export function safeErrorDetail(message: string): string {
+  return redact(message).slice(0, DETAIL_MAX);
+}
+function redact(message: string): string {
   return message
     .replace(/AIza[0-9A-Za-z_-]{8,}/g, "[redacted-key]")
     .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, "[redacted-key]") // OpenAI keys (sk-, sk-proj-)
@@ -46,8 +59,7 @@ export function safeErrorDetail(message: string): string {
     .replace(/\b(x-goog-api-key|api[_-]?key|key|token|access_token|authorization|bearer)(\s*[=:]\s*|\s+)("?)[^\s,;&"']+/gi, "$1=[redacted]")
     .replace(/[A-Za-z0-9+/_-]{40,}={0,2}/g, "[redacted-data]")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, DETAIL_MAX);
+    .trim();
 }
 
 /**
@@ -170,6 +182,7 @@ export async function generate<T>(
     if (c.ok) return { ok: true, outcome: c.outcome, calls, modelUsed: cfg.fallbackModel!, modelResolved: resolved(), fallbackReason };
     second.rec.outcome = "INVALID";
     second.rec.validation_errors = boundValidationErrors(c.errors);
+    if (cfg.captureInvalidOutput) second.rec.invalid_output = boundInvalidOutput(second.text);
     return fail("OUTPUT_INVALID", true, c.errors.join("; "), cfg.fallbackModel); // budget used: no repair after fallback
   }
 
@@ -177,6 +190,7 @@ export async function generate<T>(
   if (c1.ok) return { ok: true, outcome: c1.outcome, calls, modelUsed: cfg.primaryModel, modelResolved: resolved(), fallbackReason };
   first.rec.outcome = "INVALID";
   first.rec.validation_errors = boundValidationErrors(c1.errors);
+  if (cfg.captureInvalidOutput) first.rec.invalid_output = boundInvalidOutput(first.text);
   if (remaining() < cfg.minSecondCallMs || !take(true)) return fail("OUTPUT_INVALID", true, c1.errors.join("; "), cfg.primaryModel);
 
   const repairInput = `${req.input}\n\nOUTPUT SEBELUMNYA TIDAK VALID. Perbaiki dan kembalikan JSON lengkap. Kesalahan:\n- ${c1.errors.join("\n- ")}`;
@@ -189,5 +203,6 @@ export async function generate<T>(
   if (c2.ok) return { ok: true, outcome: c2.outcome, calls, modelUsed: cfg.primaryModel, modelResolved: resolved(), fallbackReason };
   second.rec.outcome = "INVALID";
   second.rec.validation_errors = boundValidationErrors(c2.errors);
+  if (cfg.captureInvalidOutput) second.rec.invalid_output = boundInvalidOutput(second.text);
   return fail("OUTPUT_INVALID", true, c2.errors.join("; "), cfg.primaryModel);
 }

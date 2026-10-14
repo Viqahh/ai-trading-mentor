@@ -109,3 +109,61 @@ describe("short image refs (ta3-p6): copyable citation, full provenance stored",
     expect(r.outcome.image!.evidence).toEqual([expect.objectContaining({ evidence_ref: stored, snapshot_id: SNAP, observation_id: OBS, kind: "LABEL", numeric: 2257.83, confirmed: true })]);
   });
 });
+
+// D-61 TA5 quality checks (T5-CONFIRM#1/#3, ta3-p6): the tutor cited valid image refs but left context_ids empty
+// ("Ref gambar harus memakai context gambar"). IMAGE_CONTEXT_POLICY fills this turn's image context for such sections;
+// nothing else is relaxed. Where "10"/"4" came from in #3 is not known (its output was not stored).
+describe("image context normalization (fill-empty-image-context-v1)", () => {
+  const SNAP = "dc22767a-d98b-43aa-a8fc-d02d87128855", OBS = "d752a2fa-e36a-4579-a620-21a345a3a948";
+  const ctx = ImageContext.parse({ ...context, context_id: "ctx_img_dc22767a", snapshot_id: SNAP });
+  const tag = observation.readable_labels.find((l) => l.kind === "PRICE_TAG")!;
+  const run = (sections: { kind: string; text: string; context_ids: string[]; evidence_refs: string[] }[], confirmed = [tag.id]) =>
+    checkImageDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], uncertainties: [],
+      evidence_refs: [...new Set(sections.flatMap((s) => s.evidence_refs))], sections }),
+    { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: OBS, observation, confirmedLabelIds: confirmed });
+  const errs = (r: ReturnType<typeof run>) => (r.ok ? [] : r.errors).join(" | ");
+
+  it("empty context_ids + a valid ref of this turn: the image context is filled by the server; provenance stays full", () => {
+    const r = run([{ kind: "OBSERVATION", text: `Price tag pada cuplikan menunjukkan ${tag.text}.`, context_ids: [], evidence_refs: [`img:${tag.id}`, "img:obs-1"] },
+      { kind: "SUMMARY", text: "Ini label pada gambar, bukan harga live.", context_ids: [], evidence_refs: [] }]);
+    expect(r.ok, errs(r)).toBe(true);
+    if (!r.ok) return;
+    expect(r.outcome.content.sections.map((s) => s.context_ids)).toEqual([[ctx.context_id], []]); // only the section that cites the image
+    expect(r.outcome.content.sections[0].evidence_refs).toEqual([`img:${SNAP}:${OBS}:${tag.id}`, `img:${SNAP}:${OBS}:obs-1`]);
+    expect(r.outcome.image!.evidence.find((e) => e.kind === "LABEL")).toMatchObject({ snapshot_id: SNAP, observation_id: OBS, numeric: 2257.83, confirmed: true });
+  });
+
+  it("explicit wrong context, foreign or garbled refs, and unsupported numbers 10/4 stay rejected", () => {
+    expect(errs(run([{ kind: "OBSERVATION", text: "Candle turun.", context_ids: ["ctx_text"], evidence_refs: ["img:obs-1"] }]))).toMatch(/context_id tidak dikenal: ctx_text/);
+    expect(errs(run([{ kind: "OBSERVATION", text: "Candle turun.", context_ids: ["ctx_img_other"], evidence_refs: ["img:obs-1"] }]))).toMatch(/context_id tidak dikenal/);
+    for (const bad of [`img:${SNAP}:${OBS}:obs-1`, "img:obs-99", `img:dc22767a-d98b-43aa-a8fc-d02d-871a3a948:${tag.id}`]) {
+      const e = errs(run([{ kind: "OBSERVATION", text: "Candle turun.", context_ids: [], evidence_refs: [bad] }]));
+      expect(e).toMatch(/evidence_ref tidak dikenal/); // no context is filled for a ref that is not this turn's
+      expect(e).toMatch(/OBSERVATION wajib context dan ref gambar/);
+    }
+    for (const text of ["Label lbl-10 dan obs-4 terlihat.", "Ada 10 candle dan 4 sumbu.", `Price tag ${tag.text}, candle ke-10.`]) {
+      const e = errs(run([{ kind: "OBSERVATION", text, context_ids: [], evidence_refs: [`img:${tag.id}`, "img:obs-4"] }]));
+      expect(e, text).toMatch(/Angka 10 tanpa label gambar terkonfirmasi/);
+    }
+    expect(errs(run([{ kind: "OBSERVATION", text: `Price tag ${tag.text}.`, context_ids: [], evidence_refs: [`img:${tag.id}`] }], []))).toMatch(/2257\.83/); // unconfirmed
+  });
+
+  it("T5-CONFIRM#1/#2 stored results (validated before the policy) re-validate to identical content and evidence", () => {
+    for (const f of ["T5-CONFIRM_1", "T5-CONFIRM_2"]) {
+      const u = JSON.parse(readFileSync(`evals/reviews/ta3/units/5b2d7aab-4d88-4ca7-8a76-f6e3024e07b0-${f}.json`, "utf8")).result;
+      const st = u.stages.find((s: { stage: string }) => s.stage === "CONFIRM");
+      const [, snap, obsId] = (st.image.evidence[0].evidence_ref as string).split(":");
+      const c = ImageContext.parse({ ...context, context_id: `ctx_img_${snap.slice(0, 8)}`, snapshot_id: snap });
+      const short = (rs: string[]) => rs.map((r) => `img:${r.split(":").at(-1)}`);
+      const confirmed = st.image.evidence.filter((e: { kind: string; confirmed: boolean }) => e.kind === "LABEL" && e.confirmed)
+        .map((e: { evidence_ref: string }) => e.evidence_ref.split(":").at(-1));
+      const r = checkImageDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: st.content.follow_up, annotation_proposals: [],
+        uncertainties: st.content.uncertainties, evidence_refs: short(st.content.evidence_refs),
+        sections: st.content.sections.map((s: { evidence_refs: string[] }) => ({ ...s, evidence_refs: short(s.evidence_refs) })) }),
+      { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: c, observationId: obsId, observation: ImageObservation.parse(u.observation), confirmedLabelIds: confirmed });
+      expect(r.ok, f).toBe(true);
+      if (!r.ok) continue;
+      expect([r.outcome.content.sections, r.outcome.image!.evidence], f).toEqual([st.content.sections, st.image.evidence]);
+    }
+  });
+});

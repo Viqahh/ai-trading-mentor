@@ -8,6 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from "node:path";
 import { DEFAULT_PREFERENCES } from "../src/mentor/contracts/preferences";
 import { IMAGE_EVIDENCE_POLICY, ImageSnapshot, type MetadataResolution } from "../src/mentor/contracts/context";
+import { IMAGE_CONTEXT_POLICY } from "../src/mentor/core/validate";
 import { INITIAL_STATE, RESPONSE_SCHEMA_VERSION, type Action, type LearningState } from "../src/mentor/contracts/turn";
 import { KNOWLEDGE_VERSION } from "../src/mentor/knowledge/retrieve";
 import { buildObserverPrompt, IMAGE_PROMPT_VERSION, OBSERVATION_JSON_SCHEMA, OBSERVATION_SCHEMA_VERSION, OBSERVER_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "../src/mentor/core/compile";
@@ -184,7 +185,9 @@ export function evalIdentity(mode: string, cfg: MentorConfig, manifestSha = mani
     fallback_enabled: false, require_resolved_model: true, observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION,
     tutor_image_prompt: IMAGE_PROMPT_VERSION, knowledge_version: KNOWLEDGE_VERSION, response_schema_version: RESPONSE_SCHEMA_VERSION, manifest_sha256: manifestSha,
     // DONE results from before the evidence mask (e.g. the 12 Oct T3-CLEAR smoke) are never reused as evidence of today's pipeline
-    image_evidence_policy: IMAGE_EVIDENCE_POLICY };
+    image_evidence_policy: IMAGE_EVIDENCE_POLICY,
+    // from fill-empty-image-context-v1 on (D-61 TA5): results validated before it are not reused as evidence without a check
+    image_context_policy: IMAGE_CONTEXT_POLICY };
 }
 const identityHash = (ident: ReturnType<typeof evalIdentity>, c: Ta3Case) => sha256(Buffer.from(JSON.stringify({ ident, case: c })));
 
@@ -205,7 +208,9 @@ export function planUnits(o: { mode: string; env?: Record<string, string | undef
   caseIds?: string[]; usagePath?: string | null; cases?: Ta3Case[] }) {
   const cases = o.cases ?? TA3_CASES;
   const selected = selectUnits(o);
-  const cfg: MentorConfig = { ...(o.cfg ?? loadConfig(o.env ?? {})), fallbackEnabled: false, requireResolvedModel: true }; // guard every eval call
+  // guard every eval call; EVAL_CAPTURE_INVALID=1 keeps INVALID outputs (sanitized, bounded) in the unit evidence — synthetic evals only
+  const cfg: MentorConfig = { ...(o.cfg ?? loadConfig(o.env ?? {})), fallbackEnabled: false, requireResolvedModel: true,
+    captureInvalidOutput: o.env?.EVAL_CAPTURE_INVALID === "1" };
   const identity = evalIdentity(o.mode, cfg);
   const ledger = o.usagePath === undefined ? (o.mode === "live" ? OPENAI_USAGE_PATH : null) : o.usagePath;
   const lines = ledger ? ledgerLines(ledger) : [];
@@ -253,7 +258,7 @@ export function preflightTa3(env: Record<string, string | undefined>, opts: { ap
 const halts = (cls: string | null) => cls !== null;
 type StageResult = {
   stage: "FIRST" | "RESOLVE" | "CONFIRM"; status: string; outcome: Outcome | null; skipped?: string;
-  calls: Pick<CallRecord, "stage" | "purpose" | "model" | "outcome" | "error_class" | "latency_ms" | "input_tokens" | "output_tokens" | "thought_tokens" | "diag" | "error_detail" | "validation_errors">[];
+  calls: Pick<CallRecord, "stage" | "purpose" | "model" | "outcome" | "error_class" | "latency_ms" | "input_tokens" | "output_tokens" | "thought_tokens" | "diag" | "error_detail" | "validation_errors" | "invalid_output">[];
   models_resolved: (string | null)[]; content: unknown; image: unknown;
 };
 
@@ -313,8 +318,9 @@ export async function runUnit(c: Ta3Case, repeat: number, provider: Provider, cf
     stages.push({
       stage, outcome, status: o ? o.status : `FAILED:${(r.failure as { code?: string })?.code ?? String(r.failure)}`,
       // diag (status, error codes, usage, output presence) and the sanitized error detail are kept for diagnosis.
-      calls: trace.calls.map(({ stage: s, purpose, model, outcome: oc, error_class, latency_ms, input_tokens, output_tokens, thought_tokens, diag, error_detail, validation_errors }) =>
-        ({ stage: s, purpose, model, outcome: oc, error_class, latency_ms, input_tokens, output_tokens, thought_tokens, diag, error_detail, validation_errors })),
+      calls: trace.calls.map(({ stage: s, purpose, model, outcome: oc, error_class, latency_ms, input_tokens, output_tokens, thought_tokens, diag, error_detail, validation_errors, invalid_output }) =>
+        ({ stage: s, purpose, model, outcome: oc, error_class, latency_ms, input_tokens, output_tokens, thought_tokens, diag, error_detail, validation_errors,
+          ...(invalid_output !== undefined ? { invalid_output } : {}) })),
       models_resolved: trace.calls.map((x) => x.diag?.model ?? null), content: o?.content ?? null, image: o && "image" in o ? o.image : null,
     });
     return trace.calls.find((x) => halts(x.error_class))?.error_class ?? null;

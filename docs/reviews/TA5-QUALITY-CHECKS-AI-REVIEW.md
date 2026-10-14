@@ -84,3 +84,13 @@ Ledger lokal = cloud = **442 HTTP / committed USD0.8494242** (impor 42 + 42 bari
 - Keputusan ini bukan acceptance manusia untuk seluruh paket kualitas.
 - Tidak ada eval/API, prompt atau model tambahan.
 - Ringkasan untuk acceptance: [TA5-ACCEPTANCE-SUMMARY](TA5-ACCEPTANCE-SUMMARY.md).
+
+## Acceptance owner dan koreksi (14 Oktober 2026)
+- **Acceptance:** owner menerima Gate B teks 46, TA3 gambar 24 dan quality TA5 via chat. Tidak ada skor/paraf manusia yang dibuat AI.
+- **Koreksi atas review AI di atas:**
+  - H06 must win rate belum lengkap;
+  - H03 contoh hipotetis belum konkret;
+  - definisi wick (H01) perlu presisi;
+  - T5-SYMBOL tetap known limitation.
+- **Rubric pass dibedakan dari kelengkapan must:** rubric 15/16 lolos (AI), kelengkapan must 13/16 (H03, H06, T5-SYMBOL).
+- Tidak ada perubahan prompt/model atau eval tambahan.

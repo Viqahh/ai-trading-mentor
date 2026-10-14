@@ -193,3 +193,31 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
   - Source = commit.
 - **Scope aktif setelah verifikasi:** 394/398, USD0.7728151/0.8692049, `CONFIRM#2` 0/4.
 - **Batas verifikasi:** SSR halaman dengan sesi owner tidak dapat dijalankan agent (butuh login owner). Yang dibuktikan adalah bundle halaman pada build Vercel + loader/`access()` dari layout trace-only.
+
+## Smoke CONFIRM#2 lolos; trial owner opsi A aktif (14 Oktober 2026)
+- **Smoke CONFIRM#2 (turn `251e9e46`, ta3-p6):** COMPLETED dengan 1 tutor call.
+  - Luna requested = resolved, 5.6 s, 3146 in / 208 out. Observer cache 0 call.
+  - Request `lbl-10` dari observation aktif `d752…`; ref dipetakan ke `img:dc22767a…:d752a2fa…:lbl-10` (LABEL 2257.83, confirmed).
+  - Jawaban: price tag = label pada cuplikan, bukan harga live/sinyal.
+  - 2 HTTP, measured USD0.0004186.
+  - Smoke ditutup: scope off, env off, `LEDGER_SYNC=export` (+4 baris). Lokal = cloud = **396 HTTP / committed USD0.7744337** (measured 0.5404337).
+- **Trial (keputusan owner opsi A):**
+  - Satu jatah gabungan TEXT / IMAGE (hanya clear.png) / CONFIRM: +26 HTTP (COUNT gagal dan repair ikut terhitung), +13 generation, +USD0.15.
+  - Approval: unit `TEXT#2` / `IMAGE#2` / `CONFIRM#3`, total 422 / USD0.9244337 (≤ 424 / 2.50).
+  - Scope DB `CLOUD-PREVIEW`: 14/7 terpakai → 40/20, flow cap 26 per unit, tetap terikat `46a15798…`.
+- **Kode** (`f079099`):
+  - Permit preview membaca flow cap dari baris scope.
+  - `access()` melaporkan sisa HTTP / generation / USD dan hash satu-satunya gambar yang boleh.
+  - UI "Preview pribadi · OpenAI" + alur tersedia + sisa jatah bersama; gambar lain tidak ditawarkan untuk dianalisis.
+  - Model/prompt tetap.
+- **Test:**
+  - DB: ulang alur yang sama, campuran, COUNT gagal, batas gabungan, `access()` sebelum/sesudah habis.
+  - Pipeline SDK fetch-mock: teks → "apa maksudnya ini?" → konfirmasi 2257.83 → teks lagi dalam satu percakapan.
+  - e2e: tampilan trial; login/restore/refresh dari batch sebelumnya.
+  - Unit 379, DB 80, e2e 39, lint, typecheck, build.
+  - Bukti trace-only kedua bundle (approval trial + `access()` cloud read-only, tanpa OpenAI).
+- **Deploy:** `dpl_9YTuUb7dDUx2rtt9QD3CxrxdoBgH` = https://ai-trading-mentor-preview-6hj4i0mtt-viqahhs-projects.vercel.app.
+  - Preview, READY, sin1, tanpa alias, 302 SSO.
+  - Log build Vercel: trace turns dan page lengkap. Source = commit.
+  - Env live on hanya Preview.
+- **Aktif setelah verifikasi:** `access()` dari layout trace halaman = 3 alur, percakapan `46a15798…`, sisa 26 HTTP / 13 generation / USD0.15.

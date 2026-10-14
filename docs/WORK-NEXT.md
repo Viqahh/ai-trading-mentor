@@ -1,3 +1,11 @@
+## Trial owner opsi A aktif — Preview 6hj4i0mtt (14 Oktober 2026) — mendahului antrean di bawah
+
+- **Smoke CONFIRM#2 lolos dan ditutup.** Ledger 396 / USD0.7744337 (cloud = lokal).
+- **Trial:** satu jatah gabungan teks / clear.png / konfirmasi, sisa 26 HTTP · 13 generation · USD0.15, terikat percakapan 46a15798…
+- **Rincian:** [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md).
+
+**Satu antrean aktif:** owner memakai trial di https://ai-trading-mentor-preview-6hj4i0mtt-viqahhs-projects.vercel.app/?c=46a15798-f49c-4ace-b4a9-53e36c0b3071 sampai selesai atau jatah habis, lalu melapor. Setelah itu agent mereview output dari DB, mematikan scope/env, mengekspor receipt dan merekonsiliasi. Human acceptance diisi owner sendiri.
+
 ## UAT terakhir Preview cjr813ckp (fnwtw2xy1 gagal SSR NOT_APPROVED, ditutup be9d140) (14 Oktober 2026) — mendahului antrean di bawah
 
 **Satu antrean aktif:** owner membuka https://ai-trading-mentor-preview-cjr813ckp-viqahhs-projects.vercel.app/?c=46a15798-f49c-4ace-b4a9-53e36c0b3071 (login sekali, kembali otomatis ke percakapan uji) → Periksa label → centang 2257.83 → "apa maksudnya price tag itu?" → Kirim → refresh. Maks 4 HTTP (CONFIRM#2). Setelahnya agent mereview, mematikan scope, merekonsiliasi receipt, lalu memfinalkan [proposal trial gabungan](reviews/D61-OWNER-TRIAL-PROPOSAL.md). Rincian: [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md).

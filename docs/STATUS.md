@@ -1,3 +1,6 @@
+## Smoke cloud selesai; trial owner opsi A aktif (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Smoke CONFIRM#2 lolos (2 HTTP, ta3-p6, ref pendek → provenance penuh, 2257.83 terkonfirmasi) dan ditutup; ledger 396 / USD0,7744337 (cloud = lokal) · trial opsi A: jatah gabungan +26 HTTP / +13 generation / +USD0,15 (total 422 / USD0,9244337 ≤ 424 / 2,50), satu percakapan · UI "Preview pribadi · OpenAI" + sisa jatah · unit 379, DB 80, e2e 39, build, kedua bundle terverifikasi di Vercel · Preview 6hj4i0mtt aktif · human acceptance PENDING (diisi owner)
+
 ## Halaman utama NOT_APPROVED ditutup — Preview cjr813ckp (14 Oktober 2026)
 Updated: 14 Oktober 2026 · fnwtw2xy1: SSR halaman membaca approval lewat access() tetapi bundle halaman tidak memuatnya → fix be9d140: include "/" + postbuild memeriksa trace halaman dan turns · bukti trace-only: approval + access() dari cloud read-only tanpa OpenAI · build Vercel mencetak kedua trace lengkap · unit 379, DB 79, e2e 38 · scope aktif, CONFIRM#2 0/4 · ledger 394 / USD0,7728151 · human acceptance PENDING
 

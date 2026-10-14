@@ -1,6 +1,8 @@
 # D-61 — proposal trial owner pertanyaan bebas (draf, 14 Oktober 2026)
 
-Status: **DRAF, belum disetujui.** Berlaku hanya setelah UAT `CONFIRM#2` lolos. Angka saldo diperbarui dari ledger aktual setelah UAT. Belum ada kode trial, scope DB atau approval yang dibuat.
+Status: **DISETUJUI owner 14 Okt 2026: opsi A, satu percakapan (46a15798…)**; aktif di Preview 6hj4i0mtt — lihat runbook. Teks di bawah adalah draf asli.
+
+Draf asli: Berlaku hanya setelah UAT `CONFIRM#2` lolos. Angka saldo diperbarui dari ledger aktual setelah UAT. Belum ada kode trial, scope DB atau approval yang dibuat.
 
 ## Masalah yang diselesaikan
 Approval per unit (`TEXT#1`, `IMAGE#1`, `CONFIRM#2`) memberi satu attempt per alur. Akibatnya pertanyaan bebas owner terus ditolak, dan setiap pertanyaan butuh approval baru. Trial memakai **satu jatah gabungan**: owner bebas memilih pertanyaan teks, gambar `clear.png` atau konfirmasi label sampai batas gabungan habis.

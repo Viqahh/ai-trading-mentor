@@ -1,3 +1,15 @@
+## TA5 quality checks: holdout lolos review AI, gambar berhenti di T5-CONFIRM#3 — keputusan owner (14 Oktober 2026) — mendahului antrean di bawah
+
+- **Run sekali:** 42 dari 100 HTTP, committed +USD0.0718505. Ledger lokal = cloud = 442 / USD0.8494242 (impor ulang 0). Pilot tetap mati.
+- **Review AI (bukan acceptance manusia):**
+  - holdout H01–H10 10/10 layak, 0 critical;
+  - T5-CONFIRM#1–#2 DONE (#1 lewat repair);
+  - #3 OUTPUT_INVALID (section mengutip ref gambar tanpa `context_ids` gambar; angka 10/4);
+  - #4–#5 dan T5-SYMBOL tidak berjalan.
+- **Rincian:** [TA5-QUALITY-CHECKS-AI-REVIEW](reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md).
+
+**Satu antrean aktif:** owner memilih opsi perbaikan (disarankan: simpan output invalid + isi `context_ids` gambar secara deterministik + regression, lalu run T5-CONFIRM#3–#5 dan T5-SYMBOL dari sisa approval quality 58 HTTP / USD0.6073). Akun tester dan review manusia tetap dibutuhkan sebelum pilot.
+
 ## TA5 pilot standalone: persiapan offline selesai — menunggu akses dan keputusan manusia (14 Oktober 2026) — mendahului antrean di bawah
 
 - **Siap:**

@@ -1,5 +1,5 @@
 # TA5 — Pilot mentor standalone (PROPOSED)
-Updated: 14 Oktober 2026 · **Status: PROPOSED → keputusan owner diterima (14 Okt); persiapan offline selesai (§9). Live pilot BELUM aktif** — menunggu akun tester, quality gate tercatat dan persetujuan tester (§10). Riwayat: dibuat setelah penutupan TA3.
+Updated: 14 Oktober 2026 · **Quality checks dijalankan sekali (42/100 HTTP): holdout 10/10 layak (review AI); gambar HALTED di T5-CONFIRM#3 (OUTPUT_INVALID: context_ids gambar), #4–#5 dan T5-SYMBOL belum berjalan. Quality gate BELUM terpenuhi; live pilot mati.** [Review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md). Riwayat: keputusan owner 14 Okt; persiapan offline (§9).
 
 ## 1. Tujuan dan batas
 Pilot **standalone** (mode belajar tanpa host chart): beberapa tester memakai mentor di Preview privat dengan OpenAI nyata, untuk mengukur kegunaan, kualitas jawaban, latency dan biaya pada pemakaian bebas. Pilot ini bukan rilis publik.
@@ -119,7 +119,7 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
 
 ## 10. Checklist aktivasi (berurutan; live hanya setelah semua tercentang)
 1. [ ] Owner membuat 3 akun tester di Supabase Dashboard (Authentication → Add user → auto-confirm). Password dikirim ke tester lewat kanal aman, bukan chat ini. Owner memberi agent 3 user ID.
-2. [ ] Owner memberi "go" untuk quality checks.
+2. [~] Owner memberi "go" untuk quality checks — **dijalankan 14 Okt**: holdout selesai; gambar berhenti di T5-CONFIRM#3. Sisa unit menunggu keputusan perbaikan ([review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md)). Ledger 442 / USD0.8494242 (lokal = cloud).
    - Agent menjalankan: `EVAL_SET=holdout EVAL_MODE=live EVAL_MAX_CALLS=20 npm run eval:ta1`;
    - lalu: `EVAL_SET=ta5 EVAL_MODE=live EVAL_MAX_CALLS=30 MENTOR_OBSERVER_MODEL=gpt-6-sol npm run eval:ta3`.
    - Selesai dengan review AI, tanpa rerun otomatis.

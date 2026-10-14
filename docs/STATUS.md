@@ -1,3 +1,6 @@
+## TA5 quality checks dijalankan; gate belum terpenuhi (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Holdout H01–H10: 10/10 VALID primary, review AI layak (0 critical), p50 4,3 s / p95 6,6 s · gambar ta3-p6: T5-CONFIRM#1–#2 DONE, #3 OUTPUT_INVALID (context_ids gambar tidak disebut, primary + repair), #4–#5/T5-SYMBOL NOT_RUN (runner berhenti; tanpa rerun) · 42/100 HTTP, committed +USD0,0718505 · ledger lokal = cloud 442 / USD0,8494242 · review AI ≠ acceptance manusia; quality gate BELUM · pilot mati · menunggu keputusan perbaikan
+
 ## TA5 pilot standalone: persiapan offline selesai, live belum aktif (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Keputusan owner: opsi A (teks + clear.png), 3 tester undangan, 30 HTTP / USD0,15 per tester, budget gabungan +200 HTTP / +USD1,50 (total 600 / USD2,2775737) · kode a480a96: allowlist MENTOR_PREVIEW_USERS, scope per tester dengan max_usd atomik (SCOPE_COST), persetujuan per scope, GET/POST /api/mentor/live (refresh saldo setelah kirim), unduh clear.png · migration 20261014000002 di cloud + pg_cron cleanup tiap jam · call plan quality worst 100 HTTP / USD0,6792 + pilot 90 / USD0,45 · unit 381, DB 81, e2e 40, build; 4 bundle diverifikasi (build Vercel go0g2y1mf + trace-only) · live mati; ledger 400 / USD0,7775737 · human acceptance PENDING
 

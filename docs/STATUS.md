@@ -1,3 +1,6 @@
+## Pemulihan Preview: login → percakapan uji, UI mengikuti izin (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Retest sebelumnya tidak memakai OpenAI: login membuang ?c=, owner masuk percakapan baru, dan draft gambar ditolak (0 HTTP) · fix f8d0035: login kembali ke URL diminta, permit access() → UI hanya menawarkan alur yang diizinkan (kartu "Uji konfirmasi label"), pesan tanpa nama unit · test: e2e alur lengkap + open-redirect, DB pipeline pertanyaan bebas (fetch-mock) · unit 378, DB 79, e2e 38, build · Preview fnwtw2xy1 terverifikasi, scope aktif, CONFIRM#2 0/4 · ledger 394 / USD0,7728151 · proposal trial gabungan (draf) · human acceptance PENDING
+
 ## Retest CONFIRM#2 (ta3-p6) aktif di Preview 3kmivgt62 (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Keputusan owner: ta3-p6 + satu retest CONFIRM#2 maks 4 HTTP, total 398, cost tetap USD0,8692049 · permit unit dari approval + batas scope dari DB (16/8) · ?c=<id> membuka percakapan cloud yang sama · retry turn ta3-p5 ditolak VERSION_CHANGED (0 call) · unit 378, DB 78, e2e 36, build · deploy Preview diverifikasi, scope aktif · ledger 394 / USD0,7728151 · human acceptance PENDING
 

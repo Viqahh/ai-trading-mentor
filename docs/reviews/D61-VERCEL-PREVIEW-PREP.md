@@ -151,3 +151,25 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
   - Source terdeploy identik dengan commit (approval, permit, compile, validate, UI).
   - Env `MENTOR_PREVIEW_LIVE=on` hanya Preview.
 - **Scope aktif setelah verifikasi:** 394 / USD0.7728151; scope 12/16 HTTP, 6/8 generation; `CONFIRM#2` 0/4; terikat `46a15798…`.
+
+## Pemulihan Preview: login kembali ke percakapan, UI mengikuti izin aktual (14 Oktober 2026)
+- **Kejadian:** owner membuka `3kmivgt62/?c=…`, tetapi redirect login membuang `?c=`, sehingga app membuat percakapan baru `f0dca501…`. Draft `clear.png` + "apa maksudnya ini?" dikirim sebagai analisis gambar baru dan ditolak sebelum claim: 0 HTTP, tidak ada turn.
+  - Scope dimatikan; ledger lokal = cloud = 394 / USD0.7728151; `CONFIRM#2` 0/4.
+  - Pertanyaan owner tidak salah: UI menawarkan alur yang pasti ditolak.
+- **Perbaikan** (`f8d0035`):
+  - `proxy.ts` menyimpan path asal di `?next=`, dan login kembali ke sana (hanya path same-origin).
+  - Permit `access(userId)` memakai pemeriksaan yang sama dengan pengiriman (`room()`): alur yang bisa dimulai sekarang + percakapan terikat.
+  - UI membuka percakapan uji itu, menawarkan hanya alur yang diizinkan (CONFIRM saja → kartu "Uji konfirmasi label", upload dan kirim teks/gambar dinonaktifkan), dan menampilkan alasan/tindakan tanpa nama unit. Pesan penolakan server juga memakai nama alur.
+  - Ref pendek ta3-p6 dan provenance penuh tidak berubah.
+- **Test baru:**
+  - e2e: link signed-out `?c=` → login → kembali ke URL yang sama → kartu konfirmasi → Kirim nonaktif tanpa label → centang → kirim → refresh; percakapan terikat diprioritaskan; tanpa izin = alasan jelas; login tidak bisa redirect ke host lain.
+  - DB: "apa maksudnya ini?" (Sol + Luna) lalu konfirmasi 2257.83 + "apa maksudnya price tag itu?" (cache, Luna saja) lewat permit preview + SDK OpenAI asli dengan fetch-mock. Model tiruan menjawab dari DATA yang dikirim, dan observer memakai bacaan Sol asli. Hasilnya: prompt tanpa UUID, provenance tersimpan penuh, unit IMAGE#1 ×4 dan CONFIRM#2 ×2. Test ini gagal dengan ta3-p5.
+  - `access()` di test DB CONFIRM#2: owner `["CONFIRM"]` + percakapan terikat, akun lain kosong, setelah 4 HTTP kosong.
+- **Checks:** unit 378/378, DB 79/79, e2e 38/38, lint, typecheck, build.
+- **Deploy:** `dpl_2y74APwReTHS1wWE37t245RFNK7x` = https://ai-trading-mentor-preview-fnwtw2xy1-viqahhs-projects.vercel.app.
+  - Target Preview, READY, sin1, tanpa alias, 302 SSO.
+  - Log build mencetak trace approval/clear.png/manifest.
+  - Source terdeploy = commit.
+  - Env live on hanya Preview.
+- **Scope aktif kembali:** 394/398, USD0.7728151/0.8692049, `CONFIRM#2` 0/4, terikat `46a15798…`.
+- **Proposal trial gabungan:** [D61-OWNER-TRIAL-PROPOSAL](D61-OWNER-TRIAL-PROPOSAL.md) (draf, setelah UAT).

@@ -1,3 +1,6 @@
+## Halaman utama NOT_APPROVED ditutup — Preview cjr813ckp (14 Oktober 2026)
+Updated: 14 Oktober 2026 · fnwtw2xy1: SSR halaman membaca approval lewat access() tetapi bundle halaman tidak memuatnya → fix be9d140: include "/" + postbuild memeriksa trace halaman dan turns · bukti trace-only: approval + access() dari cloud read-only tanpa OpenAI · build Vercel mencetak kedua trace lengkap · unit 379, DB 79, e2e 38 · scope aktif, CONFIRM#2 0/4 · ledger 394 / USD0,7728151 · human acceptance PENDING
+
 ## Pemulihan Preview: login → percakapan uji, UI mengikuti izin (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Retest sebelumnya tidak memakai OpenAI: login membuang ?c=, owner masuk percakapan baru, dan draft gambar ditolak (0 HTTP) · fix f8d0035: login kembali ke URL diminta, permit access() → UI hanya menawarkan alur yang diizinkan (kartu "Uji konfirmasi label"), pesan tanpa nama unit · test: e2e alur lengkap + open-redirect, DB pipeline pertanyaan bebas (fetch-mock) · unit 378, DB 79, e2e 38, build · Preview fnwtw2xy1 terverifikasi, scope aktif, CONFIRM#2 0/4 · ledger 394 / USD0,7728151 · proposal trial gabungan (draf) · human acceptance PENDING
 

@@ -173,3 +173,23 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
   - Env live on hanya Preview.
 - **Scope aktif kembali:** 394/398, USD0.7728151/0.8692049, `CONFIRM#2` 0/4, terikat `46a15798…`.
 - **Proposal trial gabungan:** [D61-OWNER-TRIAL-PROPOSAL](D61-OWNER-TRIAL-PROPOSAL.md) (draf, setelah UAT).
+
+## Halaman utama NOT_APPROVED di fnwtw2xy1 (14 Oktober 2026) — ditutup
+- **Penyebab:** sejak `f8d0035`, `Page()` memanggil `live.access()`, yang membaca approval. Tracing include dan `check-trace` hanya mencakup turns, sehingga function halaman `/` tidak memuat approval dan SSR mendapat NOT_APPROVED.
+  - Scope dimatikan selama perbaikan. Ledger 394 / USD0.7728151, 0 turn baru. Approval dan `CONFIRM#2` (0/4) tidak diubah.
+- **Perbaikan** (`be9d140`):
+  - Include `"/"` di samping turns.
+  - `scripts/check-trace.mjs` memeriksa trace halaman DAN turns hasil build, dan gagal pada build lama ("page function trace is missing: evals/openai-approval-cloud-preview.json").
+  - Regression config untuk kedua route.
+  - `access()` melaporkan alasan alur yang disetujui (kill switch/jatah) sebelum "tidak diizinkan".
+- **Bukti runtime tanpa OpenAI:** cwd hanya berisi file dari trace halaman / turns → approval terbaca (CONFIRM#2, 398, 0.8692049), hash canonical clear terhitung, `access()` ke cloud read-only.
+  - Scope off → "kill switch".
+  - Scope on → `flows ["CONFIRM"]`, terikat `46a15798…`.
+  - Fetch ke OpenAI diblokir dan tidak dipanggil; host yang dihubungi hanya supabase.co.
+- **Checks:** unit 379/379, DB 79/79, e2e 38/38, lint, typecheck, build.
+- **Deploy:** `dpl_E8AueMtuchmbfLyxMM96NuJMdKay` = https://ai-trading-mentor-preview-cjr813ckp-viqahhs-projects.vercel.app.
+  - Target Preview, READY, sin1, tanpa alias, 302 SSO.
+  - Log build Vercel mencetak trace turns DAN page lengkap.
+  - Source = commit.
+- **Scope aktif setelah verifikasi:** 394/398, USD0.7728151/0.8692049, `CONFIRM#2` 0/4.
+- **Batas verifikasi:** SSR halaman dengan sesi owner tidak dapat dijalankan agent (butuh login owner). Yang dibuktikan adalah bundle halaman pada build Vercel + loader/`access()` dari layout trace-only.

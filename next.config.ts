@@ -2,12 +2,15 @@ import type { NextConfig } from "next";
 
 // Read at runtime by the hosted preview permit (D-61; keys are strict globs under Turbopack, so "*" not a literal "[id]").
 // turns: approval + the REVIEWED clear fixture and manifest (canonical upload hash, same sharp build as the upload path).
-// "/": the page asks the permit which flows to offer (access()), which reads the approval.
+// "/" and /api/mentor/live: the page and the UI's refresh ask the permit which flows to offer (access() reads the approval);
+// test-image serves the clear fixture.
 // scripts/check-trace.mjs fails the build when a trace lacks any of these.
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/mentor/conversations/*/turns": ["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
     "/": ["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
+    "/api/mentor/live": ["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
+    "/api/mentor/live/test-image": ["./fixtures/ta3/clear.png"],
   },
 };
 

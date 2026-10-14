@@ -71,7 +71,7 @@ describe("activation", () => {
 
 describe("refusals before any HTTP or ledger line", () => {
   it.each([
-    ["another account", () => permit().provider("33333333-3333-4333-8333-333333333333", CONV, "TEXT", null), /hanya untuk akun owner/],
+    ["another account", () => permit().provider("33333333-3333-4333-8333-333333333333", CONV, "TEXT", null), /hanya untuk akun yang diundang/],
     ["unit not in the approval (owner trial before smoke acceptance)", () => permit({ ...env, MENTOR_LOCAL_LIVE: "owner" }).provider(USER, CONV, "TEXT", null), /pertanyaan teks tidak \(lagi\) diizinkan/],
     ["unapproved model", () => permit({ ...env, MENTOR_PRIMARY_MODEL: "gpt-6-other" }).provider(USER, CONV, "TEXT", null), /Model uji AI nyata/],
     ["not enough request room", () => (approve({ max_requests: 3 }), permit().provider(USER, CONV, "TEXT", null)), /Sisa request\/biaya/],
@@ -161,10 +161,18 @@ describe("image scope: only the REVIEWED clear fixture as stored by the upload p
 // nothing, so the preview approval was missing from the deployed turns function (NOT_APPROVED on Vercel, 0 HTTP).
 describe("hosted preview bundle tracing", () => {
   // "/" since f8d0035: the page calls the permit's access(), which reads the approval (NOT_APPROVED on fnwtw2xy1).
-  it.each(["/api/mentor/conversations/[id]/turns", "/"])("includes the approval, clear fixture and manifest for %s", async (route) => {
+  it.each(["/api/mentor/conversations/[id]/turns", "/", "/api/mentor/live"])("includes the approval, clear fixture and manifest for %s", async (route) => {
     const { matchesGlob } = await import("node:path");
     const { default: cfg } = await import("../../next.config");
     const files = Object.entries(cfg.outputFileTracingIncludes ?? {}).filter(([key]) => matchesGlob(route, key)).flatMap(([, f]) => f);
     expect(files).toEqual(expect.arrayContaining(["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"]));
+  });
+});
+
+describe("pilot terms", () => {
+  it("the tester guide carries exactly the terms the app shows", async () => {
+    const { PILOT_TERMS } = await import("@/mentor/contracts/pilot");
+    const guide = readFileSync("docs/pilot/TA5-PILOT-GUIDE.md", "utf8");
+    for (const [i, t] of PILOT_TERMS.entries()) expect(guide).toContain(`${i + 1}. ${t}`);
   });
 });

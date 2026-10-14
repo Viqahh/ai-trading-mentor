@@ -10,6 +10,7 @@ import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 import type { Flow, LiveAccess } from "../core/local-live";
+import { PILOT_TERMS } from "../contracts/pilot";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
 type Resolution = { observation_id: string; choices: { field: "symbol" | "timeframe"; choice: Choice }[] };
@@ -81,8 +82,14 @@ const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c
 /** Live-test flows in the person's words (no unit names). */
 const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar" };
 
-export default function MentorApp({ testProvider, imageEnabled = false, liveScope = null, liveAccess = null, maxUploadBytes = MAX_IMAGE_BYTES }: {
+
+export default function MentorApp({ testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES }: {
   testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number }) {
+  // The live permit's answer; refreshed after every send and when a pending turn finishes (not only on reload).
+  const [liveAccess, setLiveAccess] = useState(initialAccess);
+  const refreshAccess = useCallback(() => {
+    if (initialAccess) api<LiveAccess | null>("/api/mentor/live").then(setLiveAccess).catch(() => {});
+  }, [initialAccess]);
   const maxMb = `${Number((maxUploadBytes / 1024 / 1024).toFixed(1))} MB`;
   const [conv, setConv] = useState<Conv | null>(null);
   const [prefs, setPrefs] = useState<{ config: Preferences; revision: number } | null>(null);
@@ -159,7 +166,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
         setPrefs(p);
         // ?c=<id> opens an existing (owned, server-checked) conversation on a new origin, e.g. a new preview deployment URL.
         // A live test bound to its conversation opens that one (its image and reading), unless ?c names another.
-        const id = new URLSearchParams(window.location.search).get("c") ?? liveAccess?.conversationId ?? store.get();
+        const id = new URLSearchParams(window.location.search).get("c") ?? initialAccess?.conversationId ?? store.get();
         if (id) {
           try {
             await loadConv(id, true);
@@ -180,7 +187,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
     return () => {
       live = false;
     };
-  }, [loadConv, liveAccess?.conversationId]); // server-rendered prop: constant for this page load
+  }, [loadConv, initialAccess?.conversationId]); // server-rendered prop: constant for this page load
 
   // Statuses, not just length: PENDING → COMPLETED via polling adds the answer without a new turn.
   const turnsKey = conv?.turns.map((t) => t.status).join() ?? "";
@@ -196,6 +203,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
   const [pollRun, setPollRun] = useState(0);
   const convId = conv?.conversation_id;
   const pendingKey = conv?.turns.filter((t) => t.status === "PENDING").map((t) => t.turn_id).join() ?? "";
+  useEffect(() => { if (!pendingKey) refreshAccess(); }, [pendingKey, refreshAccess]); // a polled turn finished: its HTTP counted
   // After Cancel the server may not have created the turn yet: keep polling until that turn is terminal.
   const cancelledId = failed?.err.code === "CANCELLED" ? failed.req.client_turn_id : null;
   const isTerminal = (turns: Turn[], id: string) => turns.some((t) => t.client_turn_id === id && t.status !== "PENDING");
@@ -254,6 +262,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
       }
     } finally {
       setBusy(null);
+      refreshAccess();
     }
   }
   const send = (action: Action, message = "") => post({ client_turn_id: crypto.randomUUID(), action, message });
@@ -488,13 +497,23 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
           >
             {liveAccess && (
               <div className="guide" role="status" aria-label="Status uji AI nyata">
+                {liveAccess.consentRequired && (
+                  <div>
+                    <span className="step">Ketentuan pilot</span>
+                    <ul className="small">{PILOT_TERMS.map((t) => <li key={t}>{t}</li>)}</ul>
+                    <button type="button" className="primary" disabled={blocked}
+                      onClick={() => api<LiveAccess>("/api/mentor/live", { method: "POST", body: "{}" }).then(setLiveAccess).catch((e: ApiErr) => setNotice(e.message))}>
+                      Saya setuju dengan ketentuan pilot</button>
+                  </div>
+                )}
                 {liveAccess.left && liveAccess.flows.length > 0 && (
                   <p className="small">Tersedia: {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(", ")}. Sisa jatah bersama: {liveAccess.left.http} request API ·{" "}
-                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Gagal dan perbaikan otomatis ikut mengurangi jatah.</p>
+                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Gagal dan perbaikan otomatis ikut mengurangi jatah.
+                    {liveAccess.flows.includes("IMAGE") && <> <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a></>}</p>
                 )}
                 {foreignImage ? (
                   <p>Preview ini hanya menganalisis gambar uji clear.png; gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar uji.</p>
-                ) : liveAccess.flows.length === 0 ? (
+                ) : liveAccess.consentRequired ? null : liveAccess.flows.length === 0 ? (
                   <p>Uji AI nyata sedang tidak tersedia: {liveAccess.reason ?? "tidak ada izin aktif."} Pesan tidak dikirim ke AI dan tidak diganti jawaban tiruan.</p>
                 ) : liveAccess.flows.length === 1 && liveAccess.flows[0] === "CONFIRM" ? (
                   <>

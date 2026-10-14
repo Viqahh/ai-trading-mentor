@@ -1,7 +1,8 @@
 // Real-OpenAI permits for the app (D-61). Server-only; nothing here applies to the test provider.
 // - Local (smoke / owner trial): MENTOR_LOCAL_LIVE=smoke|owner outside production, origin http://127.0.0.1:3000, one dev
 //   account; budget on the shared JSONL ledger (evals/openai-approval-app-local.json).
-// - Hosted preview: VERCEL_ENV=preview of the configured project, exact HTTPS branch origin, one owner, env switch
+// - Hosted preview: VERCEL_ENV=preview of the configured project, exact HTTPS origin, allowlisted users (MENTOR_PREVIEW_USERS:
+//   user id → own scope prefix, consent recorded on the scope), env switch
 //   MENTOR_PREVIEW_LIVE=on and the DB kill switch; budget reserved atomically in Postgres (mentor_ai_* tables), so caps
 //   hold across concurrent functions, cold starts and redeploys (evals/openai-approval-cloud-preview.json).
 // Both: official COUNT, per-model prices, request reserved before each HTTP, model guard, clear-fixture-only images,
@@ -20,6 +21,7 @@ import { budgetedProvider, BudgetRefusal, ledgerTotals, loadOpenAIApproval, OPEN
 export const APP_APPROVAL_PATH = "evals/openai-approval-app-local.json";
 export const PREVIEW_APPROVAL_PATH = "evals/openai-approval-cloud-preview.json";
 export const PREVIEW_PREFIX = "CLOUD-PREVIEW";
+export const CONSENT_MISSING = "Setujui ketentuan pilot dulu sebelum memakai AI nyata.";
 export const LOCAL_ORIGIN = "http://127.0.0.1:3000";
 const PREFIX = { smoke: "APP-SMOKE", owner: "APP-OWNER" } as const;
 export type Flow = "TEXT" | "IMAGE" | "CONFIRM";
@@ -34,16 +36,20 @@ export const CLEAR_FIXTURE = "fixtures/ta3/clear.png";
 export type LivePermit = { scope: keyof typeof PREFIX | "preview"; /** exact request Origin required (preview) */ origin?: string;
   provider: (userId: string, conversationId: string, flow: Flow, image: { sha256: string } | null) => Promise<Provider>;
   /** for the UI: what a send would be allowed to do right now (the send itself re-checks everything) */
-  access: (userId: string) => Promise<LiveAccess> };
+  access: (userId: string) => Promise<LiveAccess>;
+  /** records the person's consent to the pilot terms on their own scope (preview only) */
+  consent?: (userId: string) => Promise<void> };
 /**
  * flows = startable now; conversationId = the conversation the scope is bound to; reason = why the rest is closed;
  * left = shared remaining HTTP (COUNT + GENERATE), generations and committed USD; imageSha256 = the only image allowed.
  */
 export type LiveAccess = { flows: Flow[]; conversationId: string | null; reason: string | null;
-  left?: { http: number; generations: number; usd: number } | null; imageSha256?: string | null };
+  left?: { http: number; generations: number; usd: number } | null; imageSha256?: string | null; consentRequired?: boolean };
 type ScopeState = { requests: number; committed: number; scopeHttp: number; unitHttp: number; scopeGens: number; bound: string | null;
   /** preview: the scope row's limits (owner-approved retests/trials set them in the DB); local: SCOPE_HTTP / SCOPE_GENERATIONS / FLOW_HTTP */
-  scopeHttpMax?: number; scopeGensMax?: number; flowHttpMax?: number };
+  scopeHttpMax?: number; scopeGensMax?: number; flowHttpMax?: number;
+  /** preview scope with a USD cap (pilot tester): what is left of it */
+  scopeUsdLeft?: number };
 const refuse = (msg: string): never => { throw new MentorError("FEATURE_UNAVAILABLE", msg); };
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 /**
@@ -67,14 +73,15 @@ export const modelGuard = (inner: Provider): Provider => async (req) => {
 };
 
 /** Checks shared by both permits, before claim: account, image, then the flow's room (room()). */
-async function admit(env: Record<string, string | undefined>, owner: string | undefined, label: string, approvalPath: string, prefix: string,
+async function admit(env: Record<string, string | undefined>, allowed: boolean, label: string, approvalPath: string, prefix: string,
   userId: string, conversationId: string, flow: Flow, image: { sha256: string } | null, state: (unit: string) => Promise<ScopeState>) {
-  if (!owner || userId !== owner) refuse(`Uji AI nyata ${label} hanya untuk akun owner.`);
+  if (!allowed) refuse(notAllowed(label));
   if (flow !== "TEXT" && image?.sha256 !== await allowedImageSha256())
     refuse(`Uji AI nyata ${label} hanya untuk gambar sintetis fixtures/ta3/clear.png; gambar lain tidak dikirim ke OpenAI.`);
   return room(env, label, approvalPath, prefix, conversationId, flow, state);
 }
 
+const notAllowed = (label: string) => `Uji AI nyata ${label} hanya untuk akun yang diundang.`;
 /** What the person sees for each flow (refusals and UI never name units). */
 export const FLOW_NAME: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar" };
 
@@ -100,17 +107,18 @@ async function room(env: Record<string, string | undefined>, label: string, appr
   const prices = calls.map(([m]) => pricesFor(approval, m as string));
   if (prices.some((p) => !p)) refuse("Model uji AI nyata tidak ada di approval.");
   const need = calls.reduce((n, [, cap], i) => n + reserveUsd(approval, cap as number, prices[i]!) + (approval.input_token_count_usd_per_request ?? Infinity), 0);
-  if (u.requests + 2 * worst > approval.max_requests || u.committed + need > approval.max_cost_usd)
+  const usdLeft = Math.min(approval.max_cost_usd - u.committed, u.scopeUsdLeft ?? Infinity);
+  if (u.requests + 2 * worst > approval.max_requests || need > usdLeft)
     refuse("Sisa request/biaya uji AI nyata tidak cukup. App tidak beralih ke provider tiruan.");
   const left = { http: Math.max(0, Math.min(scopeHttpMax - u.scopeHttp, approval.max_requests - u.requests)), generations: Math.max(0, scopeGensMax - u.scopeGens),
-    usd: Math.max(0, approval.max_cost_usd - u.committed) };
+    usd: Math.max(0, usdLeft) };
   return { approval, unit, worst, bound: u.bound, left };
 }
 
 /** Flows this account could start now (same checks as a send, minus the image), and the conversation the scope is bound to. */
-async function access(owner: string | undefined, label: string, userId: string, approvalPath: string, prefix: string,
+async function access(allowed: boolean, label: string, approvalPath: string, prefix: string,
   check: (flow: Flow) => Promise<{ bound: string | null; left: LiveAccess["left"] }>): Promise<LiveAccess> {
-  if (!owner || userId !== owner) return { flows: [], conversationId: null, reason: `Uji AI nyata ${label} hanya untuk akun owner.` };
+  if (!allowed) return { flows: [], conversationId: null, reason: notAllowed(label) };
   const units = loadOpenAIApproval(approvalPath).approval?.allowed_units ?? [];
   const out: LiveAccess = { flows: [], conversationId: null, reason: null, left: null, imageSha256: null };
   let approvedReason: string | null = null; // why an approved flow is closed (kill switch, quota) says more than "not approved"
@@ -148,9 +156,9 @@ export function localLive(env: Record<string, string | undefined> = process.env,
   };
   return {
     scope,
-    access: (userId) => access(env.MENTOR_LOCAL_LIVE_USER, "lokal", userId, approvalPath, prefix, (flow) => room(env, "lokal", approvalPath, prefix, null, flow, async (u) => used(u))),
+    access: (userId) => access(userId === env.MENTOR_LOCAL_LIVE_USER, "lokal", approvalPath, prefix, (flow) => room(env, "lokal", approvalPath, prefix, null, flow, async (u) => used(u))),
     async provider(userId, conversationId, flow, image) {
-      const { approval, unit, worst } = await admit(env, env.MENTOR_LOCAL_LIVE_USER, "lokal", approvalPath, prefix, userId, conversationId, flow, image, async (u) => used(u));
+      const { approval, unit, worst } = await admit(env, userId === env.MENTOR_LOCAL_LIVE_USER, "lokal", approvalPath, prefix, userId, conversationId, flow, image, async (u) => used(u));
       // Checked again right before every COUNT/GENERATE line, so a provider built earlier never carries stale authorization.
       const beforeRequest = (http: "COUNT" | "GENERATE") => {
         try {
@@ -189,30 +197,58 @@ export const cloudStore = (db: SupabaseClient, a: Pick<OpenAIApproval, "max_requ
 export const appOrigin = (env: Record<string, string | undefined> = process.env) =>
   env.MENTOR_APP_ORIGIN === "vercel-deployment" ? (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : undefined) : env.MENTOR_APP_ORIGIN;
 
-export function previewLive(env: Record<string, string | undefined>, db: SupabaseClient, o: { approvalPath?: string; prefix?: string } = {}): LivePermit | null {
+/** MENTOR_PREVIEW_USERS = {"<user uuid>": "<scope prefix>"}; anything malformed = no live at all. */
+const previewUsers = (raw: string | undefined): Record<string, string> => {
+  try {
+    const m = JSON.parse(raw ?? "");
+    return m && typeof m === "object" && Object.values(m).every((p) => typeof p === "string" && /^[A-Z][A-Z0-9-]*$/.test(p)) ? m : {};
+  } catch {
+    return {};
+  }
+};
+
+export function previewLive(env: Record<string, string | undefined>, db: SupabaseClient, o: { approvalPath?: string } = {}): LivePermit | null {
   const origin = appOrigin(env);
   const own = [env.VERCEL_URL, env.VERCEL_BRANCH_URL].filter(Boolean).map((h) => `https://${h}`); // Vercel system env only
+  const users = previewUsers(env.MENTOR_PREVIEW_USERS);
   if (env.VERCEL_ENV !== "preview" || env.MENTOR_PREVIEW_LIVE !== "on" || !env.VERCEL_PROJECT_ID || env.VERCEL_PROJECT_ID !== env.MENTOR_PREVIEW_PROJECT_ID
     || !origin || !own.includes(origin) || env.MENTOR_TEST_PROVIDER === "1" || !env.OPENAI_API_KEY
-    || !env.MENTOR_PREVIEW_OWNER_ID || env.MENTOR_FALLBACK_ENABLED === "true") return null;
+    || !Object.keys(users).length || env.MENTOR_FALLBACK_ENABLED === "true") return null;
   const approvalPath = o.approvalPath ?? PREVIEW_APPROVAL_PATH;
-  const prefix = o.prefix ?? PREVIEW_PREFIX;
   const key = env.OPENAI_API_KEY;
-  const state = async (unit: string): Promise<ScopeState> => {
-    const [{ data, error }, lim] = await Promise.all([db.rpc("mentor_ai_state", { p_prefix: prefix, p_unit: unit }),
-      db.from("mentor_ai_scopes").select("scope_http, scope_generations, flow_http").eq("prefix", prefix).maybeSingle()]);
-    if (error || lim.error || !lim.data) return refuse("Budget uji AI nyata preview tidak dapat dibaca; request tidak dikirim.");
+  const scopeRow = async (prefix: string) => {
+    const { data, error } = await db.from("mentor_ai_scopes").select("scope_http, scope_generations, flow_http, max_usd, consented_at").eq("prefix", prefix).maybeSingle();
+    if (error || !data) return refuse("Budget uji AI nyata preview tidak dapat dibaca; request tidak dikirim.");
+    return data;
+  };
+  const stateOf = (prefix: string) => async (unit: string): Promise<ScopeState> => {
+    const [{ data, error }, lim] = await Promise.all([db.rpc("mentor_ai_state", { p_prefix: prefix, p_unit: unit }), scopeRow(prefix)]);
+    if (error) return refuse("Budget uji AI nyata preview tidak dapat dibaca; request tidak dikirim.");
     if (!data.enabled) refuse("Uji AI nyata preview sedang dimatikan (kill switch).");
+    if (!lim.consented_at) refuse(CONSENT_MISSING);
     return { requests: Number(data.requests), committed: Number(data.committed), scopeHttp: Number(data.scope_http), unitHttp: Number(data.unit_http),
-      scopeGens: Number(data.scope_generations), bound: data.bound ?? null, scopeHttpMax: lim.data.scope_http, scopeGensMax: lim.data.scope_generations,
-      flowHttpMax: Number(lim.data.flow_http?.[unit.slice(prefix.length + 1).split("#")[0]]) || 0 }; // same key as mentor_ai_reserve
+      scopeGens: Number(data.scope_generations), bound: data.bound ?? null, scopeHttpMax: lim.scope_http, scopeGensMax: lim.scope_generations,
+      flowHttpMax: Number(lim.flow_http?.[unit.slice(prefix.length + 1).split("#")[0]]) || 0, // same key as mentor_ai_reserve
+      ...(lim.max_usd !== null ? { scopeUsdLeft: Number(lim.max_usd) - Number(data.scope_committed) } : {}) };
   };
   return {
     scope: "preview",
     origin,
-    access: (userId) => access(env.MENTOR_PREVIEW_OWNER_ID, "preview", userId, approvalPath, prefix, (flow) => room(env, "preview", approvalPath, prefix, null, flow, state)),
+    async access(userId) {
+      const prefix = users[userId];
+      if (prefix && !(await scopeRow(prefix).catch(() => null))?.consented_at)
+        return { flows: [], conversationId: null, reason: CONSENT_MISSING, consentRequired: true };
+      return access(Boolean(prefix), "preview", approvalPath, prefix, (flow) => room(env, "preview", approvalPath, prefix, null, flow, stateOf(prefix)));
+    },
+    async consent(userId) {
+      const prefix = users[userId];
+      if (!prefix) refuse(notAllowed("preview"));
+      const { error } = await db.from("mentor_ai_scopes").update({ consented_at: new Date().toISOString() }).eq("prefix", prefix).is("consented_at", null);
+      if (error) throw new Error(error.message);
+    },
     async provider(userId, conversationId, flow, image) {
-      const { approval, unit, worst } = await admit(env, env.MENTOR_PREVIEW_OWNER_ID, "preview", approvalPath, prefix, userId, conversationId, flow, image, state);
+      const prefix = users[userId];
+      const { approval, unit, worst } = await admit(env, Boolean(prefix), "preview", approvalPath, prefix, userId, conversationId, flow, image, stateOf(prefix));
       return budgetedProvider(modelGuard(openaiProvider(key)), { approval, count: openaiInputCounter(key), runId: conversationId, runner: "cloud-preview",
         unit: () => unit, maxCalls: worst, store: cloudStore(db, approval, prefix) }).provider;
     },

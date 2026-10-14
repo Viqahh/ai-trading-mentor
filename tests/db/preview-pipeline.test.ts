@@ -25,7 +25,7 @@ let approvalPath: string;
 beforeAll(async () => {
   owner = (await db.auth.admin.listUsers()).data.users.find((u) => u.email === process.env.DEV_USER_A_EMAIL)!.id;
   p = `TEST-${randomUUID().slice(0, 8).toUpperCase()}`;
-  await db.from("mentor_ai_scopes").insert({ prefix: p, enabled: true, scope_http: 26, scope_generations: 13, flow_http: { TEXT: 26, IMAGE: 26, CONFIRM: 26 } }); // trial shape
+  await db.from("mentor_ai_scopes").insert({ prefix: p, enabled: true, consented_at: new Date().toISOString(), scope_http: 26, scope_generations: 13, flow_http: { TEXT: 26, IMAGE: 26, CONFIRM: 26 } }); // trial shape
   const n = Number((await db.rpc("mentor_ai_state", { p_prefix: p, p_unit: "-" })).data.requests);
   approvalPath = join(mkdtempSync(join(tmpdir(), "pipe-")), "approval.json");
   writeFileSync(approvalPath, JSON.stringify({ scope: "OPENAI_SMOKE", provider: "openai", approved_by: "test", approved_at: "2026-10-14", account_tier: "paid",
@@ -72,9 +72,9 @@ function answer(d: any) {
 describe("preview pipeline: free-form questions on clear.png (fetch-mocked OpenAI)", () => {
   it("trial mix in one conversation: text → 'apa maksudnya ini?' (observer + tutor) → confirm 2257.83 + 'apa maksudnya price tag itu?' (cached) → text again", async () => {
     const env = { VERCEL_ENV: "preview", VERCEL_PROJECT_ID: "prj_test", MENTOR_PREVIEW_PROJECT_ID: "prj_test", VERCEL_URL: "mentor-abc.vercel.app",
-      MENTOR_APP_ORIGIN: "vercel-deployment", MENTOR_PREVIEW_LIVE: "on", OPENAI_API_KEY: "sk-test-not-real-0000", MENTOR_PREVIEW_OWNER_ID: owner,
+      MENTOR_APP_ORIGIN: "vercel-deployment", MENTOR_PREVIEW_LIVE: "on", OPENAI_API_KEY: "sk-test-not-real-0000", MENTOR_PREVIEW_USERS: JSON.stringify({ [owner]: p }),
       MENTOR_PRIMARY_MODEL: "gpt-6-luna", MENTOR_OBSERVER_MODEL: "gpt-6-sol", MENTOR_MAX_OUTPUT_TOKENS: "2400" };
-    const live = previewLive(env, db, { approvalPath, prefix: p })!;
+    const live = previewLive(env, db, { approvalPath })!;
     const deps = { provider: null, cfg, requestId: randomUUID(), live };
     const conv = (await createConversation(db, owner)).conversation_id;
     const att = (await uploadAttachment(db, owner, conv, { mime: "image/png", data: readFileSync("fixtures/ta3/clear.png") }, { ...IMAGE_LIMITS, dailyUploads: 10_000 })).attachment_id;

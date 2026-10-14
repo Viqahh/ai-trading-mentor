@@ -51,10 +51,17 @@ export async function importLedger(db: SupabaseClient, path = OPENAI_USAGE_PATH,
 /** Rows written by the preview (not imported) and missing from the JSONL, appended with their original line content. */
 export async function exportLedger(db: SupabaseClient, path = OPENAI_USAGE_PATH) {
   const have = new Set(lines(path).map((l) => `${l.kind}:${l.id}`));
-  const { data: reqs, error: e1 } = await db.from("mentor_ai_requests").select("id, detail").eq("imported", false).order("at");
-  const { data: uses, error: e2 } = await db.from("mentor_ai_usage").select("request_id, detail").eq("imported", false).order("at");
-  if (e1 || e2) throw new Error((e1 ?? e2)!.message);
-  const add = [...(reqs ?? []).map((r) => r.detail as Line), ...(uses ?? []).map((u) => u.detail as Line)].filter((l) => !have.has(`${l.kind}:${l.id}`));
+  // PostgREST returns at most 1000 rows per request: page through, or rows past the first page would never be exported.
+  const all = async (table: string, key: string) => {
+    const out: { detail: Line }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db.from(table).select(`${key}, detail`).eq("imported", false).order("at").order(key).range(from, from + 999);
+      if (error) throw new Error(error.message);
+      out.push(...(data as unknown as { detail: Line }[]));
+      if (data.length < 1000) return out;
+    }
+  };
+  const add = [...(await all("mentor_ai_requests", "id")), ...(await all("mentor_ai_usage", "request_id"))].map((r) => r.detail).filter((l) => !have.has(`${l.kind}:${l.id}`));
   for (const l of add) appendFileSync(path, JSON.stringify(l) + "\n");
   return { appended: add.length, local: ledgerTotals(path) };
 }

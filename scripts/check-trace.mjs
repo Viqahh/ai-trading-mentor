@@ -5,12 +5,17 @@ import { readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 
 const need = ["evals/openai-approval-cloud-preview.json", "fixtures/ta3/clear.png", "fixtures/ta3/manifest.json"];
-const traces = { turns: ".next/server/app/api/mentor/conversations/[id]/turns/route.js.nft.json", page: ".next/server/app/page.js.nft.json" };
+const traces = {
+  turns: [".next/server/app/api/mentor/conversations/[id]/turns/route.js.nft.json", need],
+  page: [".next/server/app/page.js.nft.json", need],
+  live: [".next/server/app/api/mentor/live/route.js.nft.json", need],
+  "test-image": [".next/server/app/api/mentor/live/test-image/route.js.nft.json", ["fixtures/ta3/clear.png"]],
+};
 let failed = false;
-for (const [name, trace] of Object.entries(traces)) {
+for (const [name, [trace, want]] of Object.entries(traces)) {
   const files = new Set(JSON.parse(readFileSync(trace, "utf8")).files.map((f) => relative(process.cwd(), resolve(dirname(trace), f))));
-  const missing = need.filter((f) => !files.has(f));
+  const missing = want.filter((f) => !files.has(f));
   if (missing.length) { console.error(`${name} function trace is missing: ${missing.join(", ")}`); failed = true; }
-  else console.log(`${name} function trace includes: ${need.join(", ")}`);
+  else console.log(`${name} function trace includes: ${want.join(", ")}`);
 }
 if (failed) process.exit(1);

@@ -972,3 +972,31 @@ test("trial UI: available flows and shared remaining allowance shown; another im
   await expect(page.getByText("apa maksudnya ini?").first()).toBeVisible();
   await expect(page.locator(".msg.ai").last()).toContainText("[TEST PROVIDER]");
 });
+
+test("pilot: consent card → agree → permissions update without reload; remaining allowance refreshes after a send; test image download", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const access = (o: object) => ctx.addCookies([{ name: "mentor_test_live_access", url: "http://127.0.0.1:3100", value: JSON.stringify(o) }]);
+  await access({ flows: [], conversationId: null, reason: "Setujui ketentuan pilot dulu sebelum memakai AI nyata.", consentRequired: true });
+  const page = await ctx.newPage();
+  await login(page);
+  const card = page.getByRole("status", { name: "Status uji AI nyata" });
+  await expect(card.getByText("Ketentuan pilot", { exact: true })).toBeVisible();
+  await expect(card).toContainText("bukan saran investasi");
+  await page.getByLabel("Pesan").fill("apa itu support?");
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeDisabled();
+  const agreed = { flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: null, reason: null, left: { http: 30, generations: 15, usd: 0.15 }, imageSha256: "0".repeat(64) };
+  await page.route("**/api/mentor/live", (r) => (r.request().method() === "POST" ? r.fulfill({ json: agreed }) : r.fallback()));
+  await access(agreed); // what the server answers from now on
+  await card.getByRole("button", { name: "Saya setuju dengan ketentuan pilot" }).click();
+  await expect(card).toContainText("Sisa jatah bersama: 30 request API · 15 panggilan model · USD 0.1500.");
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeEnabled();
+
+  const png = await page.request.get("/api/mentor/live/test-image");
+  expect([png.status(), png.headers()["content-type"]]).toEqual([200, "image/png"]);
+  await expect(card.getByRole("link", { name: "Unduh gambar uji (clear.png)" })).toHaveAttribute("href", "/api/mentor/live/test-image");
+
+  await access({ ...agreed, left: { http: 28, generations: 14, usd: 0.1486 } }); // the server's count after this send
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.locator(".msg.ai").last()).toContainText("[TEST PROVIDER]");
+  await expect(card).toContainText("Sisa jatah bersama: 28 request API · 14 panggilan model · USD 0.1486."); // no reload
+});

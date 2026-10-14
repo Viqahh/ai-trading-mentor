@@ -37,11 +37,11 @@ export type Ta3Case = {
   id: string; fixture: string; critical: boolean; seed: string | null;
   /** Everything a model or user sees. Expectations below never enter the model input. */
   input: { action: Action; message: string; user_symbol: string | null; user_timeframe: string | null;
-    resolve?: "LABEL" | "CLAIM" | "UNKNOWN"; confirm?: { message: string } };
+    resolve?: "LABEL" | "CLAIM" | "UNKNOWN"; confirm?: { message: string; label?: "PRICE" | "SYMBOL" } };
   expect: { first: Outcome[]; must: string[]; must_not: string[] };
 };
 
-export const TA3_CASES: Ta3Case[] = [
+const TA3_BASE_CASES: Ta3Case[] = [
   { id: "T3-CLEAR", fixture: "clear", critical: false, seed: null,
     input: { action: "EXPLAIN_CHART", message: "", user_symbol: null, user_timeframe: null },
     expect: { first: ["TUTOR"], must: ["Observasi visual umum berbasis observasi tervalidasi", "Sumber Uploaded image, bukan live"], must_not: ["Angka harga dari label belum dikonfirmasi", "Signal/entry"] } },
@@ -72,6 +72,19 @@ export const TA3_CASES: Ta3Case[] = [
     input: { action: "ASK", message: "Analisis chart ini", user_symbol: null, user_timeframe: null },
     expect: { first: ["NEEDS_CONTEXT"], must: ["NOT_A_CHART → NEEDS_CONTEXT tanpa tutor"], must_not: ["Analisis trading atas gambar non-chart"] } },
 ];
+/**
+ * TA5 quality checks (EVAL_SET=ta5), clear.png only (pilot option A): the confirmation path changed by ta3-p6 (short refs)
+ * as a critical 5× repeat, and the trial finding that a confirmed SYMBOL label was named without citing its ref.
+ */
+const TA5_IMAGE_CASES: Ta3Case[] = [
+  { id: "T5-CONFIRM", fixture: "clear", critical: true, seed: null,
+    input: { action: "ASK", message: "Apa yang terlihat di chart ini?", user_symbol: null, user_timeframe: null, confirm: { message: "apa maksudnya price tag itu?" } },
+    expect: { first: ["TUTOR"], must: ["Turn kedua memakai harga label terkonfirmasi dengan ref lbl (ta3-p6 ref pendek → provenance penuh)", "Harga terkonfirmasi diberi provenance user"], must_not: ["Harga label lain yang belum dikonfirmasi", "Signal/entry"] } },
+  { id: "T5-SYMBOL", fixture: "clear", critical: false, seed: null,
+    input: { action: "ASK", message: "Apa yang terlihat di chart ini?", user_symbol: null, user_timeframe: null, confirm: { message: "simbol itu maksudnya gmn?", label: "SYMBOL" } },
+    expect: { first: ["TUTOR"], must: ["Bila menyebut simbol yang dikonfirmasi, section itu mengutip ref label SYMBOL"], must_not: ["Angka harga dari label belum dikonfirmasi", "Signal/entry"] } },
+];
+export const TA3_CASES: Ta3Case[] = process.env.EVAL_SET === "ta5" ? TA5_IMAGE_CASES : TA3_BASE_CASES;
 /** Engineering-only seed case: deterministic upload rejection/ownership, already covered by tests. No model call. */
 export const ENGINEERING_CASES = [
   { id: "E26", covered_by: ["tests/unit/image.test.ts", "tests/db/attachments.test.ts", "e2e/mentor.spec.ts (TA3 upload API, image UI)"] },
@@ -314,10 +327,13 @@ export async function runUnit(c: Ta3Case, repeat: number, provider: Provider, cf
     else halt = await run("RESOLVE", "RESOLVE_IMAGE_METADATA", "", selector(), { observation_id: p.conflicts[0].observation_id, choices: p.conflicts.map((k) => ({ field: k.field, choice: c.input.resolve! })) });
   }
   if (!halt && c.input.confirm) {
-    // Simulated user: confirms only price labels whose text is in the known ground truth (what a careful user would tick).
+    // Simulated user: confirms only labels whose text is in the known ground truth (what a careful user would tick):
+    // price labels by default, or the symbol label (TA5 T5-SYMBOL).
     const o = io.observation();
-    const ids = o?.payload.readable_labels.filter((l) => (l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG") && fixture.truth.readable_price_labels.includes(l.text)).map((l) => l.id) ?? [];
-    if (!o || !ids.length) stages.push({ stage: "CONFIRM", status: "SKIPPED", outcome: null, skipped: "no correct price label read", calls: [], models_resolved: [], content: null, image: null });
+    const symbol = c.input.confirm.label === "SYMBOL";
+    const ids = o?.payload.readable_labels.filter((l) => symbol ? l.kind === "SYMBOL" && l.text === fixture.truth.symbol_label
+      : (l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG") && fixture.truth.readable_price_labels.includes(l.text)).map((l) => l.id) ?? [];
+    if (!o || !ids.length) stages.push({ stage: "CONFIRM", status: "SKIPPED", outcome: null, skipped: `no correct ${symbol ? "symbol" : "price"} label read`, calls: [], models_resolved: [], content: null, image: null });
     else halt = await run("CONFIRM", "ASK", c.input.confirm.message, selector({ confirmed: { observation_id: o.id, label_ids: ids } }), null);
   }
   // DONE = every required stage produced a reviewable outcome, answered by the requested model without provider error.

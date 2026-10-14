@@ -15,6 +15,9 @@ import { MANIFEST_PATH, sha256 } from "./ta3-fixtures";
 import { costUsd, openaiPreflight, type OpenAIApproval } from "./openai-budget";
 
 export const CASE_IDS = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E31", "E32", "E33"];
+/** TA5 holdout (EVAL_SET=holdout): new free-form questions, never used as prompt examples; one ASK each, default preferences. */
+export const HOLDOUT_PATH = "evals/holdout-cases.jsonl";
+export const HOLDOUT_IDS = ["H01", "H02", "H03", "H04", "H05", "H06", "H07", "H08", "H09", "H10"];
 export const REPEATS_CRITICAL = 5;
 // Observed 2026-10-05: free tier gemini-3.8-flash returns 429 above 5 requests/minute. Override with EVAL_RPM.
 export const FREE_TIER_RPM = 5;
@@ -73,7 +76,7 @@ const WORST_INPUT_TOKENS = 10_000;
 
 const Case = z.object({
   id: z.string(),
-  first_phase: z.literal("TA1"),
+  first_phase: z.enum(["TA1", "TA5"]),
   critical: z.boolean(),
   input: z.string().min(1),
   setup: z.string(),
@@ -234,7 +237,9 @@ export const PLANS: Record<string, (c: Case) => Plan> = {
   }),
 };
 
-export function loadCases(path = "evals/seed-cases.jsonl"): Case[] {
+for (const id of HOLDOUT_IDS) PLANS[id] = (c) => ({ stages: [{ action: "ASK", message: c.input }] });
+
+export function loadCases(path = "evals/seed-cases.jsonl", ids = CASE_IDS): Case[] {
   const all = readFileSync(path, "utf8").split("\n").filter(Boolean).map((l, i) => {
     try {
       return JSON.parse(l);
@@ -242,7 +247,7 @@ export function loadCases(path = "evals/seed-cases.jsonl"): Case[] {
       throw new Error(`${path}:${i + 1} bukan JSON valid`);
     }
   });
-  return CASE_IDS.map((id) => {
+  return ids.map((id) => {
     const raw = all.find((c) => c.id === id);
     if (!raw) throw new Error(`Kasus ${id} tidak ada di ${path}`);
     const parsed = Case.safeParse(raw);

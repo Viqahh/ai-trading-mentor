@@ -13,7 +13,7 @@ import { RESPONSE_SCHEMA_VERSION } from "../src/mentor/contracts/turn";
 import { PROMPT_VERSION } from "../src/mentor/core/compile";
 import { KNOWLEDGE_VERSION } from "../src/mentor/knowledge/retrieve";
 import { REASONING_EFFORT } from "../src/mentor/providers/openai";
-import { loadCases, preflight, reviewSheet, runEval } from "./ta1";
+import { HOLDOUT_IDS, HOLDOUT_PATH, loadCases, preflight, reviewSheet, runEval } from "./ta1";
 
 it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
   try {
@@ -23,7 +23,8 @@ it("TA1 Gate B eval", { timeout: 60 * 60_000 }, async () => {
   }
   const mode = process.env.EVAL_MODE ?? "dry-run";
   const only = process.env.EVAL_CASES?.split(",").map((x) => x.trim());
-  const cases = loadCases().filter((c) => !only || only.includes(c.id));
+  const holdout = process.env.EVAL_SET === "holdout"; // TA5 holdout set instead of the Gate B seed set
+  const cases = (holdout ? loadCases(HOLDOUT_PATH, HOLDOUT_IDS) : loadCases()).filter((c) => !only || only.includes(c.id));
   // EVAL_REPEATS=4,5 runs only those repeat numbers (original numbering); default: all repeats.
   const repeats = process.env.EVAL_REPEATS?.split(",").map(Number);
   if (repeats?.some((n) => !Number.isInteger(n) || n < 1)) throw new Error("EVAL_REPEATS harus daftar nomor repeat ≥ 1, mis. 4,5");

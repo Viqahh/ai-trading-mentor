@@ -1,5 +1,5 @@
 # TA5 — Pilot mentor standalone (PROPOSED)
-Updated: 14 Oktober 2026 · **Status: PROPOSED — belum disetujui, belum ada kode, approval, budget atau API.** Dibuat setelah penutupan TA3 (STATUS 14 Okt). Otoritas: PRD, ROADMAP TA5, SECURITY-AND-OPERATIONS (Retention), DECISIONS D-61.
+Updated: 14 Oktober 2026 · **Status: PROPOSED → keputusan owner diterima (14 Okt); persiapan offline selesai (§9). Live pilot BELUM aktif** — menunggu akun tester, quality gate tercatat dan persetujuan tester (§10). Riwayat: dibuat setelah penutupan TA3.
 
 ## 1. Tujuan dan batas
 Pilot **standalone** (mode belajar tanpa host chart): beberapa tester memakai mentor di Preview privat dengan OpenAI nyata, untuk mengukur kegunaan, kualitas jawaban, latency dan biaya pada pemakaian bebas. Pilot ini bukan rilis publik.
@@ -64,3 +64,69 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
 - Human acceptance tercatat oleh manusia.
 - Status fitur jujur di UI; P&L/profit bukan KPI.
 - Tidak ada Production otomatis. Tidak ada TA6 otomatis.
+
+## 9. Keputusan owner 14 Okt 2026 dan persiapan offline (hasil aktual)
+**Keputusan:**
+- Gambar opsi A (teks + clear.png).
+- 3 tester undangan, signup mati, satu percakapan per tester, maks 30 HTTP dan USD0.15 per tester.
+- Budget gabungan quality checks + pilot +200 HTTP / +USD1.50 dari 400 / USD0.7775737 → total 600 / USD2.2775737 (plafon biaya utama USD2.50). Ledger tidak direset.
+- Retensi baseline. Materi tetap draft.
+
+**Call plan final (worst-case; COUNT 1 per generation):**
+
+| Bagian | Unit | Call | HTTP | USD |
+|---|---|---|---|---|
+| Holdout teks (`EVAL_SET=holdout`, ta2-p6) | H01–H10 ×1 | 20 Luna | 40 | 0.0720 |
+| Critical repeat ta3-p6, clear.png (`EVAL_SET=ta5`) | T5-CONFIRM ×5 | 25 (Sol 10 + Luna 15) | 50 | 0.5060 |
+| Temuan trial: kutipan ref SYMBOL | T5-SYMBOL ×1 | 5 (Sol 2 + Luna 3) | 10 | 0.1012 |
+| **Quality checks** | 16 unit | 50 | **100** | **0.6792** |
+| Pilot 3 tester | 3 × 30 HTTP / USD0.15 | — | **90** | **0.4500** |
+| **Total** | | | **190 ≤ 200** | **1.1292 ≤ 1.50** |
+
+- Cadangan 10 HTTP / USD0.3708 tidak dialokasikan; tidak dipakai otomatis.
+- Eval 46/24 tidak diulang. Preflight offline dicek: units, worst-case dan sisa approval cocok.
+- Approval:
+  - `evals/openai-approval.json`: quality, total 500 / USD1.4567737;
+  - `evals/openai-approval-cloud-preview.json`: unit `PILOT-T1..T3-{TEXT,IMAGE,CONFIRM}#1`, total 600 / USD2.2775737.
+- Quality checks berjalan lebih dulu (ledger file lokal), lalu `LEDGER_SYNC=import` ke cloud. Tidak pernah paralel dengan pilot.
+
+**Kode dan DB:**
+- Allowlist `MENTOR_PREVIEW_USERS` (env Preview, JSON user id → scope). JSON yang tidak valid berarti tidak ada live sama sekali.
+- Scope per tester dengan `max_usd`, yang dicek atomik di `mentor_ai_reserve` (`SCOPE_COST`).
+- Persetujuan per scope (`consented_at`) wajib sebelum call pertama; dicatat lewat `POST /api/mentor/live`.
+- Satu percakapan per tester (binding scope).
+- UI memperbarui izin dan sisa jatah setelah setiap kiriman dan saat turn selesai (`GET /api/mentor/live`). Tautan unduh clear.png (`/api/mentor/live/test-image`).
+- Migration `20261014000002` (additive; diterapkan ke cloud): pg_cron `mentor-expire-attachments` tiap jam menit ke-17.
+- `exportLedger` kini membaca semua halaman (sebelumnya dibatasi 1000 baris PostgREST).
+
+**Akses:**
+- Vercel Authentication tetap aktif. Tester masuk lewat **satu Shareable Link** (Hobby: satu link per akun, per deployment), lalu login Supabase.
+- Signup mati; allowlist dicek server-side di setiap request.
+- Pilot memakai satu deployment tetap. Redeploy berarti membuat link baru.
+
+**Dokumen:**
+- [panduan tester + ketentuan](../pilot/TA5-PILOT-GUIDE.md) (teks sama dengan app, diuji);
+- [paket review manusia](../reviews/TA5-HUMAN-REVIEW-PACKAGE.md) (kosong, diisi manusia).
+
+**Retensi log:**
+- App tidak menyimpan log terpisah.
+- Ledger budget (`mentor_ai_requests/usage`: unit, token, biaya, tanpa isi pesan) disimpan permanen sebagai bukti budget.
+- `provider_calls` ikut percakapan (sampai dihapus).
+- Log platform Vercel/Supabase mengikuti plan masing-masing; belum diverifikasi agent.
+
+## 10. Checklist aktivasi (berurutan; live hanya setelah semua tercentang)
+1. [ ] Owner membuat 3 akun tester di Supabase Dashboard (Authentication → Add user → auto-confirm). Password dikirim ke tester lewat kanal aman, bukan chat ini. Owner memberi agent 3 user ID.
+2. [ ] Owner memberi "go" untuk quality checks.
+   - Agent menjalankan: `EVAL_SET=holdout EVAL_MODE=live EVAL_MAX_CALLS=20 npm run eval:ta1`;
+   - lalu: `EVAL_SET=ta5 EVAL_MODE=live EVAL_MAX_CALLS=30 MENTOR_OBSERVER_MODEL=gpt-6-sol npm run eval:ta3`.
+   - Selesai dengan review AI, tanpa rerun otomatis.
+3. [ ] Reviewer manusia mengisi [paket review](../reviews/TA5-HUMAN-REVIEW-PACKAGE.md) butir 1–3. Quality gate tercatat oleh manusia.
+4. [ ] Agent menjalankan `LEDGER_SYNC=import` (rekonsiliasi lokal = cloud) dan membuat scope `PILOT-T1..T3`: disabled, 30 HTTP / 15 generation / flow 30 / `max_usd` 0.15.
+5. [ ] Agent men-set env Preview `MENTOR_PREVIEW_USERS` dan `MENTOR_PREVIEW_LIVE=on`, deploy Preview, lalu memverifikasi target dan log build: trace turns, page, live dan test-image.
+6. [ ] Owner membuat Shareable Link untuk deployment itu dan membagikannya ke tester.
+7. [ ] Agent mengaktifkan scope tester. Tester menyetujui ketentuan di app.
+8. **Penutupan:**
+   - scope dan env off;
+   - `LEDGER_SYNC=export` + rekonsiliasi;
+   - laporan latency p50/p95 per alur dari `provider_calls` (sampel pilot; tidak mengubah model/prompt dari satu sampel);
+   - review manusia atas output pilot.

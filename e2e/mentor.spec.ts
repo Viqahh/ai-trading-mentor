@@ -888,3 +888,67 @@ test("guard: an unsent choice made on one reading is not applied to a new readin
   await page.getByRole("button", { name: "Kirim" }).click();
   expect(sentBody(await next).contexts[0].confirmed).toBeNull();
 });
+
+// D-61 preview recovery: the UI offers only what the live permit allows (cookie = the permit's answer, test provider only),
+// and a signed-out link returns to the requested conversation after login.
+test("live test UI: signed-out ?c link → login → test conversation → confirm label → send → refresh; nothing else offered", async ({ browser }) => {
+  const setup = await browser.newPage();
+  await login(setup);
+  await pickFile(setup, await imagePng(11));
+  await setup.getByLabel("Pesan").fill("Apa yang terlihat?");
+  await setup.getByRole("button", { name: "Kirim" }).click();
+  await expect(setup.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+  const testConv = (await setup.evaluate(() => localStorage.getItem("mentor.conversation")))!;
+
+  const ctx = await browser.newContext(); // another origin's storage: nothing remembered
+  await ctx.addCookies([{ name: "mentor_test_live_access", value: JSON.stringify({ flows: ["CONFIRM"], conversationId: testConv, reason: "Uji AI nyata preview untuk pertanyaan teks tidak (lagi) diizinkan." }), url: "http://127.0.0.1:3100" }]);
+  const page = await ctx.newPage();
+  await page.goto(`/?c=${testConv}`);
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await page.getByLabel("Email").fill(process.env.DEV_USER_A_EMAIL!);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Masuk" }).click();
+  await expect(page).toHaveURL(new RegExp(`/\\?c=${testConv}$`)); // one link, no second visit
+  const card = page.getByRole("status", { name: "Status uji AI nyata" });
+  await expect(card.getByText("Uji konfirmasi label")).toBeVisible();
+  await expect(card.getByText(/Buka Periksa label, centang label harga/)).toBeVisible();
+  await expect(card).not.toContainText(/CLOUD-PREVIEW|CONFIRM#|IMAGE#|TEXT#/);
+  await expect(page.getByRole("button", { name: "Upload image" })).toBeDisabled();
+  await page.getByLabel("Pesan").fill("apa maksudnya ini?");
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeDisabled(); // no label chosen = a new image analysis, not permitted
+
+  await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  await page.getByRole("checkbox", { name: /64,250\.5/ }).check();
+  await expect(card.getByText(/Label dipilih/)).toBeVisible();
+  await page.getByLabel("Pesan").fill("apa maksudnya price tag itu?");
+  const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/turns"));
+  await page.getByRole("button", { name: "Kirim" }).click();
+  expect(JSON.parse((await sent).postData()!).contexts[0].confirmed).toMatchObject({ label_ids: ["lbl-3"] });
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar memakai label yang kamu konfirmasi.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("apa maksudnya price tag itu?")).toBeVisible();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar memakai label yang kamu konfirmasi.")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("mentor.conversation"))).toBe(testConv);
+
+  // Remembered conversation is another one: the card offers the test conversation (no upload / text path).
+  await page.evaluate(() => localStorage.setItem("mentor.conversation", "00000000-0000-4000-8000-000000000000"));
+  await page.goto("/");
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar memakai label yang kamu konfirmasi.")).toBeVisible(); // bound conversation wins
+  // No permit left: an honest reason, nothing sendable.
+  await ctx.addCookies([{ name: "mentor_test_live_access", value: JSON.stringify({ flows: [], conversationId: testConv, reason: "Jatah uji AI nyata untuk konfirmasi label gambar sudah habis." }), url: "http://127.0.0.1:3100" }]);
+  await page.reload();
+  await expect(card.getByText(/Uji AI nyata sedang tidak tersedia: Jatah uji AI nyata untuk konfirmasi label gambar sudah habis/)).toBeVisible();
+  await page.getByLabel("Pesan").fill("apa maksudnya ini?");
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeDisabled();
+});
+
+test("login returns only to a same-origin path (no open redirect)", async ({ page }) => {
+  for (const next of ["//evil.example/x", "/\\evil.example", "https://evil.example"]) {
+    await page.context().clearCookies();
+    await page.goto(`/login?next=${encodeURIComponent(next)}`);
+    await page.getByLabel("Email").fill(process.env.DEV_USER_A_EMAIL!);
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Masuk" }).click();
+    await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
+  }
+});

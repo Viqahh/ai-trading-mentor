@@ -72,7 +72,7 @@ describe("activation", () => {
 describe("refusals before any HTTP or ledger line", () => {
   it.each([
     ["another account", () => permit().provider("33333333-3333-4333-8333-333333333333", CONV, "TEXT", null), /hanya untuk akun owner/],
-    ["unit not in the approval (owner trial before smoke acceptance)", () => permit({ ...env, MENTOR_LOCAL_LIVE: "owner" }).provider(USER, CONV, "TEXT", null), /APP-OWNER-TEXT tidak/],
+    ["unit not in the approval (owner trial before smoke acceptance)", () => permit({ ...env, MENTOR_LOCAL_LIVE: "owner" }).provider(USER, CONV, "TEXT", null), /pertanyaan teks tidak \(lagi\) diizinkan/],
     ["unapproved model", () => permit({ ...env, MENTOR_PRIMARY_MODEL: "gpt-6-other" }).provider(USER, CONV, "TEXT", null), /Model uji AI nyata/],
     ["not enough request room", () => (approve({ max_requests: 3 }), permit().provider(USER, CONV, "TEXT", null)), /Sisa request\/biaya/],
     ["not enough cost room", async () => (approve({ max_cost_usd: 0.001 }), permit().provider(USER, CONV, "IMAGE", { sha256: await allowedImageSha256() })), /Sisa request\/biaya/],
@@ -91,7 +91,7 @@ describe("budgeted calls", () => {
     expect(requests().map((l) => [l.http, l.unit, l.run_id, l.runner])).toEqual([
       ["COUNT", "APP-SMOKE-TEXT#1", CONV, "app-local"], ["GENERATE", "APP-SMOKE-TEXT#1", CONV, "app-local"]]);
     // New permit instance = process restart: limits come from the ledger, not memory.
-    await refused(() => permit().provider(USER, CONV, "TEXT", null), /alur ini sudah habis/); // 2 HTTP used + worst 4 > 4
+    await refused(() => permit().provider(USER, CONV, "TEXT", null), /Jatah uji AI nyata untuk .* sudah habis/); // 2 HTTP used + worst 4 > 4
     await refused(async () => permit().provider(USER, "44444444-4444-4444-8444-444444444444", "IMAGE", { sha256: await allowedImageSha256() }), /percakapan uji lain/);
     expect(await permit().provider(USER, CONV, "IMAGE", { sha256: await allowedImageSha256() })).toBeTypeOf("function"); // other flows still allowed
   });
@@ -100,7 +100,7 @@ describe("budgeted calls", () => {
     const p = await permit().provider(USER, CONV, "TEXT", null);
     for (let i = 0; i < 6; i++) await expect(p(req())).rejects.toThrow();
     expect([f.mock.calls.length, requests().length]).toEqual([4, 4]); // calls 5 and 6: refused before the request line
-    await refused(() => permit().provider(USER, CONV, "TEXT", null), /alur ini sudah habis/);
+    await refused(() => permit().provider(USER, CONV, "TEXT", null), /Jatah uji AI nyata untuk .* sudah habis/);
     expect(f.mock.calls.length).toBe(4);
   });
   it("a provider built before the ledger grew carries no stale authorization; the scope never exceeds 14 HTTP", async () => {
@@ -114,7 +114,7 @@ describe("budgeted calls", () => {
     }
     expect(requests().length).toBe(14); // TEXT 4 + IMAGE 6 + CONFIRM 4, all COUNT-only failures
     await expect(early(req())).rejects.toThrow(/request tidak dikirim/);
-    for (const [flow, image] of flows) await refused(() => permit().provider(USER, CONV, flow, image), /alur ini sudah habis/);
+    for (const [flow, image] of flows) await refused(() => permit().provider(USER, CONV, flow, image), /Jatah uji AI nyata untuk .* sudah habis/);
     expect([f.mock.calls.length, requests().length]).toEqual([14, 14]);
   });
   it("COUNT failure: no GENERATE; per-turn call cap = the flow's worst", async () => {

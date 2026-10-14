@@ -550,7 +550,7 @@ describe("D-61 local real-provider permit through the service (stub permit, scri
   const permit = (p: Provider, refusal?: string) => {
     const asked: Flow[] = [];
     const hashes: (string | null)[] = [];
-    const live: LivePermit = { scope: "smoke", provider: async (_u, _c, flow, image) => {
+    const live: LivePermit = { scope: "smoke", access: async () => ({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: null, reason: null }), provider: async (_u, _c, flow, image) => {
       if (refusal) throw new MentorError("FEATURE_UNAVAILABLE", refusal);
       asked.push(flow);
       hashes.push(image?.sha256 ?? null);

@@ -188,9 +188,12 @@ describe("approved retest unit CONFIRM#2 (scope 16/8 in the DB, approval = ledge
     }));
     const live = previewLive(env, db, { approvalPath, prefix: p })!;
     const img = { sha256: await allowedImageSha256() };
-    await expect(live.provider(OWNER, CONV, "TEXT", null)).rejects.toThrow(/TEXT\S* tidak \(lagi\) diizinkan/);
-    await expect(live.provider(OWNER, CONV, "IMAGE", img)).rejects.toThrow(/IMAGE\S* tidak \(lagi\) diizinkan/);
+    await expect(live.provider(OWNER, CONV, "TEXT", null)).rejects.toThrow(/pertanyaan teks tidak \(lagi\) diizinkan/);
+    await expect(live.provider(OWNER, CONV, "IMAGE", img)).rejects.toThrow(/analisis gambar baru tidak \(lagi\) diizinkan/);
     await expect(live.provider(OWNER, "44444444-4444-4444-8444-444444444444", "CONFIRM", img)).rejects.toThrow(/percakapan uji lain/);
+    // the UI sees the same answer as a send: only the label confirmation, in the bound conversation; nothing for others
+    expect(await live.access(OWNER)).toEqual({ flows: ["CONFIRM"], conversationId: CONV, reason: expect.stringMatching(/pertanyaan teks tidak \(lagi\) diizinkan/) });
+    expect((await live.access("33333333-3333-4333-8333-333333333333")).flows).toEqual([]);
     const confirm = await live.provider(OWNER, CONV, "CONFIRM", img);
     const r: ProviderRequest = { model: "gpt-6-luna", system: "s", input: "i", jsonSchema: { type: "object", properties: {}, required: [], additionalProperties: false },
       maxOutputTokens: 2400, timeoutMs: 20_000 };
@@ -201,7 +204,8 @@ describe("approved retest unit CONFIRM#2 (scope 16/8 in the DB, approval = ledge
     const rows = (await db.from("mentor_ai_requests").select("unit").like("unit", `${p}-%`)).data!;
     expect(rows.filter((x) => x.unit === `${p}-CONFIRM#2`)).toHaveLength(4);
     // a second attempt: refused before any HTTP (flow 4/4, scope 16/16, global = ledger + 4)
-    await expect(live.provider(OWNER, CONV, "CONFIRM", img)).rejects.toThrow(/alur ini sudah habis/);
+    await expect(live.provider(OWNER, CONV, "CONFIRM", img)).rejects.toThrow(/konfirmasi label gambar sudah habis/);
+    expect(await live.access(OWNER)).toMatchObject({ flows: [], reason: expect.stringMatching(/tidak \(lagi\) diizinkan|sudah habis/) });
     expect(await reserve(p, { p_unit: `${p}-CONFIRM#2` })).toBe("SCOPE");
     expect(await reserve(p, { p_unit: `${p}-TEXT#1` })).toBe("SCOPE");
     expect(await reserve(p, { p_unit: `${p}-CONFIRM#3` }, n + 4)).toBe("REQUESTS");

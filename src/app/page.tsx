@@ -1,13 +1,19 @@
 import { loadConfig } from "@/mentor/core/config";
 import { localLive, previewLive } from "@/mentor/core/local-live";
 import { uploadCap } from "@/mentor/context/image";
-import { adminDb } from "@/mentor/storage/supabase";
+import { adminDb, sessionUserId } from "@/mentor/storage/supabase";
 import MentorApp from "@/mentor/ui/MentorApp";
+import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
-export default function Page() {
+export default async function Page() {
   const cfg = loadConfig();
   const live = cfg.useTestProvider ? null : localLive() ?? previewLive(process.env, adminDb());
-  return <MentorApp testProvider={cfg.useTestProvider} imageEnabled={cfg.imageEnabled} liveScope={live?.scope ?? null} maxUploadBytes={uploadCap()} />;
+  // The UI offers only what a send would be allowed to do now; every send is still checked again on the server.
+  const userId = live ? await sessionUserId() : null;
+  // e2e only (test provider, never with a live permit): a cookie stands in for the permit's answer to test the permission UI.
+  const testAccess = cfg.useTestProvider ? (await cookies()).get("mentor_test_live_access")?.value : undefined;
+  const liveAccess = live && userId ? await live.access(userId) : testAccess ? JSON.parse(testAccess) : null;
+  return <MentorApp testProvider={cfg.useTestProvider} imageEnabled={cfg.imageEnabled} liveScope={live?.scope ?? null} liveAccess={liveAccess} maxUploadBytes={uploadCap()} />;
 }

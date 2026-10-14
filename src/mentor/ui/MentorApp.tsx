@@ -9,6 +9,7 @@ import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSe
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
+import type { Flow, LiveAccess } from "../core/local-live";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
 type Resolution = { observation_id: string; choices: { field: "symbol" | "timeframe"; choice: Choice }[] };
@@ -77,8 +78,11 @@ const store = {
 
 const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c.source_type === "UPLOADED_IMAGE");
 
-export default function MentorApp({ testProvider, imageEnabled = false, liveScope = null, maxUploadBytes = MAX_IMAGE_BYTES }: {
-  testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; maxUploadBytes?: number }) {
+/** Live-test flows in the person's words (no unit names). */
+const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar" };
+
+export default function MentorApp({ testProvider, imageEnabled = false, liveScope = null, liveAccess = null, maxUploadBytes = MAX_IMAGE_BYTES }: {
+  testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number }) {
   const maxMb = `${Number((maxUploadBytes / 1024 / 1024).toFixed(1))} MB`;
   const [conv, setConv] = useState<Conv | null>(null);
   const [prefs, setPrefs] = useState<{ config: Preferences; revision: number } | null>(null);
@@ -154,7 +158,8 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
         if (!live) return;
         setPrefs(p);
         // ?c=<id> opens an existing (owned, server-checked) conversation on a new origin, e.g. a new preview deployment URL.
-        const id = new URLSearchParams(window.location.search).get("c") ?? store.get();
+        // A live test bound to its conversation opens that one (its image and reading), unless ?c names another.
+        const id = new URLSearchParams(window.location.search).get("c") ?? liveAccess?.conversationId ?? store.get();
         if (id) {
           try {
             await loadConv(id, true);
@@ -175,7 +180,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
     return () => {
       live = false;
     };
-  }, [loadConv]);
+  }, [loadConv, liveAccess?.conversationId]); // server-rendered prop: constant for this page load
 
   // Statuses, not just length: PENDING → COMPLETED via polling adds the answer without a new turn.
   const turnsKey = conv?.turns.map((t) => t.status).join() ?? "";
@@ -336,6 +341,12 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
   const readingScope = `${activeImage?.snapshot_id}:${activeObservation?.id}`;
   const chosen = confirm?.scope === readingScope ? confirm.ids : sentConfirm;
   const imageReady = Boolean(draftAtt || activeImage?.attachment.available);
+  // Live test: offer only what the server allows right now (same order as post(): draft > image in use > chart > text).
+  const nextFlow: Flow | "CHART" = draftAtt ? "IMAGE" : activeImage?.attachment.available ? (chosen.length && activeObservation ? "CONFIRM" : "IMAGE")
+    : useChart && snapshot ? "CHART" : "TEXT";
+  const liveBlocked = Boolean(liveAccess) && (nextFlow === "CHART" || !liveAccess!.flows.includes(nextFlow));
+  const canUpload = imageEnabled && (!liveAccess || liveAccess.flows.includes("IMAGE"));
+  const testConv = liveAccess?.conversationId ?? null;
   const pendingBinding=s?.pending?.context_binding;
   const mismatch=Boolean(pendingBinding && (isImageBinding(pendingBinding)
     ? activeImage?.snapshot_id !== pendingBinding.snapshot_id
@@ -344,10 +355,10 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
 
   const actions = (
     <>
-      <button type="button" onClick={() => send("EXPLAIN_CHART")} disabled={blocked || metadata || !((useChart && snapshot) || imageReady)}>Explain Chart</button>
-      <button type="button" onClick={() => send("GUIDE_ME", draft.trim())} disabled={blocked || metadata}>Guide Me</button>
-      <button type="button" onClick={() => send("CHECK_ANALYSIS", draft.trim())} disabled={blocked || metadata}>Check My Analysis</button>
-      <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={blocked || metadata}>Practice</button>
+      <button type="button" onClick={() => send("EXPLAIN_CHART")} disabled={blocked || metadata || liveBlocked || !((useChart && snapshot) || imageReady)}>Explain Chart</button>
+      <button type="button" onClick={() => send("GUIDE_ME", draft.trim())} disabled={blocked || metadata || liveBlocked}>Guide Me</button>
+      <button type="button" onClick={() => send("CHECK_ANALYSIS", draft.trim())} disabled={blocked || metadata || liveBlocked}>Check My Analysis</button>
+      <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={blocked || metadata || liveBlocked}>Practice</button>
     </>
   );
 
@@ -466,12 +477,37 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
             className={`composer${dragging ? " drop" : ""}`}
             onSubmit={(e) => {
               e.preventDefault();
-              if (draft.trim() && !metadata) send("ASK", draft.trim());
+              if (draft.trim() && !metadata && !liveBlocked) send("ASK", draft.trim());
             }}
-            onDragOver={(e) => { if (imageEnabled && !blocked && !metadata) { e.preventDefault(); setDragging(true); } }}
+            onDragOver={(e) => { if (canUpload && !blocked && !metadata) { e.preventDefault(); setDragging(true); } }}
             onDragLeave={() => setDragging(false)}
-            onDrop={(e) => { e.preventDefault(); setDragging(false); if (imageEnabled && !blocked && !metadata) upload(e.dataTransfer.files[0]); }}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); if (canUpload && !blocked && !metadata) upload(e.dataTransfer.files[0]); }}
           >
+            {liveAccess && (liveBlocked || liveAccess.flows.length < 3) && (
+              <div className="guide" role="status" aria-label="Status uji AI nyata">
+                {liveAccess.flows.length === 0 ? (
+                  <p>Uji AI nyata sedang tidak tersedia: {liveAccess.reason ?? "tidak ada izin aktif."} Pesan tidak dikirim ke AI dan tidak diganti jawaban tiruan.</p>
+                ) : liveAccess.flows.length === 1 && liveAccess.flows[0] === "CONFIRM" ? (
+                  <>
+                    <span className="step">Uji konfirmasi label</span>
+                    {testConv && conv && conv.conversation_id !== testConv ? (
+                      <p>Uji ini memakai gambar di percakapan uji.{" "}
+                        <button type="button" disabled={blocked} onClick={async () => { await loadConv(testConv, true); store.set(testConv); }}>Buka percakapan uji</button></p>
+                    ) : draftAtt ? (
+                      <p>Gambar baru tidak dianalisis dalam uji ini. Hapus draft gambar, lalu pakai gambar uji yang sudah ada.</p>
+                    ) : !activeImage ? (
+                      <p>Gambar uji belum terbuka di percakapan ini.</p>
+                    ) : !chosen.length ? (
+                      <p>Buka <strong>Periksa label</strong>, centang label harga, lalu kirim pertanyaanmu tentang label itu.</p>
+                    ) : (
+                      <p>Label dipilih. Tulis pertanyaanmu tentang label itu, lalu Kirim.</p>
+                    )}
+                  </>
+                ) : (
+                  <p>Uji AI nyata saat ini hanya untuk {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(" dan ")}.{liveBlocked ? " Pesan seperti ini belum bisa dikirim." : ""}</p>
+                )}
+              </div>
+            )}
             {draftAtt && <DraftPreview att={draftAtt} claims={claims} setClaims={setClaims} onRemove={() => removeDraft(draftAtt.attachment_id)} busy={blocked} removeRef={removeRef} />}
             {activeImage && (
               <ActiveImage key={`${activeImage.snapshot_id}:${activeObservation?.id}`} img={activeImage} observation={activeObservation} sent={sentConfirm} selected={chosen}
@@ -497,7 +533,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
               }}
             />
             <div className="row">
-              {imageEnabled ? (
+              {canUpload ? (
                 <>
                   <button type="button" ref={uploadRef} onClick={() => fileRef.current?.click()} disabled={blocked || metadata} aria-describedby="upload-reason">
                     {draftAtt ? "Ganti gambar" : "Upload image"}
@@ -507,13 +543,13 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
                 </>
               ) : (
                 <>
-                  <button type="button" disabled aria-describedby="upload-reason" title="Upload gambar belum diaktifkan.">Upload image</button>
-                  <span id="upload-reason" className="sr-only">Upload gambar belum diaktifkan di server ini.</span>
+                  <button type="button" disabled aria-describedby="upload-reason" title={imageEnabled ? "Uji AI nyata saat ini tidak mencakup analisis gambar baru." : "Upload gambar belum diaktifkan."}>Upload image</button>
+                  <span id="upload-reason" className="sr-only">{imageEnabled ? "Uji AI nyata saat ini tidak mencakup analisis gambar baru." : "Upload gambar belum diaktifkan di server ini."}</span>
                 </>
               )}
               {hasTurns && <Toggle open={modeOpen} onToggle={() => setPanel(modeOpen ? null : "mode")} controls="mode-panel" disabled={metadata} label={`Pilih mode, aktif: ${MODE_NAME[s!.mode]}`}>
                 Mode: {MODE_NAME[s!.mode]}</Toggle>}
-              <button className="primary" disabled={blocked || metadata || !draft.trim()}>Kirim</button>
+              <button className="primary" disabled={blocked || metadata || liveBlocked || !draft.trim()}>Kirim</button>
             </div>
           </form>
         </aside>

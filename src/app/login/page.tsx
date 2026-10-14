@@ -2,6 +2,9 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { useState } from "react";
 
+/** Only a same-origin path (not "//host" or "/\\host"); anything else goes to the workspace. */
+const safeNext = (next: string | null) => (next && /^\/(?![/\\])/.test(next) ? next : "/");
+
 export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -14,7 +17,7 @@ export default function Login() {
     const { error } = await sb.auth.signInWithPassword({ email: String(f.get("email")), password: String(f.get("password")) });
     setBusy(false);
     if (error) setError("Email atau password salah.");
-    else window.location.replace("/");
+    else window.location.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
   }
   return (
     <main className="login">

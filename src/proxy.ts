@@ -17,8 +17,12 @@ export async function proxy(request: NextRequest) {
   });
   const { data } = await sb.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!data.user && !path.startsWith("/login") && !path.startsWith("/api/"))
-    return NextResponse.redirect(new URL("/login", request.url));
+  if (!data.user && !path.startsWith("/login") && !path.startsWith("/api/")) {
+    // Back to the requested page after login (e.g. /?c=<conversation>); the login page accepts only same-origin paths.
+    const to = new URL("/login", request.url);
+    if (path !== "/" || request.nextUrl.search) to.searchParams.set("next", path + request.nextUrl.search);
+    return NextResponse.redirect(to);
+  }
   return response;
 }
 

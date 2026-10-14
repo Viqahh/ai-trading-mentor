@@ -1,3 +1,11 @@
+## TA5: SYMBOL dibawa sebagai known limitation; pilot siap offline — menunggu acceptance manusia + 3 UUID tester (14 Oktober 2026) — mendahului antrean di bawah
+
+- **Keputusan owner:** T5-SYMBOL = known limitation pilot privat clear-only (bukan PASS; must historis tetap; bukan acceptance paket).
+- **Ringkasan acceptance:** [TA5-ACCEPTANCE-SUMMARY](reviews/TA5-ACCEPTANCE-SUMMARY.md) (rekomendasi AI terpisah dari kolom keputusan manusia).
+- **Konfigurasi offline:** scope PILOT-T1..T3 di cloud DISABLED (30 HTTP / USD0.15 / consent null); env live off. Ledger 466 / USD0.9242521.
+
+**Satu antrean aktif:** owner/reviewer mengisi keputusan di ringkasan acceptance dan membuat 3 akun tester ([TA5 §12](phases/TA5.md)), lalu mengirim 3 UUID. Agent kemudian menjalankan aktivasi [TA5 §13](phases/TA5.md).
+
 ## TA5 quality checks selesai (review AI) — menunggu acceptance manusia dan akun tester (14 Oktober 2026) — mendahului antrean di bawah
 
 - **Hasil AI:** 15/16 lolos, 0 critical.

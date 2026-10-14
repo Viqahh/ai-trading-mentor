@@ -77,3 +77,10 @@ Ledger lokal = cloud = **442 HTTP / committed USD0.8494242** (impor 42 + 42 bari
 - Ledger lokal = cloud = **466 / USD0.9242521**.
 - Menurut AI, kriteria (3) paket review (≥90% individual pass, 0 critical pada T5-CONFIRM ×5) terpenuhi. **Quality gate tetap belum tercatat sampai reviewer manusia menilai** (paket butir 1–3).
 - Temuan SYMBOL dibawa sebagai known limitation pilot atau perbaikan terpisah (keputusan owner); tidak diperbaiki otomatis.
+
+## Keputusan owner atas T5-SYMBOL (14 Oktober 2026)
+- **Known limitation pilot privat clear-only.** Penjelasan simbol sesuai label terkonfirmasi, tetapi kutipan evidence label SYMBOL belum konsisten.
+- Must historis tetap tertulis. T5-SYMBOL#1 **tidak** ditandai PASS.
+- Keputusan ini bukan acceptance manusia untuk seluruh paket kualitas.
+- Tidak ada eval/API, prompt atau model tambahan.
+- Ringkasan untuk acceptance: [TA5-ACCEPTANCE-SUMMARY](TA5-ACCEPTANCE-SUMMARY.md).

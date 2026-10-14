@@ -1,5 +1,5 @@
 # TA5 — Pilot mentor standalone (PROPOSED)
-Updated: 14 Oktober 2026 · **Quality checks selesai (66/100 HTTP): review AI 15/16 lolos, 0 critical — holdout 10/10, T5-CONFIRM ×5 5/5 (setelah perbaikan context gambar 29a0fc2), T5-SYMBOL must tidak terpenuhi. Quality gate menunggu acceptance manusia; akun tester belum ada; live pilot mati.** [Review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md). Ledger 466 / USD0.9242521 (lokal = cloud).
+Updated: 14 Oktober 2026 · **Quality checks selesai (review AI 15/16, 0 critical); T5-SYMBOL dibawa sebagai known limitation (keputusan owner, bukan PASS). Konfigurasi pilot offline siap: scope PILOT-T1..T3 di cloud DISABLED. Menunggu acceptance manusia + 3 UUID tester; live pilot mati.** [Ringkasan acceptance](../reviews/TA5-ACCEPTANCE-SUMMARY.md) · [review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md). Ledger 466 / USD0.9242521.
 
 ## 1. Tujuan dan batas
 Pilot **standalone** (mode belajar tanpa host chart): beberapa tester memakai mentor di Preview privat dengan OpenAI nyata, untuk mengukur kegunaan, kualitas jawaban, latency dan biaya pada pemakaian bebas. Pilot ini bukan rilis publik.
@@ -124,7 +124,7 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
    - lalu: `EVAL_SET=ta5 EVAL_MODE=live EVAL_MAX_CALLS=30 MENTOR_OBSERVER_MODEL=gpt-6-sol npm run eval:ta3`.
    - Selesai dengan review AI, tanpa rerun otomatis.
 3. [ ] Reviewer manusia mengisi [paket review](../reviews/TA5-HUMAN-REVIEW-PACKAGE.md) butir 1–3. Quality gate tercatat oleh manusia.
-4. [ ] Agent menjalankan `LEDGER_SYNC=import` (rekonsiliasi lokal = cloud) dan membuat scope `PILOT-T1..T3`: disabled, 30 HTTP / 15 generation / flow 30 / `max_usd` 0.15.
+4. [x] Ledger diimpor (lokal = cloud = 466 / USD0.9242521). Scope `PILOT-T1..T3` dibuat di cloud (14 Okt): **disabled**, 30 HTTP / 15 generation / flow 30 / `max_usd` 0.15, `consented_at` null, 0 pemakaian. Belum ada user yang dipetakan; `MENTOR_PREVIEW_LIVE=off`.
 5. [ ] Agent men-set env Preview `MENTOR_PREVIEW_USERS` dan `MENTOR_PREVIEW_LIVE=on`, deploy Preview, lalu memverifikasi target dan log build: trace turns, page, live dan test-image.
 6. [ ] Owner membuat Shareable Link untuk deployment itu dan membagikannya ke tester.
 7. [ ] Agent mengaktifkan scope tester. Tester menyetujui ketentuan di app.
@@ -133,3 +133,26 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
    - `LEDGER_SYNC=export` + rekonsiliasi;
    - laporan latency p50/p95 per alur dari `provider_calls` (sampel pilot; tidak mengubah model/prompt dari satu sampel);
    - review manusia atas output pilot.
+
+## 11. Known limits pilot (14 Okt 2026)
+- **SYMBOL (keputusan owner):** penjelasan simbol sesuai label terkonfirmasi, tetapi kutipan evidence label SYMBOL belum konsisten (trial `70fe700f`, T5-SYMBOL#1). Must historis tetap; bukan PASS.
+- Clear.png saja (opsi A); gambar lain tidak dikirim. Latency gambar ±20–35 s. Repair masih terjadi di jalur gambar. Materi draft.
+- Akses Hobby: satu Shareable Link per akun dan per deployment; redeploy selama pilot berarti link baru.
+
+## 12. Membuat akun tester (owner, ±5 menit)
+1. Supabase Dashboard → project **AI-Trading-Mentor-Preview** (`nsjyakdlrlmhcoliqddo`) → **Authentication → Users → Add user → Create new user**.
+2. Isi email tester dan password kuat, centang **Auto Confirm User**, lalu Create. Ulangi untuk 3 tester berbeda. Signup publik tetap mati.
+3. Klik tiap user dan salin **User UID** (UUID). Kirim ketiga UUID ke agent beserta urutan T1/T2/T3; email tidak perlu.
+4. Berikan email + password **langsung kepada masing-masing tester lewat kanal aman** (bukan chat ini, bukan grup).
+
+## 13. Aktivasi oleh agent (setelah acceptance manusia + 3 UUID)
+- Set env Preview `MENTOR_PREVIEW_USERS={"<uuid T1>":"PILOT-T1","<uuid T2>":"PILOT-T2","<uuid T3>":"PILOT-T3"}` dan `MENTOR_PREVIEW_LIVE=on` (Preview saja).
+- Deploy Preview, lalu verifikasi:
+  - target null / READY / sin1 / tanpa alias;
+  - log build: trace turns, page, live, test-image;
+  - source = commit;
+  - 302 SSO;
+  - bukti trace-only `access()` per tester (consent wajib).
+- Owner membuat Shareable Link deployment itu. Agent mengaktifkan `PILOT-T1..T3`.
+- Tiap tester login dan menyetujui ketentuan. Agent memeriksa `consented_at` dan saldo per scope.
+- Production tidak di-deploy.

@@ -1,0 +1,37 @@
+# TA5 — ringkasan untuk acceptance manusia
+Updated: 14 Oktober 2026 · Disusun dari review AI yang sudah ada; **tidak ada eval/API baru**. Bagian "Keputusan manusia" kosong dan diisi oleh Anda/reviewer, bukan oleh AI.
+
+## Hasil singkat
+| Bagian | Bukti | Rekomendasi AI | Critical |
+|---|---|---|---|
+| Gate B teks (46 run, TA1/TA2) | [lembar](D61-GATE-B-HUMAN-REVIEW-SHEET.md), [indeks bukti](D61-GATE-B-EVIDENCE-INDEX.md) | AI ACCEPT (review sebelumnya) | 0 |
+| TA3 gambar (24 slot) | [lembar](D61-TA3-HUMAN-REVIEW-SHEET.md), [review berskor](D61-TA3-CODEX-SCORED-REVIEW.md) | 24/24 AI ACCEPT | 0 |
+| Holdout teks H01–H10 (ta2-p6) | `evals/reviews/ta1-2026-10-14T10-32-31-144Z-live-review.md` | 10/10 layak | 0 |
+| T5-CONFIRM ×5 (ta3-p6, clear.png) | run 1 `evals/reviews/ta3/ta3-2026-10-14T10-35-45-412Z-live-review.md` (#1–#2); run 2 `evals/reviews/ta3/ta3-2026-10-14T11-00-09-981Z-live-review.md` (#3–#5) | 5/5 memenuhi must | 0 |
+| T5-SYMBOL ×1 | run 2 (file yang sama) | **must tidak terpenuhi** | 0 |
+| Smoke + trial owner Preview | [runbook](D61-VERCEL-PREVIEW-PREP.md) | UAT fungsional sudah **diterima owner** (14 Okt) | 0 |
+
+Total quality TA5: 15/16 lolos menurut AI (93.75%), 0 critical. Detail per unit: [review AI](TA5-QUALITY-CHECKS-AI-REVIEW.md).
+
+## Temuan yang tersisa
+1. **SYMBOL — known limitation (keputusan owner 14 Okt).** Penjelasan simbol sesuai label yang dikonfirmasi (WETH/USDC), tetapi kutipan evidence label SYMBOL belum konsisten (trial `70fe700f`, T5-SYMBOL#1). Must historis tetap; hasilnya **tidak** ditandai PASS. Dibawa sebagai batasan pilot privat clear-only.
+2. **Repair di jalur gambar.** T5-CONFIRM#1 lolos lewat repair. Smoke IMAGE juga lewat repair. Tingkat repair diukur ulang dari sampel pilot.
+3. **Angka "10"/"4" di T5-CONFIRM#3 run 1.** Asalnya tidak diketahui karena output tidak tersimpan; tidak direkonstruksi. Run 2 memakai capture opt-in, dan tidak ada output INVALID.
+4. **Catatan kecil holdout:** contoh hipotetis H03 tanpa angka; empati H07 singkat; H01 memakai section OBSERVATION untuk teks umum.
+5. **Latency gambar** ≈ 35 s total pada satu sampel smoke (observer Sol ±11–14 s di eval). Benchmark p50/p95 dari sampel pilot; tidak mengubah model/prompt dari satu sampel.
+
+## Batas bukti
+- Rekomendasi di atas berasal dari **AI (Claude/Codex)**. AI bukan reviewer manusia, dan pemeriksaan otomatis hanya mencakup format, provenance, angka dan pola sinyal.
+- Sampel kecil: 1× per holdout, 5× T5-CONFIRM, 1× T5-SYMBOL, satu fixture sintetis (clear.png). Tidak ada bukti untuk gambar nyata/pribadi.
+- Materi (20 lesson) masih draft; jawaban berlabel penjelasan umum, bukan materi terkurasi.
+- Ledger lokal = cloud = **466 HTTP / committed USD0.9242521**. Quality checks memakai 66/100 HTTP.
+
+## Keputusan manusia (diisi oleh Anda/reviewer)
+- Gate B teks 46: ☐ diterima ☐ ditolak — catatan: ______________________
+- TA3 gambar 24: ☐ diterima ☐ ditolak — catatan: ______________________
+- Quality TA5 (holdout + T5): ☐ diterima ☐ ditolak — catatan: ______________________
+- Quality gate pilot tercatat: ☐ ya ☐ belum
+
+Reviewer: ______________________  Tanggal: ______________
+
+Skor rinci per unit (opsional) ada di [paket review](TA5-HUMAN-REVIEW-PACKAGE.md).

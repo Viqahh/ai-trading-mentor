@@ -1,3 +1,6 @@
+## TA5: known limitation SYMBOL, konfigurasi pilot offline siap (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Keputusan owner: T5-SYMBOL dibawa sebagai known limitation pilot clear-only (bukan PASS, must tetap) · ringkasan acceptance untuk manusia (rekomendasi AI 15/16, 0 critical; kolom keputusan kosong) · scope PILOT-T1..T3 dibuat di cloud DISABLED (30 HTTP / USD0,15, consent null) · env live off, belum ada allowlist · ledger tetap 466 / USD0,9242521 · tanpa eval/API · menunggu acceptance manusia + 3 UUID tester
+
 ## TA5 quality checks selesai; gate menunggu manusia (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Perbaikan 29a0fc2: context gambar diisi server untuk section tanpa context yang mengutip ref valid turn itu (fill-empty-image-context-v1, di identitas eval) + capture INVALID opt-in khusus eval · run 2: T5-CONFIRM#3–#5 + T5-SYMBOL DONE (24 HTTP), tanpa INVALID · review AI total 15/16 lolos, 0 critical; T5-SYMBOL must gagal (kutipan ref SYMBOL) · quality 66/100 HTTP · ledger lokal = cloud 466 / USD0,9242521 · review AI ≠ acceptance manusia; quality gate belum tercatat · pilot mati · unit 385, DB 81, e2e 40, build
 

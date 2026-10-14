@@ -160,11 +160,11 @@ describe("image scope: only the REVIEWED clear fixture as stored by the upload p
 // Turbopack matches outputFileTracingIncludes keys as strict globs: a literal "[id]" is a character class and matched
 // nothing, so the preview approval was missing from the deployed turns function (NOT_APPROVED on Vercel, 0 HTTP).
 describe("hosted preview bundle tracing", () => {
-  it("includes the approval, clear fixture and manifest for the turns route", async () => {
+  // "/" since f8d0035: the page calls the permit's access(), which reads the approval (NOT_APPROVED on fnwtw2xy1).
+  it.each(["/api/mentor/conversations/[id]/turns", "/"])("includes the approval, clear fixture and manifest for %s", async (route) => {
     const { matchesGlob } = await import("node:path");
     const { default: cfg } = await import("../../next.config");
-    const files = Object.entries(cfg.outputFileTracingIncludes ?? {})
-      .filter(([key]) => matchesGlob("/api/mentor/conversations/[id]/turns", key)).flatMap(([, f]) => f);
+    const files = Object.entries(cfg.outputFileTracingIncludes ?? {}).filter(([key]) => matchesGlob(route, key)).flatMap(([, f]) => f);
     expect(files).toEqual(expect.arrayContaining(["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"]));
   });
 });

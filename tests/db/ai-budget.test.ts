@@ -205,7 +205,11 @@ describe("approved retest unit CONFIRM#2 (scope 16/8 in the DB, approval = ledge
     expect(rows.filter((x) => x.unit === `${p}-CONFIRM#2`)).toHaveLength(4);
     // a second attempt: refused before any HTTP (flow 4/4, scope 16/16, global = ledger + 4)
     await expect(live.provider(OWNER, CONV, "CONFIRM", img)).rejects.toThrow(/konfirmasi label gambar sudah habis/);
-    expect(await live.access(OWNER)).toMatchObject({ flows: [], reason: expect.stringMatching(/tidak \(lagi\) diizinkan|sudah habis/) });
+    // the reason of the approved flow, not "text not approved"; with the kill switch off, that is the reason
+    expect(await live.access(OWNER)).toMatchObject({ flows: [], reason: expect.stringMatching(/konfirmasi label gambar sudah habis/) });
+    await db.from("mentor_ai_scopes").update({ enabled: false }).eq("prefix", p);
+    expect(await live.access(OWNER)).toMatchObject({ flows: [], reason: expect.stringMatching(/kill switch/) });
+    await db.from("mentor_ai_scopes").update({ enabled: true }).eq("prefix", p);
     expect(await reserve(p, { p_unit: `${p}-CONFIRM#2` })).toBe("SCOPE");
     expect(await reserve(p, { p_unit: `${p}-TEXT#1` })).toBe("SCOPE");
     expect(await reserve(p, { p_unit: `${p}-CONFIRM#3` }, n + 4)).toBe("REQUESTS");

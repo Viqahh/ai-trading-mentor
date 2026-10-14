@@ -101,9 +101,12 @@ async function room(env: Record<string, string | undefined>, label: string, appr
 }
 
 /** Flows this account could start now (same checks as a send, minus the image), and the conversation the scope is bound to. */
-async function access(owner: string | undefined, label: string, userId: string, check: (flow: Flow) => Promise<{ bound: string | null }>): Promise<LiveAccess> {
+async function access(owner: string | undefined, label: string, userId: string, approvalPath: string, prefix: string,
+  check: (flow: Flow) => Promise<{ bound: string | null }>): Promise<LiveAccess> {
   if (!owner || userId !== owner) return { flows: [], conversationId: null, reason: `Uji AI nyata ${label} hanya untuk akun owner.` };
+  const units = loadOpenAIApproval(approvalPath).approval?.allowed_units ?? [];
   const out: LiveAccess = { flows: [], conversationId: null, reason: null };
+  let approvedReason: string | null = null; // why an approved flow is closed (kill switch, quota) says more than "not approved"
   for (const flow of ["TEXT", "IMAGE", "CONFIRM"] as const) {
     try {
       out.conversationId = (await check(flow)).bound ?? out.conversationId;
@@ -111,9 +114,10 @@ async function access(owner: string | undefined, label: string, userId: string, 
     } catch (e) {
       if (!(e instanceof MentorError)) throw e;
       out.reason ??= e.message;
+      if (units.some((u) => u.startsWith(`${prefix}-${flow}#`))) approvedReason ??= e.message;
     }
   }
-  return out;
+  return { ...out, reason: approvedReason ?? out.reason };
 }
 
 export function localLive(env: Record<string, string | undefined> = process.env, o: { approvalPath?: string; usagePath?: string } = {}): LivePermit | null {
@@ -134,7 +138,7 @@ export function localLive(env: Record<string, string | undefined> = process.env,
   };
   return {
     scope,
-    access: (userId) => access(env.MENTOR_LOCAL_LIVE_USER, "lokal", userId, (flow) => room(env, "lokal", approvalPath, prefix, null, flow, async (u) => used(u))),
+    access: (userId) => access(env.MENTOR_LOCAL_LIVE_USER, "lokal", userId, approvalPath, prefix, (flow) => room(env, "lokal", approvalPath, prefix, null, flow, async (u) => used(u))),
     async provider(userId, conversationId, flow, image) {
       const { approval, unit, worst } = await admit(env, env.MENTOR_LOCAL_LIVE_USER, "lokal", approvalPath, prefix, userId, conversationId, flow, image, async (u) => used(u));
       // Checked again right before every COUNT/GENERATE line, so a provider built earlier never carries stale authorization.
@@ -195,7 +199,7 @@ export function previewLive(env: Record<string, string | undefined>, db: Supabas
   return {
     scope: "preview",
     origin,
-    access: (userId) => access(env.MENTOR_PREVIEW_OWNER_ID, "preview", userId, (flow) => room(env, "preview", approvalPath, prefix, null, flow, state)),
+    access: (userId) => access(env.MENTOR_PREVIEW_OWNER_ID, "preview", userId, approvalPath, prefix, (flow) => room(env, "preview", approvalPath, prefix, null, flow, state)),
     async provider(userId, conversationId, flow, image) {
       const { approval, unit, worst } = await admit(env, env.MENTOR_PREVIEW_OWNER_ID, "preview", approvalPath, prefix, userId, conversationId, flow, image, state);
       return budgetedProvider(modelGuard(openaiProvider(key)), { approval, count: openaiInputCounter(key), runId: conversationId, runner: "cloud-preview",

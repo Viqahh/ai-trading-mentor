@@ -1,3 +1,7 @@
+## Retest CONFIRM#2 aktif — menunggu satu langkah owner (14 Oktober 2026) — mendahului antrean di bawah
+
+**Satu antrean aktif:** owner membuka https://ai-trading-mentor-preview-3kmivgt62-viqahhs-projects.vercel.app/?c=46a15798-f49c-4ace-b4a9-53e36c0b3071, mencentang 2257.83 di "Periksa label", lalu mengirim pesan baru "apa maksudnya price tag itu?" (bukan "Coba lagi"). Satu attempt, maks 4 HTTP. Setelahnya agent mereview, mematikan scope dan merekonsiliasi receipt. Rincian: [runbook](reviews/D61-VERCEL-PREVIEW-PREP.md).
+
 ## Smoke cloud: TEXT/IMAGE lolos, CONFIRM gagal → penyebab ref UUID rusak, fix ta3-p6 offline (14 Oktober 2026) — mendahului antrean di bawah
 
 - **Live mati:** scope disabled, env `MENTOR_PREVIEW_LIVE=off`. Ledger cloud = lokal: 394 HTTP / USD0.7728151 (export 24 baris).

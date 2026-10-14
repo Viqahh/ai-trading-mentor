@@ -131,3 +131,23 @@ Belum diuji (butuh cloud): build/runtime Vercel, Auth redirect HTTPS, cookie ses
   - Retest CONFIRM butuh worst 4 HTTP (2 × COUNT+GENERATE; observer cache 0 HTTP), jadi tidak muat.
   - Approval juga menyatakan tanpa perubahan prompt, sementara fix ini `ta3-p6`.
   - Karena itu tidak ada retest live tanpa keputusan owner.
+
+## Retest CONFIRM#2 disiapkan dan diaktifkan (14 Oktober 2026)
+- **Keputusan owner:** ta3-p6 untuk Preview + satu retest `CLOUD-PREVIEW-CONFIRM#2` maks 4 HTTP; max_requests TOTAL 398, max_cost tetap USD0.8692049, ledger tidak direset. Approval (`ae7822a`) kini hanya mengizinkan `CONFIRM#2`.
+- **Permit:**
+  - Unit per alur diambil dari approval (tepat satu; tidak ada atau lebih dari satu = ditolak).
+  - Batas scope preview dibaca dari baris DB. Scope dinaikkan 14/7 → 16/8, flow cap per unit tetap (CONFIRM 4).
+  - TEXT/IMAGE/#1 tertutup.
+  - Test DB: CONFIRM → `#2`, tepat COUNT/GENERATE ×2, lalu attempt kedua ditolak sebelum HTTP; reserve DB di luar jatah → `SCOPE`/`REQUESTS`. Gagal pada permit lama (routing ke `CONFIRM#1`).
+- **Percakapan yang sama di URL baru:** `?c=<conversation_id>` (kepemilikan dicek server; e2e: owner dari browser baru membuka percakapannya, user lain tidak).
+  - Cloud read-only: `46a15798…` milik owner, READY tanpa pending.
+  - Gambar `dc22767a…` hash canonical clear `0ee49ec7…`.
+  - Satu observation `d752a2fa…` ta3-o2/schema 1/openai/gpt-6-sol (requested = resolved), hash = snapshot, `lbl-10` = PRICE_TAG 2257.83 → cache observer 0 HTTP.
+- **Turn baru, bukan Coba lagi:** retry turn ta3-p5 yang FAILED → claim `VERSION_CHANGED` (STATE_CONFLICT "kirim sebagai pesan baru"), 0 call. Turn baru berjalan dengan ta3-p6 di observation cache (test DB).
+- **Checks:** unit 378/378, DB 78/78, e2e 36/36, lint, typecheck, build. Loader membaca approval baru dari cwd yang hanya berisi file trace.
+- **Deploy:** `dpl_GuxnbcpZZuscDSuyYXDGuDRN1eJN` = https://ai-trading-mentor-preview-3kmivgt62-viqahhs-projects.vercel.app.
+  - Target Preview (null), READY, sin1, tanpa alias, 302 SSO.
+  - Log build mencetak ketiga file trace.
+  - Source terdeploy identik dengan commit (approval, permit, compile, validate, UI).
+  - Env `MENTOR_PREVIEW_LIVE=on` hanya Preview.
+- **Scope aktif setelah verifikasi:** 394 / USD0.7728151; scope 12/16 HTTP, 6/8 generation; `CONFIRM#2` 0/4; terikat `46a15798…`.

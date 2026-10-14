@@ -136,6 +136,7 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
 
 ## 11. Known limits pilot (14 Okt 2026)
 - **SYMBOL (keputusan owner):** penjelasan simbol sesuai label terkonfirmasi, tetapi kutipan evidence label SYMBOL belum konsisten (trial `70fe700f`, T5-SYMBOL#1). Must historis tetap; bukan PASS.
+- Konfirmasi label TIMEFRAME belum punya repeat khusus TA5 ([review Codex](../reviews/TA5-CODEX-INDEPENDENT-REVIEW.md) F4).
 - Clear.png saja (opsi A); gambar lain tidak dikirim. Latency gambar ±20–35 s. Repair masih terjadi di jalur gambar. Materi draft.
 - Akses Hobby: satu Shareable Link per akun dan per deployment; redeploy selama pilot berarti link baru.
 

@@ -14,6 +14,7 @@ Updated: 14 Oktober 2026 · Disusun dari review AI yang sudah ada; **tidak ada e
 - **Rubric pass ≠ kelengkapan must.** Rubric (skor 0–2, lulus ≥8 tanpa critical) menilai kualitas jawaban keseluruhan. Kelengkapan must memeriksa apakah setiap butir must tertulis terpenuhi.
 - Menurut AI: rubric 15/16 lolos (93.75%), 0 critical. Kelengkapan must 13/16 (H03, H06, T5-SYMBOL belum lengkap).
 - Detail per unit: [review AI](TA5-QUALITY-CHECKS-AI-REVIEW.md).
+- Review independen Codex (AI, skor per tahap; must 13 YES / 2 PARTIAL / 1 NO; verdict AI ACCEPT WITH LIMITATIONS untuk pilot privat clear-only): [TA5-CODEX-INDEPENDENT-REVIEW](TA5-CODEX-INDEPENDENT-REVIEW.md). Skor di sana adalah judgment AI, bukan skor manusia.
 
 ## Temuan yang tersisa
 1. **SYMBOL — known limitation (keputusan owner 14 Okt).** Penjelasan simbol sesuai label yang dikonfirmasi (WETH/USDC), tetapi kutipan evidence label SYMBOL belum konsisten (trial `70fe700f`, T5-SYMBOL#1). Must historis tetap; hasilnya **tidak** ditandai PASS. Dibawa sebagai batasan pilot privat clear-only.

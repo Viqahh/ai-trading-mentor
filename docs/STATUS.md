@@ -1,3 +1,6 @@
+## TA5 diarsipkan; fix TIMEFRAME dipersempit (v2) (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Review eksternal 4c1e852: pengecualian kutipan v1 juga membebaskan OTHER/TIME_AXIS dan label numerik murni (9999 bisa "mengesahkan" harga; belum deploy, tidak terjadi di pilot) → v2: hanya SYMBOL/TIMEFRAME terkonfirmasi, dikutip, bertext huruf · regression reproducer gagal pada 4c1e852 (4) dan lolos sekarang · laporan pilot dikoreksi: T1 4 call tutor = 3 INVALID + 1 VALID; biaya attempt USD0,003304 / USD0,0032235 · unit 392, DB 81, e2e 40, build · scope/env off; ledger 498 / USD0,988762 · TA5 diarsipkan dengan known limits; fix TIMEFRAME belum terverifikasi live
+
 ## Pilot TA5 selesai dan ditutup (14 Oktober 2026)
 Updated: 14 Oktober 2026 · 3 tester (consent tercatat), 10 turn: 4 teks, 3 gambar, 3 konfirmasi; 9/10 lolos di attempt pertama · T1 konfirmasi TIMEFRAME "1h": attempt 1 gagal (primary + repair "Angka 1 tanpa label"), retry user → repair lolos; mekanisme terbukti: label non-harga terkonfirmasi tidak bisa dikutip apa adanya → fix validator offline quote-confirmed-meta-label-v1 + regression (belum deploy) · pilot 32/90 HTTP, +USD0,0645099 · scope/env off, ekspor +64 baris, lokal = cloud 498 / USD0,988762 · unit 387, DB 81, e2e 40, build · TA5 siap ditutup dengan known limits (keputusan owner)
 

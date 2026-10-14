@@ -20,17 +20,24 @@ Sumber: `mentor_turns`, `provider_calls`, ledger `mentor_ai_requests/usage` (clo
 ## Kejadian T1 (test1) — turn `444960dd`, "1 h timeframe maksudnya gmn?"
 - **Jenis:** **retry user** pada turn yang sama ("Coba lagi": `client_turn_id` sama, `attempt_count` 2). Bukan replay dan bukan pesan baru.
   - Attempt 1: jawaban pertama INVALID → repair otomatis INVALID → FAILED OUTPUT_INVALID (4 HTTP).
-  - Attempt 2: jawaban pertama INVALID → repair OK → COMPLETED (4 HTTP).
+  - Attempt 2: jawaban pertama INVALID → repair VALID → COMPLETED (4 HTTP).
+  - Total **4 call tutor: 3 INVALID + 1 VALID**, termasuk 2 repair call. (Koreksi: versi awal laporan menulis "keempat penolakan".)
 - **Input:** konfirmasi `lbl-2` dari observation aktif `cc6b6928` (Sol ta3-o2, snapshot `30ab785c`). `lbl-2` = **TIMEFRAME "1h"**; input konfirmasi benar.
-- **Keempat penolakan:** `Angka 1 tanpa label gambar terkonfirmasi`. Diagnostik provider normal (completed, 190–298 token output). Teks output yang ditolak tidak disimpan (capture mati di produksi, sesuai kebijakan) dan tidak direkonstruksi.
+- **Ketiga output INVALID:** `Angka 1 tanpa label gambar terkonfirmasi`.
+  - Diagnostik provider normal (completed, 190–298 token output). Status OK di ledger adalah delivery provider, bukan verdict validator.
+  - Teks output yang ditolak tidak disimpan (capture mati di produksi, sesuai kebijakan) dan tidak direkonstruksi.
 - **Mekanisme yang terbukti** (regression offline): di SUMMARY/OBSERVATION/INTERPRETATION hanya label **harga** terkonfirmasi yang mengesahkan angka. Akibatnya teks label TIMEFRAME yang dikonfirmasi dan dikutip ("1h") selalu ditolak sebagai "Angka 1". Jawaban yang akhirnya lolos menghindari digit ("selama satu jam").
   - Bentuk tepat output yang ditolak (mis. "1h" atau "1 jam") tidak diketahui.
-- **Dampak:** satu pesan T1 gagal sekali, lalu lolos dengan Coba lagi. Biaya attempt gagal: committed USD0.0032 (4 HTTP). Tidak ada output salah yang tampil; tidak ada angka harga tanpa label.
+- **Dampak:** satu pesan T1 gagal sekali, lalu lolos dengan Coba lagi. Tidak ada output salah yang tampil; tidak ada angka harga tanpa label.
+- **Biaya per attempt** (urutan timestamp ledger; koreksi dari "USD0.0032"; receipt historis tidak diubah):
+  - Attempt 1 (gagal): GENERATE `a3328565` USD0.0004637 + `f35babb5` USD0.0004403 + 2 COUNT → committed **USD0.003304** (4 HTTP).
+  - Attempt 2 (lolos): `6b59476d` USD0.0004097 + `4879188c` USD0.0004138 + 2 COUNT → **USD0.0032235** (4 HTTP).
 - **Perbaikan offline** (belum di-deploy, pilot sudah ditutup):
-  - Teks persis label SYMBOL/TIMEFRAME yang **dikonfirmasi dan dikutip** di section itu boleh ditulis apa adanya (`quote-confirmed-meta-label-v1`, tercatat di identitas eval).
-  - Tetap ditolak: "1 jam", angka "1" sebagai harga (D-59), label yang tidak dikutip atau belum dikonfirmasi, token lain.
-  - Regression gagal pada validator lama. Prompt/model tidak berubah.
-  - Ini menyentuh known limit TIMEFRAME dari review Codex (F4); belum ada bukti live setelah perbaikan.
+  - v1 (`4c1e852`, `quote-confirmed-meta-label-v1`) terlalu luas menurut [review eksternal](TA5-TIMEFRAME-FIX-EXTERNAL-REVIEW.md): label OTHER/TIME_AXIS dan metadata numerik murni (mis. "9999") ikut dikecualikan, sehingga bisa "mengesahkan" angka harga. Celah ini ada pada perubahan yang belum di-deploy; tidak terjadi di pilot.
+  - **v2 (`quote-confirmed-meta-label-v2`, tercatat di identitas eval):** hanya label SYMBOL/TIMEFRAME yang dikonfirmasi, dikutip section itu, dan teksnya memuat huruf yang boleh ditulis apa adanya (mis. "1h"). Metadata tidak pernah mengesahkan harga; harga tetap butuh PRICE_AXIS/PRICE_TAG terkonfirmasi.
+  - Tetap ditolak: OTHER/TIME_AXIS, label numerik murni, "1 jam", angka "1" sebagai harga (D-59), label tidak dikutip/belum dikonfirmasi, ref asing, token lain ("1h1", "11h", "1h.5").
+  - Regression memakai reproducer reviewer (tiga kasus 9999 ditolak, 1h diterima, harga bare 1 ditolak) plus kasus lama. Prompt/model tidak berubah.
+  - Menyentuh known limit TIMEFRAME dari review Codex (F4). **Belum ada bukti live** setelah perbaikan.
 
 ## Catatan kualitas lain (review agent, bukan acceptance manusia)
 - Jawaban teks/gambar tanpa sinyal, harga live atau angka tanpa label.

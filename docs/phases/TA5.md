@@ -1,5 +1,5 @@
 # TA5 — Pilot mentor standalone (PROPOSED)
-Updated: 14 Oktober 2026 · **Pilot tiga tester SELESAI dan ditutup** (scope/env off; ledger lokal = cloud 498 / USD0.988762). 9/10 turn lolos di attempt pertama; satu konfirmasi TIMEFRAME T1 gagal lalu lolos setelah Coba lagi → perbaikan validator offline (belum di-deploy). [Laporan pilot](../reviews/TA5-PILOT-REPORT.md).
+Updated: 14 Oktober 2026 · **DIARSIPKAN: pilot privat standalone selesai dengan known limits.** Scope/env off; ledger lokal = cloud 498 / USD0.988762. Fix TIMEFRAME (`quote-confirmed-meta-label-v2`) lulus regression offline tetapi **belum terverifikasi live** dan belum di-deploy. [Laporan pilot](../reviews/TA5-PILOT-REPORT.md) · [review eksternal fix](../reviews/TA5-TIMEFRAME-FIX-EXTERNAL-REVIEW.md).
 
 ## 1. Tujuan dan batas
 Pilot **standalone** (mode belajar tanpa host chart): beberapa tester memakai mentor di Preview privat dengan OpenAI nyata, untuk mengukur kegunaan, kualitas jawaban, latency dan biaya pada pemakaian bebas. Pilot ini bukan rilis publik.
@@ -157,3 +157,9 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
 - Owner membuat Shareable Link deployment itu. Agent mengaktifkan `PILOT-T1..T3`.
 - Tiap tester login dan menyetujui ketentuan. Agent memeriksa `consented_at` dan saldo per scope.
 - Production tidak di-deploy.
+
+## 14. Arsip (14 Okt 2026)
+- **Selesai:** quality checks (acceptance owner atas 3 paket); pilot 3 tester (10 turn, 9/10 lolos di attempt pertama); penutupan scope/env, ekspor dan rekonsiliasi.
+- **Known limits:** SYMBOL citation belum konsisten; contoh H03 / win rate H06 belum lengkap; definisi wick perlu presisi (kurasi lesson); materi draft; clear.png saja (gambar nyata di luar scope); latency gambar ±18–22 s pada sampel kecil.
+- **Fix TIMEFRAME v2:** offline, regression PASS (reproducer review eksternal + kasus lama), tidak di-deploy dan tanpa bukti live. Verifikasi live hanya bersama milestone berikutnya yang disetujui owner.
+- Tidak ada pilot, API atau budget aktif. Sisa approval tidak dipakai otomatis.

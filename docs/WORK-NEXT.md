@@ -1,3 +1,11 @@
+## TA5 diarsipkan — tidak ada antrean aktif (14 Oktober 2026)
+
+- **TA5:** pilot privat standalone selesai dengan known limits (lihat [TA5 §14](phases/TA5.md)). Scope/env off; ledger lokal = cloud 498 / USD0.988762.
+- **Fix TIMEFRAME v2** lulus regression offline (review eksternal 4c1e852 ditutup); belum di-deploy dan belum terverifikasi live.
+- **Masih tertunda dari sebelumnya:** keputusan owner atas deployment Production yang tidak disengaja (HTTP 500); TA4 menunggu target host dan sumber chart.
+
+**Tidak ada antrean aktif.** Milestone berikutnya menunggu keputusan owner.
+
 ## TA5 pilot selesai — keputusan penutupan TA5 (14 Oktober 2026) — mendahului antrean di bawah
 
 - **Hasil pilot:** ketiga tester mencoba teks, gambar dan konfirmasi. 9/10 turn lolos di attempt pertama; T1 konfirmasi TIMEFRAME "1h" gagal (validator: angka dari label non-harga) lalu lolos setelah Coba lagi + repair.

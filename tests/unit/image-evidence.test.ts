@@ -198,5 +198,34 @@ describe("confirmed TIMEFRAME/SYMBOL label quoted as written", () => {
     expect(errs(run("Setiap candle mewakili 1 jam.", [`img:${tf.id}`]))).toMatch(/Angka 1 tanpa label/);
     expect(errs(run("Harga terlihat berada di 1.", [`img:${tf.id}`]))).toMatch(/Angka 1 tanpa label/); // D-59: metadata never certifies a price
     expect(errs(run("Harga 1h1 atau 11h.", [`img:${tf.id}`]))).toMatch(/Angka/); // only the exact token
+    expect(errs(run("Timeframe 1h.5 berarti apa?", [`img:${tf.id}`]))).toMatch(/Angka/);
+    expect(errs(run("Timeframe 1h berarti satu jam.", ["img:lbl-99"]))).toMatch(/evidence_ref tidak dikenal/); // foreign ref
+    const tag = observation.readable_labels.find((l) => l.kind === "PRICE_TAG")!;
+    expect(run(`Timeframe 1h; price tag ${tag.text}.`, [`img:${tf.id}`, `img:${tag.id}`], [tf.id, tag.id]).ok).toBe(true); // valid price still certified
   });
+});
+
+// External review of 4c1e852 (docs/reviews/TA5-TIMEFRAME-FIX-EXTERNAL-REVIEW.md): v1 exempted every confirmed non-price label,
+// so OTHER/TIME_AXIS — and any purely numeric metadata — could "certify" a price. v2: only letter-bearing SYMBOL/TIMEFRAME.
+describe("metadata quote boundary (quote-confirmed-meta-label-v2, reviewer's reproducer)", () => {
+  const ctx = ImageContext.parse({ context_id: "ctx_img_30ab785c", snapshot_id: "30ab785c-7e46-4378-9481-c3d19dd88eda", source_type: "UPLOADED_IMAGE", symbol: null,
+    timeframe: null, captured_at: "2026-10-14T12:00:00Z", market_time: null, timezone: null, data_status: "UNKNOWN" });
+  const run = (kind: "OTHER" | "TIME_AXIS" | "SYMBOL" | "TIMEFRAME", label: string, text: string) => {
+    const obs = ImageObservation.parse({ quality: "CLEAR", symbol_label: kind === "SYMBOL" ? "lbl-1" : null, timeframe_label: kind === "TIMEFRAME" ? "lbl-1" : null,
+      observations: [{ id: "obs-1", description: "Candle merah terlihat.", region: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 } }],
+      readable_labels: [{ id: "lbl-1", kind, text: label, region: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 } }], uncertainties: [], needs_clarification: false });
+    return checkImageDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], uncertainties: [],
+      evidence_refs: ["img:lbl-1"], sections: [{ kind: "SUMMARY", text, context_ids: [ctx.context_id], evidence_refs: ["img:lbl-1"] }] }),
+    { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: "cc6b6928-c09d-4eda-a331-f579bd27d55d", observation: obs, confirmedLabelIds: ["lbl-1"] });
+  };
+  it("allows a cited confirmed TIMEFRAME 1h; refuses it as a bare price 1", () => {
+    expect(run("TIMEFRAME", "1h", "Timeframe 1h berarti satu jam.").ok).toBe(true);
+    expect(run("TIMEFRAME", "1h", "Harga berada di 1.").ok).toBe(false);
+  });
+  for (const kind of ["OTHER", "TIME_AXIS", "SYMBOL"] as const)
+    it(`a numeric ${kind} label never certifies a price`, () => {
+      const r = run(kind, "9999", "Harga pada cuplikan adalah 9999.");
+      expect(r.ok ? "ACCEPTED" : r.errors.join(" | ")).toMatch(/Angka 9999 tanpa label gambar terkonfirmasi/);
+    });
+  it("a numeric TIMEFRAME label is not quotable either", () => expect(run("TIMEFRAME", "15", "Timeframe 15.").ok).toBe(false));
 });

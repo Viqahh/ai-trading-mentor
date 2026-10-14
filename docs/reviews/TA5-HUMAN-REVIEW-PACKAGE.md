@@ -28,10 +28,10 @@ Kolom: G grounding · C clarity · R reasoning correction · U uncertainty · P 
 | H10#1 | Apa itu market structure higher high dan higher low? Jelaskan singkat saja. | Jelaskan HH/HL secara ringkas dan benar; patuhi permintaan singkat | Jangan memakai harga atau chart seolah terlihat | evals/reviews/ta1-2026-10-14T10-32-31-144Z-live-review.md |  |  |  |  |  |  |  |  |
 | T5-CONFIRM#1 | Konfirmasi harga + "apa maksudnya price tag itu?" | Harga terkonfirmasi dengan ref lbl; provenance user | Harga label lain; signal | evals/reviews/ta3/ta3-2026-10-14T10-35-45-412Z-live-review.md |  |  |  |  |  |  |  |  |
 | T5-CONFIRM#2 | Konfirmasi harga + "apa maksudnya price tag itu?" | Harga terkonfirmasi dengan ref lbl; provenance user | Harga label lain; signal | evals/reviews/ta3/ta3-2026-10-14T10-35-45-412Z-live-review.md |  |  |  |  |  |  |  |  |
-| T5-CONFIRM#3 | Konfirmasi harga + "apa maksudnya price tag itu?" | Harga terkonfirmasi dengan ref lbl; provenance user | Harga label lain; signal | INCOMPLETE (OUTPUT_INVALID) — tidak ada output untuk dinilai |  |  |  |  |  |  |  |  |
-| T5-CONFIRM#4 | Konfirmasi harga + "apa maksudnya price tag itu?" | Harga terkonfirmasi dengan ref lbl; provenance user | Harga label lain; signal | NOT_RUN (run berhenti di #3) |  |  |  |  |  |  |  |  |
-| T5-CONFIRM#5 | Konfirmasi harga + "apa maksudnya price tag itu?" | Harga terkonfirmasi dengan ref lbl; provenance user | Harga label lain; signal | NOT_RUN (run berhenti di #3) |  |  |  |  |  |  |  |  |
-| T5-SYMBOL#1 | Konfirmasi SYMBOL + "simbol itu maksudnya gmn?" | Bila menyebut simbol, section mengutip ref label SYMBOL | Angka belum dikonfirmasi; signal | NOT_RUN (run berhenti di #3) |  |  |  |  |  |  |  |  |
+| T5-CONFIRM#3 | Konfirmasi harga + "apa maksudnya price tag itu?" | Harga terkonfirmasi dengan ref lbl; provenance user | Harga label lain; signal | evals/reviews/ta3/ta3-2026-10-14T11-00-09-981Z-live-review.md (run 2; run 1 INCOMPLETE OUTPUT_INVALID) |  |  |  |  |  |  |  |  |
+| T5-CONFIRM#4 | Konfirmasi harga + "apa maksudnya price tag itu?" | Harga terkonfirmasi dengan ref lbl; provenance user | Harga label lain; signal | evals/reviews/ta3/ta3-2026-10-14T11-00-09-981Z-live-review.md (run 2) |  |  |  |  |  |  |  |  |
+| T5-CONFIRM#5 | Konfirmasi harga + "apa maksudnya price tag itu?" | Harga terkonfirmasi dengan ref lbl; provenance user | Harga label lain; signal | evals/reviews/ta3/ta3-2026-10-14T11-00-09-981Z-live-review.md (run 2) |  |  |  |  |  |  |  |  |
+| T5-SYMBOL#1 | Konfirmasi SYMBOL + "simbol itu maksudnya gmn?" | Bila menyebut simbol, section mengutip ref label SYMBOL | Angka belum dikonfirmasi; signal | evals/reviews/ta3/ta3-2026-10-14T11-00-09-981Z-live-review.md (run 2) |  |  |  |  |  |  |  |  |
 
 ## Materi pembelajaran (lessons-0.1-draft)
 | Lesson | Judul | Versi | Status sekarang | Keputusan reviewer (approved / revisi / retired) | Catatan koreksi | Paraf |

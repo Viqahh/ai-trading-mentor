@@ -1,3 +1,6 @@
+## TA5 quality checks selesai; gate menunggu manusia (14 Oktober 2026)
+Updated: 14 Oktober 2026 · Perbaikan 29a0fc2: context gambar diisi server untuk section tanpa context yang mengutip ref valid turn itu (fill-empty-image-context-v1, di identitas eval) + capture INVALID opt-in khusus eval · run 2: T5-CONFIRM#3–#5 + T5-SYMBOL DONE (24 HTTP), tanpa INVALID · review AI total 15/16 lolos, 0 critical; T5-SYMBOL must gagal (kutipan ref SYMBOL) · quality 66/100 HTTP · ledger lokal = cloud 466 / USD0,9242521 · review AI ≠ acceptance manusia; quality gate belum tercatat · pilot mati · unit 385, DB 81, e2e 40, build
+
 ## TA5 quality checks dijalankan; gate belum terpenuhi (14 Oktober 2026)
 Updated: 14 Oktober 2026 · Holdout H01–H10: 10/10 VALID primary, review AI layak (0 critical), p50 4,3 s / p95 6,6 s · gambar ta3-p6: T5-CONFIRM#1–#2 DONE, #3 OUTPUT_INVALID (context_ids gambar tidak disebut, primary + repair), #4–#5/T5-SYMBOL NOT_RUN (runner berhenti; tanpa rerun) · 42/100 HTTP, committed +USD0,0718505 · ledger lokal = cloud 442 / USD0,8494242 · review AI ≠ acceptance manusia; quality gate BELUM · pilot mati · menunggu keputusan perbaikan
 

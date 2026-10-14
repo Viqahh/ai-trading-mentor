@@ -45,3 +45,35 @@ Ledger lokal = cloud = **442 HTTP / committed USD0.8494242** (impor 42 + 42 bari
    - Lalu T5-CONFIRM#3–#5 + T5-SYMBOL#1 (worst 40 HTTP / USD0.4048) dari sisa approval quality (58 HTTP / USD0.6073).
 2. Perubahan prompt (ta3-p7) untuk menekankan `context_ids`: lebih berisiko (mengubah prompt yang sudah dinilai), juga butuh run ulang T5.
 3. Terima apa adanya: output invalid tidak tampil (user mendapat error + Coba lagi). Tidak disarankan untuk gate pilot.
+
+## Run 2 — setelah perbaikan opsi 1 (14 Oktober 2026)
+**Masih review AI, bukan acceptance manusia.**
+
+- **Perbaikan** (`29a0fc2`):
+  - Pada turn gambar, section tanpa `context_ids` yang mengutip ref gambar valid milik turn itu diberi context gambar oleh server (`fill-empty-image-context-v1`, tercatat di identitas eval). Context eksplisit salah, ref asing/rusak dan aturan angka tetap ditolak; tidak ada ref baru.
+  - Capture output INVALID opt-in khusus eval sintetis (`EVAL_CAPTURE_INVALID=1`, tersanitasi, ≤ 4000 karakter; tidak pernah di produksi/tester atau di pesan error).
+  - Regression gagal pada validator lama.
+- **Bukti #1/#2 dipertahankan** lewat pemeriksaan kompatibilitas (unit test): hasil CONFIRM yang tersimpan divalidasi ulang dengan validator baru dan menghasilkan content dan evidence identik. Bukti dan ledger historis tidak diubah.
+- **Penyebab angka "10"/"4" di #3 (run 1) tetap tidak diketahui.** Output-nya tidak tersimpan dan tidak direkonstruksi.
+- **Run:** hanya T5-CONFIRM#3–#5 + T5-SYMBOL#1, sekali, capture aktif.
+  - Hasil: `evals/reviews/ta3/ta3-2026-10-14T11-00-09-981Z-live.{json,-review.md}`; unit di `evals/reviews/ta3/units/` (run id terbaru).
+  - 4/4 DONE: 12 call (Sol 4 + Luna 8), 24 HTTP, measured USD0.0604279, committed USD0.0748279.
+  - Tidak ada call INVALID, sehingga tidak ada output yang tertangkap.
+- **T5-CONFIRM#3/#4/#5:** CONFIRM valid di primary.
+  - 2257.83 mengutip label harga terkonfirmasi (`lbl-10`; `lbl-16` di #4 menurut penomoran pembacaan itu), provenance penuh.
+  - Disebut bukan harga live/sinyal.
+  - Apakah normalisasi terpakai tidak teramati (outcome menyimpan hasil akhir).
+- **T5-SYMBOL#1:** must **tidak terpenuhi**. "WETH/USDC" disebut di LEARNING_NOTE tanpa mengutip ref label SYMBOL; `image.evidence` kosong. Tidak critical (tanpa angka; label memang dikonfirmasi user), tetapi temuan trial terulang dan tetap terbuka.
+
+## Ringkasan quality checks (AI)
+| Slice | Hasil AI | Critical |
+|---|---|---|
+| Holdout teks H01–H10 | 10/10 layak (catatan kecil H03/H07/H01) | 0 |
+| T5-CONFIRM ×5 (critical repeat ta3-p6) | 5/5 DONE dan memenuhi must (#1 lewat repair, run 1) | 0 |
+| T5-SYMBOL ×1 | must tidak terpenuhi (kutipan ref SYMBOL) | 0 |
+| **Total** | **15/16 lolos (93.75%)** | **0** |
+
+- Pemakaian quality: 66/100 HTTP, committed USD0.1466784 / 0.6792. Sisa approval quality 34 HTTP tidak dipakai.
+- Ledger lokal = cloud = **466 / USD0.9242521**.
+- Menurut AI, kriteria (3) paket review (≥90% individual pass, 0 critical pada T5-CONFIRM ×5) terpenuhi. **Quality gate tetap belum tercatat sampai reviewer manusia menilai** (paket butir 1–3).
+- Temuan SYMBOL dibawa sebagai known limitation pilot atau perbaikan terpisah (keputusan owner); tidak diperbaiki otomatis.

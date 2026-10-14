@@ -1,5 +1,5 @@
 # TA5 — Pilot mentor standalone (PROPOSED)
-Updated: 14 Oktober 2026 · **Quality checks dijalankan sekali (42/100 HTTP): holdout 10/10 layak (review AI); gambar HALTED di T5-CONFIRM#3 (OUTPUT_INVALID: context_ids gambar), #4–#5 dan T5-SYMBOL belum berjalan. Quality gate BELUM terpenuhi; live pilot mati.** [Review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md). Riwayat: keputusan owner 14 Okt; persiapan offline (§9).
+Updated: 14 Oktober 2026 · **Quality checks selesai (66/100 HTTP): review AI 15/16 lolos, 0 critical — holdout 10/10, T5-CONFIRM ×5 5/5 (setelah perbaikan context gambar 29a0fc2), T5-SYMBOL must tidak terpenuhi. Quality gate menunggu acceptance manusia; akun tester belum ada; live pilot mati.** [Review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md). Ledger 466 / USD0.9242521 (lokal = cloud).
 
 ## 1. Tujuan dan batas
 Pilot **standalone** (mode belajar tanpa host chart): beberapa tester memakai mentor di Preview privat dengan OpenAI nyata, untuk mengukur kegunaan, kualitas jawaban, latency dan biaya pada pemakaian bebas. Pilot ini bukan rilis publik.
@@ -119,7 +119,7 @@ Pilot mengukur p50/p95 per alur dari `provider_calls`. Usulan: tidak mengubah mo
 
 ## 10. Checklist aktivasi (berurutan; live hanya setelah semua tercentang)
 1. [ ] Owner membuat 3 akun tester di Supabase Dashboard (Authentication → Add user → auto-confirm). Password dikirim ke tester lewat kanal aman, bukan chat ini. Owner memberi agent 3 user ID.
-2. [~] Owner memberi "go" untuk quality checks — **dijalankan 14 Okt**: holdout selesai; gambar berhenti di T5-CONFIRM#3. Sisa unit menunggu keputusan perbaikan ([review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md)). Ledger 442 / USD0.8494242 (lokal = cloud).
+2. [x] Quality checks dijalankan (14 Okt): holdout 10/10; gambar run 1 berhenti di T5-CONFIRM#3 → perbaikan 29a0fc2 → run 2 T5-CONFIRM#3–#5 + T5-SYMBOL DONE. 66/100 HTTP, ledger 466 / USD0.9242521 (lokal = cloud). [Review AI](../reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md).
    - Agent menjalankan: `EVAL_SET=holdout EVAL_MODE=live EVAL_MAX_CALLS=20 npm run eval:ta1`;
    - lalu: `EVAL_SET=ta5 EVAL_MODE=live EVAL_MAX_CALLS=30 MENTOR_OBSERVER_MODEL=gpt-6-sol npm run eval:ta3`.
    - Selesai dengan review AI, tanpa rerun otomatis.

@@ -1,3 +1,17 @@
+## TA5 quality checks selesai (review AI) — menunggu acceptance manusia dan akun tester (14 Oktober 2026) — mendahului antrean di bawah
+
+- **Hasil AI:** 15/16 lolos, 0 critical.
+  - Holdout 10/10.
+  - T5-CONFIRM ×5 lolos setelah perbaikan context gambar (29a0fc2).
+  - T5-SYMBOL: simbol terkonfirmasi disebut tanpa kutipan ref (temuan terbuka, non-critical).
+- **Ledger:** 66/100 HTTP quality; lokal = cloud = 466 / USD0.9242521. Pilot mati.
+- **Rincian:** [review AI](reviews/TA5-QUALITY-CHECKS-AI-REVIEW.md), [paket review manusia](reviews/TA5-HUMAN-REVIEW-PACKAGE.md).
+
+**Satu antrean aktif:**
+- reviewer manusia mengisi paket review (Gate B 46, TA3 24, quality TA5) agar quality gate tercatat;
+- owner membuat 3 akun tester dan memutuskan temuan SYMBOL (known limitation atau perbaikan terpisah);
+- setelah itu agent menjalankan TA5 §10 langkah 4–7.
+
 ## TA5 quality checks: holdout lolos review AI, gambar berhenti di T5-CONFIRM#3 — keputusan owner (14 Oktober 2026) — mendahului antrean di bawah
 
 - **Run sekali:** 42 dari 100 HTTP, committed +USD0.0718505. Ledger lokal = cloud = 442 / USD0.8494242 (impor ulang 0). Pilot tetap mati.

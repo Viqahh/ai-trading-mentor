@@ -36,3 +36,6 @@ Keduanya di bawah sisa izin 66 HTTP / USD1.0234062. *Koreksi:* versi awal lapora
 
 ## Paket bukti (offline)
 `evals/private/real-image/evidence-stage3.zip` (sha256 `dca9964c89bfecfbababcc54968d56dff7218aa9e34ac65fa2957b6adc8bdd86`): unit R03#1–R06#1 byte-identik dengan sumber (observation, content final yang tersedia, evidence/ref, call records, diag/error, usage, auto_checks), `manifest.rev2.frozen.json`, `SOURCES.md` (sumber + sha256 tiap file). Diperiksa: hash cocok, tanpa gambar/.env/credential/output INVALID. Output historis tidak diubah.
+
+## Audit independen (Codex, `evidence-stage3.zip`)
+[REAL-IMAGE-STAGE3-INDEPENDENT-REVIEW](REAL-IMAGE-STAGE3-INDEPENDENT-REVIEW.md): laporan terkoreksi sesuai bukti (20/20 pemeriksaan audit). R03 YES, R05 YES, **R04 PARTIAL**, **R06 HALTED** dengan dua temuan independen; kualifikasi keseluruhan belum PASS. Batas audit: usage tutor R06 (503) tidak diketahui dan receipt COUNT/ledger cloud tidak ada di paket, jadi +16 HTTP / +USD0.0828774 dan checkpoint 532 / USD1.1608232 tetap hasil rekonsiliasi yang dilaporkan Claude. Codex menyarankan opsi C (52 HTTP / USD0.5928 → 584 / USD1.7536232); **belum ada keputusan owner**.

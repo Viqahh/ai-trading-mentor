@@ -1,4 +1,5 @@
 ## Dataset chart nyata — draft offline dari salinan chat (15 Oktober 2026)
+Update: R04 pengganti (EUR/USD 300, Investing.com, tanggal market terlihat) diproses dan dianotasi (59 label); koreksi review AI Codex F1/F2 diterapkan (R08 71 label, spasi volume); paket review + zip dibangun ulang, link/hash/dimensi dicek; gate draft tinggal review/izin/approval · tetap NOT_REVIEWED, izin false, tanpa API/deploy/commit gambar
 Updated: 15 Oktober 2026 · empat lampiran dipulihkan sebagai salinan chat (file asli tidak ditemukan) ke fixtures/real/source/ · PNG final R01–R08 (processImage + turunan deterministik) dan fixtures/real/manifest.draft.json (draft anotasi NOT_REVIEWED, izin false) · gate dry-run: tersisa review/izin/approval; tidak ada masalah file/hash/dimensi/truth · R04 perlu diganti (tanpa tanggal market) · aturan lokasi berkas di AGENTS.md; artefak scratchpad dipindah ke .scratch/ (diabaikan Git, lint, typecheck, Vercel) · tanpa API/deploy/commit gambar; ledger 498 / USD0,988762
 
 ## Format angka chart nyata (D-63) — CLOSED offline oleh Codex atas 9731054; koreksi boundary tanda, v3 (15 Oktober 2026)

@@ -1,3 +1,6 @@
+## Batch REAL_IMAGE_EVAL ditutup; proposal MVP gambar nyata (OFFLINE) (15 Oktober 2026)
+Updated: 15 Oktober 2026 · batch evaluasi ditutup tanpa API tambahan; semua hasil/kegagalan historis tetap · koreksi mitigasi: konfirmasi user tidak memverifikasi jenis label (reproduksi sintetis Codex: spread salah jenis dapat mengesahkan harga setelah dicentang) · proposal MVP: gambar nyata kualitatif satu panel, angka observer tidak bisa dikonfirmasi sebagai harga, clear.png tetap · tanpa implementasi/deploy/aktivasi/live · docs/reviews/REAL-IMAGE-MVP-PROPOSAL.md
+
 ## Evaluasi terfokus profil ta3-o3/ta3-p10 — berhenti di R06#1 (15 Oktober 2026)
 Updated: 15 Oktober 2026 · approval 602 / USD2.1842294 (b60ea80) · R08#1 DONE must YES (needs_clarification true, satu follow_up satu panel, setelah 1 repair) · R06#1 stop: spread 53,0 tetap PRICE_AXIS (OHLC kini OTHER, bid/ask PRICE_TAG) · R01#1–5 NOT_RUN · ledger 550 / USD1.2518232 = cloud · laporan docs/reviews/REAL-IMAGE-PROFILE-O3-P10-RESULT.md · rekomendasi: known limitation spread, tanpa tambahan aturan prompt
 

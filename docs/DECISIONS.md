@@ -770,6 +770,12 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - Tidak membuka upload chart nyata di app, TA4 atau Production.
 - **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu. Review ulang Codex atas `a9003e9`: F1/F2 CLOSED offline; kriteria region dikunci sebelum live.
 
+## D-66 — MVP gambar nyata: kualitatif, satu panel, tanpa harga dari observer (15 Oktober 2026, offline)
+- **Alasan:** konfirmasi user tidak memverifikasi jenis label (spread salah jenis dapat mengesahkan harga); validator lama hanya menjaga angka di SUMMARY/OBSERVATION/INTERPRETATION (review Codex ab288a4).
+- **Keputusan owner:** selain fixture clear terverifikasi server, konfirmasi label harga ditolak dan tidak ada token angka di seluruh prosa; metadata terkonfirmasi tetap fakta terstruktur; text dan clear tetap. Kebijakan `real-image-qualitative-v1` di pipeline bersama (app + runner), terikat ke binding retry (`observer_config.image_output_policy`).
+- **Perubahan:** helper netral `context/reviewed-image.ts`; prompt gambar ta3-p11 (aturan kualitatif kondisional); validator mode kualitatif; GET `price_confirmable`; UI hanya centang symbol/timeframe pada gambar non-review. Permit OpenAI clear-only tidak berubah.
+- **Batas:** bukan full qualification PASS; tidak ada eval live; spesifikasi eval kualitatif baru menunggu keputusan.
+
 ## D-65 — Satu panel chart + jenis label observer (ta3-o3 / ta3-p10) (15 Oktober 2026, offline)
 - **Alasan:** REAL_IMAGE_EVAL R08 must NO (tidak meminta satu panel) dan R06 observer membaca spread sebagai PRICE_AXIS.
 - **Keputusan owner:** penjelasan gambar dibatasi ke satu panel chart utama lewat mekanisme klarifikasi yang ada (tanpa classifier/model/pipeline kedua); klasifikasi label diperjelas di observer. R04 tetap PARTIAL; tidak ada kewajiban menyebut tanggal di setiap jawaban.

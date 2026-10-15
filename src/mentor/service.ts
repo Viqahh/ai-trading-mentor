@@ -14,6 +14,7 @@ import {
 } from "./contracts/turn";
 import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, IMAGE_PROMPT_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "./core/compile";
 import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observerConfig, runImageAttempt, type ImageTrace } from "./image-turn";
+import { priceConfirmable, reviewedImageSha256 } from "./context/reviewed-image";
 import { providerIdentity, type MentorConfig } from "./core/config";
 import type { LivePermit } from "./core/local-live";
 import { generate, type CallRecord } from "./core/generate";
@@ -122,6 +123,7 @@ async function imageRestore(db: SupabaseClient, userId: string, conversationId: 
   const draft = atts.find((a) => a.status === "DRAFT");
   const sentIds = atts.filter((a) => a.status !== "DRAFT").map((a) => a.id);
   if (!sentIds.length) return { images: [], draft: draft ? view(draft) : null };
+  const reviewed = await reviewedImageSha256();
   const [snaps, obs, res] = await Promise.all([
     q(db.from("mentor_snapshots").select("id, payload").eq("owner_id", userId).in("id", sentIds)),
     q(db.from("mentor_image_observations").select("id, snapshot_id, payload, observer_version, observation_schema_version, model_requested, created_at")
@@ -135,6 +137,7 @@ async function imageRestore(db: SupabaseClient, userId: string, conversationId: 
       const s = snaps.find((x) => x.id === a.id)?.payload;
       return {
         snapshot_id: a.id, attachment: view(a), context: s?.context ?? null, user_claimed: s?.user_claimed ?? null,
+        price_confirmable: Boolean(s?.fixture_hash) && s.fixture_hash === reviewed, // D-66: server decides from the snapshot hash; missing → false
         observations: obs.filter((o) => o.snapshot_id === a.id).map((o) => ({ ...o, payload: safeObservation(ImageObservation.parse(o.payload)) })), // estimates masked
         resolutions: res.filter((r) => r.snapshot_id === a.id).map(({ mentor_turns, ...r }) =>
           ({ ...r, effective: [mentor_turns].flat()[0]?.status === "COMPLETED" })), // many-to-one embed: object at runtime
@@ -267,7 +270,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   // Confirmed labels must belong to the observation the next attempt will use; checked before claim/quota (TA3 §4.5).
   if (!existing && imageSel?.confirmed) {
     const { data: snapRow } = await db.from("mentor_snapshots").select("fixture_hash").eq("id", imageSel.attachment_id).eq("owner_id", userId).eq("conversation_id", conversationId).maybeSingle();
-    checkConfirmation(imageSel, snapRow ? await compatibleObservation(db, userId, imageSel.attachment_id, observerConfig(deps.cfg), snapRow.fixture_hash) : null);
+    checkConfirmation(imageSel, snapRow ? await compatibleObservation(db, userId, imageSel.attachment_id, observerConfig(deps.cfg), snapRow.fixture_hash) : null,
+      await priceConfirmable(snapRow?.fixture_hash)); // D-66: prices only on the reviewed image, from the server's hash
   }
   const callsProvider = (!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart);
   // Real-provider image turns only under the local permit; historical chart stays mock-only (no live approval).

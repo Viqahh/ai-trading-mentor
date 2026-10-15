@@ -8,6 +8,7 @@ import { providerIdentity, type MentorConfig } from "./core/config";
 import { generate, newImageBudget, type CallRecord, type GenerateResult } from "./core/generate";
 import { metadataOutcome, resolvedBaseState, unreadableOutcome, type ImageOutcome } from "./core/state";
 import { checkImageDraft, checkObservation } from "./core/validate";
+import { IMAGE_OUTPUT_POLICY, priceConfirmable } from "./context/reviewed-image";
 import { bindOutcomeState } from "./context/historical";
 import { retrieve } from "./knowledge/retrieve";
 import type { Provider } from "./providers/gemini";
@@ -22,14 +23,16 @@ const TUTOR_TIMEOUT_MS = 20_000;
 // D-61 owner decision (12 Oct 2026): 2000 after a Sol observer hit 1500 (E24#3, incomplete); was 1500. Single source for service and runner.
 export const OBSERVER_MAX_OUTPUT = 2_000;
 const CONFIRMABLE = new Set(["PRICE_AXIS", "PRICE_TAG", "SYMBOL", "TIMEFRAME"]);
+const PRICE_KINDS = new Set(["PRICE_AXIS", "PRICE_TAG"]);
 
-export type ObserverConfig = { observer_version: string; observation_schema_version: number; provider: string; model_requested: string; max_output_tokens: number };
+export type ObserverConfig = { observer_version: string; observation_schema_version: number; provider: string; model_requested: string; max_output_tokens: number;
+  /** D-66: the image output policy binds a turn's retry (old turns without it → VERSION_CHANGED); not a cache column */ image_output_policy: string };
 // Provider and observer model are part of the cache identity (D-61) and of the turn's retry binding (observer_config):
 // a test-double, another provider's or another observer model's reading is never reused, and a retry under another
 // observer model is refused at claim (VERSION_CHANGED) before any provider call or quota.
 export const observerConfig = (cfg: MentorConfig): ObserverConfig =>
   ({ observer_version: OBSERVER_VERSION, observation_schema_version: OBSERVATION_SCHEMA_VERSION, provider: providerIdentity(cfg).provider, model_requested: cfg.observerModel,
-    max_output_tokens: OBSERVER_MAX_OUTPUT }); // binds a turn's retry to the cap (old turns without it → VERSION_CHANGED); not a cache column
+    max_output_tokens: OBSERVER_MAX_OUTPUT, image_output_policy: IMAGE_OUTPUT_POLICY }); // binds a turn's retry to the cap (old turns without it → VERSION_CHANGED); not a cache column
 export const imageBinding = (attachmentId: string): SnapshotBinding => ({ snapshot_id: attachmentId, context_id: `ctx_img_${attachmentId.slice(0, 8)}` });
 
 export type StoredObservation = { id: string; payload: ImageObservation };
@@ -45,14 +48,20 @@ export async function compatibleObservation(db: SupabaseClient, userId: string, 
   return data ? { id: data.id, payload: ImageObservation.parse(data.payload) } : null;
 }
 
-/** Confirmed labels must come from exactly this observation and be price/symbol/timeframe labels (TA3 §4.5). */
-export function checkConfirmation(sel: ImageSelector, obs: StoredObservation | null) {
+/**
+ * Confirmed labels must come from exactly this observation and be price/symbol/timeframe labels (TA3 §4.5). D-66: a price
+ * label only on the reviewed image (`pricesAllowed`, decided from the image hash by the caller); a label's kind comes from the
+ * observer and is never verified, so on any other image a ticked "price" could be a misread spread.
+ */
+export function checkConfirmation(sel: ImageSelector, obs: StoredObservation | null, pricesAllowed: boolean) {
   if (!sel.confirmed) return;
   const labels = new Map(obs?.payload.readable_labels.map((l) => [l.id, l.kind]) ?? []);
   if (!obs || sel.confirmed.observation_id !== obs.id || sel.confirmed.label_ids.some((id) => !labels.has(id)))
     throw new MentorError("CONTEXT_CHANGED", "Label berasal dari pembacaan gambar lama/lain. Pilih ulang label yang ingin dikonfirmasi.", false);
   if (sel.confirmed.label_ids.some((id) => !CONFIRMABLE.has(labels.get(id)!)))
     throw new MentorError("INVALID_INPUT", "Hanya label harga, symbol atau timeframe yang bisa dikonfirmasi.");
+  if (!pricesAllowed && sel.confirmed.label_ids.some((id) => PRICE_KINDS.has(labels.get(id)!)))
+    throw new MentorError("INVALID_INPUT", "Angka dari gambar ini hanya pembacaan dan tidak bisa dikonfirmasi sebagai harga. Symbol/timeframe masih bisa dikonfirmasi.");
 }
 
 /** RESOLVE must answer the current METADATA pending: same observation, exactly its conflict fields. */
@@ -201,8 +210,9 @@ export async function observeAndTeach(a: {
     obs = saved.value;
   }
 
-  // 2. Confirmations are bound to the observation actually used.
-  checkConfirmation(a.selector, obs);
+  // 2. Confirmations are bound to the observation actually used; prices only on the reviewed image (D-66, from the hash).
+  const qualitative = !(await priceConfirmable(snap.fixture_hash));
+  checkConfirmation(a.selector, obs, !qualitative);
 
   // 3. Quality gate: no tutor for an unreadable image or a non-chart.
   if (obs.payload.quality === "UNREADABLE" || obs.payload.quality === "NOT_A_CHART")
@@ -236,8 +246,8 @@ export async function observeAndTeach(a: {
   const lessons = retrieve(`${message} ${tutorState.pending?.question ?? ""}`);
   const confirmedLabelIds = a.selector.confirmed?.label_ids ?? [];
   const prompt = buildImagePrompt({ state: tutorState, action, message, prefs: await io.prefs(), lessons, history: await io.history(),
-    context: snap.context, userClaimed: snap.user_claimed, observationId: obs.id, observation: obs.payload, confirmedLabelIds, resolutions });
-  const ctx = { state: tutorState, action, lessonIds: lessons.map((l) => l.id), context: snap.context, observationId: obs.id, observation: obs.payload, confirmedLabelIds };
+    context: snap.context, userClaimed: snap.user_claimed, observationId: obs.id, observation: obs.payload, confirmedLabelIds, resolutions, qualitative });
+  const ctx = { state: tutorState, action, lessonIds: lessons.map((l) => l.id), context: snap.context, observationId: obs.id, observation: obs.payload, confirmedLabelIds, qualitative };
   const g = await generate(a.provider, { ...cfg, primaryTimeoutMs: TUTOR_TIMEOUT_MS, fallbackEnabled: false },
     { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA, budget }, (t) => checkImageDraft(t, ctx), now);
   track(g, "TUTOR");

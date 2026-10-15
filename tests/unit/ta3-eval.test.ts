@@ -106,7 +106,7 @@ describe("D-61 TA3 review: validator errors reach unit evidence and the review s
   it("observer ta3-o2: transcription only, no interpolation/reconstruction, Indonesian descriptions; no fixture truth in the prompt", async () => {
     const { buildObserverPrompt, OBSERVER_VERSION, IMAGE_PROMPT_VERSION } = await import("@/mentor/core/compile");
     const o = buildObserverPrompt();
-    expect([OBSERVER_VERSION, IMAGE_PROMPT_VERSION]).toEqual(["ta3-o3", "ta3-p10"]);
+    expect([OBSERVER_VERSION, IMAGE_PROMPT_VERSION]).toEqual(["ta3-o3", "ta3-p11"]);
     expect(o.system).toMatch(/jangan menginterpolasi nilai sumbu, melengkapi deret angka .* merekonstruksi label yang tertutup/);
     expect(o.system).toMatch(/bahasa Indonesia\. Teks readable_labels tetap persis/);
     for (const truth of ["2260", "2257.83", "WETH", "12 Mei"]) expect(o.system + o.input).not.toContain(truth);
@@ -136,7 +136,7 @@ describe("runs", () => {
     const r = await runTa3();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect([r.status, r.provider_calls, r.gate, r.quality_evidence, r.human_review]).toEqual(["PREPARED", 0, "NOT_PASSED", false, "PENDING"]);
-    expect(r.versions).toEqual({ observer: "ta3-o3", observation_schema: 1, tutor_image_prompt: "ta3-p10", text_prompt_unchanged: "ta2-p6" });
+    expect(r.versions).toEqual({ observer: "ta3-o3", observation_schema: 1, tutor_image_prompt: "ta3-p11", text_prompt_unchanged: "ta2-p6" });
     expect(r.observer_request.input).not.toMatch(/WETH|2257|XAUUSD/);
     expect(reviewSheetTa3(r)).toMatch(/E25 \| 5× \| injection/);
   });
@@ -292,6 +292,21 @@ import { loadConfig } from "@/mentor/core/config";
 const obsWith = (labels: object[]) => JSON.stringify({ ...JSON.parse(OBS_JSON), readable_labels: labels });
 const tmpLedger = () => join(mkdtempSync(join(tmpdir(), "ta3-")), "usage.jsonl");
 const ledgerOf = (path: string) => readFileSync(path, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+
+describe("D-66 — runner applies the image output policy through the shared pipeline, by the upload hash contract", () => {
+  it("clear (reviewed, hashed as the app stores it): price confirmation runs, no qualitative rule; a non-clear fixture gets the qualitative rule", async () => {
+    const g = fakeProvider();
+    const r = await runTa3({ mode: "mock", provider: g.p, env: env3, units: ["T3-CONFIRM#1"], usagePath: tmpLedger() });
+    const confirm = r.results[0].stages.find((x) => x.stage === "CONFIRM")!;
+    expect([confirm.status, r.results[0].status]).toEqual(["COMPLETED", "DONE"]);
+    const tutors = g.seen.filter((x) => !x.image);
+    expect(JSON.parse(tutors.at(-1)!.input).DATA.image.confirmed_labels.some((l: { kind: string }) => l.kind.startsWith("PRICE"))).toBe(true);
+    expect(tutors.some((x) => x.system.includes("MODE GAMBAR KUALITATIF"))).toBe(false);
+    const h = fakeProvider();
+    await runTa3({ mode: "mock", provider: h.p, env: env3, units: ["T3-CROPPED#1"], usagePath: tmpLedger() });
+    expect(h.seen.filter((x) => !x.image).every((x) => x.system.includes("MODE GAMBAR KUALITATIF"))).toBe(true);
+  });
+});
 
 describe("review 7e1c7f8 — DONE needs every required stage to produce a reviewable outcome", () => {
   it("CONFIRM skipped (observer read a price not in the ground truth) → INCOMPLETE, not DONE", async () => {

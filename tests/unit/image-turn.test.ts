@@ -30,7 +30,7 @@ const full = (id: string, obs = OBS, snap = SNAP) => `img:${snap}:${obs}:${id}`;
 const draft = (sections: object[], o: object = {}) => JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, sections, follow_up: null, evidence_refs: [], annotation_proposals: [], uncertainties: [], ...o });
 const sec = (text: string, refs: string[] = [ref("obs-1")], kind = "OBSERVATION", ctx = ["ctx_img_11111111"]) => ({ kind, text, context_ids: ctx, evidence_refs: refs });
 const check = (text: string, confirmed: string[] = []) =>
-  checkImageDraft(text, { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId: OBS, observation: observation.outcome, confirmedLabelIds: confirmed });
+  checkImageDraft(text, { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId: OBS, observation: observation.outcome, confirmedLabelIds: confirmed, qualitative: false });
 const errs = (r: ReturnType<typeof check>) => (r.ok ? [] : r.errors);
 
 describe("shared image budget (generate)", () => {
@@ -122,7 +122,7 @@ describe("image tutor validator (img refs, numeric provenance)", () => {
     const small = checkObservation(JSON.stringify({ ...JSON.parse(JSON.stringify(observation.outcome)), readable_labels: [
       { id: "lbl-1", text: "BTCUSDT", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "0.8", kind: "PRICE_AXIS", region: null }] }));
     if (!small.ok) throw new Error("fixture");
-    const c = (text: string, refs: string[]) => checkImageDraft(draft([sec(text, refs)]), { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId: OBS, observation: small.outcome, confirmedLabelIds: ["lbl-2"] });
+    const c = (text: string, refs: string[]) => checkImageDraft(draft([sec(text, refs)]), { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId: OBS, observation: small.outcome, confirmedLabelIds: ["lbl-2"], qualitative: false });
     expect(c("Harga terlihat berada di 0.8.", [ref("obs-1"), ref("lbl-2")]).ok).toBe(true);
     expect(c("Harga terlihat berada di 0.8.", [ref("obs-1")]).ok).toBe(false); // confirmed but not cited
     expect(c("Harga terlihat berada di 0.9.", [ref("obs-1"), ref("lbl-2")]).ok).toBe(false);
@@ -133,16 +133,16 @@ describe("image tutor validator (img refs, numeric provenance)", () => {
   });
 
   it("metadata facts never certify prices: resolved timeframe 4h or a confirmed TIMEFRAME label does not allow price 4", () => {
-    const ctx = { state: INITIAL_STATE, action: "ASK" as const, lessonIds: [], context, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [] as string[] };
+    const ctx = { state: INITIAL_STATE, action: "ASK" as const, lessonIds: [], context, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [] as string[], qualitative: false };
     const withResolution = { ...ctx, resolvedValues: ["4h"] }; // what the tutor saw in metadata_resolutions
     expect(checkImageDraft(draft([sec("Harga terlihat berada di 4.")]), withResolution).ok).toBe(false);
     const tf = checkObservation(JSON.stringify({ ...JSON.parse(JSON.stringify(observation.outcome)), timeframe_label: "lbl-4",
       readable_labels: [...observation.outcome.readable_labels, { id: "lbl-4", text: "4h", kind: "TIMEFRAME", region: null }] }));
     if (!tf.ok) throw new Error("fixture");
-    const confirmedTf = { ...ctx, observation: tf.outcome, confirmedLabelIds: ["lbl-4"] };
+    const confirmedTf = { ...ctx, observation: tf.outcome, confirmedLabelIds: ["lbl-4"], qualitative: false };
     expect(checkImageDraft(draft([sec("Harga terlihat berada di 4.", [ref("obs-1"), ref("lbl-4")])]), confirmedTf).ok).toBe(false);
     // Prices from confirmed PRICE_AXIS/PRICE_TAG labels with the right ref stay accepted.
-    expect(checkImageDraft(draft([sec("Harga terlihat berada di 64,250.5.", [ref("obs-1"), ref("lbl-2")])]), { ...ctx, confirmedLabelIds: ["lbl-2"] }).ok).toBe(true);
+    expect(checkImageDraft(draft([sec("Harga terlihat berada di 64,250.5.", [ref("obs-1"), ref("lbl-2")])]), { ...ctx, confirmedLabelIds: ["lbl-2"], qualitative: false }).ok).toBe(true);
   });
 
   it("unconfirmed label numbers are rejected everywhere; confirmed ones need their label ref", () => {
@@ -156,7 +156,7 @@ describe("image tutor validator (img refs, numeric provenance)", () => {
 
   it("tutor prompt: observation as untrusted data with refs; confirmed labels carry a deterministic value; no bytes", () => {
     const p = buildImagePrompt({ state: INITIAL_STATE, action: "ASK", message: "m", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
-      userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: ["lbl-2"], resolutions: [] });
+      userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: ["lbl-2"], resolutions: [], qualitative: false });
     const d = JSON.parse(p.input).DATA.image;
     expect(d.confirmed_labels).toEqual([{ evidence_ref: ref("lbl-2"), text: "64,250.5", kind: "PRICE_AXIS", value: 64250.5, value_status: "VALID", provenance: "image_label + user_confirmed" }]);
     expect(d.image_observation_untrusted.readable_labels[2]).toEqual({ evidence_ref: ref("lbl-3"), text: "63,900", kind: "PRICE_AXIS", confirmed_by_user: false });
@@ -170,17 +170,17 @@ describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p4)", () =>
     const guide = { mode: "GUIDE" as const, learning_state: "AWAITING_ANSWER" as const, pending: { mode: "GUIDE" as const, question: "Apa bedanya wick dan close?", step: 1 }, suspended_pending: null };
     for (const [state, action] of [[INITIAL_STATE, "GUIDE_ME"], [guide, "ASK"]] as const) {
       const p = buildImagePrompt({ state, action, message: "m", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
-        userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [] });
+        userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [], qualitative: false });
       expect(p.system).not.toContain("PERTANYAAN PANDUAN");
     }
-    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p10");
+    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p11");
   });
 });
 
 describe("tutor image ta3-p4 rules (D-61 TA3 review)", () => {
   it("UNKNOWN overrides the original claim; snapshot time is not upload/live time; one question only in follow_up", () => {
     const p = buildImagePrompt({ state: INITIAL_STATE, action: "ASK", message: "m", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
-      userClaimed: { symbol: "XAUUSD", timeframe: "15m" }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [] });
+      userClaimed: { symbol: "XAUUSD", timeframe: "15m" }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [], qualitative: false });
     expect(p.system).toMatch(/hanya bila metadata_resolutions berisi pilihan LABEL atau CLAIM/);
     expect(p.system).toMatch(/UNKNOWN, field itu tidak diketahui: klaim awal user .* tidak berlaku lagi/);
     expect(p.system).toMatch(/'pada cuplikan', bedakan waktu yang tampak pada gambar dari waktu upload, dan jangan menarik kesimpulan tentang kondisi pasar saat ini atau live/);
@@ -201,7 +201,7 @@ describe("tutor image ta3-p5: conditional axis-label limitation (D-61 mixed-role
   };
   const sys = (obs: ReturnType<typeof obsWith>, action: Parameters<typeof buildImagePrompt>[0]["action"] = "ASK", state: LearningState = INITIAL_STATE) =>
     buildImagePrompt({ state, action, message: "m", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context, userClaimed: { symbol: null, timeframe: null },
-      observationId: OBS, observation: obs, confirmedLabelIds: [], resolutions: [] }).system;
+      observationId: OBS, observation: obs, confirmedLabelIds: [], resolutions: [], qualitative: false }).system;
   const rule = (s: string) => s.match(/\nKETERBATASAN LABEL SUMBU: [^\n]*/)?.[0] ?? null;
   const both = [lbl("SYMBOL", "WETH/USDC"), lbl("TIMEFRAME", "1h"), lbl("PRICE_AXIS", "2300"), lbl("PRICE_TAG", "2257.83"), lbl("TIME_AXIS", "03:00")];
 

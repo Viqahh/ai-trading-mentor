@@ -566,7 +566,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
                   <button type="button" ref={uploadRef} onClick={() => fileRef.current?.click()} disabled={blocked || metadata} aria-describedby="upload-reason">
                     {draftAtt ? "Ganti gambar" : "Upload image"}
                   </button>
-                  <span id="upload-reason" className="sr-only">Satu gambar JPEG, PNG atau WebP, maks. {maxMb}. Bisa juga ditarik ke area ini. Gambar baru dianalisis setelah Kirim.</span>
+                  <span id="upload-reason" className="sr-only">Satu gambar JPEG, PNG atau WebP berisi satu panel chart, maks. {maxMb}. Bisa juga ditarik ke area ini. Gambar baru dianalisis setelah Kirim.</span>
                   <input ref={fileRef} type="file" accept={IMAGE_TYPES.join(",")} hidden onChange={(e) => upload(e.target.files?.[0])} aria-label="Pilih gambar chart" />
                 </>
               ) : (

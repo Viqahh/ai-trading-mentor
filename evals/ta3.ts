@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+import { IMAGE_OUTPUT_POLICY, pngSha256 } from "../src/mentor/context/reviewed-image";
 import { DEFAULT_PREFERENCES } from "../src/mentor/contracts/preferences";
 import { IMAGE_EVIDENCE_POLICY, ImageSnapshot, NUMBER_FORMAT_POLICY, type MetadataResolution } from "../src/mentor/contracts/context";
 import { IMAGE_CONTEXT_POLICY, IMAGE_LABEL_QUOTE_POLICY } from "../src/mentor/core/validate";
@@ -311,6 +312,7 @@ export function evalIdentity(mode: string, cfg: MentorConfig, manifestSha = mani
     // from fill-empty-image-context-v1 on (D-61 TA5): results validated before it are not reused as evidence without a check
     image_context_policy: IMAGE_CONTEXT_POLICY,
     image_label_quote_policy: IMAGE_LABEL_QUOTE_POLICY,
+    image_output_policy: IMAGE_OUTPUT_POLICY,
     number_format_policy: NUMBER_FORMAT_POLICY,
     // real dataset only (default TA3/TA5 identities unchanged): synthetic/historic DONE never counts for it
     ...(REAL_DATASET ? { dataset_id: loadManifest().dataset_id ?? null, data_scope: "REAL_IMAGE_EVAL" } : {}) };
@@ -424,7 +426,9 @@ export async function runUnit(c: Ta3Case, repeat: number, provider: Provider, cf
   const id = randomUUID();
   const context = { context_id: `ctx_img_${id.slice(0, 8)}`, snapshot_id: id, source_type: "UPLOADED_IMAGE" as const, symbol: null, timeframe: null,
     captured_at: new Date(now()).toISOString(), market_time: null, timezone: null, data_status: "UNKNOWN" as const };
-  const snap = ImageSnapshot.parse({ context, fixture_id: `upload:${id}`, fixture_hash: sha256(bytes), attachment_id: id, mime: "image/png",
+  // fixture_hash = the app's upload hash contract (sha256 of the processImage PNG, D-66): decides the image output policy the
+  // same way for runner and app (the reviewed clear.png keeps price confirmation). The bytes sent stay the fixture file.
+  const snap = ImageSnapshot.parse({ context, fixture_id: `upload:${id}`, fixture_hash: await pngSha256("image/png", bytes), attachment_id: id, mime: "image/png",
     width: fixture.width, height: fixture.height, user_claimed: { symbol: c.input.user_symbol, timeframe: c.input.user_timeframe } });
   const history: HistoryItem[] = [];
   const io = memoryIO(snap, bytes, history);

@@ -1,3 +1,6 @@
+## Implementasi MVP gambar nyata (D-66) — OFFLINE (15 Oktober 2026)
+Updated: 15 Oktober 2026 · kebijakan real-image-qualitative-v1: gambar selain clear terverifikasi → konfirmasi harga ditolak server sebelum claim, tanpa angka di seluruh prosa; metadata tetap; text/clear tetap · helper netral hash (upload = runner = permit) · binding retry via observer_config · prompt gambar ta3-p11 (aturan kualitatif kondisional; cabang clear/text/observer byte-identik) · GET price_confirmable + UI · trace route conversation · regression gagal pada ab288a4 · unit 432, DB 84, E2E 41, lint, typecheck, build · tanpa API/deploy/aktivasi · laporan docs/reviews/REAL-IMAGE-MVP-IMPLEMENTATION.md
+
 ## Batch REAL_IMAGE_EVAL ditutup; proposal MVP gambar nyata (OFFLINE) (15 Oktober 2026)
 Updated: 15 Oktober 2026 · batch evaluasi ditutup tanpa API tambahan; semua hasil/kegagalan historis tetap · koreksi mitigasi: konfirmasi user tidak memverifikasi jenis label (reproduksi sintetis Codex: spread salah jenis dapat mengesahkan harga setelah dicentang) · proposal MVP: gambar nyata kualitatif satu panel, angka observer tidak bisa dikonfirmasi sebagai harga, clear.png tetap · tanpa implementasi/deploy/aktivasi/live · docs/reviews/REAL-IMAGE-MVP-PROPOSAL.md
 

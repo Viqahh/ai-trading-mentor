@@ -12,12 +12,15 @@ export type ImageView = {
   snapshot_id: string; attachment: Att; user_claimed: { symbol: string | null; timeframe: string | null } | null;
   observations: { id: string; payload: ImageObservation }[];
   resolutions: { field: "symbol" | "timeframe"; choice: "LABEL" | "CLAIM" | "UNKNOWN"; value: string | null; turn_id: string; observation_id: string; effective: boolean }[];
+  /** D-66, decided by the server from the image hash; missing → false (only the reviewed test image) */ price_confirmable?: boolean;
 };
 export type Choice = "LABEL" | "CLAIM" | "UNKNOWN";
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const CONFIRMABLE = new Set(["PRICE_AXIS", "PRICE_TAG", "SYMBOL", "TIMEFRAME"]);
+const PRICE_KINDS = new Set(["PRICE_AXIS", "PRICE_TAG"]);
+export const QUALITATIVE_NOTE = "Gambar ini dijelaskan secara kualitatif: angka di dalamnya hanya pembacaan dan tidak dipakai sebagai harga. Kirim satu panel chart.";
 export const contentUrl = (id: string) => `/api/mentor/attachments/${id}/content`;
 export const isImageBinding = (b?: { context_id: string } | null) => Boolean(b?.context_id.startsWith("ctx_img_"));
 export const imageSelector = (attachment_id: string, o: Partial<Extract<ContextSelector, { source_type: "UPLOADED_IMAGE" }>> = {}): ContextSelector =>
@@ -83,7 +86,8 @@ export function ActiveImage({ img, observation, sent, selected, setSelected, onS
   onStop: () => void; busy: boolean; open: Panel; setOpen: (p: Panel) => void;
 }) {
   const toggle = (k: "detail" | "labels") => setOpen(open === k ? null : k);
-  const labels = observation?.payload.readable_labels.filter((l) => CONFIRMABLE.has(l.kind)) ?? [];
+  // D-66: on any image but the reviewed test image only symbol/timeframe can be confirmed (the server refuses prices anyway)
+  const labels = observation?.payload.readable_labels.filter((l) => CONFIRMABLE.has(l.kind) && (img.price_confirmable || !PRICE_KINDS.has(l.kind))) ?? [];
   const dirty = !sameSet(selected, sent);
   const status = `${sent.length ? `${sent.length} label dikonfirmasi` : "Label belum dikonfirmasi"}${dirty ? " · pilihan belum dikirim" : ""}`;
   return (
@@ -105,12 +109,14 @@ export function ActiveImage({ img, observation, sent, selected, setSelected, onS
       {open === "detail" && (
         <div id="image-detail" className="disclosure-panel">
           <p className="small muted">{metadataText(img)} · diunggah {when(img.attachment.created_at)} (bukan tanggal chart)</p>
+          {!img.price_confirmable && <p className="small muted" role="note">{QUALITATIVE_NOTE}</p>}
           <button type="button" onClick={onStop} disabled={busy}>Belajar tanpa gambar</button>
         </div>
       )}
       {open === "labels" && (
         <fieldset id="image-labels" className="disclosure-panel label-chips">
           <legend className="small muted">Pilihan berlaku setelah dikirim bersama pertanyaanmu, lalu tetap dipakai untuk gambar ini.</legend>
+          {!img.price_confirmable && <p className="small muted" role="note">{QUALITATIVE_NOTE}</p>}
           {labels.map((l) => {
             const on = selected.includes(l.id);
             const state = sent.includes(l.id) ? (on ? "dikonfirmasi" : "dilepas saat dikirim") : on ? "dipilih · belum dikirim" : "belum dikonfirmasi";

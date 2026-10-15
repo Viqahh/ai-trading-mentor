@@ -7,13 +7,12 @@
 //   hold across concurrent functions, cold starts and redeploys (evals/openai-approval-cloud-preview.json).
 // Both: official COUNT, per-model prices, request reserved before each HTTP, model guard, clear-fixture-only images,
 // scope bound to its first conversation, per-flow and per-scope limits; refusals before claim/quota/HTTP.
-import { createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { MentorError } from "../contracts/errors";
 import { ProviderError, type Provider } from "../providers/gemini";
 import { openaiInputCounter, openaiProvider } from "../providers/openai";
 import { OBSERVER_MAX_OUTPUT } from "../image-turn";
-import { processImage } from "../context/image";
+import { CLEAR_FIXTURE, reviewedImageSha256 } from "../context/reviewed-image";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { budgetedProvider, BudgetRefusal, ledgerTotals, loadOpenAIApproval, OPENAI_USAGE_PATH, pricesFor, reserveUsd, type BudgetStore,
   type OpenAIApproval } from "../../../evals/openai-budget";
@@ -31,7 +30,6 @@ export const FLOW_GENERATIONS: Record<Flow, number> = { TEXT: 2, IMAGE: 3, CONFI
 export const FLOW_HTTP: Record<Flow, number> = { TEXT: 4, IMAGE: 6, CONFIRM: 4 };
 export const SCOPE_GENERATIONS = 7;
 export const SCOPE_HTTP = 14;
-export const CLEAR_FIXTURE = "fixtures/ta3/clear.png";
 
 export type LivePermit = { scope: keyof typeof PREFIX | "preview"; /** exact request Origin required (preview) */ origin?: string;
   provider: (userId: string, conversationId: string, flow: Flow, image: { sha256: string } | null) => Promise<Provider>;
@@ -51,18 +49,9 @@ type ScopeState = { requests: number; committed: number; scopeHttp: number; unit
   /** preview scope with a USD cap (pilot tester): what is left of it */
   scopeUsdLeft?: number };
 const refuse = (msg: string): never => { throw new MentorError("FEATURE_UNAVAILABLE", msg); };
-const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-/**
- * The only image this permit may send: the REVIEWED clear fixture as the upload path stores it (processImage re-encodes,
- * so the stored hash differs from the file's). The file must still match the manifest.
- */
-let clearSha: Promise<string> | null = null;
-export const allowedImageSha256 = () => (clearSha ??= (async () => {
-  const raw = readFileSync(CLEAR_FIXTURE);
-  const m = JSON.parse(readFileSync("fixtures/ta3/manifest.json", "utf8"));
-  if (sha(raw) !== m.fixtures.find((f: { id: string }) => f.id === "clear")?.sha256) throw new Error("clear.png tidak cocok dengan manifest");
-  return sha((await processImage("image/png", raw)).data);
-})());
+/** The only image this permit may send: the REVIEWED clear fixture as the upload path stores it (shared helper, D-66). */
+export const allowedImageSha256 = reviewedImageSha256;
+export { CLEAR_FIXTURE };
 
 /** Fails closed on any model other than the one requested (null included), for every call incl. tutor and repair. */
 export const modelGuard = (inner: Provider): Provider => async (req) => {

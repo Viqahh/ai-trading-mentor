@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MentorError } from "@/mentor/contracts/errors";
 import { IMAGE_PROMPT_VERSION, OBSERVER_VERSION } from "@/mentor/core/compile";
+import { IMAGE_OUTPUT_POLICY } from "@/mentor/context/reviewed-image";
 import { loadConfig } from "@/mentor/core/config";
 import { ProviderError, type Provider, type ProviderRequest } from "@/mentor/providers/gemini";
 import { createConversation, createSnapshot, getConversation, IMAGE_LIMITS, runTurn, uploadAttachment } from "@/mentor/service";
@@ -69,9 +70,11 @@ function gate() {
 }
 
 const png = (seed = 1) => sharp({ create: { width: 64, height: 40, channels: 3, background: { r: seed % 256, g: 90, b: 120 } } }).png().toBuffer();
-async function setup(owner = A) {
+/** `reviewed`: upload the REVIEWED clear fixture — since D-66 the only image whose price labels may be confirmed. */
+async function setup(owner = A, reviewed = false) {
   const conv = await createConversation(db, owner);
-  const up = await uploadAttachment(db, owner, conv.conversation_id, { mime: "image/png", data: await png(Math.floor(Math.random() * 255)) }, { ...IMAGE_LIMITS, dailyUploads: 10_000 });
+  const data = reviewed ? readFileSync("fixtures/ta3/clear.png") : await png(Math.floor(Math.random() * 255));
+  const up = await uploadAttachment(db, owner, conv.conversation_id, { mime: "image/png", data }, { ...IMAGE_LIMITS, dailyUploads: 10_000 });
   return { conv: conv.conversation_id, att: up.attachment_id };
 }
 const version = async (conv: string) => (await db.from("mentor_conversations").select("state_version").eq("id", conv).single()).data!.state_version as number;
@@ -155,7 +158,8 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(d.image.confirmed_labels).toEqual([]);
     const row = await turnOf(conv, b.client_turn_id);
     expect(row.prompt_version).toBe(IMAGE_PROMPT_VERSION);
-    expect(row.observer_config).toEqual({ observer_version: OBSERVER_VERSION, observation_schema_version: 1, provider: "test-double", model_requested: cfg.primaryModel, max_output_tokens: 2000 });
+    expect(row.observer_config).toEqual({ observer_version: OBSERVER_VERSION, observation_schema_version: 1, provider: "test-double", model_requested: cfg.primaryModel, max_output_tokens: 2000,
+      image_output_policy: IMAGE_OUTPUT_POLICY });
     // D-61: the provider identity is bound to the turn (a retry under another provider/model/config → VERSION_CHANGED)
     expect(row.provider_config).toMatchObject({ provider: "test-double", model: cfg.primaryModel, reasoning_effort: "low" });
     expect(row.provider_calls.map((c: { stage: string }) => c.stage)).toEqual(["OBSERVER", "TUTOR"]);
@@ -303,7 +307,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
   });
 
   it("D-61 retest: 'Coba lagi' on the failed ta3-p5 confirmation → VERSION_CHANGED (STATE_CONFLICT) with 0 calls; a new turn runs the current image prompt on the cached observation", async () => {
-    const { conv, att } = await setup();
+    const { conv, att } = await setup(A, true);
     await runTurn(db, A, conv, await body(conv, att), deps(scripted([observation()], [tutor()]).p));
     const [obs] = await observations(att);
     const contexts = sel(att, { confirmed: { observation_id: obs.id, label_ids: ["lbl-3"] } });
@@ -325,7 +329,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
   });
 
   it("confirmed labels: bound to the current observation; stale/foreign → CONTEXT_CHANGED and OTHER → INVALID_INPUT before any call/quota", async () => {
-    const { conv, att } = await setup();
+    const { conv, att } = await setup(A, true);
     await runTurn(db, A, conv, await body(conv, att), deps(scripted([observation()], [tutor()]).p));
     const [obs] = await observations(att);
     const confirmed = (label_ids: string[], observation_id = obs.id) => sel(att, { confirmed: { observation_id, label_ids } });
@@ -498,7 +502,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
   };
 
   it("confirmed labels → provider fails → refresh → retry runs attempt 2 with identical input; no extra quota; replay 0 calls; changed input rejected", async () => {
-    const { conv, att } = await setup();
+    const { conv, att } = await setup(A, true);
     await runTurn(db, A, conv, await body(conv, att), deps(scripted([observation()], [tutor()]).p));
     const [obs] = await observations(att);
     const b = await body(conv, att, { message: "Sumbu harga?", contexts: sel(att, { confirmed: { observation_id: obs.id, label_ids: ["lbl-3", "lbl-1"] } }) });
@@ -559,7 +563,7 @@ describe("D-61 local real-provider permit through the service (stub permit, scri
     return { live, asked, hashes };
   };
   it("image on a real provider: refused without the permit; with it the permit builds the provider (IMAGE, then CONFIRM) and a replay never asks it", async () => {
-    const { conv, att } = await setup();
+    const { conv, att } = await setup(A, true);
     const b = await body(conv, att);
     const none = scripted([observation()], [tutor()]);
     expect(await code(runTurn(db, A, conv, b, { ...deps(none.p, real), provider: null }))).toBe("FEATURE_UNAVAILABLE");
@@ -610,5 +614,60 @@ describe("D-61 local real-provider permit through the service (stub permit, scri
     expect([err.code, err.message]).toEqual(["FEATURE_UNAVAILABLE", expect.stringMatching(/hanya untuk gambar sintetis/)]);
     expect([s.seen.length, await usage()]).toEqual([0, before]);
     expect((await db.from("mentor_turns").select("id").eq("conversation_id", conv)).data).toEqual([]);
+  });
+
+  // ---------------------------------------------------------------- D-66 real-image MVP (qualitative images), server-side
+  it("D-66: on a non-reviewed image a price label confirmation is refused before claim/quota/provider; SYMBOL/TIMEFRAME still confirm; GET says price_confirmable false (clear: true)", async () => {
+    const { conv, att } = await setup();
+    await runTurn(db, A, conv, await body(conv, att), deps(scripted([observation()], [tutor()]).p));
+    const [obs] = await observations(att);
+    const before = await usage();
+    const turns = async () => (await db.from("mentor_turns").select("id").eq("conversation_id", conv)).data!.length;
+    const n = await turns();
+    const s = scripted([observation()], [tutor()]);
+    // lbl-3 = "64,250.5" PRICE_AXIS: exactly the misread-kind path (the observer's kind is never verified)
+    const err = await runTurn(db, A, conv, await body(conv, att, { contexts: sel(att, { confirmed: { observation_id: obs.id, label_ids: ["lbl-3"] } }) }), deps(s.p)).catch((e) => e);
+    expect([err.code, err.message]).toEqual(["INVALID_INPUT", expect.stringMatching(/tidak bisa dikonfirmasi sebagai harga/)]);
+    expect([s.seen.length, await usage(), await turns()]).toEqual([0, before, n]);
+    const meta = scripted([observation()], [tutor({ text: "Gambar menunjukkan harga naik bertahap pada cuplikan.", refs: (d) => d.image.confirmed_labels.map((l: { evidence_ref: string }) => l.evidence_ref) })]);
+    await runTurn(db, A, conv, await body(conv, att, { contexts: sel(att, { confirmed: { observation_id: obs.id, label_ids: ["lbl-1", "lbl-2"] } }) }), deps(meta.p));
+    expect(dataOf(meta.seen[0].req).image.confirmed_labels.map((l: { kind: string }) => l.kind)).toEqual(["SYMBOL", "TIMEFRAME"]);
+    expect(meta.seen[0].req.system).toContain("MODE GAMBAR KUALITATIF");
+    expect((await getConversation(db, A, conv, null)).images[0].price_confirmable).toBe(false);
+    const clear = await setup(A, true);
+    await runTurn(db, A, clear.conv, await body(clear.conv, clear.att), deps(scripted([observation()], [tutor()]).p));
+    expect((await getConversation(db, A, clear.conv, null)).images[0].price_confirmable).toBe(true);
+  });
+
+  it("D-66: an answer with a number anywhere in its prose fails validation on a non-reviewed image (primary and repair) — the app passes the policy through the shared pipeline", async () => {
+    const { conv, att } = await setup();
+    const scenario = (r: ProviderRequest) => { const t = JSON.parse(tutor()(r)); t.follow_up = "Apakah 9999 penting?"; return JSON.stringify(t); };
+    const s = scripted([observation()], [scenario, scenario]);
+    expect(await code(runTurn(db, A, conv, await body(conv, att), deps(s.p)))).toBe("OUTPUT_INVALID");
+    const tutors = s.seen.filter((x) => x.stage === "TUTOR");
+    expect(tutors).toHaveLength(2); // primary + repair, same system
+    expect(tutors[1].req.system).toBe(tutors[0].req.system);
+    expect(tutors[1].req.input).toContain("Angka 9999 tidak boleh ditulis: gambar ini hanya dijelaskan secara kualitatif");
+  });
+
+  it("D-66: retry of a FAILED turn bound to the old policy → VERSION_CHANGED with 0 calls/quota; a COMPLETED turn under the old policy still replays as stored", async () => {
+    const { conv, att } = await setup();
+    const done = await body(conv, att);
+    const stored = await runTurn(db, A, conv, done, deps(scripted([observation()], [tutor()]).p));
+    const failed = await body(conv, att, { message: "lanjut jelaskan" });
+    expect(await code(runTurn(db, A, conv, failed, deps(scripted([observation()], ["bukan json", "bukan json"]).p)))).toBe("OUTPUT_INVALID");
+    for (const t of [done, failed]) { // as written before D-66: observer_config without image_output_policy
+      const row = await turnOf(conv, t.client_turn_id);
+      const { image_output_policy: _drop, ...old } = row.observer_config; // eslint-disable-line @typescript-eslint/no-unused-vars
+      await db.from("mentor_turns").update({ observer_config: old }).eq("id", row.id);
+    }
+    const before = await usage();
+    const retry = scripted([observation()], [tutor()]);
+    const err = await runTurn(db, A, conv, failed, deps(retry.p)).catch((e) => e);
+    expect(err.code).toBe("STATE_CONFLICT");
+    expect([retry.seen.length, await usage()]).toEqual([0, before]);
+    const replay = scripted([observation()], [tutor()]);
+    expect(await runTurn(db, A, conv, done, deps(replay.p))).toEqual(stored); // historical result, not recomputed
+    expect(replay.seen).toHaveLength(0);
   });
 });

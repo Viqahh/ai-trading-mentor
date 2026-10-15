@@ -10,6 +10,7 @@ const traces = {
   page: [".next/server/app/page.js.nft.json", need],
   live: [".next/server/app/api/mentor/live/route.js.nft.json", need],
   "test-image": [".next/server/app/api/mentor/live/test-image/route.js.nft.json", ["fixtures/ta3/clear.png"]],
+  conversation: [".next/server/app/api/mentor/conversations/[id]/route.js.nft.json", ["fixtures/ta3/clear.png", "fixtures/ta3/manifest.json"]],
 };
 let failed = false;
 for (const [name, [trace, want]] of Object.entries(traces)) {

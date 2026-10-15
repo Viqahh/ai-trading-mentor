@@ -15,16 +15,16 @@ const context = ImageContext.parse({ context_id: "ctx_img_00000000", snapshot_id
 const obs = (o: Partial<ImageObservation> & Pick<ImageObservation, "readable_labels" | "observations">) => ImageObservation.parse({
   quality: "CLEAR", symbol_label: null, timeframe_label: null, needs_clarification: false, uncertainties: [], ...o });
 const prompt = (observation: ImageObservation, confirmedLabelIds: string[] = []) => buildImagePrompt({ state: INITIAL_STATE, action: "ASK", message: "Jelaskan chart ini.",
-  prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context, userClaimed: { symbol: null, timeframe: null }, observationId, observation, confirmedLabelIds, resolutions: [] });
+  prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context, userClaimed: { symbol: null, timeframe: null }, observationId, observation, confirmedLabelIds, resolutions: [], qualitative: false });
 const check = (observation: ImageObservation, d: object, confirmedLabelIds: string[] = []) =>
-  checkImageDraft(JSON.stringify(d), { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId, observation, confirmedLabelIds });
+  checkImageDraft(JSON.stringify(d), { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId, observation, confirmedLabelIds, qualitative: false });
 const draft = (sections: { kind: string; text: string; refs: string[] }[], follow_up: string | null = null) => ({ turn_intent: "NEW_QUESTION", assessment: null,
   follow_up, annotation_proposals: [], uncertainties: [], evidence_refs: [], sections: sections.map((s) => ({ kind: s.kind, text: s.text, context_ids: [context.context_id], evidence_refs: s.refs })) });
 const PANEL_RULE = "Bila uncertainties menyebut beberapa panel chart utama: jangan menganalisis, membandingkan atau menggabungkan panel; follow_up adalah satu permintaan agar user memilih atau mengirim satu panel chart.";
 
 describe("ta3-o3 observer rules", () => {
   const sys = buildObserverPrompt().system;
-  it("versions bumped for the changed prompts only", () => expect([OBSERVER_VERSION, IMAGE_PROMPT_VERSION]).toEqual(["ta3-o3", "ta3-p10"]));
+  it("versions bumped for the changed prompts only", () => expect([OBSERVER_VERSION, IMAGE_PROMPT_VERSION]).toEqual(["ta3-o3", "ta3-p11"]));
   it("several main chart panels → needs_clarification + uncertainty; indicator/volume panels are not main panels", () => {
     expect(sys).toContain("Bila gambar memuat lebih dari satu panel chart harga utama");
     expect(sys).toContain("needs_clarification true dan tulis di uncertainties bahwa gambar memuat beberapa panel chart utama");

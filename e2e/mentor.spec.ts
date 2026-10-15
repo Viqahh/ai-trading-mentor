@@ -500,6 +500,8 @@ test("TA3 upload API (no UI yet): origin/type rules, DRAFT, private content, del
 
 // ---------------------------------------------------------------- TA3 image UI (test provider: mechanics only, not Gemini quality)
 const imagePng = async (seed = 40) => (await import("sharp")).default({ create: { width: 160, height: 90, channels: 3, background: { r: seed, g: 70, b: 110 } } }).png().toBuffer();
+/** D-66: the REVIEWED test image — since the real-image MVP the only image whose price labels can be confirmed. */
+const clearPng = async () => (await import("node:fs")).readFileSync("fixtures/ta3/clear.png");
 const pickFile = async (page: Page, buffer: Buffer, name = "chart.png", mimeType = "image/png") =>
   page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
 
@@ -551,7 +553,7 @@ test("TA3 image: keyboard upload → preview → remove → drag-drop → send; 
   await page.reload();
   await expect(page.getByAltText("Gambar chart yang dikirim")).toBeVisible();
   await expect(page.getByAltText("Gambar chart yang sedang dipakai")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Periksa label \(3\)/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Periksa label \(2\)/ })).toBeVisible(); // D-66: synthetic upload → symbol/timeframe only
 
   // Expired image: history stays readable and is clearly labelled.
   const { createClient } = await import("@supabase/supabase-js");
@@ -565,7 +567,7 @@ test("TA3 image: keyboard upload → preview → remove → drag-drop → send; 
 
 test("TA3 image: confirm a label, metadata conflict → resolution (survives refresh), upload and provider failures", async ({ page }) => {
   await login(page);
-  await pickFile(page, await imagePng(10));
+  await pickFile(page, await clearPng());
   await page.getByLabel("Pesan").fill("Apa yang terlihat?");
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
@@ -644,7 +646,7 @@ const sentBody = (r: import("@playwright/test").Request) => JSON.parse(r.postDat
 
 test("TA3 retry after refresh resends the stored input: confirmed labels and the RESOLVE choice", async ({ page }) => {
   await login(page);
-  await pickFile(page, await imagePng(33));
+  await pickFile(page, await clearPng());
   await page.getByLabel("Pesan").fill("Apa yang terlihat?");
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
@@ -709,7 +711,7 @@ test("TA3 METADATA question appears once while the card is active (also after re
 test("TA3 390x844: with 30 readable labels open, the chat pane and the input stay reachable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  await pickFile(page, await imagePng(60));
+  await pickFile(page, await clearPng());
   await page.getByLabel("Pesan").fill("Apa ini?");
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByRole("button", { name: /Periksa label \(3\)/ })).toBeVisible();
@@ -742,7 +744,7 @@ test("TA3 390x844: with 30 readable labels open, the chat pane and the input sta
 test("UAT: a sent confirmation stays in force (follow-up, refresh), an empty send clears it, a new image does not inherit it", async ({ page }) => {
   await login(page);
   await freshConversation(page);
-  await pickFile(page, await imagePng(91));
+  await pickFile(page, await clearPng());
   await page.getByLabel("Pesan").fill("Apa yang terlihat?");
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
@@ -795,7 +797,7 @@ test("UAT: Mode, Detail gambar and Periksa label are visible operable controls; 
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
   const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
-  for (const name of [/Pilih mode/, "Detail gambar", /Periksa label \(3\)/]) {
+  for (const name of [/Pilih mode/, "Detail gambar", /Periksa label \(2\)/]) { // D-66: synthetic upload → symbol/timeframe + qualitative note in the panel
     const b = panel(page).getByRole("button", { name });
     await expect(b).toBeVisible();
     await expect(b).toHaveAttribute("aria-expanded", "false");
@@ -815,7 +817,7 @@ test("UAT: Mode, Detail gambar and Periksa label are visible operable controls; 
   expect(conv.height).toBeGreaterThan(composer.height);
   expect((await panel(page).getByRole("button", { name: "Kirim" }).boundingBox())!.y).toBeCloseTo((await panel(page).getByRole("button", { name: "Upload image" }).boundingBox())!.y, 0);
   await page.setViewportSize({ width: 390, height: 844 });
-  await panel(page).getByRole("button", { name: /Periksa label \(3\)/ }).click();
+  await panel(page).getByRole("button", { name: /Periksa label \(2\)/ }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Pesan")).toBeInViewport();
@@ -824,17 +826,17 @@ test("UAT: Mode, Detail gambar and Periksa label are visible operable controls; 
 });
 
 // ---------------------------------------------------------------- Codex review c1a6c29: two confirmation guards
-const sendImageTurn = async (page: Page, seed: number) => {
+const sendImageTurn = async (page: Page) => {
   await login(page);
   await freshConversation(page);
-  await pickFile(page, await imagePng(seed));
+  await pickFile(page, await clearPng());
   await page.getByLabel("Pesan").fill("Apa yang terlihat?");
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
 };
 
 test("guard: after CONTEXT_CHANGED the rejected stored confirmation is not re-selected; the next send carries none", async ({ page }) => {
-  await sendImageTurn(page, 94);
+  await sendImageTurn(page);
   await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
   await page.getByRole("checkbox", { name: /64,250\.5/ }).check();
   await page.getByLabel("Pesan").fill("Pakai label ini");
@@ -859,7 +861,7 @@ test("guard: after CONTEXT_CHANGED the rejected stored confirmation is not re-se
 });
 
 test("guard: an unsent choice made on one reading is not applied to a new reading with the same label id", async ({ page }) => {
-  await sendImageTurn(page, 95);
+  await sendImageTurn(page);
   await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
   await page.getByRole("checkbox", { name: /64,250\.5/ }).check(); // unsent choice on the current reading
   // A failed send reloads the conversation; GET now shows a new reading whose lbl-3 has another value.
@@ -894,7 +896,7 @@ test("guard: an unsent choice made on one reading is not applied to a new readin
 test("live test UI: signed-out ?c link → login → test conversation → confirm label → send → refresh; nothing else offered", async ({ browser }) => {
   const setup = await browser.newPage();
   await login(setup);
-  await pickFile(setup, await imagePng(11));
+  await pickFile(setup, await clearPng());
   await setup.getByLabel("Pesan").fill("Apa yang terlihat?");
   await setup.getByRole("button", { name: "Kirim" }).click();
   await expect(setup.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
@@ -999,4 +1001,32 @@ test("pilot: consent card → agree → permissions update without reload; remai
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.locator(".msg.ai").last()).toContainText("[TEST PROVIDER]");
   await expect(card).toContainText("Sisa jatah bersama: 28 request API · 14 panggilan model · USD 0.1486."); // no reload
+});
+
+// ---------------------------------------------------------------- D-66 real-image MVP: any image but the reviewed test image
+test("D-66: a non-reviewed image offers no price label to confirm, says why, still allows symbol/timeframe; a forged price confirmation is refused by the server", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  await pickFile(page, await imagePng(77));
+  await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+  await page.getByRole("button", { name: /Periksa label \(2\)/ }).click();
+  await expect(page.getByRole("note").filter({ hasText: /hanya pembacaan dan tidak dipakai sebagai harga/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /64,250\.5/ })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /BTCUSDT/ })).toBeVisible();
+  // a client that sends the price label anyway (old checkbox, forged request) is refused before any claim
+  await page.route("**/turns", (r) => {
+    if (r.request().method() !== "POST") return r.continue();
+    const b = JSON.parse(r.request().postData()!);
+    b.contexts[0].confirmed = { ...(b.contexts[0].confirmed ?? {}), label_ids: ["lbl-3"] };
+    return r.continue({ postData: JSON.stringify(b) });
+  });
+  await page.getByRole("checkbox", { name: /BTCUSDT/ }).check();
+  const refused = page.waitForResponse((r) => r.url().endsWith("/turns") && r.request().method() === "POST");
+  await page.getByLabel("Pesan").fill("Konfirmasi harga");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  const res = await refused;
+  expect(res.status()).toBe(422);
+  expect((await res.json()).code).toBe("INVALID_INPUT");
 });

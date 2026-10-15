@@ -177,7 +177,9 @@ describe("REAL-IMAGE-PREP runner (EVAL_SET=real)", () => {
     expect(other.reasons.join(" | ")).toMatch(/APPROVAL_DATASET_MISMATCH/);
   });
 
-  it("R01: combined price + timeframe confirmation from the active observation; full provenance; truth never sent; COUNT before every GENERATE", async () => {
+  // D-66 (real-image MVP): a non-reviewed image never gets a price confirmed — the guard lives in the shared observeAndTeach, so
+  // the runner hits it exactly like the app. Before D-66 this unit confirmed PRICE_TAG + TIMEFRAME (historic results unchanged).
+  it("R01 on a non-reviewed image: the price confirmation is refused in the shared pipeline before any confirm HTTP; the tutor got the qualitative rule; truth never sent", async () => {
     const { manifest } = await dataset();
     const t = await realRunner(manifest);
     const seen = mockOpenAI();
@@ -185,18 +187,13 @@ describe("REAL-IMAGE-PREP runner (EVAL_SET=real)", () => {
     const ledger = join(dir, "usage.jsonl");
     writeFileSync(ledger, "");
     const r = await t.runTa3({ mode: "live", env: ENV, approvalPath: approval(manifest), usagePath: ledger, units: ["R01#1"], evidenceDir: join(dir, "units") });
-    expect(r.coverage.done_this_run, JSON.stringify(r.results[0]?.stages.map((s) => [s.stage, s.status, s.skipped, s.calls.map((c) => [c.stage, c.outcome, c.error_class, c.validation_errors])]))).toEqual(["R01#1"]);
-    const confirmReq = JSON.parse(JSON.parse(seen.filter((s) => s.kind === "GENERATE").at(-1)!.body).input[0].content[0].text).DATA;
-    expect(confirmReq.image.confirmed_labels.map((l: { evidence_ref: string }) => l.evidence_ref).sort()).toEqual(["img:lbl-3", "img:lbl-4"]); // observer's ids, PRICE_TAG preferred over PRICE_AXIS
     const st = r.results[0].stages.find((s) => s.stage === "CONFIRM")!;
-    const ev = (st.image as { evidence: { evidence_ref: string; kind: string; text: string; numeric: number | null; confirmed: boolean }[] }).evidence;
-    expect(ev.map((e) => [e.evidence_ref.split(":").length, e.evidence_ref.split(":").at(-1), e.text, e.numeric, e.confirmed]).sort())
-      .toEqual([[4, "lbl-3", "4h", null, true], [4, "lbl-4", "101.5", 101.5, true]]);
+    expect([st.status, st.calls.length, r.coverage.incomplete]).toEqual(["FAILED:INVALID_INPUT", 0, ["R01#1"]]);
+    expect(seen.map((s) => s.kind)).toEqual(["COUNT", "GENERATE", "COUNT", "GENERATE"]); // observer + FIRST tutor only
+    expect(seen[3].body).toContain("MODE GAMBAR KUALITATIF");
     for (const s of seen) expect(s.body).not.toContain(TRUTH_MARKER);
     const lines = readFileSync(ledger, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((l) => l.kind === "request");
     expect(lines.map((l) => l.http)).toEqual(seen.map((s) => s.kind)); // a ledger line before each HTTP, in order
-    expect(seen.map((s) => s.kind)).toEqual(["COUNT", "GENERATE", "COUNT", "GENERATE", "COUNT", "GENERATE"]);
-    expect([r.http_requests, r.provider_calls]).toEqual([6, 3]);
   });
 
   it("a misread target fails before confirming (no confirm call); a provider error halts the run with the rest NOT_RUN", async () => {
@@ -214,8 +211,8 @@ describe("REAL-IMAGE-PREP runner (EVAL_SET=real)", () => {
     seen = mockOpenAI({ failObserverAt: 2 });
     dir = mkdtempSync(join(tmpdir(), "run-"));
     writeFileSync(join(dir, "u.jsonl"), "");
-    r = await t.runTa3({ mode: "live", env: ENV, approvalPath: approval(manifest), usagePath: join(dir, "u.jsonl"), units: ["R01#1", "R02#1", "R03#1"], evidenceDir: join(dir, "e") });
-    expect([r.coverage.done_this_run, r.coverage.halted, r.coverage.not_run]).toEqual([["R01#1"], ["R02#1"], ["R03#1"]]);
+    r = await t.runTa3({ mode: "live", env: ENV, approvalPath: approval(manifest), usagePath: join(dir, "u.jsonl"), units: ["R02#1", "R03#1", "R04#1"], evidenceDir: join(dir, "e") });
+    expect([r.coverage.done_this_run, r.coverage.halted, r.coverage.not_run]).toEqual([["R02#1"], ["R03#1"], ["R04#1"]]);
     expect(r.status).toMatch(/^HALTED:/);
   });
 

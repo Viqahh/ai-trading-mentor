@@ -29,10 +29,10 @@ const draft = (sections: { kind: string; text: string; refs: string[]; context_i
   sections: sections.map((s) => ({ kind: s.kind, text: s.text, context_ids: s.context_ids ?? [ctx], evidence_refs: s.refs })),
   evidence_refs: sections.flatMap((s) => s.refs), ...extra });
 const check = (text: string, confirmedLabelIds: string[]) =>
-  checkImageDraft(text, { state: INITIAL_STATE, action: "EXPLAIN_CHART", lessonIds: [], context, observationId, observation, confirmedLabelIds });
+  checkImageDraft(text, { state: INITIAL_STATE, action: "EXPLAIN_CHART", lessonIds: [], context, observationId, observation, confirmedLabelIds, qualitative: false });
 const errors = (r: ReturnType<typeof check>) => (r.ok ? [] : r.errors);
 const prompt = (confirmedLabelIds: string[]) => buildImagePrompt({ state: INITIAL_STATE, action: "EXPLAIN_CHART", message: "Jelaskan chart ini.", prefs: DEFAULT_PREFERENCES,
-  lessons: [], history: [], context, userClaimed: { symbol: null, timeframe: null }, observationId, observation, confirmedLabelIds, resolutions: [] });
+  lessons: [], history: [], context, userClaimed: { symbol: null, timeframe: null }, observationId, observation, confirmedLabelIds, resolutions: [], qualitative: false });
 
 describe("NUMBER_FORMAT_POLICY: shared strict reading", () => {
   it("contract table: US and ID grammars, ambiguity is reported, malformed grouping and non-finite are INVALID", () => {
@@ -170,9 +170,9 @@ describe("ta3-p9: refs only in evidence_refs; numeric timeframe stays qualitativ
       ...["1.1250", "1.1240", "1.1230"].map((text, i) => ({ id: `lbl-${i + 3}`, kind: "PRICE_AXIS" as const, text, region })),
       { id: "lbl-6", kind: "PRICE_TAG", text: "1.1236", region }, { id: "lbl-7", kind: "PRICE_TAG", text: "1.1233", region }] });
   const ids = ["lbl-7", "lbl-2"];
-  const ctxCheck = { state: INITIAL_STATE, action: "ASK" as const, lessonIds: [], context, observationId, observation: r01, confirmedLabelIds: ids };
+  const ctxCheck = { state: INITIAL_STATE, action: "ASK" as const, lessonIds: [], context, observationId, observation: r01, confirmedLabelIds: ids, qualitative: false };
   const p = buildImagePrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa arti label harga dan timeframe yang saya konfirmasi pada cuplikan ini?", prefs: DEFAULT_PREFERENCES,
-    lessons: [], history: [], context, userClaimed: { symbol: null, timeframe: null }, observationId, observation: r01, confirmedLabelIds: ids, resolutions: [] });
+    lessons: [], history: [], context, userClaimed: { symbol: null, timeframe: null }, observationId, observation: r01, confirmedLabelIds: ids, resolutions: [], qualitative: false });
   const answer = (text: string, refs = ["img:lbl-7", "img:lbl-2"]) => JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [],
     uncertainties: [], sections: [{ kind: "SUMMARY", text, context_ids: [ctx], evidence_refs: refs }], evidence_refs: refs });
 

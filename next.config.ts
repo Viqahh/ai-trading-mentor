@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     "/": ["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
     "/api/mentor/live": ["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
     "/api/mentor/live/test-image": ["./fixtures/ta3/clear.png"],
+    // D-66: GET conversation computes price_confirmable from the reviewed clear hash
+    "/api/mentor/conversations/*": ["./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
   },
 };
 

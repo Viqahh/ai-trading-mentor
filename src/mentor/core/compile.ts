@@ -180,7 +180,9 @@ export function buildPrompt(a: {
 // ta3-p9 (REAL_IMAGE_EVAL stage 1: R01#1 CONFIRM INVALID "Angka 15", repair "-7"/"-2"): refs/technical ids only as values in
 // evidence_refs, never in user-facing text; numberFormatRule says "fill evidence_refs" instead of "cite". Validator unchanged.
 // ta3-p10 (R08): the observer-clarification branch adds the single-panel request; other branches byte-identical to ta3-p9.
-export const IMAGE_PROMPT_VERSION = "ta3-p10";
+// ta3-p11 (D-66 real-image MVP): images other than the reviewed clear fixture get QUALITATIVE_RULE (no number in any prose);
+// the reviewed-image branches are byte-identical to ta3-p10.
+export const IMAGE_PROMPT_VERSION = "ta3-p11";
 // ta3-o3 (REAL_IMAGE_EVAL R06/R08): PRICE_AXIS only on the price scale; bid/ask box prices = PRICE_TAG; spread/OHLC/volume header = OTHER;
 // several main chart panels → needs_clarification + uncertainty (indicator/volume panels are not main panels). Schema unchanged.
 export const OBSERVER_VERSION = "ta3-o3"; // ta3-o2 (D-61): only visibly drawn labels, no interpolation; Indonesian descriptions
@@ -225,12 +227,15 @@ function numberFormatRule(o: ImageObservation, confirmedIds: string[]): string {
   if (!price && !meta) return "";
   return `\nFORMAT ANGKA LABEL:${price ? " confirmed_labels dengan value_status AMBIGUOUS atau INVALID formatnya tidak dapat ditafsirkan pasti (pemisah ribuan/desimal): jangan menulis angkanya dan jangan memilih salah satu tafsiran; isi evidence_refs section itu dengan ref labelnya (bukan di teks), jelaskan keterbatasan format itu singkat di uncertainties; aplikasi menampilkan teks persis label." : ""}${meta ? " Label SYMBOL/TIMEFRAME yang hanya berisi angka adalah metadata, bukan harga: jangan menulis angkanya dan jangan menambah satuan yang tidak tertulis; sebut secara kualitatif (mis. 'timeframe pada label yang kamu konfirmasi') dan isi evidence_refs section itu dengan ref labelnya (bukan di teks); aplikasi menampilkan teks persisnya." : ""}`;
 }
+/** D-66: images other than the reviewed fixture — readings only, never prices; matches the validator's no-number rule. */
+const QUALITATIVE_RULE = "\nMODE GAMBAR KUALITATIF: angka pada gambar ini hanya pembacaan dan tidak dapat dikonfirmasi sebagai harga. Jangan menulis angka atau digit apa pun di seluruh teks (semua sections, follow_up dan uncertainties), termasuk contoh hipotetis, harga, tanggal, jam, symbol atau timeframe yang mengandung digit; jelaskan secara kualitatif dan isi evidence_refs dengan ref yang dipakai. Aplikasi menampilkan label sebagai pembacaan dan metadata terkonfirmasi sebagai fakta terpisah.";
 const AXES = [{ kind: "PRICE_AXIS", name: "harga", unsure: "level harga" }, { kind: "TIME_AXIS", name: "waktu", unsure: "waktu candle" }];
 
 export function buildImagePrompt(a: {
   state: LearningState; action: Action; message: string; prefs: Preferences; lessons: Lesson[]; history: HistoryItem[];
   context: ImageContext; userClaimed: { symbol: string | null; timeframe: string | null };
   observationId: string; observation: ImageObservation; confirmedLabelIds: string[]; resolutions: MetadataResolution[];
+  /** D-66: not the reviewed clear fixture (decided from the image hash by the caller) */ qualitative: boolean;
 }): { system: string; input: string } {
   const mode = effectiveAction(a.state, a.action);
   const ref = imageRef;
@@ -244,7 +249,7 @@ export function buildImagePrompt(a: {
     ? "\nPEMBACA GAMBAR MEMINTA KLARIFIKASI (observer_needs_clarification): jelaskan keterbatasannya singkat dan ajukan tepat SATU pertanyaan klarifikasi (turn_intent NEEDS_CLARIFICATION bila diizinkan). Bila uncertainties menyebut beberapa panel chart utama: jangan menganalisis, membandingkan atau menggabungkan panel; follow_up adalah satu permintaan agar user memilih atau mengirim satu panel chart."
     : "";
   const axis = axisLabelRule(a.observation, mode, Boolean(a.state.pending));
-  const format = numberFormatRule(a.observation, a.confirmedLabelIds);
+  const format = numberFormatRule(a.observation, a.confirmedLabelIds) + (a.qualitative ? QUALITATIVE_RULE : "");
   const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${clarify}${axis}${format}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const confirmed = new Set(a.confirmedLabelIds);
   const o = a.observation;

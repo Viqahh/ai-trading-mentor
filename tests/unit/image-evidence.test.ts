@@ -22,7 +22,7 @@ const sections0 = content.sections.map((s: { evidence_refs: string[] }) => ({ ..
 const draft = (o: Record<string, unknown> = {}) => JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, sections: sections0, follow_up: content.follow_up,
   evidence_refs: cite(content.evidence_refs), annotation_proposals: [], uncertainties: content.uncertainties, ...o });
 const check = (text: string, confirmedLabelIds: string[] = []) =>
-  checkImageDraft(text, { state: INITIAL_STATE, action: "EXPLAIN_CHART", lessonIds: [], context, observationId, observation, confirmedLabelIds });
+  checkImageDraft(text, { state: INITIAL_STATE, action: "EXPLAIN_CHART", lessonIds: [], context, observationId, observation, confirmedLabelIds, qualitative: false });
 const digits = /\d/;
 
 describe("image evidence never shows unlabelled price estimates (actual T3-CLEAR output)", () => {
@@ -86,11 +86,11 @@ describe("short image refs (ta3-p6): copyable citation, full provenance stored",
   const tag = observation.readable_labels.find((l) => l.kind === "PRICE_TAG")!;
   const confirm = (refs: string[]) => checkImageDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, evidence_refs: refs,
     annotation_proposals: [], uncertainties: [], sections: [{ kind: "OBSERVATION", text: `Label harga yang kamu konfirmasi: ${tag.text}.`, context_ids: [ctx.context_id], evidence_refs: refs }] }),
-  { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: OBS, observation, confirmedLabelIds: [tag.id] });
+  { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: OBS, observation, confirmedLabelIds: [tag.id], qualitative: false });
 
   it("the prompt shows only short refs, no snapshot/observation UUID to copy", () => {
     const p = buildImagePrompt({ state: INITIAL_STATE, action: "ASK", message: "apa maksudnya price tag itu?", prefs: DEFAULT_PREFERENCES, lessons: [], history: [],
-      context: ctx, userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation, confirmedLabelIds: [tag.id], resolutions: [] });
+      context: ctx, userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation, confirmedLabelIds: [tag.id], resolutions: [], qualitative: false });
     const refs = [...p.input.matchAll(/"evidence_ref":"([^"]+)"/g)].map((m) => m[1]);
     expect(refs.length).toBe(observation.observations.length + observation.readable_labels.length + 1);
     for (const r of refs) expect(r).toMatch(/^img:(obs|lbl)-\d+$/);
@@ -120,7 +120,7 @@ describe("image context normalization (fill-empty-image-context-v1)", () => {
   const run = (sections: { kind: string; text: string; context_ids: string[]; evidence_refs: string[] }[], confirmed = [tag.id]) =>
     checkImageDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], uncertainties: [],
       evidence_refs: [...new Set(sections.flatMap((s) => s.evidence_refs))], sections }),
-    { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: OBS, observation, confirmedLabelIds: confirmed });
+    { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: OBS, observation, confirmedLabelIds: confirmed, qualitative: false });
   const errs = (r: ReturnType<typeof run>) => (r.ok ? [] : r.errors).join(" | ");
 
   it("empty context_ids + a valid ref of this turn: the image context is filled by the server; provenance stays full", () => {
@@ -161,7 +161,7 @@ describe("image context normalization (fill-empty-image-context-v1)", () => {
       const r = checkImageDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: st.content.follow_up, annotation_proposals: [],
         uncertainties: st.content.uncertainties, evidence_refs: short(st.content.evidence_refs),
         sections: st.content.sections.map((s: { evidence_refs: string[] }) => ({ ...s, evidence_refs: short(s.evidence_refs) })) }),
-      { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: c, observationId: obsId, observation: ImageObservation.parse(u.observation), confirmedLabelIds: confirmed });
+      { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: c, observationId: obsId, observation: ImageObservation.parse(u.observation), confirmedLabelIds: confirmed, qualitative: false });
       expect(r.ok, f).toBe(true);
       if (!r.ok) continue;
       expect([r.outcome.content.sections, r.outcome.image!.evidence], f).toEqual([st.content.sections, st.image.evidence]);
@@ -178,7 +178,7 @@ describe("confirmed TIMEFRAME/SYMBOL label quoted as written", () => {
   const tf = observation.readable_labels.find((l) => l.kind === "TIMEFRAME")!;
   const run = (text: string, refs: string[], confirmed = [tf.id], kind = "SUMMARY") => checkImageDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null,
     follow_up: null, annotation_proposals: [], uncertainties: [], evidence_refs: refs, sections: [{ kind, text, context_ids: [ctx.context_id], evidence_refs: refs }] }),
-  { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: OBS, observation, confirmedLabelIds: confirmed });
+  { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: OBS, observation, confirmedLabelIds: confirmed, qualitative: false });
   const errs = (r: ReturnType<typeof run>) => (r.ok ? "" : r.errors.join(" | "));
 
   it("the confirmed, cited label text passes in SUMMARY/OBSERVATION/INTERPRETATION; provenance is the label", () => {
@@ -217,7 +217,7 @@ describe("metadata quote boundary (quote-confirmed-meta-label-v2, reviewer's rep
       readable_labels: [{ id: "lbl-1", kind, text: label, region: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 } }], uncertainties: [], needs_clarification: false });
     return checkImageDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], uncertainties: [],
       evidence_refs: ["img:lbl-1"], sections: [{ kind: "SUMMARY", text, context_ids: [ctx.context_id], evidence_refs: ["img:lbl-1"] }] }),
-    { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: "cc6b6928-c09d-4eda-a331-f579bd27d55d", observation: obs, confirmedLabelIds: ["lbl-1"] });
+    { state: INITIAL_STATE, action: "ASK", lessonIds: [], context: ctx, observationId: "cc6b6928-c09d-4eda-a331-f579bd27d55d", observation: obs, confirmedLabelIds: ["lbl-1"], qualitative: false });
   };
   it("allows a cited confirmed TIMEFRAME 1h; refuses it as a bare price 1", () => {
     expect(run("TIMEFRAME", "1h", "Timeframe 1h berarti satu jam.").ok).toBe(true);

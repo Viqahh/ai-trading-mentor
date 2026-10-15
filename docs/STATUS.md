@@ -1,3 +1,6 @@
+## Live ta3-p9 (opsi A) — R01#1 lolos, berhenti di R02#1 (15 Oktober 2026)
+Updated: 15 Oktober 2026 · ledger diimpor ke cloud sebelum live (506 = 506, impor ulang 0; scope cloud off) · R01#1 DONE + must lolos (1.1233 terkonfirmasi dengan ref, `15` kualitatif, tanpa ID di prosa) · R02#1 DONE tetapi runner HALTED:UNDRAWN_PRICE_LABEL (observer: bid/ask sebagai PRICE_TAG, truth: OTHER) → berhenti, tanpa rerun · ledger 516 / USD1.0779458, lokal = cloud · laporan docs/reviews/REAL-IMAGE-LIVE-STAGE2.md · menunggu keputusan owner
+
 ## Offline setelah tahap 1 — prompt gambar ta3-p9 (D-64), CLOSED oleh review Codex 206df26 (15 Oktober 2026)
 Kriteria lanjut: R01#1 DONE + must lolos review isi sebelum R02; larangan ID di semua prosa = instruksi prompt (validator hanya memeriksa angka di SUMMARY/OBSERVATION/INTERPRETATION) · SYNC_PENDING · menunggu keputusan retest owner (A: plafon 598 / USD2.1842294; B: R01#1 saja)
 Updated: 15 Oktober 2026 · review Codex 85881ae: perbaikan sempit di prompt (ref hanya di evidence_refs; metadata numerik "isi evidence_refs"), validator/tokenizer tetap · hanya system prompt gambar berubah; text ta2-p6 + observer ta3-o2 byte-identik · asal token "-7"/"-2" dicatat sebagai hipotesis · arah sync dikoreksi: import (lokal → cloud), SYNC_PENDING · unit 416, DB 81, E2E 40, lint, typecheck, build · tanpa API; ledger lokal 506 / USD1.0202294

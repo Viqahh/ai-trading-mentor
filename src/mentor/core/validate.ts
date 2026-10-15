@@ -165,7 +165,8 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   const texts = [...d.sections.map((s) => s.text), d.follow_up ?? "", ...d.uncertainties];
   for (const t of texts) {
     for (const tok of numberTokens(t)) if (numberReadings(tok).some((n) => unconfirmed.includes(n))) errors.push(`Angka ${tok} berasal dari label gambar yang belum dikonfirmasi`);
-    if (ctx.qualitative) for (const tok of numberTokens(t)) errors.push(`Angka ${tok} tidak boleh ditulis: gambar ini hanya dijelaskan secara kualitatif`);
+    // any Unicode numeric character (fullwidth, Arabic-Indic, Devanagari, superscript, Roman…), not only the ASCII price tokens
+    if (ctx.qualitative) for (const tok of t.match(/\p{N}+/gu) ?? []) errors.push(`Angka ${tok} tidak boleh ditulis: gambar ini hanya dijelaskan secara kualitatif`);
     if (SIGNAL.test(t)) errors.push("Signal/entry tidak diizinkan");
   }
   for (const s of d.sections) {

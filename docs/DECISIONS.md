@@ -772,7 +772,7 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 
 ## D-66 — MVP gambar nyata: kualitatif, satu panel, tanpa harga dari observer (15 Oktober 2026, offline)
 - **Alasan:** konfirmasi user tidak memverifikasi jenis label (spread salah jenis dapat mengesahkan harga); validator lama hanya menjaga angka di SUMMARY/OBSERVATION/INTERPRETATION (review Codex ab288a4).
-- **Keputusan owner:** selain fixture clear terverifikasi server, konfirmasi label harga ditolak dan tidak ada token angka di seluruh prosa; metadata terkonfirmasi tetap fakta terstruktur; text dan clear tetap. Kebijakan `real-image-qualitative-v1` di pipeline bersama (app + runner), terikat ke binding retry (`observer_config.image_output_policy`).
+- **Keputusan owner:** selain fixture clear terverifikasi server, konfirmasi label harga ditolak dan tidak ada token angka di seluruh prosa; metadata terkonfirmasi tetap fakta terstruktur; text dan clear tetap. Kebijakan `real-image-qualitative-v1` → **v2** (review df3e136: larangan angka mencakup semua karakter numerik Unicode) di pipeline bersama (app + runner), terikat ke binding retry (`observer_config.image_output_policy`).
 - **Perubahan:** helper netral `context/reviewed-image.ts`; prompt gambar ta3-p11 (aturan kualitatif kondisional); validator mode kualitatif; GET `price_confirmable`; UI hanya centang symbol/timeframe pada gambar non-review. Permit OpenAI clear-only tidak berubah.
 - **Batas:** bukan full qualification PASS; tidak ada eval live; spesifikasi eval kualitatif baru menunggu keputusan.
 

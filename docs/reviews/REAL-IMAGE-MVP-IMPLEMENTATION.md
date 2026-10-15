@@ -58,3 +58,10 @@ Unit 432, DB 84, E2E 41, lint, typecheck, build (5 trace).
 - Spesifikasi kasus real R01 lama (konfirmasi harga + timeframe) kini berakhir ditolak di konfirmasi menurut desain; spesifikasi eval kualitatif baru belum dibuat (perlu keputusan eval terpisah). Identitas eval sudah memuat kebijakan sehingga bukti lama tidak di-reuse.
 - Multi-panel tetap bergantung `needs_clarification` observer; spread observer tetap known limitation (kini tidak bisa menjadi harga terkonfirmasi).
 - Hasil historis (R04 PARTIAL, R06, R07, R08, ta3-o3/p10) tidak diubah.
+
+## Koreksi review Codex `df3e136` — kebijakan v2
+[Review](REAL-IMAGE-MVP-IMPLEMENTATION-INDEPENDENT-REVIEW.md): F1/F2 ditangani; satu temuan sisa — guard kualitatif memakai `numberTokens` (digit ASCII), sehingga angka fullwidth, Arabic-Indic, Extended Arabic-Indic, Devanagari, superscript dan Roman numeral lolos.
+- Patch: hanya guard kualitatif di `checkImageDraft` memakai `t.match(/\p{N}+/gu)`; `numberTokens`, parser US/Indonesia, prompt, observer dan aturan clear/text tidak berubah.
+- `IMAGE_OUTPUT_POLICY` = **`real-image-qualitative-v2`** (mengikat retry lewat `observer_config` dan identitas eval). Prompt tetap **ta3-p11**: 15 body (8 clear, 3 kualitatif, 3 text, observer) byte-identik dengan sebelum patch.
+- Regression: tujuh bentuk angka × enam lokasi prosa ditolak; primary + repair beraksara Unicode → OUTPUT_INVALID, repair tanpa angka → OK; clear tetap aturan lama; DB: retry turn terikat v1 → STATE_CONFLICT tanpa call/kuota. Test penolakan gagal pada `df3e136` (2 unit + 1 DB), lolos sekarang.
+- Checks: unit 435, DB 84, E2E 41, lint, typecheck, build (5 trace).

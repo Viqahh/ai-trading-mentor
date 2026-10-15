@@ -661,11 +661,19 @@ describe("D-61 local real-provider permit through the service (stub permit, scri
       const { image_output_policy: _drop, ...old } = row.observer_config; // eslint-disable-line @typescript-eslint/no-unused-vars
       await db.from("mentor_turns").update({ observer_config: old }).eq("id", row.id);
     }
+    // and a turn bound to the superseded v1 policy (ASCII-only guard) is refused the same way
+    const v1 = await body(conv, att, { message: "lagi" });
+    expect(await code(runTurn(db, A, conv, v1, deps(scripted([observation()], ["bukan json", "bukan json"]).p)))).toBe("OUTPUT_INVALID");
+    const v1row = await turnOf(conv, v1.client_turn_id);
+    await db.from("mentor_turns").update({ observer_config: { ...v1row.observer_config, image_output_policy: "real-image-qualitative-v1" } }).eq("id", v1row.id);
     const before = await usage();
     const retry = scripted([observation()], [tutor()]);
     const err = await runTurn(db, A, conv, failed, deps(retry.p)).catch((e) => e);
     expect(err.code).toBe("STATE_CONFLICT");
     expect([retry.seen.length, await usage()]).toEqual([0, before]);
+    const v1retry = scripted([observation()], [tutor()]);
+    expect((await runTurn(db, A, conv, v1, deps(v1retry.p)).catch((e) => e)).code).toBe("STATE_CONFLICT");
+    expect([v1retry.seen.length, await usage()]).toEqual([0, before]);
     const replay = scripted([observation()], [tutor()]);
     expect(await runTurn(db, A, conv, done, deps(replay.p))).toEqual(stored); // historical result, not recomputed
     expect(replay.seen).toHaveLength(0);

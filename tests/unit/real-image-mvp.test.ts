@@ -9,6 +9,8 @@ import { checkImageDraft } from "@/mentor/core/validate";
 import { checkConfirmation, type ImageSelector } from "@/mentor/image-turn";
 import { CLEAR_FIXTURE, pngSha256, priceConfirmable, reviewedImageSha256 } from "@/mentor/context/reviewed-image";
 import { allowedImageSha256 } from "@/mentor/core/local-live";
+import { generate, type ModelConfig } from "@/mentor/core/generate";
+import type { Provider } from "@/mentor/providers/gemini";
 
 const region = { x: 0.1, y: 0.1, w: 0.1, h: 0.1 };
 const snapshotId = "00000000-0000-4000-8000-000000000001", observationId = "00000000-0000-4000-8000-000000000002";
@@ -69,5 +71,34 @@ describe("D-66 hash contract (one neutral helper; upload = runner = permit)", ()
     expect(await priceConfirmable(reviewed)).toBe(true);
     expect(await priceConfirmable(createHash("sha256").update(raw).digest("hex"))).toBe(false);
     for (const x of [null, undefined, ""]) expect(await priceConfirmable(x)).toBe(false);
+  });
+});
+
+// Codex review of df3e136: the qualitative guard must catch every Unicode numeric character, not only ASCII price tokens.
+describe("D-66 v2: non-ASCII numerals are rejected in qualitative mode (every prose location, primary and repair)", () => {
+  const FORMS: [string, string][] = [["ASCII", "9999"], ["fullwidth", "\uFF19\uFF19\uFF19\uFF19"], ["Arabic-Indic", "\u0669\u0669\u0669\u0669"],
+    ["Extended Arabic-Indic", "\u06F9\u06F9\u06F9\u06F9"], ["Devanagari", "\u096F\u096F\u096F\u096F"], ["superscript", "\u00B2"], ["Roman numeral", "\u216B"]];
+  const at = (where: string, text: string) => where === "follow_up" ? draft("", "", { follow_up: `Apakah ${text} penting?` })
+    : where === "uncertainties" ? draft("", "", { uncertainties: [text] }) : draft(where, text);
+  it("each numeral form is rejected in SUMMARY, SCENARIO, LEARNING_NOTE, INVALIDATION, follow_up and uncertainties", () => {
+    for (const [name, n] of FORMS) for (const where of ["SUMMARY", "SCENARIO", "LEARNING_NOTE", "INVALIDATION", "follow_up", "uncertainties"])
+      expect(check(at(where, `Harga pada cuplikan ${n}.`), true).some((e) => e.includes("tidak boleh ditulis: gambar ini hanya dijelaskan secara kualitatif")), `${name} @ ${where}`).toBe(true);
+  });
+  it("primary and repair with Unicode numerals both fail; a numeral-free repair passes (same validator through generate)", async () => {
+    const cfg: ModelConfig = { primaryModel: "luna", fallbackModel: "x", fallbackEnabled: false, attemptDeadlineMs: 30_000, primaryTimeoutMs: 20_000, minSecondCallMs: 0, maxOutputTokens: 2400 };
+    const run = async (answers: string[]) => {
+      const p: Provider = async () => ({ text: answers.shift()!, inputTokens: 10, outputTokens: 5 });
+      return generate(p, cfg, { system: "S", input: "{}", jsonSchema: {} }, (t) => {
+        const r = checkImageDraft(t, { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId, observation, confirmedLabelIds: [], qualitative: true });
+        return r;
+      });
+    };
+    const bad = await run([at("SCENARIO", "Harga \uFF19\uFF19\uFF19\uFF19."), at("uncertainties", "Level \u0669\u0669.")]);
+    expect([bad.ok, bad.calls.map((c) => c.outcome)]).toEqual([false, ["INVALID", "INVALID"]]);
+    const fixed = await run([at("follow_up", "\u216B"), draft("", "")]);
+    expect([fixed.ok, fixed.calls.map((c) => c.outcome)]).toEqual([true, ["INVALID", "OK"]]);
+  });
+  it("clear/text behaviour unchanged: the reviewed image still allows non-ASCII text outside priced sections", () => {
+    expect(check(at("SCENARIO", "Contoh \uFF19\uFF19."), false)).toEqual([]);
   });
 });

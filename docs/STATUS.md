@@ -1,3 +1,6 @@
+## MVP D-66 — koreksi Unicode, kebijakan v2 (15 Oktober 2026)
+Updated: 15 Oktober 2026 · review Codex df3e136: guard kualitatif kini menolak semua karakter numerik Unicode (\p{N}) · image_output_policy real-image-qualitative-v2 (retry/eval) · prompt tetap ta3-p11 (15 body identik) · regression gagal pada df3e136 · unit 435, DB 84, E2E 41, lint, typecheck, build · tanpa API/deploy/aktivasi · berikutnya: spesifikasi eval kualitatif baru (keputusan terpisah)
+
 ## Implementasi MVP gambar nyata (D-66) — OFFLINE (15 Oktober 2026)
 Updated: 15 Oktober 2026 · kebijakan real-image-qualitative-v1: gambar selain clear terverifikasi → konfirmasi harga ditolak server sebelum claim, tanpa angka di seluruh prosa; metadata tetap; text/clear tetap · helper netral hash (upload = runner = permit) · binding retry via observer_config · prompt gambar ta3-p11 (aturan kualitatif kondisional; cabang clear/text/observer byte-identik) · GET price_confirmable + UI · trace route conversation · regression gagal pada ab288a4 · unit 432, DB 84, E2E 41, lint, typecheck, build · tanpa API/deploy/aktivasi · laporan docs/reviews/REAL-IMAGE-MVP-IMPLEMENTATION.md
 

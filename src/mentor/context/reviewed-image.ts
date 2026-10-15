@@ -9,7 +9,7 @@ import { processImage } from "./image";
  * Hash contract: sha256 of the processImage PNG — what an upload stores (attachment sha256 = snapshot fixture_hash). The runner
  * hashes its fixtures the same way; the raw clear.png file hash differs.
  */
-export const IMAGE_OUTPUT_POLICY = "real-image-qualitative-v1";
+export const IMAGE_OUTPUT_POLICY = "real-image-qualitative-v2"; // v2: the no-number guard covers every Unicode numeric character (v1: ASCII digits)
 export const CLEAR_FIXTURE = "fixtures/ta3/clear.png";
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 export const pngSha256 = async (mime: string, bytes: Buffer) => sha((await processImage(mime, bytes)).data);

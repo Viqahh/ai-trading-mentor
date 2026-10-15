@@ -1,3 +1,6 @@
+## Live rev2 (opsi A) — R03–R05 lolos, berhenti di R06#1 (15 Oktober 2026)
+Updated: 15 Oktober 2026 · rev2 diterima owner dan dibekukan (sha256 887e982d…), approval diikat · R03#1/R04#1/R05#1 DONE + must lolos · R06#1 HALTED: tutor 503 server_is_overloaded; observer juga membaca spread 53,0 sebagai PRICE_AXIS · berhenti, tanpa rerun · ledger 532 / USD1.1608232, lokal = cloud (impor ulang 0) · laporan docs/reviews/REAL-IMAGE-LIVE-STAGE3.md · menunggu keputusan owner
+
 ## Revisi anotasi bid/ask rev2 — offline (15 Oktober 2026)
 Updated: 15 Oktober 2026 · review Codex c303ea8: angka kotak bid/ask = PRICE_TAG; manifest terpisah rev2 (10 label OTHER→PRICE_TAG), manifest beku utuh · re-score R02#1 tersimpan dengan comparator asli: frozen 2 mismatch → rev2 0; R01#1 p9 kompatibel (hanya manifest_sha256 beda) · paket review rev2 + evidence-stage2.zip privat · rencana: A 76 HTTP (kumulatif 592 / USD2.0467458) atau B +retest R02 82 HTTP (598 / USD2.1407458) · tanpa API · menunggu keputusan owner
 

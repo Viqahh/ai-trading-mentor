@@ -1,0 +1,51 @@
+{
+  "scope": "REAL_IMAGE_EVAL",
+  "provider": "openai",
+  "approved_by": "owner (chat 15 Okt 2026)",
+  "approved_at": "2026-10-15",
+  "account_tier": "paid",
+  "synthetic_inputs_only": false,
+  "dataset_id": "REAL_IMAGE_V1",
+  "data_permissions": {
+    "send_to_openai": true,
+    "store_private_evidence": true,
+    "storage_location": "Mac owner, root repo ai-trading-mentor: fixtures/real/source/, fixtures/real/, evals/private/real-image/ (diabaikan Git, tidak di-deploy)",
+    "retention_terms": "Simpan privat sampai 30 hari setelah eval ditutup, lalu dihapus (tanpa job cleanup otomatis). Retensi provider mengikuti ketentuan OpenAI; store:false bukan zero retention."
+  },
+  "data_terms_decision": "Keputusan owner (chat 15 Okt 2026), verbatim: \"1. saya yang mengambil screenshot dan aplikasi sumber R01 dan R04 dri investing.com, R02 dan R03 dari tradingview.com. 2. Setuju untuk acceptance dataset, kirim ke OpenAI, dan simpan privat sampai 30 hari setelah eval ditutup. 3. Setuju untuk maksimal 92 HTTP / tambahan USD1.1640, dengan aturan berhenti saat gagal dan tanpa rerun otomatis.\" Scope REAL_IMAGE_EVAL dataset REAL_IMAGE_V1 (manifest beku fixtures/real/manifest.frozen.json), 12 unit (R01x5, R02-R08x1), maks 46 generation / 92 HTTP tambahan dari ledger aktual 498 HTTP / committed USD0.988762 -> max_requests 590 TOTAL, max_cost_usd 2.152762 TOTAL. Berurutan: R01#1 -> R02-R08#1 -> R01#2-5, review antar tahap, berhenti saat gagal (provider error, mismatch, incomplete, output invalid akhir, critical), tanpa rerun otomatis. Observer gpt-6-sol ta3-o2 cap 2000, tutor gpt-6-luna ta3-p8 cap 2400, reasoning low, store false, fallback off, plafon input 12000 via COUNT resmi; allowance COUNT 0.0012 bukan tarif resmi. Tidak termasuk deploy, upload user, Production atau sinkron cloud. Reviewer AI dataset: Codex (bukan human acceptance).",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "low",
+  "fixtures_manifest_sha256": "fbf7425f9c39f6bcf56e83c979dad3769b045beed2c73843054893094690cda4",
+  "allowed_units": [
+    "R01#1",
+    "R02#1",
+    "R03#1",
+    "R04#1",
+    "R05#1",
+    "R06#1",
+    "R07#1",
+    "R08#1",
+    "R01#2",
+    "R01#3",
+    "R01#4",
+    "R01#5"
+  ],
+  "max_requests": 590,
+  "max_cost_usd": 2.152762,
+  "price_per_1m_input_usd": 0.1,
+  "price_per_1m_output_usd": 0.5,
+  "worst_input_tokens_per_request": 12000,
+  "input_token_count_usd_per_request": 0.0012,
+  "models": [
+    {
+      "model": "gpt-6-luna",
+      "price_per_1m_input_usd": 0.1,
+      "price_per_1m_output_usd": 0.5
+    },
+    {
+      "model": "gpt-6-sol",
+      "price_per_1m_input_usd": 2,
+      "price_per_1m_output_usd": 10
+    }
+  ]
+}

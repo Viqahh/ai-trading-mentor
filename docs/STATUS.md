@@ -1,3 +1,6 @@
+## Dataset chart nyata — draft offline dari salinan chat (15 Oktober 2026)
+Updated: 15 Oktober 2026 · empat lampiran dipulihkan sebagai salinan chat (file asli tidak ditemukan) ke fixtures/real/source/ · PNG final R01–R08 (processImage + turunan deterministik) dan fixtures/real/manifest.draft.json (draft anotasi NOT_REVIEWED, izin false) · gate dry-run: tersisa review/izin/approval; tidak ada masalah file/hash/dimensi/truth · R04 perlu diganti (tanpa tanggal market) · aturan lokasi berkas di AGENTS.md; artefak scratchpad dipindah ke .scratch/ (diabaikan Git, lint, typecheck, Vercel) · tanpa API/deploy/commit gambar; ledger 498 / USD0,988762
+
 ## Format angka chart nyata (D-63) — CLOSED offline oleh Codex atas 9731054; koreksi boundary tanda, v3 (15 Oktober 2026)
 Updated: 15 Oktober 2026 · Review Codex atas 01e6a3d: tanda setelah huruf/koma dibuang ("Harga-1.1233" lolos sebagai +1.1233) → price-number-auto-v3 (kandidat satu baris Codex): tanda menempel dipertahankan, U+2212 selalu tanda, rentang "10-12" dan bullet tetap · ta3-p8 tetap (hanya validator) · regression gagal pada 01e6a3d · unit 413, DB 81, E2E 40, lint, typecheck, build · tanpa API/deploy; ledger 498 / USD0,988762 · antrean: file asli, R04 bertanggal, anotasi, izin/retensi
 

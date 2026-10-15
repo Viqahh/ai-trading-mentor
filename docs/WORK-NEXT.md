@@ -1,5 +1,9 @@
 ## Persiapan chart nyata (REAL_IMAGE_V1) — satu antrean aktif (15 Oktober 2026)
 
+- **Lokasi berkas (aturan owner, lihat AGENTS.md):** semua artefak di dalam root repo — lampiran `fixtures/real/source/`, gambar proses `fixtures/real/`, skrip/sementara `.scratch/`, hasil privat `evals/private/real-image/`, laporan `docs/reviews/`. Gambar, hasil privat dan `.scratch/` diabaikan Git.
+- **Dataset draft (15 Okt):** empat lampiran dipulihkan sebagai **salinan chat** (bukan file asli) di `fixtures/real/source/`; PNG final R01–R08 dan `fixtures/real/manifest.draft.json` (draft anotasi, NOT_REVIEWED, izin false). Gate dry-run tinggal: review manusia, izin kirim/simpan, approval. Laporan: [REAL-IMAGE-DATASET-DRAFT](reviews/REAL-IMAGE-DATASET-DRAFT.md).
+- **Owner:** ganti R04 (tanggal market tidak terlihat); review label/region/target R01 (pilih 1.1236 atau 1.1233); sumber/pengambil, izin kirim/simpan, lokasi, retensi.
+
 - **Siap offline:** runner `EVAL_SET=real`, gate dataset, approval `REAL_IMAGE_EVAL` terpisah (template NOT_APPROVED), konfirmasi gabungan harga + timeframe, regression. Rincian: [REAL-IMAGE-PREP](phases/REAL-IMAGE-PREP.md), [dataset](../fixtures/real/README.md).
 - **Status:** ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED. Ledger 498 / USD0.988762; pilot/env off.
 - **Format angka (D-63):** angka Indonesia (`4.150,920`) kini terbaca; `19.098` AMBIGUOUS (limitation terlihat, tidak ditebak); tanda angka dipertahankan, termasuk yang menempel (review 288395c, 01e6a3d; `price-number-auto-v3`); prompt gambar ta3-p8. Review Codex atas `9731054`: CLOSED offline; tidak ada batch kode lanjutan.

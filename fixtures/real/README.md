@@ -2,6 +2,7 @@
 Status: **ASSETS_MISSING · NOT_REVIEWED · NOT_APPROVED.** Spec dan call plan: [docs/phases/REAL-IMAGE-PREP.md](../../docs/phases/REAL-IMAGE-PREP.md).
 
 - `manifest.json` adalah rancangan (format `real-image-manifest-proposal-v1`): 4 capture asli (R01–R04) + 4 turunan terdokumentasi (R05–R08). File, hash, izin, review dan truth masih kosong; jangan diisi dengan nilai fiktif.
+- `source/` = salinan lampiran owner (saat ini **salinan chat**, bukan file asli); `R01.png`–`R08.png` = PNG final (`processImage`) dan turunan; `manifest.draft.json` = draft anotasi NOT_REVIEWED. Skrip pembuatnya di `.scratch/real-prep.mts` dan `.scratch/real-annotate.mts` (tidak di-commit).
 - Gambar di folder ini **tidak di-commit** (`.gitignore`) sampai owner mengizinkan penyimpanan Git; output eval masuk `evals/private/real-image/` (juga diabaikan Git).
 - Runner: `EVAL_SET=real npm run eval:ta3` (dry-run) / `EVAL_SET=real npm run eval:ta3:preflight`. Live ditolak sampai gate dataset dan approval `REAL_IMAGE_EVAL` lengkap.
 

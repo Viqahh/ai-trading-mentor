@@ -17,6 +17,15 @@ Do not launch sub-agents unless user or applicable repository instructions expli
 Tests must verify behavior/risk: state transitions, source binding/races, ownership, retry, invalid outputs. Run relevant checks and required repo checks; no repetitive full-suite runs after green without changes.
 Before changing scope/contracts, record the reason in DECISIONS.md and align affected docs. Clarify only material unresolved dependencies; progress on independent authorized work.
 
+## File locations (owner rule, 15 Oct 2026)
+All project files stay inside this repo root; never create project artifacts in Downloads, Desktop, system temp or other project folders. Report locations relative to the repo root.
+- `fixtures/real/source/` — copies of owner attachments (chat copies are labelled as such, never as originals).
+- `fixtures/real/` — processed real images (PNG) and the draft manifest `manifest.draft.json`.
+- `.scratch/` — scripts, logs and temporary files.
+- `evals/private/real-image/` — private eval outputs.
+- `docs/reviews/` — reports.
+Images, private outputs and `.scratch/` are Git-ignored: being inside the repo is not permission to commit them.
+
 ## Completion
 Update STATUS.md and current spec checklist to actual results. Summarize changes/checks/limits. Use repository branch/commit/push workflow only within current authorization. No automatic merge/deploy, secrets in commits, destructive migrations or writes into unrelated project databases.
 Production safety is implemented as normal code, not vague disclaimers.

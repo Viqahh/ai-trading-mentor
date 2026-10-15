@@ -24,3 +24,6 @@ fixtures/real/*
 !fixtures/real/manifest.json
 !fixtures/real/README.md
 evals/private/
+
+# Agent scratch files (scripts, logs, temporary copies) stay inside the repo but never in Git
+.scratch/

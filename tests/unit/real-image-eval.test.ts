@@ -354,4 +354,3 @@ describe("REAL-IMAGE-PREP runner (EVAL_SET=real)", () => {
     expect(seen.filter((x) => x.kind === "GENERATE")).toHaveLength(3); // observer + primary + repair, then stop
   });
 });
-

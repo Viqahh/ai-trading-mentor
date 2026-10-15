@@ -1,3 +1,6 @@
+## Spesifikasi eval kualitatif real-qualitative-v1 — OFFLINE (15 Oktober 2026)
+Updated: 15 Oktober 2026 · review Codex bd70f2a CLOSED · runner EVAL_SET=real-qualitative: Q01 (R01, konfirmasi TIMEFRAME saja), Q05–Q08, satu sampel; selisih label harga dicatat tanpa stop, stop untuk mekanis/angka di prosa/injeksi/multi-panel/grounding/must · regression 4 (gagal pada bd70f2a) · preflight 17 GEN / 34 HTTP / USD0.4772 → 584 / USD1.7290232; ditolak hanya UNIT_NOT_APPROVED · ledger 550 = cloud · tanpa API · docs/reviews/REAL-IMAGE-QUALITATIVE-EVAL-PROPOSAL.md
+
 ## MVP D-66 — koreksi Unicode, kebijakan v2 (15 Oktober 2026)
 Updated: 15 Oktober 2026 · review Codex df3e136: guard kualitatif kini menolak semua karakter numerik Unicode (\p{N}) · image_output_policy real-image-qualitative-v2 (retry/eval) · prompt tetap ta3-p11 (15 body identik) · regression gagal pada df3e136 · unit 435, DB 84, E2E 41, lint, typecheck, build · tanpa API/deploy/aktivasi · berikutnya: spesifikasi eval kualitatif baru (keputusan terpisah)
 

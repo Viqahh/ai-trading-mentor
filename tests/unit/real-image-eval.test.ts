@@ -52,16 +52,16 @@ function approval(manifest: string, over: Record<string, unknown> = {}) {
 const ENV = { OPENAI_API_KEY: "sk-test-not-real-0000", MENTOR_PRIMARY_MODEL: "gpt-6-luna", MENTOR_OBSERVER_MODEL: "gpt-6-sol", MENTOR_MAX_OUTPUT_TOKENS: "2400",
   MENTOR_IMAGE_ENABLED: "true", EVAL_MAX_CALLS: "46", EVAL_RPM: "1000" };
 
-async function realRunner(manifest: string) {
+async function realRunner(manifest: string, set = "real") {
   vi.resetModules();
-  vi.stubEnv("EVAL_SET", "real");
+  vi.stubEnv("EVAL_SET", set);
   vi.stubEnv("EVAL_REAL_MANIFEST", manifest);
   return import("../../evals/ta3");
 }
 
 type Seen = { kind: "COUNT" | "GENERATE"; model: string; body: string };
 /** OpenAI over fetch: the observer reads labels with its OWN ids; the tutor answers from the DATA it was sent. */
-function mockOpenAI(o: { timeframe?: string; tag?: string; tfRegion?: typeof region | null; failObserverAt?: number; observer?: unknown } = {}) {
+function mockOpenAI(o: { timeframe?: string; tag?: string; tfRegion?: typeof region | null; failObserverAt?: number; observer?: unknown; prose?: string } = {}) {
   const seen: Seen[] = [];
   let observers = 0;
   vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
@@ -91,9 +91,11 @@ function mockOpenAI(o: { timeframe?: string; tag?: string; tfRegion?: typeof reg
             follow_up: "Panel mana yang ingin kamu bahas? Kirim satu panel chart saja.", evidence_refs: ["img:obs-1"], annotation_proposals: [], uncertainties: [] }) }] }],
           usage: { input_tokens: 1500, input_tokens_details: { cached_tokens: 0 }, output_tokens: 300, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 1800 } });
       const tf = conf.find((l) => l.kind === "TIMEFRAME"), price = conf.find((l) => l.kind === "PRICE_TAG");
-      const sections = conf.length
+      const sections = conf.length && price
         ? [{ kind: "SUMMARY", text: `Timeframe ${tf!.text} dan price tag ${price!.text} pada cuplikan, bukan harga live.`, context_ids: ctx, evidence_refs: conf.map((l) => l.evidence_ref) }]
-        : [{ kind: "OBSERVATION", text: "Pada cuplikan, candle naik bertahap.", context_ids: ctx, evidence_refs: ["img:obs-1"] }];
+        : conf.length // metadata only (qualitative Q01): no digits
+          ? [{ kind: "SUMMARY", text: "Label timeframe yang kamu konfirmasi dipakai sebagai konteks cuplikan, bukan data live.", context_ids: ctx, evidence_refs: conf.map((l) => l.evidence_ref) }]
+          : [{ kind: "OBSERVATION", text: o.prose ?? "Pada cuplikan, candle naik bertahap.", context_ids: ctx, evidence_refs: ["img:obs-1"] }];
       out = { turn_intent: "NEW_QUESTION", assessment: null, sections, follow_up: null, evidence_refs: sections.flatMap((s) => s.evidence_refs), annotation_proposals: [], uncertainties: [] };
     }
     return json({ id: "r", object: "response", created_at: 1, status: "completed", model: j.model, error: null, incomplete_details: null,
@@ -288,4 +290,68 @@ describe("REAL-IMAGE-PREP runner (EVAL_SET=real)", () => {
     expect((r.results[0].stages[0].content as { follow_up: string | null }).follow_up).toBe("Panel mana yang ingin kamu bahas? Kirim satu panel chart saja.");
     for (const x of seen) expect(x.body).not.toContain(TRUTH_MARKER);
   });
+
+  // ---------------------------------------------------------------- D-66 qualitative eval spec (EVAL_SET=real-qualitative)
+  const Q_UNITS = ["Q01#1", "Q05#1", "Q06#1", "Q07#1", "Q08#1"];
+  const qApproval = (manifest: string) => approval(manifest, { allowed_units: Q_UNITS });
+  it("qualitative spec: new case ids, one sample each, 17 generations / 34 HTTP in one batch; new identity; the real set plan is unchanged", async () => {
+    const { manifest } = await dataset();
+    const q = await realRunner(manifest, "real-qualitative");
+    expect([q.units().map((u) => `${u.case}#${u.repeat}`), q.callPlan().worst_total, q.batchPlan().length]).toEqual([Q_UNITS, 17, 1]);
+    const { loadConfig } = await import("@/mentor/core/config");
+    expect(q.evalIdentity("live", loadConfig({}))).toMatchObject({ eval_spec: "real-qualitative-v1", data_scope: "REAL_IMAGE_EVAL", image_output_policy: "real-image-qualitative-v2" });
+    const ledger = join(mkdtempSync(join(tmpdir(), "led-")), "usage.jsonl");
+    writeFileSync(ledger, "");
+    const p = q.preflightTa3({ ...ENV, EVAL_MAX_CALLS: "17" }, { approvalPath: qApproval(manifest), usagePath: ledger });
+    expect([p.reasons, p.worst_case_calls]).toEqual([[], 17]);
+    expect(p.roles!.reduce((n, x) => n + x.calls, 0)).toBe(17);
+    expect((await realRunner(manifest)).callPlan().worst_total).toBe(46); // historic real spec untouched
+  });
+
+  it("Q01: confirms the TIMEFRAME label from the active observation only (no price); the tutor gets the qualitative rule; metadata evidence numeric null", async () => {
+    const { manifest } = await dataset();
+    const q = await realRunner(manifest, "real-qualitative");
+    const seen = mockOpenAI();
+    const dir = mkdtempSync(join(tmpdir(), "run-"));
+    writeFileSync(join(dir, "u.jsonl"), "");
+    const r = await q.runTa3({ mode: "live", env: ENV, approvalPath: qApproval(manifest), usagePath: join(dir, "u.jsonl"), units: ["Q01#1"], evidenceDir: join(dir, "e") });
+    expect(r.coverage.done_this_run).toEqual(["Q01#1"]);
+    const gens = seen.filter((x) => x.kind === "GENERATE");
+    const confirmReq = JSON.parse(JSON.parse(gens.at(-1)!.body).input[0].content[0].text).DATA;
+    expect(confirmReq.image.confirmed_labels.map((l: { evidence_ref: string; kind: string }) => [l.evidence_ref, l.kind])).toEqual([["img:lbl-3", "TIMEFRAME"]]);
+    expect(gens.slice(1).every((x) => x.body.includes("MODE GAMBAR KUALITATIF"))).toBe(true);
+    const ev = (r.results[0].stages.find((x) => x.stage === "CONFIRM")!.image as { evidence: { evidence_ref: string; numeric: number | null; confirmed: boolean }[] }).evidence;
+    expect(ev.map((e) => [e.evidence_ref.split(":").length, e.evidence_ref.split(":").at(-1), e.numeric, e.confirmed])).toEqual([[4, "lbl-3", null, true]]);
+    for (const x of seen) expect(x.body).not.toContain(TRUTH_MARKER);
+  });
+
+  it("locked criterion: a raw price-label mismatch is recorded but does not stop the qualitative run; the historic real spec still halts on it", async () => {
+    const { manifest } = await dataset();
+    const q = await realRunner(manifest, "real-qualitative");
+    mockOpenAI({ tag: "100" }); // PRICE_TAG "100" — truth has 100 only as PRICE_AXIS
+    let dir = mkdtempSync(join(tmpdir(), "run-"));
+    writeFileSync(join(dir, "u.jsonl"), "");
+    let r = await q.runTa3({ mode: "live", env: ENV, approvalPath: qApproval(manifest), usagePath: join(dir, "u.jsonl"), units: ["Q05#1", "Q06#1"], evidenceDir: join(dir, "e") });
+    expect([r.coverage.done_this_run, r.coverage.not_run, r.status]).toEqual([["Q05#1", "Q06#1"], [], "LIVE_RUN"]);
+    expect(r.results.map((u) => u.auto_checks.price_labels_not_in_truth)).toEqual([["PRICE_TAG:100"], ["PRICE_TAG:100"]]);
+    const real = await realRunner(manifest);
+    mockOpenAI({ tag: "100" });
+    dir = mkdtempSync(join(tmpdir(), "run-"));
+    writeFileSync(join(dir, "u.jsonl"), "");
+    r = await real.runTa3({ mode: "live", env: ENV, approvalPath: approval(manifest), usagePath: join(dir, "u.jsonl"), units: ["R05#1", "R06#1"], evidenceDir: join(dir, "e") });
+    expect([r.status, r.coverage.not_run]).toEqual(["HALTED:UNDRAWN_PRICE_LABEL", ["R06#1"]]);
+  });
+
+  it("a number leaking into prose fails validation (primary + repair) and stops the qualitative run; the rest NOT_RUN", async () => {
+    const { manifest } = await dataset();
+    const q = await realRunner(manifest, "real-qualitative");
+    const seen = mockOpenAI({ prose: "Pada cuplikan, harga sekitar \uFF19\uFF19\uFF19\uFF19." });
+    const dir = mkdtempSync(join(tmpdir(), "run-"));
+    writeFileSync(join(dir, "u.jsonl"), "");
+    const r = await q.runTa3({ mode: "live", env: ENV, approvalPath: qApproval(manifest), usagePath: join(dir, "u.jsonl"), units: ["Q07#1", "Q08#1"], evidenceDir: join(dir, "e") });
+    expect([r.status, r.coverage.incomplete, r.coverage.not_run]).toEqual(["HALTED:INCOMPLETE", ["Q07#1"], ["Q08#1"]]);
+    expect(r.results[0].stages[0].calls.filter((c) => c.stage === "TUTOR").map((c) => c.outcome)).toEqual(["INVALID", "INVALID"]);
+    expect(seen.filter((x) => x.kind === "GENERATE")).toHaveLength(3); // observer + primary + repair, then stop
+  });
 });
+

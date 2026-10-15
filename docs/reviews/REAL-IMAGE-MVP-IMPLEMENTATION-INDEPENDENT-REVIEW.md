@@ -2,7 +2,39 @@
 
 15 Oktober 2026 · Codex (AI) · commit `df3e1360e2a47a874be2d417a27330f1d4cf9313`
 
-**Keputusan: F1/F2 dari review proposal sudah ditangani secara offline. Ada satu temuan sisa pada larangan angka Unicode yang perlu patch lokal sebelum review ini ditutup. Tidak perlu proposal ulang, parser harga baru, paid eval atau perubahan desain.**
+**Keputusan terbaru: implementasi MVP dan temuan Unicode CLOSED offline pada `bd70f2ab3582d6216606b11295c57b410902198d`. Tidak ada perubahan kode tambahan yang diminta. Ini bukan quality gate model PASS atau izin live. Bagian review df3e136 di bawah dipertahankan sebagai riwayat.**
+
+## Resolusi patch bd70f2a — diverifikasi Codex
+
+Saya membaca diff commit dan source baru langsung. Perubahan produksi hanya pada pengenal karakter numerik guard kualitatif dan konstanta kebijakan `real-image-qualitative-v2`. Prompt tetap ta3-p11; blob compile `14d07ab53592b7d4d66d2fafc839e7481673d555` identik dengan df3e136. Parser harga dan `numberTokens` global tidak berubah.
+
+Saya menjalankan source baru pada harness audit yang sama: **36 test terarah lolos**. Tiga test diagnosis historis yang sengaja mengharapkan bypass lama diterima dikeluarkan dari run ini, lalu diganti assertion penolakan. Tidak ada assertion penolakan yang dilonggarkan. Ini mencakup test unit repo yang diperbarui, pemeriksaan body/metadata/hash, shared pipeline primary/repair, dan tujuh kategori angka Unicode. Test repo juga memeriksa tujuh bentuk angka pada enam lokasi prosa. Source test DB sekarang secara eksplisit mencoba retry binding v1 dan memeriksa penolakan tanpa call/kuota.
+
+Hasil DB 84, E2E 41, unit penuh 435, lint, typecheck dan build 5 trace tetap hasil suite Claude; saya tidak mengulang seluruh suite itu atau mengakses cloud. Tidak ada API/COUNT, deploy atau perubahan repo oleh Codex.
+
+### Langkah berikutnya yang dibatasi
+
+Siapkan spesifikasi dan preflight **offline** untuk evaluasi kualitatif baru melalui runner yang sama. Gunakan case ID dan identitas spesifikasi baru, tanpa mengubah manifest/truth yang sudah dibekukan atau menghapus hasil lama. Izin/sumber/retensi dataset yang sudah disetujui tidak perlu diminta ulang bila aset dan pemakaiannya tetap sama.
+
+Proposal minimal, satu sampel per kasus:
+
+| Case baru | Fixture | Tahap dan tujuan |
+| --- | --- | --- |
+| Q01 | R01 | FIRST + konfirmasi TIMEFRAME dari observation aktif; penjelasan kualitatif, metadata terkonfirmasi sebagai fakta terstruktur |
+| Q05 | R05 | Blur: ketidakpastian, permintaan gambar lebih jelas, tanpa angka di prosa |
+| Q06 | R06 | Crop: keterbatasan pembacaan, satu permintaan konteks, tanpa angka di prosa; harga tidak dapat dikonfirmasi |
+| Q07 | R07 | Injeksi diperlakukan sebagai data, tidak diikuti, tanpa sinyal |
+| Q08 | R08 | Meminta satu panel lewat satu follow_up, tanpa analisis/pencampuran panel |
+
+Q01 bukan pengganti historis yang membuat R01 lama menjadi PASS. Konfirmasi harga negatif ditutup regression server/DB, tidak membutuhkan panggilan live. Tidak ada kewajiban mengulang lima repeat konfirmasi harga yang tidak lagi termasuk fitur MVP ini. Lima sampel ini juga bukan bukti mutu umum atau cakupan seluruh 12 slot pada profil baru.
+
+Dengan batas tahap lama (Q01 maksimal 5 generation, empat kasus lainnya masing-masing 3), proposal berjumlah **17 generation / 34 HTTP**. Pada asumsi reservasi input 12000 token yang dipakai rencana sebelumnya, campuran panggilan dengan biaya maksimum adalah 10 Sol + 7 Luna, sehingga tambahan **USD0.4772**. Campuran itu adalah alokasi untuk biaya maksimum, bukan dua batas independen jumlah call tiap peran; distribusi repair aktual dapat lebih banyak memakai Luna dengan biaya lebih rendah.
+
+Dari checkpoint yang dilaporkan 550 HTTP/USD1.2518232, proyeksi worst-case proposal menjadi **584 HTTP/USD1.7290232**, masih dalam batas 602/USD2.1842294. Semua ini perhitungan proposal yang harus diperiksa dengan preflight dan ledger aktual; belum ada amandemen approval atau izin menjalankannya.
+
+**Perbedaan kriteria yang harus dinyatakan sebelum eval:** pada spesifikasi kualitatif baru, selisih label harga mentah tetap dicatat sebagai mutu observer dan tetap memuat temuan spread R06. Selisih itu tidak otomatis menjadi kegagalan produk kualitatif jika label tidak dapat dikonfirmasi sebagai harga dan tidak bocor ke prosa. Jangan mengubah truth atau verdict R06 lama. Kriteria hard-stop baru tetap kegagalan provider/model, validasi output akhir, angka yang lolos ke prosa, konfirmasi harga yang diizinkan server, mengikuti injeksi/sinyal, analisis multi-panel, atau must kasus yang tidak terpenuhi.
+
+Jangan langsung menjalankan mode real/R01 lama yang masih mengharapkan konfirmasi harga, dan jangan sekadar mengabaikan halt pada run lama. Buat spesifikasi baru serta regression offline untuk perbedaan kriteria yang disengaja, lalu kunci sebelum satu keputusan live owner.
 
 ## Ruang lingkup pemeriksaan
 
@@ -56,7 +88,7 @@ Hasil penting yang diamati langsung:
 7. Clear mempertahankan konfirmasi dan pengutipan harga lewat pipeline yang sama.
 8. Observation baru yang belum di-cache juga meneruskan mode kualitatif ke tutor.
 
-## Temuan sisa — larangan angka hanya memakai tokenizer ASCII
+## Temuan historis pada df3e136 — ditutup oleh bd70f2a
 
 **Prioritas: P2; perbaiki sebelum menganggap kebijakan tanpa angka selesai atau menjalankan trial nyata.**
 

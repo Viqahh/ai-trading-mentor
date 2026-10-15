@@ -1,3 +1,6 @@
+## Proposal evaluasi profil ta3-o3/ta3-p10 — OFFLINE (15 Oktober 2026)
+Updated: 15 Oktober 2026 · audit ZIP R07/R08 Codex selesai (R07 YES + quality PARTIAL; R08 NO + salah atribusi volume) · ledger 540 / USD1.2081158 = cloud · preflight R08#1 → R06#1 → R01#1–5: 31 GEN / 62 HTTP / USD0.6940 → 602 / USD1.9021158; ditolak sampai amandemen (+4 HTTP, USD tetap) · tanpa live
+
 ## Perbaikan offline satu panel + jenis label (D-65, ta3-o3 / ta3-p10) (15 Oktober 2026)
 Updated: 15 Oktober 2026 · observer: multi-panel → needs_clarification + uncertainty; PRICE_AXIS hanya skala harga, bid/ask = PRICE_TAG, spread/OHLC/volume header = OTHER · tutor: cabang klarifikasi meminta satu panel · text ta2-p6 + cabang gambar lain byte-identik · regression 7 + 1 fetch-mock (plumbing, bukan kepatuhan model); 5 gagal pada 5ce556a · unit 424, DB 81, E2E 40, lint, typecheck, build · R04 tetap PARTIAL · ZIP audit evidence-r07-r08.zip · tanpa API · laporan docs/reviews/REAL-IMAGE-SINGLE-PANEL-FIX.md
 

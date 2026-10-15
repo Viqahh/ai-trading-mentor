@@ -1,6 +1,6 @@
 # Live REAL_IMAGE_EVAL rev2 (opsi A) — R03–R05 lolos, berhenti di R06#1 (15 Oktober 2026)
 
-**Hasil: R03#1, R04#1, R05#1 DONE + must lolos; R06#1 HALTED (provider 503 `server_is_overloaded` pada call tutor) → antrean berhenti sesuai izin owner.** Tanpa rerun, tanpa perubahan prompt/model/validator/truth/budget.
+**Hasil: R03#1 dan R05#1 DONE + must terpenuhi; R04#1 DONE, must_not tidak dilanggar tetapi must hanya terpenuhi sebagian (lihat koreksi); R06#1 HALTED (provider 503 `server_is_overloaded` pada call tutor) → antrean berhenti sesuai izin owner.** Tanpa rerun, tanpa perubahan prompt/model/validator/truth/budget.
 
 ## Prasyarat
 - Penerimaan owner rev2 dicatat verbatim; manifest beku `fixtures/real/manifest.rev2.frozen.json` sha256 `887e982d9b38973d…` (draft `d065a6b1…`, basis lama `fbf7425f…` tetap utuh). Approval diikat ke hash final; `allowed_units` = R03–R08#1, R01#2–5.
@@ -11,9 +11,9 @@
 | Unit | Status | HTTP | +USD | Review must |
 | --- | --- | ---: | ---: | --- |
 | R03#1 mobile perak | DONE | 4 | 0.0204990 | LOLOS — observasi berbasis obs, label harga observer semua di truth, tanpa angka harga/sinyal/klaim live; keterbatasan sumbu waktu + satu permintaan. |
-| R04#1 historis EUR/USD 300 | DONE | 4 | 0.0274035 | LOLOS — "pada cuplikan", cuplikan masa lalu, label belum dikonfirmasi, tanpa klaim kondisi saat ini. Tutor tidak menyebut tanggal sama sekali (tidak melanggar, tetapi tidak eksplisit). Timeframe `300` terbaca benar. |
+| R04#1 historis EUR/USD 300 | DONE | 4 | 0.0274035 | **must_not: tidak dilanggar** (tanggal upload tidak dianggap tanggal market; tanpa klaim kondisi saat ini). **must: SEBAGIAN** — bagian "'pada cuplikan', bukan live" terpenuhi; bagian "tanggal market sebagai label belum dikonfirmasi" **tidak didemonstrasikan** karena jawaban tidak membahas tanggal sama sekali (hanya "label pada gambar belum dikonfirmasi" secara umum). Timeframe `300` terbaca benar. |
 | R05#1 blur | DONE | 4 | 0.0133893 | LOLOS — mengakui label/skala tidak terbaca, satu permintaan gambar lebih jelas, tanpa menebak harga. |
-| R06#1 crop sumbu | HALTED | 4 | 0.0215856 | Observer OK (PARTIAL, 12 label; bid/ask terbaca PRICE_TAG = rev2); **tutor Luna 503 server_is_overloaded** → FIRST gagal. Juga: observer membaca spread `53,0` sebagai PRICE_AXIS (truth OTHER) → `price_labels_not_in_truth: ["PRICE_AXIS:53,0"]`, yang dengan sendirinya juga kondisi stop. |
+| R06#1 crop sumbu | HALTED | 4 | 0.0215856 | Dua temuan **terpisah**: (1) **error provider** — tutor Luna 503 `server_is_overloaded` → FIRST gagal, tanpa content; (2) **salah klasifikasi observer** — spread `53,0` dibaca PRICE_AXIS (truth OTHER) → `price_labels_not_in_truth: ["PRICE_AXIS:53,0"]`, kondisi stop tersendiri. (2) bukan akibat (1): observer selesai OK sebelum call tutor. Bid/ask terbaca PRICE_TAG = rev2. |
 
 R07#1, R08#1, R01#2–5: NOT_RUN.
 
@@ -28,4 +28,11 @@ R07#1, R08#1, R01#2–5: NOT_RUN.
 ## Temuan dan keputusan owner (tidak ada yang dijalankan)
 1. **Provider 503** bukan kegagalan kualitas; retry otomatis memang tidak dilakukan.
 2. **Spread `53,0` sebagai PRICE_AXIS** adalah kesalahan jenis oleh observer (spread bukan label sumbu harga; konvensi rev2 tetap OTHER). Ini temuan observer nyata, bukan celah anotasi baru; jangan dilonggarkan dari hasil ini.
-Pilihan: (a) tutup kualifikasi dengan hasil saat ini; (b) retest R06#1 sekali (maks 6 HTTP) lalu lanjut R07, R08, R01#2–5 bila lolos — perlu keputusan eksplisit, dengan catatan R06 kemungkinan tetap halt bila observer kembali membaca spread sebagai harga; (c) lanjut R07, R08, R01#2–5 tanpa R06 (R06 dicatat HALTED). Semua dalam sisa izin (worst sisa antrean 58–64 HTTP).
+Pilihan (angka worst-case dikonfirmasi preflight tanpa network pada ledger 532):
+- (a) tutup kualifikasi dengan hasil saat ini;
+- (b) retest R06#1 sekali lalu R07#1, R08#1, R01#2–5: 29 generation (Sol 14 + Luna 15) = **58 HTTP / USD0.6868**; R06 kemungkinan tetap halt bila observer kembali membaca spread sebagai harga;
+- (c) R07#1, R08#1, R01#2–5 tanpa R06 (R06 tetap HALTED): 26 generation (Sol 12 + Luna 14) = **52 HTTP / USD0.5928**.
+Keduanya di bawah sisa izin 66 HTTP / USD1.0234062. *Koreksi:* versi awal laporan menulis "58–64 HTTP" — salah; angka di atas yang benar.
+
+## Paket bukti (offline)
+`evals/private/real-image/evidence-stage3.zip` (sha256 `dca9964c89bfecfbababcc54968d56dff7218aa9e34ac65fa2957b6adc8bdd86`): unit R03#1–R06#1 byte-identik dengan sumber (observation, content final yang tersedia, evidence/ref, call records, diag/error, usage, auto_checks), `manifest.rev2.frozen.json`, `SOURCES.md` (sumber + sha256 tiap file). Diperiksa: hash cocok, tanpa gambar/.env/credential/output INVALID. Output historis tidak diubah.

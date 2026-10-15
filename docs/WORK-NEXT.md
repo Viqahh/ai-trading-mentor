@@ -4,7 +4,7 @@
 - **Live tahap 1:** R01#1 INCOMPLETE (FIRST valid; CONFIRM + repair INVALID) → antrean berhenti, tanpa rerun ([laporan](reviews/REAL-IMAGE-LIVE-STAGE1.md)). Ledger lokal 506 / USD1.0202294.
 - **Offline (D-64):** prompt gambar **ta3-p9** (ref hanya di `evidence_refs`; metadata numerik kualitatif), validator tetap; regression + checks hijau.
 - **SYNC_PENDING:** owner menjalankan `LEDGER_SYNC=import npm run ledger:sync` (lokal → cloud) dengan kredensial di Terminal; target 506 / USD1.0202294, lalu impor ulang untuk memastikan tanpa duplikasi.
-- **Keputusan owner berikutnya:** satu retest konkret (lihat laporan tahap 1 / jawaban agent). Tidak ada live sebelum keputusan itu.
+- **ta3-p9 CLOSED offline** (review Codex `206df26`). **Keputusan owner berikutnya:** (A) antrean ta3-p9 penuh, plafon total 598 HTTP / USD2.1842294, R01#1 dulu; atau (B) retest R01#1 saja (10 HTTP / USD0.1012) dalam plafon sekarang. Lanjut ke R02 hanya bila R01#1 DONE **dan** must lolos review isi ([kriteria](reviews/REAL-IMAGE-LIVE-STAGE1.md)); stop saat gagal, tanpa rerun. Tidak ada live sebelum keputusan itu.
 - **Lokasi berkas (AGENTS.md):** lampiran `fixtures/real/source/`, gambar `fixtures/real/`, skrip `.scratch/`, hasil privat `evals/private/real-image/`, laporan `docs/reviews/`; semua data privat diabaikan Git. Paket review: `evals/private/real-image/review-package.zip` (rebuild `zsh .scratch/real-pack.sh`).
 
 <details><summary>Arsip persiapan (selesai; tidak aktif)</summary>

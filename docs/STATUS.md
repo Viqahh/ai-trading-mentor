@@ -1,4 +1,5 @@
-## Offline setelah tahap 1 — prompt gambar ta3-p9 (D-64) (15 Oktober 2026)
+## Offline setelah tahap 1 — prompt gambar ta3-p9 (D-64), CLOSED oleh review Codex 206df26 (15 Oktober 2026)
+Kriteria lanjut: R01#1 DONE + must lolos review isi sebelum R02; larangan ID di semua prosa = instruksi prompt (validator hanya memeriksa angka di SUMMARY/OBSERVATION/INTERPRETATION) · SYNC_PENDING · menunggu keputusan retest owner (A: plafon 598 / USD2.1842294; B: R01#1 saja)
 Updated: 15 Oktober 2026 · review Codex 85881ae: perbaikan sempit di prompt (ref hanya di evidence_refs; metadata numerik "isi evidence_refs"), validator/tokenizer tetap · hanya system prompt gambar berubah; text ta2-p6 + observer ta3-o2 byte-identik · asal token "-7"/"-2" dicatat sebagai hipotesis · arah sync dikoreksi: import (lokal → cloud), SYNC_PENDING · unit 416, DB 81, E2E 40, lint, typecheck, build · tanpa API; ledger lokal 506 / USD1.0202294
 
 ## Live REAL_IMAGE_EVAL tahap 1 — R01#1 INCOMPLETE, antrean berhenti (15 Oktober 2026)

@@ -16,7 +16,8 @@ const observation = ImageObservation.parse({ quality: "CLEAR", symbol_label: "lb
     { id: "lbl-1", kind: "PRICE_TAG", text: "4.150,920", region }, { id: "lbl-2", kind: "PRICE_AXIS", text: "19.098", region },
     { id: "lbl-3", kind: "TIMEFRAME", text: "15", region }, { id: "lbl-4", kind: "SYMBOL", text: "1000", region },
     { id: "lbl-5", kind: "PRICE_AXIS", text: "4.100,000", region }, { id: "lbl-6", kind: "TIME_AXIS", text: "15:00", region },
-    { id: "lbl-7", kind: "PRICE_AXIS", text: "1.1233", region }] });
+    { id: "lbl-7", kind: "PRICE_AXIS", text: "1.1233", region }, { id: "lbl-8", kind: "PRICE_TAG", text: "-1.1233", region },
+    { id: "lbl-9", kind: "PRICE_TAG", text: "\u22120,5", region }] });
 const snapshotId = "00000000-0000-4000-8000-000000000001", observationId = "00000000-0000-4000-8000-000000000002";
 const context = ImageContext.parse({ context_id: "ctx_img_00000000", snapshot_id: snapshotId, source_type: "UPLOADED_IMAGE", symbol: null, timeframe: null,
   captured_at: "2026-10-15T00:00:00.000Z", market_time: null, timezone: null, data_status: "UNKNOWN" });
@@ -48,6 +49,14 @@ describe("NUMBER_FORMAT_POLICY: shared strict reading", () => {
 
   it("answer tokens are whole numbers with lexical boundaries (sentence punctuation is not part of a token)", () => {
     expect(numberTokens("Tag 4.150,920. Lalu 55,93800, dan 1.1233; jam 15:00.")).toEqual(["4.150,920", "55,93800", "1.1233", "15", "00"]);
+  });
+
+  // External review of 288395c: the sign was dropped by the tokenizer (-1.1233 read as 1.1233).
+  it("signs are kept (ASCII +/- and U+2212), never swapped or dropped; a hyphen after a word/number or a list bullet is no sign", () => {
+    expect(numberTokens("Harga -1.1233, +2 dan \u22120,5; rentang 1.12-1.13 (ta3-p8)\n- 4.150,920")).toEqual(["-1.1233", "+2", "\u22120,5", "1.12", "1.13", "3", "8", "4.150,920"]);
+    expect([readNumber("-1.1233"), readNumber("\u22121.1233"), readNumber("-4.150,920"), readNumber("+2")]).toEqual([
+      { status: "VALID", value: -1.1233 }, { status: "VALID", value: -1.1233 }, { status: "VALID", value: -4150.92 }, { status: "VALID", value: 2 }]);
+    for (const t of numberTokens("-1.1233 \u22121.1233 +1.1233")) expect(readNumber(t).status, t).toBe("VALID"); // tokenizer and parser agree
   });
 });
 
@@ -93,6 +102,23 @@ describe("compile and validator use the same decision", () => {
     for (const [text, refs, conf] of [["Harga 15 pada cuplikan.", ["img:lbl-3"], ["lbl-3"]], ["Timeframe 15 pada cuplikan.", ["img:lbl-3"], ["lbl-3"]],
       ["Symbol 1000 pada cuplikan.", ["img:lbl-4"], ["lbl-4"]]] as const)
       expect(errors(check(draft([{ kind: "SUMMARY", text, refs: [...refs] }]), [...conf])).join(" "), text).toMatch(/Angka (15|1000) tanpa label gambar terkonfirmasi/);
+  });
+
+  it("sign provenance: +1.1233 never certifies -1.1233 (ASCII or U+2212); a confirmed -1.1233 certifies only the negative; unconfirmed negatives stay forbidden", () => {
+    const say = (text: string, refs: string[]) => draft([{ kind: "SUMMARY", text, refs }]);
+    for (const t of ["-1.1233", "\u22121.1233"]) expect(errors(check(say(`Harga ${t} pada cuplikan.`, ["img:lbl-7"]), ["lbl-7"])), t).toContain(`Angka ${t} tanpa label gambar terkonfirmasi`);
+    expect(errors(check(say("Harga +1.1233 pada cuplikan.", ["img:lbl-7"]), ["lbl-7"]))).toEqual([]);
+    expect(errors(check(say("Ringkasan pada cuplikan:\n- 1.1233 adalah label sumbu yang kamu konfirmasi.", ["img:lbl-7"]), ["lbl-7"]))).toEqual([]); // bullet
+    for (const t of ["-1.1233", "\u22121.1233"]) expect(errors(check(say(`Tag ${t} pada cuplikan.`, ["img:lbl-8"]), ["lbl-8"])), t).toEqual([]);
+    expect(errors(check(say("Tag 1.1233 pada cuplikan.", ["img:lbl-8"]), ["lbl-8"]))).toContain("Angka 1.1233 tanpa label gambar terkonfirmasi");
+    expect(errors(check(say("Tag \u22120,5 pada cuplikan.", ["img:lbl-9"]), ["lbl-9"]))).toEqual([]); // U+2212 label reads -0.5
+    // unconfirmed -1.1233 (lbl-8) in SCENARIO, LEARNING_NOTE and follow_up: refused in any sign spelling
+    for (const t of ["-1.1233", "\u22121.1233"]) {
+      expect(errors(check(draft([{ kind: "SCENARIO", text: `Contoh hipotetis: jika harga ${t}.`, refs: [], context_ids: [] }]), ["lbl-1"]))).toContain(`Angka ${t} berasal dari label gambar yang belum dikonfirmasi`);
+      expect(errors(check(draft([{ kind: "LEARNING_NOTE", text: `Catatan: ${t}.`, refs: [], context_ids: [] }]), ["lbl-1"]))).toContain(`Angka ${t} berasal dari label gambar yang belum dikonfirmasi`);
+      expect(errors(check(draft([{ kind: "SUMMARY", text: "Pada cuplikan, candle naik.", refs: ["img:obs-1"] }], { follow_up: `Apakah ${t} penting?` }), ["lbl-1"])))
+        .toContain(`Angka ${t} berasal dari label gambar yang belum dikonfirmasi`);
+    }
   });
 
   it("refs, context and confirmation rules are unchanged by the number policy", () => {

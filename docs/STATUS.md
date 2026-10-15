@@ -1,3 +1,6 @@
+## Format angka chart nyata (D-63) — koreksi tanda, ta3-p8 (15 Oktober 2026)
+Updated: 15 Oktober 2026 · Review Codex atas 288395c: tokenizer membuang tanda angka (celah lama) → price-number-auto-v2: tanda ASCII/U+2212 ikut token dan nilai, rentang/bullet bukan tanda · prompt gambar ta3-p8 (payload label U+2212); observer ta3-o2 dan text ta2-p6 tetap · regression tanda gagal pada 288395c · unit 412, DB 81, E2E 40, lint, typecheck, build · tanpa API/deploy; ledger 498 / USD0,988762 · antrean: file asli, R04 bertanggal, anotasi, izin/retensi
+
 ## Format angka chart nyata (D-63) — offline, ta3-p7 (15 Oktober 2026)
 Updated: 15 Oktober 2026 · Parser bersama price-number-auto-v1 (US/ID ketat → VALID/AMBIGUOUS/INVALID) untuk compile + validator; token jawaban utuh; hanya label harga punya nilai; TIMEFRAME "15" evidence persis tanpa nilai (v2 tidak dilonggarkan) · prompt gambar ta3-p6 → ta3-p7 (value_status + aturan kondisional); observer ta3-o2 byte-identik, text ta2-p6 tetap · identitas eval + must R01 diubah sebelum live · 5 perilaku utama gagal pada a65e6e9 · unit 410, DB 81, E2E 40, lint, typecheck, build · tanpa API/deploy/migration; ledger 498 / USD0,988762 · dataset tetap ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED
 

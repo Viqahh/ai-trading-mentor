@@ -101,12 +101,12 @@ export const safeObservation = (o: ImageObservation): ImageObservation =>
  * both readings equal → VALID; both valid but different ("19.098", "1,234") → AMBIGUOUS; none → INVALID ("1.23.4").
  * Never guessed from instrument, UI language or axis series. Before this policy every token was read as US (v0).
  */
-export const NUMBER_FORMAT_POLICY = "price-number-auto-v1";
+export const NUMBER_FORMAT_POLICY = "price-number-auto-v2"; // v2: sign kept (ASCII +/- and U+2212 minus), never dropped
 export type NumberReading = { status: "VALID"; value: number } | { status: "AMBIGUOUS"; values: number[] } | { status: "INVALID" };
 const US_NUMBER = /^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/;
 const ID_NUMBER = /^[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$/;
 export function readNumber(text: string): NumberReading {
-  const t = text.trim();
+  const t = text.trim().replace(/\u2212/g, "-"); // U+2212 minus reads as "-"; raw label text is never rewritten
   const values = [...new Set([
     ...(US_NUMBER.test(t) ? [Number(t.replace(/,/g, ""))] : []),
     ...(ID_NUMBER.test(t) ? [Number(t.replace(/\./g, "").replace(",", "."))] : []),
@@ -115,8 +115,12 @@ export function readNumber(text: string): NumberReading {
 }
 /** Every reading a token may stand for (VALID: one, AMBIGUOUS: both, INVALID: none); used to keep unconfirmed values out. */
 export const numberReadings = (text: string) => { const r = readNumber(text); return r.status === "VALID" ? [r.value] : r.status === "AMBIGUOUS" ? r.values : []; };
-/** Whole number tokens in free text: digits joined by single . or , between digits (a sentence-final "." or ", " ends it). */
-export const numberTokens = (text: string) => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
+/**
+ * Whole number tokens in free text: digits joined by single . or , between digits (a sentence-final "." or ", " ends it),
+ * with a directly attached sign (+, -, U+2212) unless the sign follows a word/number ("10-12", "ta3-p7" are not negative;
+ * a list bullet "- 1.1233" has a space, so no sign).
+ */
+export const numberTokens = (text: string) => text.match(/(?:(?<![\p{L}\p{N}_.,])[+\u2212-])?\d+(?:[.,]\d+)*/gu) ?? [];
 
 /** Verified price value of a label: only PRICE_AXIS/PRICE_TAG with a VALID reading; anything else → null. No guessing. */
 export function labelNumber(l: { kind: string; text: string }): number | null {

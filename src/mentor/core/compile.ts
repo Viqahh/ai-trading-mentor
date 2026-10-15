@@ -176,7 +176,8 @@ export function buildPrompt(a: {
 // ta3-p7 (real-chart number format, NUMBER_FORMAT_POLICY): confirmed_labels carry value_status (VALID/AMBIGUOUS/INVALID for
 // price labels, NOT_PRICE for metadata) and value only when VALID (Indonesian "4.150,920" now VALID; numeric TIMEFRAME "15"
 // no longer gets a value). numberFormatRule is added only when a confirmed label is an unresolved price or digits-only metadata.
-export const IMAGE_PROMPT_VERSION = "ta3-p7";
+// ta3-p8 (external review of 288395c): signs are kept, so a U+2212 label ("−1.1233") now gets value -1.1233 (VALID).
+export const IMAGE_PROMPT_VERSION = "ta3-p8";
 export const OBSERVER_VERSION = "ta3-o2"; // D-61 TA3 review: only visibly drawn labels, no interpolation; Indonesian descriptions
 export const OBSERVATION_SCHEMA_VERSION = 1;
 export const OBSERVATION_JSON_SCHEMA = z.toJSONSchema(ImageObservation); // provider-neutral; adapters convert

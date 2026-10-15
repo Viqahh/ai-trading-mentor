@@ -66,8 +66,25 @@ export const RealImageApproval = z.object({
   ...approvalFields,
 }).strict().refine(modelsOk, MODELS_MSG);
 export type RealImageApproval = z.infer<typeof RealImageApproval>;
+/**
+ * Owner app trial with permitted dataset images (D-67): the app permit may send the reviewed clear fixture plus exactly these
+ * server-side image hashes (sha256 of the processImage PNG). Real images, so the owner's data decisions are part of it; output
+ * stays under the D-66 qualitative policy. Accepted only by loadAppApproval (app permits), never by eval runners.
+ */
+export const AppTrialApproval = z.object({
+  scope: z.literal("REAL_IMAGE_APP_TRIAL"),
+  synthetic_inputs_only: z.literal(false),
+  dataset_id: z.string().min(1),
+  data_permissions: z.object({ send_to_openai: z.literal(true), store_private_evidence: z.literal(true), storage_location: z.string().min(1),
+    retention_terms: z.string().min(10) }).strict(),
+  allowed_image_sha256: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1),
+  ...approvalFields,
+}).strict().refine(modelsOk, MODELS_MSG);
+export type AppTrialApproval = z.infer<typeof AppTrialApproval>;
+/** What an app permit may run on: a synthetic approval (clear only) or an owner app trial; never an eval-only approval. */
+export type AppApproval = OpenAIApproval | AppTrialApproval;
 /** Either approval kind, for the shared budget/pricing code (callers decide which kind they load). */
-export type BudgetApproval = OpenAIApproval | RealImageApproval;
+export type BudgetApproval = OpenAIApproval | RealImageApproval | AppTrialApproval;
 type Prices = Pick<OpenAIApproval, "price_per_1m_input_usd" | "price_per_1m_output_usd">;
 /** Explicit approved prices of exactly this model, or null (unapproved model: never priced by fallback). */
 export const pricesFor = (a: BudgetApproval, model: string): Prices | null =>
@@ -79,6 +96,13 @@ export function loadOpenAIApproval(path = OPENAI_APPROVAL_PATH): { approval: Ope
 /** The real-chart approval only (a synthetic approval is refused here, as a real one is refused by loadOpenAIApproval). */
 export function loadRealImageApproval(path = REAL_IMAGE_APPROVAL_PATH): { approval: RealImageApproval | null; reason: string | null } {
   return load(RealImageApproval, path);
+}
+/** App permits: synthetic or owner-trial approval; a REAL_IMAGE_EVAL approval is refused (eval budget never runs the app). */
+export function loadAppApproval(path: string): { approval: AppApproval | null; reason: string | null } {
+  const synthetic = load(OpenAIApproval, path);
+  if (synthetic.approval) return synthetic;
+  const trial = load(AppTrialApproval, path);
+  return trial.approval ? trial : synthetic;
 }
 function load<T>(schema: z.ZodType<T>, path: string): { approval: T | null; reason: string | null } {
   if (!existsSync(path)) return { approval: null, reason: `NOT_APPROVED: ${path} tidak ada (approval Gemini tidak berlaku)` };

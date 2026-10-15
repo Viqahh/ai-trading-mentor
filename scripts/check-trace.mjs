@@ -1,10 +1,12 @@
 // D-61: fail the build when a function that reads the preview permit's files at runtime would ship without them
 // (a config key alone proves nothing: Turbopack silently skipped a literal "[id]" key; the page became a reader later).
 // Checks the built traces, not the config. Prints file names only.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 
-const need = ["evals/openai-approval-cloud-preview.json", "fixtures/ta3/clear.png", "fixtures/ta3/manifest.json"];
+// D-67: the owner-trial approval exists only after the owner's decision; from then on every permit route must carry it.
+const need = ["evals/openai-approval-cloud-preview.json", "fixtures/ta3/clear.png", "fixtures/ta3/manifest.json",
+  ...(existsSync("evals/openai-approval-owner-trial.json") ? ["evals/openai-approval-owner-trial.json"] : [])];
 const traces = {
   turns: [".next/server/app/api/mentor/conversations/[id]/turns/route.js.nft.json", need],
   page: [".next/server/app/page.js.nft.json", need],

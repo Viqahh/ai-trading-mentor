@@ -10,7 +10,7 @@ import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 import type { Flow, LiveAccess } from "../core/local-live";
-import { PILOT_TERMS } from "../contracts/pilot";
+import { PILOT_TERMS, TRIAL_TERMS } from "../contracts/pilot";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
 type Resolution = { observation_id: string; choices: { field: "symbol" | "timeframe"; choice: Choice }[] };
@@ -353,9 +353,9 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
   // Live test: offer only what the server allows right now (same order as post(): draft > image in use > chart > text).
   const nextFlow: Flow | "CHART" = draftAtt ? "IMAGE" : activeImage?.attachment.available ? (chosen.length && activeObservation ? "CONFIRM" : "IMAGE")
     : useChart && snapshot ? "CHART" : "TEXT";
-  // Only the approved test image goes to OpenAI (server-checked hash); another image would be refused, so it is not offered.
+  // Only approved images go to OpenAI (server-checked hashes); another image would be refused, so it is not offered.
   const sendImage = draftAtt ?? activeImage?.attachment;
-  const foreignImage = Boolean(liveAccess?.imageSha256 && (nextFlow === "IMAGE" || nextFlow === "CONFIRM") && sendImage?.sha256 !== liveAccess.imageSha256);
+  const foreignImage = Boolean(liveAccess?.imageSha256s && (nextFlow === "IMAGE" || nextFlow === "CONFIRM") && !liveAccess.imageSha256s.includes(sendImage?.sha256 ?? ""));
   const liveBlocked = Boolean(liveAccess) && (nextFlow === "CHART" || !liveAccess!.flows.includes(nextFlow) || foreignImage);
   const canUpload = imageEnabled && (!liveAccess || liveAccess.flows.includes("IMAGE"));
   const testConv = liveAccess?.conversationId ?? null;
@@ -499,11 +499,11 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
               <div className="guide" role="status" aria-label="Status uji AI nyata">
                 {liveAccess.consentRequired && (
                   <div>
-                    <span className="step">Ketentuan pilot</span>
-                    <ul className="small">{PILOT_TERMS.map((t) => <li key={t}>{t}</li>)}</ul>
+                    <span className="step">{liveAccess.trial ? "Ketentuan uji owner" : "Ketentuan pilot"}</span>
+                    <ul className="small">{(liveAccess.trial ? TRIAL_TERMS : PILOT_TERMS).map((t) => <li key={t}>{t}</li>)}</ul>
                     <button type="button" className="primary" disabled={blocked}
                       onClick={() => api<LiveAccess>("/api/mentor/live", { method: "POST", body: "{}" }).then(setLiveAccess).catch((e: ApiErr) => setNotice(e.message))}>
-                      Saya setuju dengan ketentuan pilot</button>
+                      {liveAccess.trial ? "Saya setuju dengan ketentuan uji" : "Saya setuju dengan ketentuan pilot"}</button>
                   </div>
                 )}
                 {liveAccess.left && liveAccess.flows.length > 0 && (
@@ -512,7 +512,9 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
                     {liveAccess.flows.includes("IMAGE") && <> <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a></>}</p>
                 )}
                 {foreignImage ? (
-                  <p>Preview ini hanya menganalisis gambar uji clear.png; gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar uji.</p>
+                  <p>{liveAccess.trial
+                    ? "Uji ini hanya menganalisis clear.png dan gambar dataset yang disetujui (dicocokkan dari isi gambar); gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar yang disetujui."
+                    : "Preview ini hanya menganalisis gambar uji clear.png; gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar uji."}</p>
                 ) : liveAccess.consentRequired ? null : liveAccess.flows.length === 0 ? (
                   <p>Uji AI nyata sedang tidak tersedia: {liveAccess.reason ?? "tidak ada izin aktif."} Pesan tidak dikirim ke AI dan tidak diganti jawaban tiruan.</p>
                 ) : liveAccess.flows.length === 1 && liveAccess.flows[0] === "CONFIRM" ? (

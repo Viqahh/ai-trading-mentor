@@ -958,7 +958,7 @@ test("login returns only to a same-origin path (no open redirect)", async ({ pag
 test("trial UI: available flows and shared remaining allowance shown; another image is not offered for analysis; text still goes", async ({ browser }) => {
   const ctx = await browser.newContext();
   await ctx.addCookies([{ name: "mentor_test_live_access", url: "http://127.0.0.1:3100", value: JSON.stringify({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: null,
-    reason: null, left: { http: 26, generations: 13, usd: 0.15 }, imageSha256: "0".repeat(64) }) }]);
+    reason: null, left: { http: 26, generations: 13, usd: 0.15 }, imageSha256s: ["0".repeat(64)] }) }]);
   const page = await ctx.newPage();
   await login(page);
   const card = page.getByRole("status", { name: "Status uji AI nyata" });
@@ -986,7 +986,7 @@ test("pilot: consent card → agree → permissions update without reload; remai
   await expect(card).toContainText("bukan saran investasi");
   await page.getByLabel("Pesan").fill("apa itu support?");
   await expect(page.getByRole("button", { name: "Kirim" })).toBeDisabled();
-  const agreed = { flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: null, reason: null, left: { http: 30, generations: 15, usd: 0.15 }, imageSha256: "0".repeat(64) };
+  const agreed = { flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: null, reason: null, left: { http: 30, generations: 15, usd: 0.15 }, imageSha256s: ["0".repeat(64)] };
   await page.route("**/api/mentor/live", (r) => (r.request().method() === "POST" ? r.fulfill({ json: agreed }) : r.fallback()));
   await access(agreed); // what the server answers from now on
   await card.getByRole("button", { name: "Saya setuju dengan ketentuan pilot" }).click();
@@ -1030,3 +1030,50 @@ test("D-66: a non-reviewed image offers no price label to confirm, says why, sti
   expect(res.status()).toBe(422);
   expect((await res.json()).code).toBe("INVALID_INPUT");
 });
+
+// ---------------------------------------------------------------- D-67 owner app trial UI (cookie = the permit's answer; test provider)
+test("owner trial UI: permitted dataset image analysed qualitatively, metadata confirm, refresh; other image not offered; trial terms; usage limit message", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const access = (o: object) => ctx.addCookies([{ name: "mentor_test_live_access", url: "http://127.0.0.1:3100", value: JSON.stringify(o) }]);
+  const page = await ctx.newPage();
+  await login(page);
+  await freshConversation(page);
+  await pickFile(page, await imagePng(55)); // stands in for a permitted dataset image (its server-side hash goes into the permit answer)
+  await expect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toBeVisible(); // upload stored
+  const conv = await page.evaluate(() => localStorage.getItem("mentor.conversation"));
+  const sha = (await (await page.request.get(`/api/mentor/conversations/${conv}`)).json()).draft.sha256 as string;
+  const ok = { flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: null, reason: null, left: { http: 120, generations: 60, usd: 0.9 }, imageSha256s: ["0".repeat(64), sha], trial: true };
+  await access(ok);
+  await page.reload();
+  const card = page.getByRole("status", { name: "Status uji AI nyata" });
+  await expect(card).toContainText("Sisa jatah bersama: 120 request API · 60 panggilan model · USD 0.9000.");
+  await page.getByLabel("Pesan").fill("gambar ini menunjukkan apa ya?"); // free-form, no template
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+  await page.getByRole("button", { name: /Periksa label \(2\)/ }).click();
+  await expect(page.getByRole("note").filter({ hasText: /tidak dipakai sebagai harga/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /64,250\.5/ })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /BTCUSDT/ }).check();
+  await page.getByLabel("Pesan").fill("apa arti symbol yang saya pilih?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar memakai label yang kamu konfirmasi.")).toBeVisible();
+  await page.reload(); // refresh keeps the conversation and its confirmed metadata
+  await expect(page.getByText("apa arti symbol yang saya pilih?")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^1 label dikonfirmasi$/ })).toBeVisible();
+
+  await pickFile(page, await imagePng(56)); // not permitted
+  await expect(card.getByText(/hanya menganalisis clear\.png dan gambar dataset yang disetujui/)).toBeVisible();
+  await page.getByLabel("Pesan").fill("jelaskan gambar ini");
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeDisabled();
+
+  await access({ flows: [], conversationId: null, reason: "Setujui ketentuan pilot dulu sebelum memakai AI nyata.", consentRequired: true, trial: true });
+  await page.reload();
+  await expect(card.getByText("Ketentuan uji owner", { exact: true })).toBeVisible();
+  await expect(card).toContainText("dicocokkan dari isi gambar di server");
+  await expect(card.getByRole("button", { name: "Saya setuju dengan ketentuan uji" })).toBeVisible();
+
+  await access({ flows: [], conversationId: null, reason: "Jatah uji AI nyata untuk analisis gambar baru sudah habis. App tidak beralih ke provider tiruan.", trial: true });
+  await page.reload();
+  await expect(card).toContainText("Uji AI nyata sedang tidak tersedia: Jatah uji AI nyata untuk analisis gambar baru sudah habis.");
+});
+

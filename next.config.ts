@@ -7,9 +7,9 @@ import type { NextConfig } from "next";
 // scripts/check-trace.mjs fails the build when a trace lacks any of these.
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
-    "/api/mentor/conversations/*/turns": ["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
-    "/": ["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
-    "/api/mentor/live": ["./evals/openai-approval-cloud-preview.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
+    "/api/mentor/conversations/*/turns": ["./evals/openai-approval-cloud-preview.json", "./evals/openai-approval-owner-trial.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
+    "/": ["./evals/openai-approval-cloud-preview.json", "./evals/openai-approval-owner-trial.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
+    "/api/mentor/live": ["./evals/openai-approval-cloud-preview.json", "./evals/openai-approval-owner-trial.json", "./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
     "/api/mentor/live/test-image": ["./fixtures/ta3/clear.png"],
     // D-66: GET conversation computes price_confirmable from the reviewed clear hash
     "/api/mentor/conversations/*": ["./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],

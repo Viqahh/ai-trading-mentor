@@ -770,6 +770,12 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - Tidak membuka upload chart nyata di app, TA4 atau Production.
 - **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu. Review ulang Codex atas `a9003e9`: F1/F2 CLOSED offline; kriteria region dikunci sebelum live.
 
+## D-67 — Persiapan trial app owner dengan gambar dataset yang diizinkan (16 Oktober 2026, offline)
+- **Keputusan owner:** satu batch persiapan offline; tanpa API, deploy atau aktivasi.
+- **Perubahan:** approval `REAL_IMAGE_APP_TRIAL` (allowlist hash server gambar; hanya loader app, approval eval tidak pernah dipakai app); scope preview `OWNER-TRIAL` dengan approval sendiri; `LiveAccess.imageSha256s` + `trial`; ketentuan uji owner; bundling approval trial. Kebijakan D-66 v2, clear.png dan prompt/model/validator tidak berubah. Upload bebas tetap tertutup.
+- **Budget usulan terpisah:** scope 120 HTTP / 60 generation / USD0.90; kumulatif 694 / USD2.2548981 dari ledger 574 / USD1.3548981. PROPOSED.
+- **TA6** direncanakan ([TA6](phases/TA6.md)); semantic cache ditunda.
+
 ## D-66 — MVP gambar nyata: kualitatif, satu panel, tanpa harga dari observer (15 Oktober 2026, offline)
 - **Alasan:** konfirmasi user tidak memverifikasi jenis label (spread salah jenis dapat mengesahkan harga); validator lama hanya menjaga angka di SUMMARY/OBSERVATION/INTERPRETATION (review Codex ab288a4).
 - **Keputusan owner:** selain fixture clear terverifikasi server, konfirmasi label harga ditolak dan tidak ada token angka di seluruh prosa; metadata terkonfirmasi tetap fakta terstruktur; text dan clear tetap. Kebijakan `real-image-qualitative-v1` → **v2** (review df3e136: larangan angka mencakup semua karakter numerik Unicode) di pipeline bersama (app + runner), terikat ke binding retry (`observer_config.image_output_policy`).

@@ -255,7 +255,7 @@ describe("owner trial: shared allowance across flows (scope 40/20, flow cap 26, 
       jsonSchema: { type: "object", properties: {}, required: [], additionalProperties: false }, maxOutputTokens, timeoutMs: 20_000 });
 
     const a0 = await live.access(OWNER);
-    expect(a0).toMatchObject({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: CONV, left: { http: 26, generations: 13 }, imageSha256: img.sha256 });
+    expect(a0).toMatchObject({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: CONV, left: { http: 26, generations: 13 }, imageSha256s: [img.sha256] });
     expect(a0.left!.usd).toBeCloseTo(0.15, 9);
     await expect(live.provider(OWNER, "44444444-4444-4444-8444-444444444444", "TEXT", null)).rejects.toThrow(/percakapan uji lain/); // one conversation
     await expect(live.provider(OWNER, CONV, "IMAGE", { sha256: "0".repeat(64) })).rejects.toThrow(/clear\.png/);

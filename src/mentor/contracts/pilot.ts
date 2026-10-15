@@ -6,3 +6,12 @@ export const PILOT_TERMS = [
   "Draft gambar dihapus setelah 24 jam, gambar terkirim setelah 30 hari; percakapan disimpan sampai dihapus. Materi pembelajaran masih draft, belum disetujui reviewer.",
   "Jatah per tester terbatas. Percakapan dan pemakaianmu dapat ditinjau owner untuk evaluasi pilot.",
 ];
+// D-67 owner app trial terms (the trial scope only; the pilot terms above stay as accepted by the pilot testers).
+export const TRIAL_TERMS = [
+  "Ini uji privat owner untuk belajar trading. Jawaban bukan saran investasi dan bukan sinyal jual/beli.",
+  "Pertanyaanmu dan gambar yang disetujui dikirim ke OpenAI untuk diproses. App meminta agar tidak disimpan (store=false), tetapi kebijakan data provider tetap berlaku.",
+  "Hanya clear.png dan gambar dataset yang disetujui (dicocokkan dari isi gambar di server) yang dianalisis; gambar lain tidak dikirim.",
+  "Gambar dataset dijelaskan secara kualitatif: angka di gambar hanya pembacaan dan tidak bisa dikonfirmasi sebagai harga; symbol/timeframe bisa dikonfirmasi.",
+  "Gambar terkirim disimpan di database Preview dan dihapus otomatis setelah 30 hari, draft setelah 24 jam; percakapan disimpan sampai dihapus.",
+  "Jatah uji terbatas; gagal dan perbaikan otomatis ikut mengurangi jatah. App tidak beralih ke jawaban tiruan.",
+];

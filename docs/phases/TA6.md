@@ -1,0 +1,27 @@
+# TA6 — perencanaan UI/UX dan akses pengguna (PLANNING, 16 Oktober 2026)
+
+**Status: PLANNING saja.** Tidak diimplementasikan dalam batch trial owner (D-67). Semantic cache **ditunda** (bukan cakupan TA6).
+
+## Inventaris: yang sudah ada
+| Area | Sudah ada (kode/test) |
+| --- | --- |
+| Login | Email + password (Supabase Auth), sesi cookie, `?next=` hanya same-origin, `?c=` membuka percakapan yang benar setelah login (E2E). |
+| Signup | Publik **mati** (`enable_signup = false`); akun dibuat owner/admin. |
+| Consent | Kartu ketentuan pilot/uji owner sebelum AI nyata, tercatat di scope (`consented_at`). |
+| Kuota per user | Pesan mentor harian (`MENTOR_DAILY_TURN_LIMIT`, default 30), upload harian (`MENTOR_DAILY_UPLOAD_LIMIT`, 20), analisis gambar harian (`MENTOR_DAILY_IMAGE_LIMIT`, 10) → `RATE_LIMITED` (429) dengan pesan. |
+| Budget AI | Scope per tester/owner: HTTP, generation, per-flow, USD; reservasi atomik Postgres sebelum tiap HTTP; kill switch env + DB; sisa jatah tampil di UI. |
+| Batas bersamaan | Satu turn PENDING per percakapan (`TURN_ACTIVE` 409), lease attempt 75 s, retry idempoten (`client_turn_id`, binding versi). |
+| UI | Composer responsif (1024×768, 390×844), upload/drag-drop/preview, panel Mode/Detail/Periksa label satu per satu, status gambar, kemampuan konfirmasi dari server, catatan kualitatif, refresh/retry, pesan error per kode. |
+
+## Belum ada (kandidat TA6)
+1. **UI/UX interaktif:** tur singkat fitur, contoh pertanyaan bebas (bukan template wajib), umpan balik progres yang lebih jelas saat observer/tutor berjalan, tampilan evidence/ref yang lebih mudah dibaca, aksesibilitas penuh (audit pembaca layar/kontras).
+2. **Onboarding:** halaman awal untuk pengguna baru (tujuan app, batas: bukan saran investasi, gambar hanya kualitatif), pemilihan level/gaya awal.
+3. **Signup + verifikasi email:** pendaftaran terkendali (undangan atau allowlist domain), verifikasi email, halaman status verifikasi; tetap tanpa signup publik terbuka sampai diputuskan.
+4. **Lupa/reset password:** alur email reset (Supabase `resetPasswordForEmail`), halaman ganti password, rate limit permintaan reset.
+5. **Kuota yang terlihat:** sisa kuota harian (pesan/upload/gambar) di UI untuk semua pengguna, bukan hanya kartu uji AI nyata; reset harian yang dijelaskan.
+6. **Rate limit:** per pengguna per menit dan per IP untuk endpoint mahal (turns, upload, login/reset) — saat ini hanya kuota harian.
+7. **Batas request bersamaan lintas percakapan:** per pengguna (mis. maks N turn PENDING) dan global per deployment; saat ini hanya per percakapan.
+8. **Ditunda:** semantic cache (butuh desain privasi + evaluasi terpisah).
+
+## Urutan usulan
+Kuota terlihat + rate limit/concurrency (risiko biaya) → lupa password → onboarding + UI interaktif → signup terkendali + verifikasi. Setiap butir: spec, regression, review, lalu keputusan owner.

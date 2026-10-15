@@ -1,3 +1,6 @@
+## Persiapan trial app owner (D-67) — OFFLINE, siap keputusan (16 Oktober 2026)
+Updated: 16 Oktober 2026 · approval REAL_IMAGE_APP_TRIAL (allowlist hash server 8 gambar dataset + clear) untuk scope OWNER-TRIAL; app tidak memakai approval eval · UI mengikuti daftar hash + ketentuan uji owner · bundling approval trial diuji · alur lengkap DB pipeline + E2E dengan provider tiruan · lint, typecheck, unit 444, DB 85, build 5 trace, E2E 42 · budget usulan 120 HTTP / USD0.90 → 694 / USD2.2548981 · runbook + paket keputusan + TA6 planning · tanpa API/deploy/aktivasi
+
 ## Eval real-qualitative-v1 — DITUTUP: ACCEPT WITH LIMITATIONS (audit Codex) (16 Oktober 2026)
 Updated: 16 Oktober 2026 · audit independen ZIP 5ec1381b: 79/79 assertion; 5/5 must final YES, 4/5 tanpa repair (Q08 repair); catatan Q06 observer lokasi skala, Q07 quality, Q01 citation obs-6 · tanpa rerun · berikutnya (belum diizinkan): trial app privat sempit (permit hash gambar trial, scope/budget sendiri, keputusan deploy Preview) dan TA6 paralel
 

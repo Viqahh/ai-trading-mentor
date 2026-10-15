@@ -2,7 +2,7 @@
 
 - **Siap offline:** runner `EVAL_SET=real`, gate dataset, approval `REAL_IMAGE_EVAL` terpisah (template NOT_APPROVED), konfirmasi gabungan harga + timeframe, regression. Rincian: [REAL-IMAGE-PREP](phases/REAL-IMAGE-PREP.md), [dataset](../fixtures/real/README.md).
 - **Status:** ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED. Ledger 498 / USD0.988762; pilot/env off.
-- **Review eksternal 4ec0162 (F1, F2) sudah diperbaiki:** gate memvalidasi truth/review/izin/dimensi lengkap (R01 wajib target harga + timeframe bertipe); konfirmasi hanya untuk target yang cocok kind + text + region. Anotasi harus memakai kontrak ini ([spec](phases/REAL-IMAGE-PREP.md)).
+- **Review eksternal 4ec0162 (F1, F2) diperbaiki di a9003e9 dan CLOSED oleh review ulang Codex:** gate memvalidasi truth/review/izin/dimensi lengkap (R01 wajib target harga + timeframe bertipe); konfirmasi hanya untuk target yang cocok kind + text + region. Anotasi harus memakai kontrak ini ([spec](phases/REAL-IMAGE-PREP.md)).
 - **Proposal biaya:** 92 HTTP / USD1.164 → total 590 / USD2.152762 (bukan approval).
 
 **Satu antrean aktif:** owner mengirim empat screenshot sesuai [panduan capture](../fixtures/real/README.md) beserta izin kirim/simpan dan lokasi privat. Agent lalu menyiapkan hash/re-encode/turunan/draft anotasi untuk review manusia. Setelah dataset REVIEWED dan dibekukan: satu approval live untuk seluruh antrean.

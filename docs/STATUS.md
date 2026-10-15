@@ -1,4 +1,4 @@
-## Koreksi review eksternal persiapan chart nyata (F1, F2) — ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED (15 Oktober 2026)
+## Koreksi review eksternal persiapan chart nyata (F1, F2 CLOSED oleh Codex atas a9003e9) — ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED (15 Oktober 2026)
 Updated: 15 Oktober 2026 · Review Codex atas 4ec0162 (REQUEST CHANGES) diperbaiki: F1 manifest nyata divalidasi Zod (truth null/{}/malformed, region, quality, review tanpa reviewer/tanggal, izin tanpa lokasi/retensi, dimensi PNG, id ganda ditolak sebelum HTTP; R01 wajib target harga + timeframe bertipe; [] sah untuk negatif yang direview) · F2 konfirmasi R01 hanya untuk label observer = target dalam kind + text + region (pusat box dalam box truth ±0.05, region null ditolak), tanpa fallback tag → sumbu · regression baru gagal pada 4ec0162, 4 mutasi tertangkap · unit 400, DB budget/pipeline 11, lint, typecheck, build · dry-run tetap PREPARED / 0 call; ledger 498 / USD0,988762 tidak berubah; tanpa API/deploy · antrean tetap: empat screenshot owner + review izin/truth
 
 ## Persiapan chart nyata (offline) — ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED (15 Oktober 2026)

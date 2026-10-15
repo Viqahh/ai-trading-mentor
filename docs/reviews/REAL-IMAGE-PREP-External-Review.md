@@ -91,3 +91,24 @@ Perbaiki F1 dan F2 pada source terbaru dengan Ponytail full. Baca git status/HEA
 6. Verifikasi diff/whitespace/secret, commit/push tanpa force bila diizinkan workflow repo. Tidak deploy atau mengubah scope/env/approval/ledger.
 
 Empat screenshot owner boleh disiapkan paralel dengan koreksi ini. Setelah fix dan dataset diperiksa manusia, baru satu approval live untuk seluruh antrean. Acceptance TA5 yang sudah diberikan tidak diminta ulang.
+
+## Resolusi — 15 Oktober 2026, source a9003e9
+
+**F1 dan F2: CLOSED offline** pada a9003e98d86062727d074215e74ef8e88e8993b2.
+
+Codex membaca patch runner dan regression terbaru, kemudian menjalankan kembali fungsi asli yang diambil melalui AST, memakai Zod terpasang dan boundary pipeline yang di-stub. Sebelas pemeriksaan sesuai harapan:
+
+- truth null, field truth hilang, objek kosong, label tanpa region, serta reviewer/tanggal hilang ditolak;
+- manifest uji yang lengkap diterima;
+- target PRICE_TAG 101.5 dengan timeframe 4h dan region benar dikonfirmasi;
+- PRICE_TAG 100 (nilai sumbu), 999, region timeframe salah dan region null tidak dikonfirmasi.
+
+Kasus tag 100 sekarang INCOMPLETE dengan CONFIRM SKIPPED dan auto-check PRICE_TAG:100, bukan DONE.
+
+Kedua keputusan implementasi diterima dalam review ini:
+- Key truth hilang boleh menjadi REAL_MANIFEST_INVALID; null tetap TRUTH_MISSING. Keduanya menolak sebelum HTTP.
+- Target tanpa region tidak cukup terverifikasi dan tidak dikonfirmasi. Batas pusat region dalam kotak truth ±0.05 merupakan kriteria area kasar yang sudah dinyatakan, bukan ukuran akurasi piksel.
+
+Ini review AI dan verifikasi unit runner terisolasi. Codex tidak mengulang 400 unit/11 DB/build milik Claude, tidak menjalankan SDK/model nyata, tidak memeriksa cloud atau mengubah repo/deploy/approval/ledger.
+
+**Satu antrean berikutnya:** empat screenshot asli → hash/re-encode/derivasi → draft anotasi dan review manusia atas truth/izin → satu approval live konkret setelah dataset dibekukan. Tidak ada perubahan kriteria setelah melihat hasil live. Status dataset tetap ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED.

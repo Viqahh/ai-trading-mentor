@@ -767,4 +767,4 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - Gambar dan output nyata tidak di-commit sampai owner mengizinkan.
 - **Status:** ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED. Biaya 92 HTTP / USD1.164 (total 590 / USD2.152762) hanya PROPOSED. Live membutuhkan satu approval owner setelah dataset dibekukan.
 - Tidak membuka upload chart nyata di app, TA4 atau Production.
-- **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu.
+- **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu. Review ulang Codex atas `a9003e9`: F1/F2 CLOSED offline; kriteria region dikunci sebelum live.

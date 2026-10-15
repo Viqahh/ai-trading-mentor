@@ -1,3 +1,6 @@
+## Eval real-qualitative-v1 — DITUTUP: ACCEPT WITH LIMITATIONS (audit Codex) (16 Oktober 2026)
+Updated: 16 Oktober 2026 · audit independen ZIP 5ec1381b: 79/79 assertion; 5/5 must final YES, 4/5 tanpa repair (Q08 repair); catatan Q06 observer lokasi skala, Q07 quality, Q01 citation obs-6 · tanpa rerun · berikutnya (belum diizinkan): trial app privat sempit (permit hash gambar trial, scope/budget sendiri, keputusan deploy Preview) dan TA6 paralel
+
 ## Eval real-qualitative-v1 — 5/5 DONE + must YES (15 Oktober 2026)
 Updated: 15 Oktober 2026 · Q01 (timeframe saja), Q05, Q06, Q07, Q08 · satu repair bawaan di Q08 · tidak ada selisih label harga · ledger 574 / USD1.3548981 = cloud (impor ulang 0) · ZIP audit evidence-qualitative.zip · bukan full qualification PASS / izin gambar nyata · docs/reviews/REAL-IMAGE-QUALITATIVE-EVAL-RESULT.md
 

@@ -35,3 +35,10 @@ Selisih label harga mentah yang dicatat: tidak ada pada kelima unit.
 - Dua jawaban pertama tutor (Q08 dan sebelumnya R08 profil o3) melanggar "satu pertanyaan" lalu lolos lewat repair — validator menangkapnya, tetapi kepatuhan pertama belum konsisten.
 - Multi-panel tetap bergantung `needs_clarification` observer; spread observer pernah salah jenis (R06 historis) walau tidak terjadi di Q06.
 - Hasil historis R01–R08 (termasuk R04 PARTIAL, R06 HALTED, R08 NO) tetap; Q-case tidak mengubahnya.
+
+## Audit independen (Codex, ZIP `5ec1381b…`) — slice DITUTUP
+[REAL-IMAGE-QUALITATIVE-RESULT-INDEPENDENT-REVIEW](REAL-IMAGE-QUALITATIVE-RESULT-INDEPENDENT-REVIEW.md): **ACCEPT WITH LIMITATIONS** (79/79 assertion integritas/data; grounding diperiksa terhadap PNG yang cocok hash). Tidak ada blocker kode, rerun, tambahan prompt, perubahan truth atau gate baru.
+- 5/5 must final YES, tetapi **4/5 tanpa repair** (Q08 primary INVALID → repair OK; 7 call tutor = 6 OK + 1 INVALID).
+- Catatan tetap: observer Q06 menyebut skala "di kiri atas" (sebenarnya sumbu kanan terpotong; tutor tidak menyalinnya); Q07 quality PARTIAL vs CLEAR; **Q01 FIRST menyebut "penanda huruf" (obs-6) tanpa mengutip obs-6** — kelengkapan citation kecil, bukan fakta karangan.
+- Biaya terverifikasi dari usage: generation USD0.0886749 + 12 × allowance COUNT = USD0.1030749; 550 + 24 = 574 HTTP, USD1.3548981 (rekonsiliasi cloud tetap hasil operasi Claude).
+- Langkah berikutnya menurut audit (belum diizinkan): trial app privat sempit untuk owner dengan gambar dataset yang sudah diizinkan — permit app disesuaikan eksplisit ke kumpulan hash gambar trial (bukan nama file/flag client), scope + budget sendiri dari ledger aktual, perubahan offline + review, lalu satu keputusan owner untuk deploy/aktivasi Preview. Tanpa upload bebas, tester lama, atau Production. TA6 UI/UX dapat paralel.

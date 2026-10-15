@@ -58,6 +58,13 @@ describe("NUMBER_FORMAT_POLICY: shared strict reading", () => {
       { status: "VALID", value: -1.1233 }, { status: "VALID", value: -1.1233 }, { status: "VALID", value: -4150.92 }, { status: "VALID", value: 2 }]);
     for (const t of numberTokens("-1.1233 \u22121.1233 +1.1233")) expect(readNumber(t).status, t).toBe("VALID"); // tokenizer and parser agree
   });
+
+  // External review of 01e6a3d: a sign right after a letter or comma was dropped (no space before the minus).
+  it("an attached sign is kept after letters and commas; U+2212 is kept even after a digit; ASCII range after a digit stays a range", () => {
+    expect(["Harga\u22121.1233", "Harga-1.1233", "Harga,-1.1233", "Harga,\u22121.1233"].map(numberTokens)).toEqual([["\u22121.1233"], ["-1.1233"], ["-1.1233"], ["\u22121.1233"]]);
+    expect(numberTokens("2\u22121.1233")).toEqual(["2", "\u22121.1233"]);
+    expect(numberTokens("Rentang 1.12-1.13; ta3-p8")).toEqual(["1.12", "1.13", "3", "8"]);
+  });
 });
 
 describe("compile and validator use the same decision", () => {
@@ -108,6 +115,8 @@ describe("compile and validator use the same decision", () => {
     const say = (text: string, refs: string[]) => draft([{ kind: "SUMMARY", text, refs }]);
     for (const t of ["-1.1233", "\u22121.1233"]) expect(errors(check(say(`Harga ${t} pada cuplikan.`, ["img:lbl-7"]), ["lbl-7"])), t).toContain(`Angka ${t} tanpa label gambar terkonfirmasi`);
     expect(errors(check(say("Harga +1.1233 pada cuplikan.", ["img:lbl-7"]), ["lbl-7"]))).toEqual([]);
+    for (const t of ["Harga\u22121.1233", "Harga-1.1233", "Harga,-1.1233", "Harga,\u22121.1233"]) // no space before the minus
+      expect(errors(check(say(`${t} pada cuplikan.`, ["img:lbl-7"]), ["lbl-7"])).join(" "), t).toMatch(/Angka [-\u2212]1\.1233 tanpa label gambar terkonfirmasi/);
     expect(errors(check(say("Ringkasan pada cuplikan:\n- 1.1233 adalah label sumbu yang kamu konfirmasi.", ["img:lbl-7"]), ["lbl-7"]))).toEqual([]); // bullet
     for (const t of ["-1.1233", "\u22121.1233"]) expect(errors(check(say(`Tag ${t} pada cuplikan.`, ["img:lbl-8"]), ["lbl-8"])), t).toEqual([]);
     expect(errors(check(say("Tag 1.1233 pada cuplikan.", ["img:lbl-8"]), ["lbl-8"]))).toContain("Angka 1.1233 tanpa label gambar terkonfirmasi");

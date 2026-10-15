@@ -2,7 +2,7 @@
 
 - **Siap offline:** runner `EVAL_SET=real`, gate dataset, approval `REAL_IMAGE_EVAL` terpisah (template NOT_APPROVED), konfirmasi gabungan harga + timeframe, regression. Rincian: [REAL-IMAGE-PREP](phases/REAL-IMAGE-PREP.md), [dataset](../fixtures/real/README.md).
 - **Status:** ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED. Ledger 498 / USD0.988762; pilot/env off.
-- **Format angka (D-63):** angka Indonesia (`4.150,920`) kini terbaca; `19.098` AMBIGUOUS (limitation terlihat, tidak ditebak); tanda angka dipertahankan (review 288395c); prompt gambar ta3-p8. Butuh code review sebelum approval live.
+- **Format angka (D-63):** angka Indonesia (`4.150,920`) kini terbaca; `19.098` AMBIGUOUS (limitation terlihat, tidak ditebak); tanda angka dipertahankan, termasuk yang menempel (review 288395c, 01e6a3d; `price-number-auto-v3`); prompt gambar ta3-p8. Butuh code review sebelum approval live.
 - **Owner:** empat file asli di folder Mac privat (mis. `~/Downloads/real-chart/`; screenshot chat hanya untuk inspeksi), R04 diambil ulang dengan tanggal market terlihat, sumber/pengambil, izin kirim/simpan dan keputusan retensi (usulan Codex, belum disetujui: Mac privat Git-ignored, hapus 30 hari setelah evaluasi ditutup).
 - **Review eksternal 4ec0162 (F1, F2) diperbaiki di a9003e9 dan CLOSED oleh review ulang Codex:** gate memvalidasi truth/review/izin/dimensi lengkap (R01 wajib target harga + timeframe bertipe); konfirmasi hanya untuk target yang cocok kind + text + region. Anotasi harus memakai kontrak ini ([spec](phases/REAL-IMAGE-PREP.md)).
 - **Proposal biaya:** 92 HTTP / USD1.164 → total 590 / USD2.152762 (bukan approval).

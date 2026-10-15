@@ -143,7 +143,8 @@ describe("image context normalization (fill-empty-image-context-v1)", () => {
     }
     for (const text of ["Label lbl-10 dan obs-4 terlihat.", "Ada 10 candle dan 4 sumbu.", `Price tag ${tag.text}, candle ke-10.`]) {
       const e = errs(run([{ kind: "OBSERVATION", text, context_ids: [], evidence_refs: [`img:${tag.id}`, "img:obs-4"] }]));
-      expect(e, text).toMatch(/Angka 10 tanpa label gambar terkonfirmasi/);
+      // price-number-auto-v3: "lbl-10" / "ke-10" read as -10 (attached sign after a letter); either way unsupported → rejected
+      expect(e, text).toMatch(/Angka -?10 tanpa label gambar terkonfirmasi/);
     }
     expect(errs(run([{ kind: "OBSERVATION", text: `Price tag ${tag.text}.`, context_ids: [], evidence_refs: [`img:${tag.id}`] }], []))).toMatch(/2257\.83/); // unconfirmed
   });

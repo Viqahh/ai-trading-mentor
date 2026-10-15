@@ -1,5 +1,5 @@
 // D-61 preview recovery: free-form owner questions on the REVIEWED clear fixture through the real pipeline — preview permit,
-// OpenAI SDK + adapter, Postgres budget, observer cache, ta3-p9 tutor prompt, validator and stored provenance. Only fetch is
+// OpenAI SDK + adapter, Postgres budget, observer cache, ta3-p10 tutor prompt, validator and stored provenance. Only fetch is
 // mocked: the "model" answers from the DATA it was actually sent (as a model would), the observer returns Sol's stored
 // clear.png reading. The questions are the owner's own words; the validator is not relaxed.
 import { randomUUID } from "node:crypto";
@@ -113,7 +113,7 @@ describe("preview pipeline: free-form questions on clear.png (fetch-mocked OpenA
     expect(sent).toHaveLength(2);
 
     const turns = (await db.from("mentor_turns").select("prompt_version, provider_calls").eq("conversation_id", conv).order("created_at")).data!;
-    expect(turns.map((t) => t.prompt_version)).toEqual(["ta2-p6", "ta3-p9", "ta3-p9", "ta2-p6"]);
+    expect(turns.map((t) => t.prompt_version)).toEqual(["ta2-p6", "ta3-p10", "ta3-p10", "ta2-p6"]);
     const units = (await db.from("mentor_ai_requests").select("unit, http").like("unit", `${p}-%`).order("at")).data!.map((r) => r.unit);
     expect(units).toEqual([...Array(2).fill(`${p}-TEXT#2`), ...Array(4).fill(`${p}-IMAGE#2`), ...Array(2).fill(`${p}-CONFIRM#3`), ...Array(2).fill(`${p}-TEXT#2`)]);
     expect(await live.access(owner)).toMatchObject({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: conv, left: { http: 16, generations: 8 } });

@@ -1,3 +1,6 @@
+## Perbaikan offline satu panel + jenis label (D-65, ta3-o3 / ta3-p10) (15 Oktober 2026)
+Updated: 15 Oktober 2026 · observer: multi-panel → needs_clarification + uncertainty; PRICE_AXIS hanya skala harga, bid/ask = PRICE_TAG, spread/OHLC/volume header = OTHER · tutor: cabang klarifikasi meminta satu panel · text ta2-p6 + cabang gambar lain byte-identik · regression 7 + 1 fetch-mock (plumbing, bukan kepatuhan model); 5 gagal pada 5ce556a · unit 424, DB 81, E2E 40, lint, typecheck, build · R04 tetap PARTIAL · ZIP audit evidence-r07-r08.zip · tanpa API · laporan docs/reviews/REAL-IMAGE-SINGLE-PANEL-FIX.md
+
 ## REAL_IMAGE_EVAL opsi C — berhenti di R08#1; rekap 12 slot (15 Oktober 2026)
 Updated: 15 Oktober 2026 · rekonsiliasi sebelum/sesudah (impor ulang 0), scope + env live off · R07#1 DONE must YES · R08#1 DONE must NO (tidak meminta satu panel) → stop; R01#2–5 NOT_RUN · rekap: must YES 5 / PARTIAL 1 (R04) / NO 1 (R08) / NOT_EVALUATED 5 (R06, R01#2–5) · kualifikasi BELUM PASS · ledger 540 / USD1.2081158 = cloud · laporan docs/reviews/REAL-IMAGE-LIVE-FINAL.md · rekomendasi: diagnosis offline + keputusan batas produk (multi-panel, tanggal, spread) sebelum perbaikan/run berbayar
 

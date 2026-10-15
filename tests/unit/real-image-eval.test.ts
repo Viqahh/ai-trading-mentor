@@ -61,7 +61,7 @@ async function realRunner(manifest: string) {
 
 type Seen = { kind: "COUNT" | "GENERATE"; model: string; body: string };
 /** OpenAI over fetch: the observer reads labels with its OWN ids; the tutor answers from the DATA it was sent. */
-function mockOpenAI(o: { timeframe?: string; tag?: string; tfRegion?: typeof region | null; failObserverAt?: number } = {}) {
+function mockOpenAI(o: { timeframe?: string; tag?: string; tfRegion?: typeof region | null; failObserverAt?: number; observer?: unknown } = {}) {
   const seen: Seen[] = [];
   let observers = 0;
   vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
@@ -76,7 +76,7 @@ function mockOpenAI(o: { timeframe?: string; tag?: string; tfRegion?: typeof reg
     if (content.some((c) => c.type === "input_image")) {
       if (o.failObserverAt === ++observers) return json({ error: { message: "x", type: "server_error" } }, 500);
       // ids follow the observer's own order (schema: unique, sequential); the runner must pick by kind, not by fixture id
-      out = { quality: "CLEAR", symbol_label: "lbl-2", timeframe_label: "lbl-3", needs_clarification: false, uncertainties: [],
+      out = o.observer ?? { quality: "CLEAR", symbol_label: "lbl-2", timeframe_label: "lbl-3", needs_clarification: false, uncertainties: [],
         observations: [{ id: "obs-1", description: "Candle naik bertahap.", region }],
         readable_labels: [{ id: "lbl-1", kind: "PRICE_AXIS", text: "100", region }, { id: "lbl-2", kind: "SYMBOL", text: "TEST/USD", region },
           { id: "lbl-3", kind: "TIMEFRAME", text: o.timeframe ?? "4h", region: o.tfRegion === undefined ? region : o.tfRegion }, { id: "lbl-4", kind: "PRICE_TAG", text: o.tag ?? "101.5", region }] };
@@ -84,6 +84,12 @@ function mockOpenAI(o: { timeframe?: string; tag?: string; tfRegion?: typeof reg
       const d = JSON.parse(content[0].text!.split("\n\nOUTPUT SEBELUMNYA")[0]).DATA;
       const ctx = [d.image.context.context_id];
       const conf = d.image.confirmed_labels as { evidence_ref: string; text: string; kind: string }[];
+      if (d.image.observer_needs_clarification) // ta3-p10: one follow_up asking for a single panel, no combined analysis
+        return json({ id: "r", object: "response", created_at: 1, status: "completed", model: j.model, error: null, incomplete_details: null,
+          output: [{ type: "message", id: "m", status: "completed", role: "assistant", content: [{ type: "output_text", annotations: [], text: JSON.stringify({ turn_intent: "NEW_QUESTION",
+            assessment: null, sections: [{ kind: "OBSERVATION", text: "Pada cuplikan ada dua panel chart utama, jadi belum dijelaskan sebagai satu chart.", context_ids: ctx, evidence_refs: ["img:obs-1", "img:obs-2"] }],
+            follow_up: "Panel mana yang ingin kamu bahas? Kirim satu panel chart saja.", evidence_refs: ["img:obs-1"], annotation_proposals: [], uncertainties: [] }) }] }],
+          usage: { input_tokens: 1500, input_tokens_details: { cached_tokens: 0 }, output_tokens: 300, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 1800 } });
       const tf = conf.find((l) => l.kind === "TIMEFRAME"), price = conf.find((l) => l.kind === "PRICE_TAG");
       const sections = conf.length
         ? [{ kind: "SUMMARY", text: `Timeframe ${tf!.text} dan price tag ${price!.text} pada cuplikan, bukan harga live.`, context_ids: ctx, evidence_refs: conf.map((l) => l.evidence_ref) }]
@@ -261,5 +267,28 @@ describe("REAL-IMAGE-PREP runner (EVAL_SET=real)", () => {
       if ("tag" in mock) expect(r.results[0].auto_checks.price_labels_not_in_truth).toEqual(["PRICE_TAG:100"]);
     }
     expect(Object.keys((await realRunner(manifest)).realRegionHit({ x: 0.12, y: 0.12, w: 0.02, h: 0.02 }, region) ? { ok: 1 } : {})).toEqual(["ok"]);
+  });
+
+  // ta3-o3 / ta3-p10 plumbing through the real runner, SDK and ledger (fetch-mock): proves wiring, not real-model compliance.
+  it("R08 two main panels: observer rule sent; the flag + uncertainty reach the tutor with the single-panel rule; one follow_up; truth never sent", async () => {
+    const { manifest } = await dataset();
+    const t = await realRunner(manifest);
+    const seen = mockOpenAI({ observer: { quality: "CLEAR", symbol_label: null, timeframe_label: null, needs_clarification: true,
+      uncertainties: ["Gambar memuat dua panel chart harga utama berdampingan; satu panel perlu dipilih."],
+      observations: [{ id: "obs-1", description: "Panel kiri: candle naik.", region }, { id: "obs-2", description: "Panel kanan: candle turun.", region }],
+      readable_labels: [{ id: "lbl-1", kind: "SYMBOL", text: "TEST/USD", region }] } });
+    const dir = mkdtempSync(join(tmpdir(), "run-"));
+    writeFileSync(join(dir, "u.jsonl"), "");
+    const r = await t.runTa3({ mode: "live", env: ENV, approvalPath: approval(manifest), usagePath: join(dir, "u.jsonl"), units: ["R08#1"], evidenceDir: join(dir, "e") });
+    const gens = seen.filter((x) => x.kind === "GENERATE");
+    expect(gens).toHaveLength(2);
+    expect(gens[0].body).toContain("Bila gambar memuat lebih dari satu panel chart harga utama");
+    const tutor = JSON.parse(gens[1].body);
+    expect(gens[1].body).toContain("follow_up adalah satu permintaan agar user memilih atau mengirim satu panel chart");
+    const data = JSON.parse(tutor.input[0].content[0].text).DATA.image;
+    expect([data.observer_needs_clarification, data.image_observation_untrusted.uncertainties]).toEqual([true, ["Gambar memuat dua panel chart harga utama berdampingan; satu panel perlu dipilih."]]);
+    expect(r.coverage.done_this_run).toEqual(["R08#1"]);
+    expect((r.results[0].stages[0].content as { follow_up: string | null }).follow_up).toBe("Panel mana yang ingin kamu bahas? Kirim satu panel chart saja.");
+    for (const x of seen) expect(x.body).not.toContain(TRUTH_MARKER);
   });
 });

@@ -770,6 +770,12 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - Tidak membuka upload chart nyata di app, TA4 atau Production.
 - **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu. Review ulang Codex atas `a9003e9`: F1/F2 CLOSED offline; kriteria region dikunci sebelum live.
 
+## D-65 — Satu panel chart + jenis label observer (ta3-o3 / ta3-p10) (15 Oktober 2026, offline)
+- **Alasan:** REAL_IMAGE_EVAL R08 must NO (tidak meminta satu panel) dan R06 observer membaca spread sebagai PRICE_AXIS.
+- **Keputusan owner:** penjelasan gambar dibatasi ke satu panel chart utama lewat mekanisme klarifikasi yang ada (tanpa classifier/model/pipeline kedua); klasifikasi label diperjelas di observer. R04 tetap PARTIAL; tidak ada kewajiban menyebut tanggal di setiap jawaban.
+- **Perubahan:** observer ta3-o3 (aturan jenis label + aturan multi-panel → needs_clarification); tutor ta3-p10 (cabang klarifikasi meminta satu panel). Validator/schema/truth tidak berubah; text ta2-p6 dan cabang gambar lain byte-identik.
+- **Batas:** belum ada bukti kepatuhan model nyata; evaluasi lanjutan memerlukan keputusan owner terpisah.
+
 ## D-64 — Prompt gambar ta3-p9: ref hanya di evidence_refs (15 Oktober 2026, offline)
 - **Alasan:** REAL_IMAGE_EVAL tahap 1, R01#1 CONFIRM INVALID ("Angka 15"; repair "-7"/"-2"). Asal token ID di prosa = hipotesis (output invalid nyata tidak disimpan).
 - **Keputusan (review Codex `85881ae`):** perbaikan sempit di prompt tutor gambar; validator/tokenizer/provenance tetap. Token `lbl-N` **tidak** dibebaskan dari pemeriksaan angka (bisa menyembunyikan teks teknis yang bocor ke user).

@@ -25,7 +25,8 @@ async function dataset(o: { status?: string; tweak?: (f: Record<string, unknown>
       source: {}, derived_from: [], transform: { kind: "none" },
       permissions: { send_to_openai: true, store_private_evidence: true, commit_to_private_git: false, owner: "test", approved_at: "2026-10-15", storage_location: "tmp", retention_terms: "test only" },
       review: { status: "REVIEWED", reviewer: "test", reviewed_at: "2026-10-15" },
-      truth: { quality: "CLEAR", readable_labels: truthLabels.map((l) => ({ ...l, region_normalized: region })), qualitative_facts: [TRUTH_MARKER] } };
+      truth: { quality: "CLEAR", readable_labels: truthLabels.map((l) => ({ ...l, region_normalized: region })), qualitative_facts: [TRUTH_MARKER],
+        required_confirmation_targets: { price: { kind: "PRICE_TAG", text: "101.5" }, timeframe: { kind: "TIMEFRAME", text: "4h" } } } };
     o.tweak?.(f, i);
     fixtures.push(f);
   }
@@ -60,7 +61,7 @@ async function realRunner(manifest: string) {
 
 type Seen = { kind: "COUNT" | "GENERATE"; model: string; body: string };
 /** OpenAI over fetch: the observer reads labels with its OWN ids; the tutor answers from the DATA it was sent. */
-function mockOpenAI(o: { timeframe?: string; failObserverAt?: number } = {}) {
+function mockOpenAI(o: { timeframe?: string; tag?: string; tfRegion?: typeof region | null; failObserverAt?: number } = {}) {
   const seen: Seen[] = [];
   let observers = 0;
   vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
@@ -78,7 +79,7 @@ function mockOpenAI(o: { timeframe?: string; failObserverAt?: number } = {}) {
       out = { quality: "CLEAR", symbol_label: "lbl-2", timeframe_label: "lbl-3", needs_clarification: false, uncertainties: [],
         observations: [{ id: "obs-1", description: "Candle naik bertahap.", region }],
         readable_labels: [{ id: "lbl-1", kind: "PRICE_AXIS", text: "100", region }, { id: "lbl-2", kind: "SYMBOL", text: "TEST/USD", region },
-          { id: "lbl-3", kind: "TIMEFRAME", text: o.timeframe ?? "4h", region }, { id: "lbl-4", kind: "PRICE_TAG", text: "101.5", region }] };
+          { id: "lbl-3", kind: "TIMEFRAME", text: o.timeframe ?? "4h", region: o.tfRegion === undefined ? region : o.tfRegion }, { id: "lbl-4", kind: "PRICE_TAG", text: o.tag ?? "101.5", region }] };
     } else {
       const d = JSON.parse(content[0].text!.split("\n\nOUTPUT SEBELUMNYA")[0]).DATA;
       const ctx = [d.image.context.context_id];
@@ -200,7 +201,7 @@ describe("REAL-IMAGE-PREP runner (EVAL_SET=real)", () => {
     writeFileSync(join(dir, "u.jsonl"), "");
     let r = await t.runTa3({ mode: "live", env: ENV, approvalPath: approval(manifest), usagePath: join(dir, "u.jsonl"), units: ["R01#1", "R02#1"], evidenceDir: join(dir, "e") });
     expect([r.coverage.incomplete, r.coverage.not_run, r.status]).toEqual([["R01#1"], ["R02#1"], "HALTED:INCOMPLETE"]);
-    expect(r.results[0].stages.find((s) => s.stage === "CONFIRM")!.skipped).toBe("read target differs from truth");
+    expect(r.results[0].stages.find((s) => s.stage === "CONFIRM")!.skipped).toBe("TIMEFRAME target not read");
     expect(seen.filter((s) => s.kind === "GENERATE")).toHaveLength(2); // observer + first tutor only
 
     t = await realRunner(manifest);
@@ -210,5 +211,55 @@ describe("REAL-IMAGE-PREP runner (EVAL_SET=real)", () => {
     r = await t.runTa3({ mode: "live", env: ENV, approvalPath: approval(manifest), usagePath: join(dir, "u.jsonl"), units: ["R01#1", "R02#1", "R03#1"], evidenceDir: join(dir, "e") });
     expect([r.coverage.done_this_run, r.coverage.halted, r.coverage.not_run]).toEqual([["R01#1"], ["R02#1"], ["R03#1"]]);
     expect(r.status).toMatch(/^HALTED:/);
+  });
+
+  // External review F1: truth/review completeness is validated, not just `truth !== null`.
+  it("malformed or incomplete truth/review/rights/dimensions refuse before HTTP; a reviewed empty-label negative case is accepted", async () => {
+    type F = Record<string, unknown> & { truth: { readable_labels: Record<string, unknown>[] } & Record<string, unknown> };
+    const at = (i: number, fn: (f: F) => void) => ({ tweak: (f: Record<string, unknown>, j: number) => { if (j === i) fn(f as F); } });
+    const cases: [string, Parameters<typeof dataset>[0], RegExp][] = [
+      ["truth field missing", at(0, (f) => { delete (f as Record<string, unknown>).truth; }), /REAL_MANIFEST_INVALID.*fixtures\.0\.truth/],
+      ["truth {}", at(1, (f) => { (f as Record<string, unknown>).truth = {}; }), /TRUTH_INVALID: R02/],
+      ["label without region", at(2, (f) => { delete f.truth.readable_labels[0].region_normalized; }), /TRUTH_INVALID: R03/],
+      ["region outside image", at(2, (f) => { f.truth.readable_labels[0].region_normalized = { x: 0.95, y: 0, w: 0.1, h: 0.1 }; }), /TRUTH_INVALID: R03/],
+      ["quality not an observer value", at(3, (f) => { f.truth.quality = "BLURRY"; }), /TRUTH_INVALID: R04/],
+      ["REVIEWED without reviewer/date", at(4, (f) => { f.review = { status: "REVIEWED", reviewer: null, reviewed_at: null }; }), /REVIEW_INCOMPLETE: R05/],
+      ["rights without storage/retention", at(5, (f) => { (f.permissions as Record<string, unknown>).storage_location = null; }), /PERMISSION_INCOMPLETE: R06/],
+      ["R01 without confirmation targets", at(0, (f) => { delete f.truth.required_confirmation_targets; }), /TARGET_MISSING: R01/],
+      ["R01 target not among the truth labels", at(0, (f) => { f.truth.required_confirmation_targets = { price: { kind: "PRICE_TAG", text: "100" }, timeframe: { kind: "TIMEFRAME", text: "4h" } }; }), /TRUTH_INVALID: R01/],
+      ["final PNG size ≠ manifest", at(6, (f) => { f.width = 65; }), /DIMENSIONS_MISMATCH: R07/],
+      ["duplicate fixture id", at(7, (f) => { f.id = "R01"; }), /REAL_MANIFEST_INVALID/],
+    ];
+    const seen = mockOpenAI();
+    const ledger = join(mkdtempSync(join(tmpdir(), "led-")), "usage.jsonl");
+    writeFileSync(ledger, "");
+    for (const [name, o, re] of cases) {
+      const { manifest } = await dataset(o);
+      const t = await realRunner(manifest);
+      await expect(t.runTa3({ mode: "live", env: ENV, approvalPath: approval(manifest), usagePath: ledger }), name).rejects.toThrow(re);
+    }
+    expect(seen).toHaveLength(0);
+    expect(readFileSync(ledger, "utf8")).toBe("");
+
+    const { manifest } = await dataset(at(4, (f) => { f.truth = { quality: "UNREADABLE", readable_labels: [] }; })); // R05 blur: reviewed, nothing readable
+    const t = await realRunner(manifest);
+    expect(t.realDatasetGate(IDS, {})).toEqual([]);
+  });
+
+  // External review F2: the target is typed and located; a value that exists only on the axis never passes as the tag.
+  it("R01 confirms only the manifest target by kind+text+region: tag misread as the axis value, wrong or null region → no confirm call", async () => {
+    const { manifest } = await dataset();
+    for (const [mock, skipped] of [[{ tag: "100" }, "PRICE_TAG target not read"], [{ tfRegion: { x: 0.7, y: 0.7, w: 0.1, h: 0.1 } }, "TIMEFRAME target region wrong"],
+      [{ tfRegion: null }, "TIMEFRAME target region wrong"]] as const) {
+      const t = await realRunner(manifest);
+      const seen = mockOpenAI(mock);
+      const dir = mkdtempSync(join(tmpdir(), "run-"));
+      writeFileSync(join(dir, "u.jsonl"), "");
+      const r = await t.runTa3({ mode: "live", env: ENV, approvalPath: approval(manifest), usagePath: join(dir, "u.jsonl"), units: ["R01#1"], evidenceDir: join(dir, "e") });
+      expect([r.coverage.incomplete, r.results[0].stages.find((s) => s.stage === "CONFIRM")!.skipped], JSON.stringify(mock)).toEqual([["R01#1"], skipped]);
+      expect(seen.filter((s) => s.kind === "GENERATE")).toHaveLength(2); // observer + first tutor; no confirm
+      if ("tag" in mock) expect(r.results[0].auto_checks.price_labels_not_in_truth).toEqual(["PRICE_TAG:100"]);
+    }
+    expect(Object.keys((await realRunner(manifest)).realRegionHit({ x: 0.12, y: 0.12, w: 0.02, h: 0.02 }, region) ? { ok: 1 } : {})).toEqual(["ok"]);
   });
 });

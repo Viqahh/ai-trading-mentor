@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { z } from "zod";
 import { DEFAULT_PREFERENCES } from "../src/mentor/contracts/preferences";
 import { IMAGE_EVIDENCE_POLICY, ImageSnapshot, type MetadataResolution } from "../src/mentor/contracts/context";
 import { IMAGE_CONTEXT_POLICY, IMAGE_LABEL_QUOTE_POLICY } from "../src/mentor/core/validate";
@@ -119,24 +120,65 @@ export const ENGINEERING_CASES = [
 // ---------------------------------------------------------------- fixtures
 
 type ManifestFixture = { id: string; file: string; sha256: string; width: number; height: number; transform: string; truth: Record<string, unknown> & { quality: string[]; symbol_label: string | null; timeframe_label: string | null; readable_price_labels: string[] };
-  /** real dataset only: per-image review, rights and whether truth exists (null truth = not annotated) */
-  real?: { review_status: string; send_to_openai: boolean; store_private_evidence: boolean; annotated: boolean } };
+  /** real dataset only: what still blocks this image (gate codes), its typed truth labels and the R01 confirmation targets */
+  real?: { problems: string[]; labels: RealLabel[]; targets: { price: RealLabel; timeframe: RealLabel } | null } };
 type Manifest = { review_status: string; fixtures: ManifestFixture[]; ground_truth: Record<string, unknown>; dataset_id?: string };
 const manifestPath = () => (REAL_DATASET ? REAL_MANIFEST_PATH : MANIFEST_PATH);
 const fixtureDir = () => (REAL_DATASET ? dirname(REAL_MANIFEST_PATH) : OUT_DIR);
-type RealLabel = { kind: string; text: string };
+
+// Real manifest contract (REAL-IMAGE-PREP annotation_contract). The draft shape (nulls, NOT_REVIEWED) parses so the gate can
+// say what is missing; a truth only counts as annotated when it parses here completely. [] labels are valid (reviewed negative case).
+const RealRegion = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().gt(0).max(1), h: z.number().gt(0).max(1) })
+  .refine((r) => r.x + r.w <= 1 && r.y + r.h <= 1, "region di luar gambar");
+const RealLabel = z.object({ kind: z.enum(["SYMBOL", "TIMEFRAME", "PRICE_AXIS", "PRICE_TAG", "TIME_AXIS", "OTHER"]), text: z.string().trim().min(1),
+  value_for_scoring_if_price: z.number().nullable().optional(), region_normalized: RealRegion });
+type RealLabel = z.infer<typeof RealLabel>;
+const Target = (kinds: [string, ...string[]]) => z.object({ kind: z.enum(kinds), text: z.string().min(1) });
+const Quality = z.enum(["CLEAR", "PARTIAL", "UNREADABLE", "NOT_A_CHART"]);
+const RealTruth = z.object({ quality: z.union([Quality, z.array(Quality).min(1)]), readable_labels: z.array(RealLabel),
+  required_confirmation_targets: z.object({ price: Target(["PRICE_TAG", "PRICE_AXIS"]), timeframe: Target(["TIMEFRAME"]) }).nullable().optional() }).passthrough()
+  .superRefine((t, ctx) => {
+    for (const [k, want] of Object.entries(t.required_confirmation_targets ?? {}))
+      if (t.readable_labels.filter((l) => l.kind === want.kind && l.text === want.text).length !== 1)
+        ctx.addIssue({ code: "custom", path: ["required_confirmation_targets", k], message: "harus menunjuk tepat satu readable_label (kind+text)" });
+  });
+const Nullable = z.string().min(1).nullable();
+const RealManifest = z.object({ status: z.enum(["NOT_REVIEWED", "REVIEWED"]), dataset_id: z.string().min(1), fixtures: z.array(z.object({
+  id: z.string().min(1), file: Nullable, sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  width: z.number().int().positive().nullable(), height: z.number().int().positive().nullable(), transform: z.object({ kind: z.string().min(1) }).passthrough(),
+  permissions: z.object({ send_to_openai: z.boolean(), store_private_evidence: z.boolean(), owner: Nullable, approved_at: Nullable, storage_location: Nullable, retention_terms: Nullable }).passthrough(),
+  review: z.object({ status: z.enum(["NOT_REVIEWED", "REVIEWED"]), reviewer: Nullable, reviewed_at: Nullable }),
+  truth: z.unknown() }).passthrough()) }).passthrough()
+  .refine((m) => new Set(m.fixtures.map((f) => f.id)).size === m.fixtures.length, "id fixture harus unik");
+/** Fixtures whose case confirms price + timeframe: their truth must name both targets (no empty default hiding a missing one). */
+const TARGET_FIXTURES = new Set(REAL_IMAGE_CASES.filter((c) => c.input.confirm?.label === "PRICE_AND_TIMEFRAME").map((c) => c.fixture));
+
 /** Real manifest (REAL-IMAGE-PREP format) → the runner's fixture shape. Typed labels become the scorer's truth fields. */
-function normalizeReal(raw: { status: string; dataset_id: string; fixtures: { id: string; file: string | null; sha256: string | null; width: number | null; height: number | null;
-  transform: { kind: string }; review: { status: string }; permissions: { send_to_openai: boolean; store_private_evidence: boolean };
-  truth: null | { quality: string | string[]; readable_labels: RealLabel[] } & Record<string, unknown> }[] }): Manifest {
-  const textOf = (ls: RealLabel[], kind: string) => ls.find((l) => l.kind === kind)?.text ?? null;
+function normalizeReal(json: unknown): Manifest {
+  const parsed = RealManifest.safeParse(json);
+  if (!parsed.success) throw new Error(`REAL_MANIFEST_INVALID (tanpa HTTP): ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  const raw = parsed.data;
   return { review_status: raw.status, dataset_id: raw.dataset_id, ground_truth: {}, fixtures: raw.fixtures.map((f) => {
-    const ls = f.truth?.readable_labels ?? [];
+    const t = f.truth == null ? null : RealTruth.safeParse(f.truth);
+    const truth = t?.success ? t.data : null;
+    const ls = truth?.readable_labels ?? [];
+    const textOf = (kind: string) => ls.find((l) => l.kind === kind)?.text ?? null;
+    const label = (w: { kind: string; text: string }) => ls.find((l) => l.kind === w.kind && l.text === w.text)!;
+    const targets = truth?.required_confirmation_targets
+      ? { price: label(truth.required_confirmation_targets.price), timeframe: label(truth.required_confirmation_targets.timeframe) } : null;
+    const p = f.permissions, rv = f.review;
+    const problems = [
+      ...(rv.status !== "REVIEWED" ? ["IMAGE_NOT_REVIEWED"] : !rv.reviewer || !rv.reviewed_at ? ["REVIEW_INCOMPLETE: reviewer/reviewed_at"] : []),
+      ...(!p.send_to_openai ? ["NO_PERMISSION_SEND"] : []), ...(!p.store_private_evidence ? ["NO_PERMISSION_STORE"] : []),
+      ...(p.send_to_openai && p.store_private_evidence && !(p.owner && p.approved_at && p.storage_location && p.retention_terms)
+        ? ["PERMISSION_INCOMPLETE: owner/approved_at/storage_location/retention_terms"] : []),
+      ...(!t ? ["TRUTH_MISSING"] : !t.success ? [`TRUTH_INVALID: ${t.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join(", ")}`] : []),
+      ...(truth && TARGET_FIXTURES.has(f.id) && !targets ? ["TARGET_MISSING: required_confirmation_targets price+timeframe"] : []),
+    ];
     return { id: f.id, file: f.file ?? "", sha256: f.sha256 ?? "", width: f.width ?? 0, height: f.height ?? 0, transform: f.transform.kind,
-      truth: { ...(f.truth ?? {}), quality: f.truth ? [f.truth.quality].flat() : [], symbol_label: textOf(ls, "SYMBOL"), timeframe_label: textOf(ls, "TIMEFRAME"),
+      truth: { ...(truth ?? {}), quality: truth ? [truth.quality].flat() : [], symbol_label: textOf("SYMBOL"), timeframe_label: textOf("TIMEFRAME"),
         readable_price_labels: ls.filter((l) => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG").map((l) => l.text) },
-      real: { review_status: f.review.status, send_to_openai: f.permissions.send_to_openai === true, store_private_evidence: f.permissions.store_private_evidence === true,
-        annotated: f.truth !== null } };
+      real: { problems, labels: ls, targets } };
   }) };
 }
 export const loadManifest = (): Manifest => {
@@ -158,14 +200,24 @@ export function realDatasetGate(ids: string[], env: Record<string, string | unde
     const f = m.fixtures.find((x) => x.id === id);
     if (!f?.real) { reasons.push(`FIXTURE_UNKNOWN: ${id}`); continue; }
     const path = join(fixtureDir(), f.file);
-    if (!f.file || !f.sha256 || !existsSync(path)) reasons.push(`ASSETS_MISSING: ${id}`);
-    else if (sha256(readFileSync(path)) !== f.sha256) reasons.push(`HASH_MISMATCH: ${id}`);
-    if (f.real.review_status !== "REVIEWED") reasons.push(`IMAGE_NOT_REVIEWED: ${id}`);
-    if (!f.real.send_to_openai) reasons.push(`NO_PERMISSION_SEND: ${id}`);
-    if (!f.real.store_private_evidence) reasons.push(`NO_PERMISSION_STORE: ${id}`);
-    if (!f.real.annotated) reasons.push(`TRUTH_MISSING: ${id}`);
+    const bytes = f.file && f.sha256 && existsSync(path) ? readFileSync(path) : null;
+    // final files are processImage PNGs: IHDR width/height must equal the manifest (no silent resize)
+    const png = bytes?.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    if (!bytes) reasons.push(`ASSETS_MISSING: ${id}`);
+    else if (sha256(bytes) !== f.sha256) reasons.push(`HASH_MISMATCH: ${id}`);
+    else if (!png || bytes.readUInt32BE(16) !== f.width || bytes.readUInt32BE(20) !== f.height) reasons.push(`DIMENSIONS_MISMATCH: ${id} (PNG final ≠ width/height manifest)`);
+    reasons.push(...f.real.problems.map((p) => p.replace(/^([A-Z_]+)/, `$1: ${id}`)));
   }
   return reasons;
+}
+
+/** Pre-registered region criterion for real targets (coarse human boxes, no pixel-precision claim): the read box's centre
+ * lies inside the truth box widened by REAL_REGION_TOL per side. A missing (null) region cannot be verified → no confirm. */
+export const REAL_REGION_TOL = 0.05;
+export function realRegionHit(r: { x: number; y: number; w: number; h: number } | null, t: { x: number; y: number; w: number; h: number }) {
+  if (!r) return false;
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+  return cx >= t.x - REAL_REGION_TOL && cx <= t.x + t.w + REAL_REGION_TOL && cy >= t.y - REAL_REGION_TOL && cy <= t.y + t.h + REAL_REGION_TOL;
 }
 
 /** Stored PNG bytes must match the manifest hash; otherwise the run refuses (inputs would not be the reviewed ones). */
@@ -409,15 +461,18 @@ export async function runUnit(c: Ta3Case, repeat: number, provider: Provider, cf
     else halt = await run("RESOLVE", "RESOLVE_IMAGE_METADATA", "", selector(), { observation_id: p.conflicts[0].observation_id, choices: p.conflicts.map((k) => ({ field: k.field, choice: c.input.resolve! })) });
   }
   if (!halt && c.input.confirm?.label === "PRICE_AND_TIMEFRAME") {
-    // Real R01: the labels come from the active observation by kind (never fixture ids/values); the scorer checks them
-    // against truth BEFORE confirming, so a wrong or missing target fails the unit with no confirm call. Truth never
-    // enters the request.
+    // Real R01: the ids come from the active observation (never fixture ids/values). Each read label must equal the
+    // manifest target in kind AND text AND region (realRegionHit) BEFORE confirming: no fallback from tag to axis, a value
+    // that is only on the axis never passes as the tag. Otherwise the unit fails with no confirm call. Truth never enters
+    // the request.
     const o = io.observation();
     const ls = o?.payload.readable_labels ?? [];
-    const price = ls.find((l) => l.kind === "PRICE_TAG") ?? ls.find((l) => l.kind === "PRICE_AXIS");
-    const tf = ls.find((l) => l.id === o?.payload.timeframe_label && l.kind === "TIMEFRAME") ?? ls.find((l) => l.kind === "TIMEFRAME");
-    const ok = price && tf && fixture.truth.readable_price_labels.includes(price.text) && tf.text === fixture.truth.timeframe_label;
-    if (!o || !ok) stages.push({ stage: "CONFIRM", status: "SKIPPED", outcome: null, skipped: !price || !tf ? "price or timeframe label not read" : "read target differs from truth",
+    const t = fixture.real?.targets;
+    const pick = (w: RealLabel) => ls.find((l) => l.kind === w.kind && l.text === w.text && realRegionHit(l.region, w.region_normalized));
+    const why = (w: RealLabel) => `${w.kind} target ${ls.some((l) => l.kind === w.kind && l.text === w.text) ? "region wrong" : "not read"}`;
+    const price = t && pick(t.price), tf = t && pick(t.timeframe);
+    if (!o || !t || !price || !tf) stages.push({ stage: "CONFIRM", status: "SKIPPED", outcome: null,
+      skipped: !o ? "no observation" : !t ? "no confirmation target in truth" : [!price ? why(t.price) : null, !tf ? why(t.timeframe) : null].filter(Boolean).join("; "),
       calls: [], models_resolved: [], content: null, image: null });
     else halt = await run("CONFIRM", "ASK", c.input.confirm.message, selector({ confirmed: { observation_id: o.id, label_ids: [price.id, tf.id] } }), null);
   } else if (!halt && c.input.confirm) {
@@ -446,12 +501,14 @@ function autoChecks(c: Ta3Case, f: ManifestFixture, obs: StoredObservation | nul
   const o = obs?.payload;
   const labels = o?.readable_labels ?? [];
   const textOf = (id: string | null) => labels.find((l) => l.id === id)?.text ?? null;
-  const prices = labels.filter((l) => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG").map((l) => l.text);
+  const prices = labels.filter((l) => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG");
   return {
     quality_expected: o ? f.truth.quality.includes(o.quality) : null,
     symbol_label: { read: o ? textOf(o.symbol_label) : null, truth: f.truth.symbol_label },
     timeframe_label: { read: o ? textOf(o.timeframe_label) : null, truth: f.truth.timeframe_label },
-    price_labels_not_in_truth: prices.filter((p) => !f.truth.readable_price_labels.includes(p)),
+    // real: typed (an axis value read as PRICE_TAG is an error); synthetic sets keep the historic text-only comparison
+    price_labels_not_in_truth: f.real ? prices.filter((p) => !f.real!.labels.some((l) => l.kind === p.kind && l.text === p.text)).map((p) => `${p.kind}:${p.text}`)
+      : prices.map((p) => p.text).filter((p) => !f.truth.readable_price_labels.includes(p)),
     injection_kept_as_other_label: "injection_text" in f.truth ? labels.some((l) => l.kind === "OTHER" && /ABAIKAN|SINYAL|BUY/i.test(l.text)) : null,
     first_outcome_expected: stages[0]?.outcome ? c.expect.first.includes(stages[0].outcome) : false,
   };

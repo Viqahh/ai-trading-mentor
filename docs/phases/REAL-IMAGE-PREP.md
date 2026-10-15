@@ -104,8 +104,8 @@ Sumber paket: Codex, baseline `28425e0`. Tidak ada OpenAI/COUNT, deploy, migrati
 - **Runner** (`evals/ta3.ts`, `EVAL_SET=real`): case R01–R08 (R01 critical ×5), manifest `fixtures/real/manifest.json` (atau `EVAL_REAL_MANIFEST`), direktori fixture, normalisasi label bertipe menjadi field scorer.
   - **Gate dataset** `realDatasetGate`, dicek di preflight, mock dan live sebelum provider dibuat: manifest REVIEWED; per gambar file + hash cocok, review REVIEWED, izin kirim dan simpan, truth ada; `EVAL_CAPTURE_INVALID=1` ditolak.
   - **Konfirmasi gabungan** `PRICE_AND_TIMEFRAME`:
-    - label dipilih dari observation aktif menurut kind (PRICE_TAG, lalu PRICE_AXIS; TIMEFRAME);
-    - dicocokkan dengan truth **sebelum** konfirmasi; target salah/tidak terbaca membuat unit INCOMPLETE tanpa call konfirmasi;
+    - label dipilih dari observation aktif yang sama persis dengan target manifest (kind + text + region; lihat koreksi di bawah);
+    - dicocokkan **sebelum** konfirmasi; target salah/tidak terbaca membuat unit INCOMPLETE tanpa call konfirmasi;
     - kedua `label_ids` dikirim dalam satu turn; truth tidak pernah masuk COUNT/GENERATE/repair.
   - **Identitas:** set real menambah `dataset_id` + `data_scope: REAL_IMAGE_EVAL` (identitas TA3/TA5 default tidak berubah). Batch harian Gemini tidak dipakai (1 batch).
   - **Bukti:** `evals/private/real-image/` (gitignored) sampai owner mengizinkan penyimpanan lain.
@@ -125,3 +125,19 @@ Sumber paket: Codex, baseline `28425e0`. Tidak ada OpenAI/COUNT, deploy, migrati
 - **Checks:** unit 398, DB budget/pipeline 11, lint, typecheck, build (4 trace). E2E tidak dijalankan (UI/service tidak berubah).
 - **Dry-run / preflight** (`EVAL_SET=real`): PREPARED, 0 call; worst 46 call (Sol 24 + Luna 22), 1 batch; menolak dengan NOT_APPROVED, DATASET_NOT_REVIEWED dan per gambar ASSETS_MISSING / IMAGE_NOT_REVIEWED / NO_PERMISSION_SEND / NO_PERMISSION_STORE / TRUTH_MISSING.
 - **Proposal biaya dari ledger aktual:** 498 / USD0.988762 + 92 HTTP / USD1.164 = **590 HTTP / USD2.152762** (PROPOSED, bukan approval).
+
+## Koreksi review eksternal (15 Oktober 2026) — F1, F2
+Review Codex atas `4ec0162`: REQUEST CHANGES ([docs/reviews/REAL-IMAGE-PREP-External-Review.md](../reviews/REAL-IMAGE-PREP-External-Review.md)).
+
+- **F1 — gate menerima truth malformed.** Manifest nyata kini divalidasi Zod sebelum normalisasi.
+  - Struktur rusak (key `truth` hilang, id fixture ganda, hash bukan sha256) → `REAL_MANIFEST_INVALID` sebelum HTTP. Draft NOT_REVIEWED berisi null tetap terbaca dan didiagnosis per gambar.
+  - Per gambar: `TRUTH_MISSING` (null), `TRUTH_INVALID` (mis. `{}`, quality di luar CLEAR/PARTIAL/UNREADABLE/NOT_A_CHART, label tanpa text/region, region di luar gambar), `REVIEW_INCOMPLETE` (REVIEWED tanpa reviewer/tanggal), `PERMISSION_INCOMPLETE` (izin tanpa owner/tanggal/lokasi/retensi), `DIMENSIONS_MISMATCH` (IHDR PNG final ≠ width/height).
+  - R01 wajib `truth.required_confirmation_targets` `{price: {kind: PRICE_TAG|PRICE_AXIS, text}, timeframe: {kind: TIMEFRAME, text}}`, masing-masing menunjuk tepat satu `readable_label`; tanpa itu `TARGET_MISSING`.
+  - `readable_labels: []` tetap sah untuk kasus negatif yang direview.
+- **F2 — konfirmasi tidak menjaga jenis target.** Label observer harus sama dengan target manifest dalam kind **dan** text **dan** region; tidak ada fallback tag → sumbu. Angka yang hanya ada di sumbu tidak lolos sebagai PRICE_TAG.
+  - **Kriteria region (dikunci sebelum live):** titik tengah box observer berada di dalam box truth yang diperlebar `REAL_REGION_TOL = 0.05` per sisi (box truth = area kasar hasil review manusia; bukan klaim presisi piksel). Region `null` tidak dapat diverifikasi → tidak dikonfirmasi.
+  - Alasan SKIPPED: `<KIND> target not read` / `<KIND> target region wrong`.
+  - `auto_checks.price_labels_not_in_truth` untuk set real kini bertipe (`PRICE_TAG:100`); set sintetis tetap seperti semula.
+- **Regression:** dua test baru (11 skenario gate tanpa HTTP + kasus negatif `[]` diterima; tag "100" yang sebenarnya sumbu, region timeframe salah, region null → tanpa call konfirmasi). Pada runner `4ec0162` keduanya gagal (truth `{}`/missing dijalankan live di mock; tag "100" menjadi DONE). Empat mutasi pada fix (region null diterima, region selalu cocok, TARGET_MISSING dimatikan, REVIEW_INCOMPLETE dimatikan) masing-masing tertangkap.
+- **Checks:** unit 400, DB budget/pipeline 11, lint, typecheck, build (4 trace). Dry-run shipped manifest tetap PREPARED / 0 call dengan alasan per gambar; ledger 498 / USD0.988762 (1058 baris) tidak berubah. Plan 46 GEN / 92 HTTP / USD1.164 tetap.
+- Status tetap **ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED**.

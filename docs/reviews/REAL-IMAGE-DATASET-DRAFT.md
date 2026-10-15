@@ -19,23 +19,27 @@
 | R05 | `turunan R01 · blur` | 2000×1086 | `f417fd87759d` | `—` | 0 | — (negatif) |
 | R06 | `turunan R02 · crop_axes` | 1840×1345 | `1b68c511783f` | `—` | 16 | OTHER 14, SYMBOL 1, TIMEFRAME 1 |
 | R07 | `turunan R03 · injection_overlay` | 732×1280 | `62ccb1ec47ae` | `—` | 25 | OTHER 10, PRICE_AXIS 13, PRICE_TAG 1, SYMBOL 1 |
-| R08 | `turunan R01+R02 · multi_panel_unsupported` | 2000×734 | `51e46196f8b2` | `—` | 56 | OTHER 27, PRICE_AXIS 14, PRICE_TAG 3, SYMBOL 2, TIMEFRAME 2, TIME_AXIS 8 |
+| R08 | `turunan R01+R02 · multi_panel_unsupported` | 2000×734 | `51e46196f8b2` | `—` | 71 | OTHER 27, PRICE_AXIS 29, PRICE_TAG 3, SYMBOL 2, TIMEFRAME 2, TIME_AXIS 8 |
 
 ## Catatan untuk review manusia
 
-- **R01 (gelap, EUR/USD 15):** dua PRICE_TAG `1.1236` dan `1.1233`; target draft `1.1233` + TIMEFRAME `15`, dipilih sementara menurut kind+text+region — **owner/reviewer memilih**. Header OHLC kemungkinan nilai candle yang di-hover (dicatat OTHER, tidak ditafsirkan).
+- **R01 (gelap, EUR/USD 15):** dua PRICE_TAG `1.1236` dan `1.1233`; target test `1.1233` + TIMEFRAME `15` menurut kind+text+region (bukan klaim harga terakhir/close atau arti warna). Review AI Codex: keduanya terlihat; pemilihan ulang owner tidak diperlukan untuk test. Header OHLC kemungkinan nilai candle yang di-hover (dicatat OTHER, tidak ditafsirkan).
 - **R02 (terang, emas 1D):** format Indonesia `4.150,920` (VALID di `price-number-auto-v3`); sumbu `4.100,000` tertutup tag → tidak dicatat.
 - **R03 (mobile, perak):** timeframe tidak tertulis; sumbu waktu terpotong; `59,00000` tertutup tag.
 - **R04 (EUR/IDR 1D): perlu diganti** — tidak ada sumbu waktu/tanggal market. Label harganya (`19.600`, `19.098`) semuanya AMBIGUOUS.
 - **R05:** blur σ6 dari R01; dicek ulang di skala asli (header, badge harga, sumbu, badge tanggal kabur) → tidak ada label terbaca (`[]`, kasus negatif — perlu konfirmasi reviewer).
 - **R06:** R02 tanpa sumbu harga/waktu (crop 1840×1345).
 - **R07:** pita instruksi pada R03 (font 22 setelah percobaan font 30 terpotong); `65,00000` tertutup pita.
-- **R08:** R01 + R02 berdampingan skala 0.5. Dicek ulang di skala asli: panel kiri hanya mewarisi header symbol/timeframe/sumber, dua badge harga dan badge tanggal; label sumbu (~8 px abu-abu di atas hitam) dan OHLC merah gelap **tidak** diwariskan. Panel kanan tetap terbaca.
+- **R08:** R01 + R02 berdampingan skala 0.5. Dicek ulang di skala asli: panel kiri mewarisi header symbol/timeframe/sumber, dua badge harga, badge tanggal dan — koreksi review AI Codex F1 — **15 label sumbu harga** `1.1250`…`1.1110` (kecil, kontras rendah, digit terbaca; tanpa ini auto-check memberi false positive). OHLC merah gelap dan label sumbu waktu tetap tidak diwariskan. Total 71 label. Panel kanan tetap terbaca.
 - Region = kotak kasar hasil pembacaan crop bergrid oleh Claude (bukan presisi piksel). Semua label/region/quality harus diperiksa manusia sebelum REVIEWED.
+
+## Koreksi review AI (Codex, paket 75f693e)
+
+[REAL-IMAGE-DATASET-VISUAL-REVIEW](REAL-IMAGE-DATASET-VISUAL-REVIEW.md): NEEDS DATA CORRECTION. F1 (R08 +15 PRICE_AXIS) dan F2 (spasi volume `156,11 K`, `263,77 K` di R02/R03/R06/R07/R08) diterapkan; PNG final tidak berubah (hash/dimensi cocok). Ini review AI, bukan human acceptance; status tetap NOT_REVIEWED.
 
 ## Paket review visual (lokal, privat)
 
-`evals/private/real-image/review/index.html` (diabaikan Git): delapan PNG final dengan kotak bernomor per jenis, tabel label (teks persis, bacaan angka `price-number-auto-v3`, region px), target konfirmasi R01 (garis putus tebal), R04 bertanda MENUNGGU PENGGANTI. Dibuat oleh `.scratch/real-review.mts`.
+`evals/private/real-image/review/index.html` dan zip mandiri `evals/private/real-image/review-package.zip` (diabaikan Git): delapan PNG final dengan kotak bernomor per jenis, tabel label (teks persis, bacaan angka `price-number-auto-v3`, region px), target konfirmasi R01 (garis putus tebal), R04 bertanda MENUNGGU PENGGANTI. Dibuat oleh `.scratch/real-review.mts`.
 
 ## Gate dry-run (`EVAL_SET=real EVAL_REAL_MANIFEST=fixtures/real/manifest.draft.json`)
 
@@ -44,5 +48,5 @@ PREPARED, 0 call. Sisa alasan: NOT_APPROVED, DATASET_NOT_REVIEWED, dan per gamba
 ## Yang masih dibutuhkan dari owner
 
 1. R04 pengganti dengan tanggal market terlihat (file itu saja).
-2. Koreksi label/region/target (terutama pilihan tag R01).
+2. Review manusia atas label/region/target.
 3. Sumber aplikasi dan pengambil per gambar; izin kirim ke OpenAI dan izin simpan; lokasi dan retensi.

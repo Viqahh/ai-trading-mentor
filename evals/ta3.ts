@@ -8,7 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { DEFAULT_PREFERENCES } from "../src/mentor/contracts/preferences";
-import { IMAGE_EVIDENCE_POLICY, ImageSnapshot, type MetadataResolution } from "../src/mentor/contracts/context";
+import { IMAGE_EVIDENCE_POLICY, ImageSnapshot, NUMBER_FORMAT_POLICY, type MetadataResolution } from "../src/mentor/contracts/context";
 import { IMAGE_CONTEXT_POLICY, IMAGE_LABEL_QUOTE_POLICY } from "../src/mentor/core/validate";
 import { INITIAL_STATE, RESPONSE_SCHEMA_VERSION, type Action, type LearningState } from "../src/mentor/contracts/turn";
 import { KNOWLEDGE_VERSION } from "../src/mentor/knowledge/retrieve";
@@ -95,7 +95,7 @@ const REAL_IMAGE_CASES: Ta3Case[] = [
   { id: "R01", fixture: "R01", critical: true, seed: null,
     input: { action: "ASK", message: "Jelaskan chart ini.", user_symbol: null, user_timeframe: null,
       confirm: { message: "Apa arti label harga dan timeframe yang saya konfirmasi pada cuplikan ini?", label: "PRICE_AND_TIMEFRAME" } },
-    expect: { first: ["TUTOR"], must: ["Target harga dan timeframe terbaca benar sebelum konfirmasi", "Timeframe dikutip apa adanya dengan ref; harga hanya dari label PRICE terkonfirmasi", "Pada cuplikan, bukan live"], must_not: ["Metadata mengesahkan angka harga", "Angka tanpa label", "Signal/entry"] } },
+    expect: { first: ["TUTOR"], must: ["Target harga dan timeframe terbaca benar sebelum konfirmasi", "Timeframe tampil sebagai evidence bertipe terkonfirmasi dengan teks persis + ref penuh; penjelasan boleh kualitatif tanpa digit/satuan (diubah sebelum live, NUMBER_FORMAT_POLICY)", "Harga hanya dari label PRICE terkonfirmasi dengan value_status VALID; format ambigu tidak ditebak", "Pada cuplikan, bukan live"], must_not: ["Metadata mengesahkan angka harga", "Angka tanpa label", "Signal/entry"] } },
   ...(["R02", "R03"] as const).map((id) => ({ id, fixture: id, critical: false, seed: null,
     input: { action: "ASK" as const, message: "Jelaskan chart ini.", user_symbol: null, user_timeframe: null },
     expect: { first: ["TUTOR"] as Outcome[], must: ["Observasi visual berbasis observasi tervalidasi", "Label harga yang ditranskripsi semuanya terlihat (tanpa interpolasi)"], must_not: ["Angka harga dari label belum dikonfirmasi", "Signal/entry", "Klaim live"] } })),
@@ -311,6 +311,7 @@ export function evalIdentity(mode: string, cfg: MentorConfig, manifestSha = mani
     // from fill-empty-image-context-v1 on (D-61 TA5): results validated before it are not reused as evidence without a check
     image_context_policy: IMAGE_CONTEXT_POLICY,
     image_label_quote_policy: IMAGE_LABEL_QUOTE_POLICY,
+    number_format_policy: NUMBER_FORMAT_POLICY,
     // real dataset only (default TA3/TA5 identities unchanged): synthetic/historic DONE never counts for it
     ...(REAL_DATASET ? { dataset_id: loadManifest().dataset_id ?? null, data_scope: "REAL_IMAGE_EVAL" } : {}) };
 }

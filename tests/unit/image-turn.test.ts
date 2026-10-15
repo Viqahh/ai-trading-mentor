@@ -158,7 +158,7 @@ describe("image tutor validator (img refs, numeric provenance)", () => {
     const p = buildImagePrompt({ state: INITIAL_STATE, action: "ASK", message: "m", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
       userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: ["lbl-2"], resolutions: [] });
     const d = JSON.parse(p.input).DATA.image;
-    expect(d.confirmed_labels).toEqual([{ evidence_ref: ref("lbl-2"), text: "64,250.5", kind: "PRICE_AXIS", value: 64250.5, provenance: "image_label + user_confirmed" }]);
+    expect(d.confirmed_labels).toEqual([{ evidence_ref: ref("lbl-2"), text: "64,250.5", kind: "PRICE_AXIS", value: 64250.5, value_status: "VALID", provenance: "image_label + user_confirmed" }]);
     expect(d.image_observation_untrusted.readable_labels[2]).toEqual({ evidence_ref: ref("lbl-3"), text: "63,900", kind: "PRICE_AXIS", confirmed_by_user: false });
     expect(p.system).toContain("bukan ground truth");
     expect(p.system).not.toContain("Tidak ada chart pada percakapan ini");
@@ -173,7 +173,7 @@ describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p4)", () =>
         userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [] });
       expect(p.system).not.toContain("PERTANYAAN PANDUAN");
     }
-    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p6");
+    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p7");
   });
 });
 

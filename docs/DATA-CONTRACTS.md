@@ -147,7 +147,7 @@ Detail: docs/phases/TA3.md §4–§5 dan §10.
 - **Pending:** `kind` boleh `METADATA` dengan `origin {action, message}`, `conflicts[{field, claimed, label_id, label_text, observation_id}]` dan `context_binding` wajib. Mode `QUESTION`/`EXPLAIN_CHART` hanya untuk kind ini. Selama pending METADATA hanya RESOLVE atau EXIT_GUIDE yang diterima (INVALID_INPUT).
 - **ContextRef** mencakup `ImageContext` (`ctx_img_<8hex>`, UPLOADED_IMAGE, symbol/timeframe/market_time/timezone null, data_status UNKNOWN).
 - **Envelope `image`:** `{observation_id, quality, evidence[], resolutions[]}`.
-  - Evidence: `{evidence_ref: img:<snapshot>:<observation>:obs-n|lbl-n, kind, text, numeric, confirmed}`. `numeric` hanya dari parse deterministik teks label.
+  - Evidence: `{evidence_ref: img:<snapshot>:<observation>:obs-n|lbl-n, kind, text, numeric, confirmed}`. `numeric` hanya dari parse deterministik teks label PRICE_AXIS/PRICE_TAG berstatus VALID (NUMBER_FORMAT_POLICY `price-number-auto-v1`, D-63); SYMBOL/TIMEFRAME/TIME_AXIS/OTHER selalu `numeric: null`. **Label terkonfirmasi (teks mentah) tidak selalu berarti nilai angka resolved:** format AMBIGUOUS/INVALID tetap `numeric: null`.
   - Fakta terkonfirmasi tetap UPLOADED_IMAGE dengan provenance `image_label + user_confirmed`.
 - **GET conversation** menambah `images[]` dan `draft` (tanpa bytes).
 - **Status deterministik:** quality UNREADABLE/NOT_A_CHART → `NEEDS_CONTEXT` tanpa tutor; konflik metadata → `COMPLETED` dengan pending METADATA, tanpa tutor.
@@ -156,5 +156,11 @@ Detail: docs/phases/TA3.md §4–§5 dan §10.
 - **Batas:** 1 attempt = 60 s absolut, maks 3 call, 1 repair, lease 75 s; kuota images 10/user/hari (kandidat, `MENTOR_DAILY_IMAGE_LIMIT`).
 - **Provider nyata** untuk turn image ditolak (FEATURE_UNAVAILABLE) sampai approval image.
 - **Provenance angka (D-59):** angka di SUMMARY/OBSERVATION/INTERPRETATION hanya dari label PRICE_AXIS/PRICE_TAG terkonfirmasi yang di-cite. Symbol/timeframe tidak pernah mengesahkan angka.
+- **Format angka (D-63, `price-number-auto-v1`, prompt ta3-p7):** satu parser bersama (`readNumber`) untuk nilai label (compile `confirmed_labels.value`, evidence `numeric`) dan token jawaban (validator).
+  - Grammar US ketat (`1,234.56`) dan ID ketat (`1.234,56`). Satu tafsiran atau dua tafsiran sama → VALID; dua tafsiran berbeda (`19.098`, `1,234`) → AMBIGUOUS; tidak ada → INVALID (`1.23.4`). Tidak ditebak dari instrument, bahasa UI atau deret sumbu.
+  - `confirmed_labels[]` = `{evidence_ref, text, kind, value, value_status: VALID|AMBIGUOUS|INVALID|NOT_PRICE, provenance}`; `value` hanya bila VALID dan kind harga.
+  - Token jawaban diambil utuh (`4.150,920` satu token; titik/koma akhir kalimat bukan bagian token). Token AMBIGUOUS/INVALID di section bernomor selalu ditolak; angka label belum dikonfirmasi ditolak dalam tafsiran mana pun.
+  - TIMEFRAME/SYMBOL angka murni (mis. `15`): teks persis tampil sebagai evidence terkonfirmasi dengan ref penuh, tanpa nilai harga; narasi kualitatif sah, angka `15` di section bernomor tetap ditolak (v2 tidak dilonggarkan).
+  - Turn lama tidak ditafsirkan ulang: envelope tersimpan dibaca apa adanya; retry turn ta3-p6 → STATE_CONFLICT (fencing versi).
 - **UI (D-59):** `MentorApp` memakai upload, content, DELETE, `images[]`/`draft`, `resolution` dan `confirmed` di atas. Batas harian `MENTOR_DAILY_UPLOAD_LIMIT` (default 20) dan `MENTOR_DAILY_IMAGE_LIMIT` (default 10).
 - **GET conversation `turns[].request`** (review 5160433): `{contexts, resolution} | null`, input asli yang di-hash, disimpan atomik saat claim pertama. Dipakai UI untuk retry dengan input identik; null untuk turn lama.

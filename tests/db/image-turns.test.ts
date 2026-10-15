@@ -302,7 +302,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(env.state).toEqual({ mode: "QUESTION", learning_state: "READY", pending: null, suspended_pending: null });
   });
 
-  it("D-61 retest: 'Coba lagi' on the failed ta3-p5 confirmation → VERSION_CHANGED (STATE_CONFLICT) with 0 calls; a new turn runs ta3-p6 on the cached observation", async () => {
+  it("D-61 retest: 'Coba lagi' on the failed ta3-p5 confirmation → VERSION_CHANGED (STATE_CONFLICT) with 0 calls; a new turn runs the current image prompt on the cached observation", async () => {
     const { conv, att } = await setup();
     await runTurn(db, A, conv, await body(conv, att), deps(scripted([observation()], [tutor()]).p));
     const [obs] = await observations(att);
@@ -319,7 +319,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     const env = await runTurn(db, A, conv, next, deps(fresh.p));
     expect(fresh.seen.map((x) => x.stage)).toEqual(["TUTOR"]); // observer cache hit: 0 observer calls
     expect(dataOf(fresh.seen[0].req).image.confirmed_labels[0].evidence_ref).toBe("img:lbl-3");
-    expect((await turnOf(conv, next.client_turn_id)).prompt_version).toBe("ta3-p6");
+    expect((await turnOf(conv, next.client_turn_id)).prompt_version).toBe(IMAGE_PROMPT_VERSION);
     expect(env.image).toMatchObject({ observation_id: obs.id });
     expect(env.image!.evidence.find((e) => e.kind === "LABEL")).toMatchObject({ evidence_ref: `img:${att}:${obs.id}:lbl-3`, numeric: 64250.5, confirmed: true });
   });
@@ -339,7 +339,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
 
     const s = scripted([observation()], [tutor({ text: "Sumbu harga yang kamu konfirmasi menunjukkan 64,250.5.", refs: (d) => [d.image.confirmed_labels[0].evidence_ref] })]);
     const env = await runTurn(db, A, conv, await body(conv, att, { contexts: confirmed(["lbl-3"]) }), deps(s.p));
-    expect(dataOf(s.seen[0].req).image.confirmed_labels).toEqual([{ evidence_ref: "img:lbl-3", text: "64,250.5", kind: "PRICE_AXIS", value: 64250.5, provenance: "image_label + user_confirmed" }]);
+    expect(dataOf(s.seen[0].req).image.confirmed_labels).toEqual([{ evidence_ref: "img:lbl-3", text: "64,250.5", kind: "PRICE_AXIS", value: 64250.5, value_status: "VALID", provenance: "image_label + user_confirmed" }]);
     // ta3-p6: the tutor cites the short ref; the envelope keeps this turn's full provenance
     expect(env.image!.evidence.find((e) => e.kind === "LABEL")).toMatchObject({ evidence_ref: `img:${att}:${obs.id}:lbl-3`, numeric: 64250.5, confirmed: true });
     expect(env.contexts[0]).toMatchObject({ source_type: "UPLOADED_IMAGE", symbol: null, timeframe: null });

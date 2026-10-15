@@ -2,7 +2,7 @@ import type { Preferences } from "../contracts/preferences";
 import type { Action, Content, LearningState } from "../contracts/turn";
 import type { Lesson } from "../knowledge/retrieve";
 import { allowedIntents, effectiveAction } from "./state";
-import { ImageObservation, labelNumber, type HistoricalSnapshot, type Annotation, type ImageContext, type MetadataResolution } from "../contracts/context";
+import { ImageObservation, labelNumber, labelValueStatus, type HistoricalSnapshot, type Annotation, type ImageContext, type MetadataResolution } from "../contracts/context";
 import { z } from "zod";
 import { closeRelations } from "../context/historical";
 import { imageRef } from "./validate";
@@ -173,7 +173,10 @@ export function buildPrompt(a: {
 // ta3-p6 (D-61 cloud smoke): the tutor cites short image refs (img:obs-<n> / img:lbl-<n>); Luna garbled the two 36-char UUIDs
 // of img:<snapshot_id>:<observation_id>:<id> (3 of 4 image tutor calls in the smoke, 2 of 118 in the TA3 eval). The server
 // maps them back to the full ref of this turn's snapshot and observation, so stored provenance is unchanged.
-export const IMAGE_PROMPT_VERSION = "ta3-p6";
+// ta3-p7 (real-chart number format, NUMBER_FORMAT_POLICY): confirmed_labels carry value_status (VALID/AMBIGUOUS/INVALID for
+// price labels, NOT_PRICE for metadata) and value only when VALID (Indonesian "4.150,920" now VALID; numeric TIMEFRAME "15"
+// no longer gets a value). numberFormatRule is added only when a confirmed label is an unresolved price or digits-only metadata.
+export const IMAGE_PROMPT_VERSION = "ta3-p7";
 export const OBSERVER_VERSION = "ta3-o2"; // D-61 TA3 review: only visibly drawn labels, no interpolation; Indonesian descriptions
 export const OBSERVATION_SCHEMA_VERSION = 1;
 export const OBSERVATION_JSON_SCHEMA = z.toJSONSchema(ImageObservation); // provider-neutral; adapters convert
@@ -207,6 +210,14 @@ function axisLabelRule(o: ImageObservation, mode: Action, pending: boolean): str
   const what = missing.map((x) => x.name).join(" dan ");
   return `\nKETERBATASAN LABEL SUMBU: image_observation_untrusted tidak memuat label ${missing.map((x) => x.kind).join(" maupun ")}; PRICE_TAG bukan skala harga dan TIMEFRAME bukan sumbu waktu. Tulis di uncertainties bahwa label/skala ${what} tidak tersedia atau tidak terbaca dalam pembacaan gambar ini, sehingga ${missing.map((x) => x.unsure).join(" dan ")} tidak dapat dipastikan. Jangan menyimpulkan bahwa sumbu tidak ada atau gambar terpotong. Penjelasan kualitatif tetap boleh, tanpa menebak angka. follow_up berisi satu permintaan screenshot yang menampilkan label sumbu ${what} dengan jelas; itu satu-satunya pertanyaan.`;
 }
+/** Only when a confirmed label is a price whose format is not resolved, or SYMBOL/TIMEFRAME metadata with digits only. */
+function numberFormatRule(o: ImageObservation, confirmedIds: string[]): string {
+  const ls = o.readable_labels.filter((l) => confirmedIds.includes(l.id));
+  const price = ls.some((l) => ["AMBIGUOUS", "INVALID"].includes(labelValueStatus(l)));
+  const meta = ls.some((l) => (l.kind === "SYMBOL" || l.kind === "TIMEFRAME") && !/\p{L}/u.test(l.text));
+  if (!price && !meta) return "";
+  return `\nFORMAT ANGKA LABEL:${price ? " confirmed_labels dengan value_status AMBIGUOUS atau INVALID formatnya tidak dapat ditafsirkan pasti (pemisah ribuan/desimal): jangan menulis angkanya dan jangan memilih salah satu tafsiran; cite evidence_ref labelnya, jelaskan keterbatasan format itu singkat di uncertainties; aplikasi menampilkan teks persis label." : ""}${meta ? " Label SYMBOL/TIMEFRAME yang hanya berisi angka adalah metadata, bukan harga: jangan menulis angkanya dan jangan menambah satuan yang tidak tertulis; sebut secara kualitatif (mis. 'timeframe pada label yang kamu konfirmasi') dan cite evidence_ref labelnya; aplikasi menampilkan teks persisnya." : ""}`;
+}
 const AXES = [{ kind: "PRICE_AXIS", name: "harga", unsure: "level harga" }, { kind: "TIME_AXIS", name: "waktu", unsure: "waktu candle" }];
 
 export function buildImagePrompt(a: {
@@ -226,7 +237,8 @@ export function buildImagePrompt(a: {
     ? "\nPEMBACA GAMBAR MEMINTA KLARIFIKASI (observer_needs_clarification): jelaskan keterbatasannya singkat dan ajukan tepat SATU pertanyaan klarifikasi (turn_intent NEEDS_CLARIFICATION bila diizinkan)."
     : "";
   const axis = axisLabelRule(a.observation, mode, Boolean(a.state.pending));
-  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${clarify}${axis}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
+  const format = numberFormatRule(a.observation, a.confirmedLabelIds);
+  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${clarify}${axis}${format}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const confirmed = new Set(a.confirmedLabelIds);
   const o = a.observation;
   const input = JSON.stringify({
@@ -251,7 +263,7 @@ export function buildImagePrompt(a: {
           readable_labels: o.readable_labels.map((l) => ({ evidence_ref: ref(l.id), text: l.text, kind: l.kind, confirmed_by_user: confirmed.has(l.id) })),
         },
         confirmed_labels: o.readable_labels.filter((l) => confirmed.has(l.id))
-          .map((l) => ({ evidence_ref: ref(l.id), text: l.text, kind: l.kind, value: labelNumber(l.text), provenance: "image_label + user_confirmed" })),
+          .map((l) => ({ evidence_ref: ref(l.id), text: l.text, kind: l.kind, value: labelNumber(l), value_status: labelValueStatus(l), provenance: "image_label + user_confirmed" })),
       },
     },
   });

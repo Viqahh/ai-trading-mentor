@@ -142,3 +142,13 @@ Review Codex atas `4ec0162`: REQUEST CHANGES ([docs/reviews/REAL-IMAGE-PREP-Exte
 - **Checks:** unit 400, DB budget/pipeline 11, lint, typecheck, build (4 trace). Dry-run shipped manifest tetap PREPARED / 0 call dengan alasan per gambar; ledger 498 / USD0.988762 (1058 baris) tidak berubah. Plan 46 GEN / 92 HTTP / USD1.164 tetap.
 - **Resolusi:** Codex memverifikasi ulang `a9003e9` → F1 dan F2 **CLOSED offline** (review AI, unit runner terisolasi). Kedua keputusan implementasi diterima: key `truth` hilang = `REAL_MANIFEST_INVALID`; region null tidak dikonfirmasi; kriteria pusat box ±0.05 dikunci (tidak diubah setelah melihat hasil live).
 - Status tetap **ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED**.
+
+## Format angka (D-63, 15 Oktober 2026) — opsi 1 scope terbatas
+Inspeksi empat screenshot owner (format Indonesia TradingView) menemukan parser angka hanya US. Diperbaiki offline: parser bersama `price-number-auto-v1` (US/ID ketat; VALID/AMBIGUOUS/INVALID), prompt gambar **ta3-p7** (`value_status`, aturan kondisional), validator memakai token utuh. Observer ta3-o2 byte-identik; text ta2-p6 tetap.
+
+- **Definisi:** label terkonfirmasi (teks mentah) ≠ nilai angka resolved. AMBIGUOUS/INVALID tidak pernah mengesahkan angka; tutor tidak memilih tafsiran.
+- **R01 must diubah sebelum live:** timeframe terkonfirmasi tampil sebagai evidence bertipe dengan teks persis + ref penuh; penjelasan boleh kualitatif tanpa digit/satuan. Harga hanya dari label PRICE terkonfirmasi dengan `value_status` VALID.
+- **Dampak dataset:** `4.150,920` (emas) dan `55,93800` (perak) kini VALID; `19.098` (EUR/IDR) AMBIGUOUS — kasus limitation yang sah, bukan alasan mengganti screenshot. Tidak mengambil ulang chart ke bahasa Inggris.
+- **Regression** (`tests/unit/number-format.test.ts`): tabel parser, batas token, compile = validator, harga ID/US setara hanya lewat label harga confirmed+cited, ambigu tidak mengesahkan angka, label belum dikonfirmasi ditolak dalam ejaan apa pun, TIMEFRAME `15` evidence persis tanpa nilai, ref/context tetap, aturan kondisional, observer byte-identik, envelope lama tidak ditafsirkan ulang. Lima perilaku utama gagal pada source `a65e6e9`.
+- **Checks:** unit 410, DB 81, E2E 40, lint, typecheck, build (4 trace). Ledger 498 / USD0.988762 tetap.
+- Status dataset tetap **ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED**: menunggu file asli, R04 dengan tanggal market, sumber/pengambil, izin kirim/simpan dan keputusan retensi.

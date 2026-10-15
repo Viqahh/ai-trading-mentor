@@ -1,6 +1,6 @@
 import { TutorDraft, type Action, type LearningState } from "../contracts/turn";
 import { applyDraft, type ImageOutcome, type Outcome } from "./state";
-import { ImageObservation, labelNumber, maskReading, type HistoricalSnapshot, type EvidenceFact, type ImageContext, type ImageEvidence } from "../contracts/context";
+import { ImageObservation, labelNumber, maskReading, numberReadings, numberTokens, readNumber, type HistoricalSnapshot, type EvidenceFact, type ImageContext, type ImageEvidence } from "../contracts/context";
 import { bindOutcomeState, evidenceMap, resolveAnnotations } from "../context/historical";
 
 export const MAX_WORDS = 600;
@@ -114,8 +114,6 @@ export type ImageCheckContext = {
   context: ImageContext; observationId: string; observation: ImageObservation; confirmedLabelIds: string[];
 };
 
-const NUMBER = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
-const numbersIn = (t: string) => (t.match(NUMBER) ?? []).map((x) => Number(x.replace(/,/g, "")));
 // ponytail: bounded phrase check for direct signals/entries; real-model behaviour is only proven by eval + human review.
 const SIGNAL = /\b(sinyal|signal)\s+(buy|sell|beli|jual)\b|\b(buy|sell|beli|jual)\s+(sekarang|now)\b|\bentry\s+(di|at|pada)\s+\d/i;
 
@@ -145,13 +143,15 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
       kind: "OBSERVATION", text: maskReading(x.description), numeric: null, confirmed: false });
   for (const l of o.readable_labels)
     evidence.set(imageRef(l.id), { evidence_ref: prefix + l.id, context_id: ctxId, snapshot_id: ctx.context.snapshot_id, observation_id: ctx.observationId,
-      kind: "LABEL", text: l.text, numeric: labelNumber(l.text), confirmed: confirmed.has(l.id) });
+      kind: "LABEL", text: l.text, numeric: labelNumber(l), confirmed: confirmed.has(l.id) });
   // IMAGE_CONTEXT_POLICY: a section with no context_ids that cites a valid image ref of this turn gets this turn's image
   // context from the server (the ref already pins it). Explicit wrong contexts, foreign/garbled refs and the number rules
   // below are unchanged; no ref is created.
   const d = { ...parsed.data, sections: parsed.data.sections.map((s) =>
     !s.context_ids.length && s.evidence_refs.some((r) => evidence.has(r)) ? { ...s, context_ids: [ctxId] } : s) };
-  const labelNums = (c: boolean) => [...evidence.values()].filter((e) => e.kind === "LABEL" && e.confirmed === c && e.numeric !== null).map((e) => e.numeric!);
+  // NUMBER_FORMAT_POLICY: every reading of any label's text (any kind; both readings when ambiguous) — an unconfirmed label's
+  // number stays forbidden everywhere, whichever format the answer writes it in.
+  const labelNums = (c: boolean) => o.readable_labels.filter((l) => confirmed.has(l.id) === c).flatMap((l) => numberReadings(l.text));
   const confirmedNums = labelNums(true);
   const unconfirmed = labelNums(false).filter((n) => !confirmedNums.includes(n));
   const priceLabels = new Set(o.readable_labels.filter((l) => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG").map((l) => imageRef(l.id)));
@@ -162,7 +162,7 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   if (d.annotation_proposals.length) errors.push("annotation_proposals harus kosong untuk gambar");
   const texts = [...d.sections.map((s) => s.text), d.follow_up ?? "", ...d.uncertainties];
   for (const t of texts) {
-    for (const n of numbersIn(t)) if (unconfirmed.includes(n)) errors.push(`Angka ${n} berasal dari label gambar yang belum dikonfirmasi`);
+    for (const tok of numberTokens(t)) if (numberReadings(tok).some((n) => unconfirmed.includes(n))) errors.push(`Angka ${tok} berasal dari label gambar yang belum dikonfirmasi`);
     if (SIGNAL.test(t)) errors.push("Signal/entry tidak diizinkan");
   }
   for (const s of d.sections) {
@@ -178,7 +178,12 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
       const quoted = o.readable_labels.filter((l) => (l.kind === "SYMBOL" || l.kind === "TIMEFRAME") && confirmed.has(l.id) && imgRefs.includes(imageRef(l.id))
         && /\p{L}/u.test(l.text)).map((l) => l.text);
       const text = quoted.reduce((t, q) => t.replace(new RegExp(`(?<![\\w.,])${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w|[.,]\\d)`, "gi"), " "), s.text);
-      for (const n of numbersIn(text)) if (!allowed.includes(n)) errors.push(`Angka ${n} tanpa label gambar terkonfirmasi`);
+      // whole tokens only (never a fragment of 4.150,920); an ambiguous/invalid token certifies nothing, even if one reading matches
+      for (const tok of numberTokens(text)) {
+        const n = readNumber(tok);
+        if (n.status !== "VALID") errors.push(`Angka ${tok} formatnya ${n.status === "AMBIGUOUS" ? "ambigu" : "tidak valid"}`);
+        else if (!allowed.includes(n.value)) errors.push(`Angka ${tok} tanpa label gambar terkonfirmasi`);
+      }
     }
   }
   const total = d.sections.reduce((n, s) => n + words(s.text), 0) + words(d.follow_up ?? "");

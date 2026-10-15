@@ -577,6 +577,7 @@ Change log: 2026-10-11 | D-58 review | RESOLVE memulihkan state sebelum interups
 - **Provenance:**
   - `resolvedValues` dihapus dari validator. Angka di SUMMARY/OBSERVATION/INTERPRETATION hanya sah bila sama dengan nilai label PRICE_AXIS/PRICE_TAG terkonfirmasi yang di-cite. Resolusi atau label symbol/timeframe tidak pernah mengesahkan angka; bila ambigu, draft ditolak/repair.
   - Prompt image diselaraskan: **ta3-p2 → ta3-p3**. Text ta2-p4 dan observer ta3-o1 tidak berubah.
+  - *Catatan 15 Okt 2026 (D-63):* "nilai label" kini dibaca dengan `price-number-auto-v1` (US/ID ketat; AMBIGUOUS/INVALID tidak mengesahkan angka). Label terkonfirmasi tidak selalu berarti nilai angka resolved.
 - **UI image:**
   - Komponen presentasi di `ImageUI.tsx`; state di `MentorApp`; server sebagai sumber kebenaran (draft/gambar/observasi/resolusi dari GET conversation). Tanpa library atau mekanisme state baru.
   - Thumbnail dari route content ber-session. Prioritas context: draft > gambar aktif > chart historis.
@@ -768,3 +769,12 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - **Status:** ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED. Biaya 92 HTTP / USD1.164 (total 590 / USD2.152762) hanya PROPOSED. Live membutuhkan satu approval owner setelah dataset dibekukan.
 - Tidak membuka upload chart nyata di app, TA4 atau Production.
 - **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu. Review ulang Codex atas `a9003e9`: F1/F2 CLOSED offline; kriteria region dikunci sebelum live.
+
+## D-63 — Format angka chart nyata (15 Oktober 2026, offline)
+Atas handoff Codex (owner meneruskan; opsi 1 scope terbatas), basis `a65e6e9`. Tanpa API/COUNT, deploy, migration, approval/ledger/scope/env.
+- **Masalah (inspeksi screenshot owner):** parser lama hanya US: `4.150,920` dan `55,93800` → null; `19.098` → 19.098 (salah skala bila maksudnya 19098). Tokenisasi validator juga US, jadi angka Indonesia dipecah.
+- **Kebijakan `price-number-auto-v1`:** satu parser bersama US/ID ketat → VALID / AMBIGUOUS / INVALID, tanpa menebak dari instrument, bahasa UI atau sumbu. Ini sengaja **mengubah** perilaku separator ambigu yang dulu dianggap US (`19.098`, `1,234`, `1.000` kini AMBIGUOUS). Hanya PRICE_AXIS/PRICE_TAG mendapat nilai harga.
+- **Timeframe angka murni:** `quote-confirmed-meta-label-v2` tidak dilonggarkan. `15` tampil sebagai evidence terstruktur (teks persis, ref, confirmed, numeric null); tutor menjelaskan kualitatif. Bare "harga 15" tetap INVALID.
+- **Prompt gambar ta3-p6 → ta3-p7:** `confirmed_labels.value_status` + aturan kondisional `FORMAT ANGKA LABEL` hanya bila label terkonfirmasi berformat ambigu/invalid atau metadata angka murni. Observer ta3-o2 byte-identik (sha256 prompt sama dengan `a65e6e9`); text ta2-p6 tidak tersentuh.
+- **Eval:** identitas TA3 menambah `number_format_policy`. Must R01 diubah **sebelum live**: timeframe wajib tampil sebagai evidence bertipe terkonfirmasi dengan teks persis + ref; penjelasan boleh tanpa digit/satuan. Verdict historis tidak diubah.
+- **Batas:** tidak ada UI locale, kolom DB, migration atau alur konfirmasi baru. Harga ambigu tetap limitation yang terlihat (tidak dikutip, dijelaskan di uncertainties). Approval yang ada menyebut ta3-p6; pemakaian live berikutnya memerlukan approval baru (real-image memang approval baru).

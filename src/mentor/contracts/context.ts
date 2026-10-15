@@ -95,11 +95,37 @@ export const safeEnvelope = <T extends { image?: ImageTurnInfo } | null>(e: T): 
 export const safeObservation = (o: ImageObservation): ImageObservation =>
   ({ ...o, observations: o.observations.map((x) => ({ ...x, description: maskReading(x.description) })) });
 
-/** Deterministic number from a label text ("64,250.5" → 64250.5); anything else → null. No guessing. */
-export function labelNumber(text: string): number | null {
+/**
+ * NUMBER_FORMAT_POLICY (real-chart review, Indonesian TradingView): a number token is read with two strict grammars —
+ * US (1,234.56: comma groups of 3, dot decimal) and ID (1.234,56: dot groups of 3, comma decimal). One reading → VALID;
+ * both readings equal → VALID; both valid but different ("19.098", "1,234") → AMBIGUOUS; none → INVALID ("1.23.4").
+ * Never guessed from instrument, UI language or axis series. Before this policy every token was read as US (v0).
+ */
+export const NUMBER_FORMAT_POLICY = "price-number-auto-v1";
+export type NumberReading = { status: "VALID"; value: number } | { status: "AMBIGUOUS"; values: number[] } | { status: "INVALID" };
+const US_NUMBER = /^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/;
+const ID_NUMBER = /^[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$/;
+export function readNumber(text: string): NumberReading {
   const t = text.trim();
-  return /^[+-]?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(t) ? Number(t.replace(/,/g, "")) : null;
+  const values = [...new Set([
+    ...(US_NUMBER.test(t) ? [Number(t.replace(/,/g, ""))] : []),
+    ...(ID_NUMBER.test(t) ? [Number(t.replace(/\./g, "").replace(",", "."))] : []),
+  ].filter(Number.isFinite))];
+  return values.length === 1 ? { status: "VALID", value: values[0] } : values.length ? { status: "AMBIGUOUS", values } : { status: "INVALID" };
 }
+/** Every reading a token may stand for (VALID: one, AMBIGUOUS: both, INVALID: none); used to keep unconfirmed values out. */
+export const numberReadings = (text: string) => { const r = readNumber(text); return r.status === "VALID" ? [r.value] : r.status === "AMBIGUOUS" ? r.values : []; };
+/** Whole number tokens in free text: digits joined by single . or , between digits (a sentence-final "." or ", " ends it). */
+export const numberTokens = (text: string) => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
+
+/** Verified price value of a label: only PRICE_AXIS/PRICE_TAG with a VALID reading; anything else → null. No guessing. */
+export function labelNumber(l: { kind: string; text: string }): number | null {
+  const r = readNumber(l.text);
+  return (l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG") && r.status === "VALID" ? r.value : null;
+}
+/** What the tutor is told about a confirmed label's number: raw text is kept apart from a verified value. */
+export const labelValueStatus = (l: { kind: string; text: string }) =>
+  l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG" ? readNumber(l.text).status : "NOT_PRICE";
 export const Candle = z.object({
   candle_id: z.string().min(1), time: UTC,
   open: z.number().finite().positive(), high: z.number().finite().positive(),

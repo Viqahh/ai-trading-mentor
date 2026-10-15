@@ -1076,4 +1076,3 @@ test("owner trial UI: permitted dataset image analysed qualitatively, metadata c
   await page.reload();
   await expect(card).toContainText("Uji AI nyata sedang tidak tersedia: Jatah uji AI nyata untuk analisis gambar baru sudah habis.");
 });
-

@@ -199,4 +199,3 @@ describe("owner app trial (D-67): permitted dataset image, qualitative output, m
     expect(capped.reason).toMatch(/Jatah uji AI nyata .* sudah habis/);
   });
 });
-

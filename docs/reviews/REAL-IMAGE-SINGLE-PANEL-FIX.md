@@ -40,3 +40,6 @@ Unit 424, DB 81, lint, typecheck, build (4 trace). E2E 40 lolos pada source yang
 
 ## ZIP audit (privat)
 `evals/private/real-image/evidence-r07-r08.zip` (sha256 `cb8d6fc191d4ace7aade598ad4da6ca1c18efb6f57b50e97834b3fe149533fde`): unit JSON asli R07#1 + R08#1 (byte-identik), `manifest.rev2.frozen.json`, `SOURCES.md` (sumber + sha256). Diperiksa: hash cocok, tanpa gambar/credential/.env/output INVALID.
+
+## Review independen (Codex, `448feb7`)
+[REAL-IMAGE-SINGLE-PANEL-INDEPENDENT-REVIEW](REAL-IMAGE-SINGLE-PANEL-INDEPENDENT-REVIEW.md): implementasi **CLOSED offline**; tidak ada perubahan kode tambahan. Codex mereproduksi 7 test baru + 16 pembanding (23/23); pada baseline 4 dari 7 gagal (test fetch-mock tidak dijalankan ulang). Batas yang dicatat: aturan satu panel aktif hanya bila observer mengisi `needs_clarification` true — bergantung pada konsistensi output observer, **bukan deteksi multi-panel deterministik**; jenis label tetap instruksi, bukan pemeriksaan posisi di validator; body tutor identik hanya pada observation beku yang sama. Audit ZIP `evidence-r07-r08.zip` belum dilakukan (belum diunggah). Klaim repeat R01 berikutnya harus memisahkan repeat profil lama (ta3-o2/ta3-p9) dari profil baru (ta3-o3/ta3-p10).

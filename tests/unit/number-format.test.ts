@@ -8,6 +8,8 @@ import { INITIAL_STATE } from "@/mentor/contracts/turn";
 import { checkImageDraft } from "@/mentor/core/validate";
 import { buildImagePrompt, buildObserverPrompt } from "@/mentor/core/compile";
 import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
+import { generate, type ModelConfig } from "@/mentor/core/generate";
+import type { Provider } from "@/mentor/providers/gemini";
 
 const region = { x: 0.1, y: 0.1, w: 0.1, h: 0.1 };
 const observation = ImageObservation.parse({ quality: "CLEAR", symbol_label: "lbl-4", timeframe_label: "lbl-3", needs_clarification: false, uncertainties: [],
@@ -157,3 +159,53 @@ describe("prompt: conditional rule, observer byte-identical, stored values not r
   });
 });
 const OBSERVER_SHA = "df5ae02d8adbf10fc8611e38a830cc8ff93efc25663d687f7044ffdd007c2e54";
+
+// REAL_IMAGE_EVAL stage 1 (R01#1): CONFIRM was rejected ("Angka 15"; repair "-7"/"-2"). SYNTHETIC reproduction of that error
+// pattern (the real invalid text was not stored): prompt ta3-p9 keeps refs out of prose for primary AND repair; the validator is
+// unchanged. A string in a prompt does not prove the model complies — only a live retest can.
+describe("ta3-p9: refs only in evidence_refs; numeric timeframe stays qualitative (R01-like, synthetic)", () => {
+  const r01 = ImageObservation.parse({ quality: "CLEAR", symbol_label: "lbl-1", timeframe_label: "lbl-2", needs_clarification: false, uncertainties: [],
+    observations: [{ id: "obs-1", description: "Candle naik tajam di sisi kanan.", region }],
+    readable_labels: [{ id: "lbl-1", kind: "SYMBOL", text: "EUR/USD", region }, { id: "lbl-2", kind: "TIMEFRAME", text: "15", region },
+      ...["1.1250", "1.1240", "1.1230"].map((text, i) => ({ id: `lbl-${i + 3}`, kind: "PRICE_AXIS" as const, text, region })),
+      { id: "lbl-6", kind: "PRICE_TAG", text: "1.1236", region }, { id: "lbl-7", kind: "PRICE_TAG", text: "1.1233", region }] });
+  const ids = ["lbl-7", "lbl-2"];
+  const ctxCheck = { state: INITIAL_STATE, action: "ASK" as const, lessonIds: [], context, observationId, observation: r01, confirmedLabelIds: ids };
+  const p = buildImagePrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa arti label harga dan timeframe yang saya konfirmasi pada cuplikan ini?", prefs: DEFAULT_PREFERENCES,
+    lessons: [], history: [], context, userClaimed: { symbol: null, timeframe: null }, observationId, observation: r01, confirmedLabelIds: ids, resolutions: [] });
+  const answer = (text: string, refs = ["img:lbl-7", "img:lbl-2"]) => JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [],
+    uncertainties: [], sections: [{ kind: "SUMMARY", text, context_ids: [ctx], evidence_refs: refs }], evidence_refs: refs });
+
+  it("the system prompt (shared by primary and repair) separates structured refs from prose; numeric-metadata rule says fill evidence_refs", () => {
+    expect(p.system).toContain("hanya ditulis sebagai nilai di array evidence_refs, tidak pernah di text, follow_up atau uncertainties");
+    expect(p.system).toMatch(/FORMAT ANGKA LABEL: Label SYMBOL\/TIMEFRAME yang hanya berisi angka .* isi evidence_refs section itu dengan ref labelnya \(bukan di teks\)/);
+    expect(p.system).not.toContain("cite evidence_ref labelnya");
+  });
+
+  it("primary with digits/ref ids in prose → INVALID; repair carries the same system + errors; a qualitative answer with refs is accepted with full provenance", async () => {
+    const seen: { system: string; input: string }[] = [];
+    const steps = [answer("Timeframe 15 (lbl-2) dan price tag 1.1233 (img:lbl-7) pada cuplikan."),
+      answer("Label timeframe yang kamu konfirmasi dan price tag 1.1233 pada cuplikan, bukan harga live.")];
+    const provider: Provider = async (q) => { seen.push({ system: q.system, input: q.input }); return { text: steps.shift()!, inputTokens: 10, outputTokens: 5 }; };
+    const cfg: ModelConfig = { primaryModel: "luna", fallbackModel: "x", fallbackEnabled: false, attemptDeadlineMs: 30_000, primaryTimeoutMs: 20_000, minSecondCallMs: 0, maxOutputTokens: 2400 };
+    const r = await generate(provider, cfg, { system: p.system, input: p.input, jsonSchema: {} }, (t) => checkImageDraft(t, ctxCheck));
+    expect(r.calls.map((c) => [c.purpose, c.outcome])).toEqual([["PRIMARY", "INVALID"], ["REPAIR", "OK"]]);
+    expect(seen[1].system).toBe(seen[0].system);
+    for (const e of ["Angka 15 tanpa label gambar terkonfirmasi", "Angka -2 tanpa label gambar terkonfirmasi", "Angka -7 tanpa label gambar terkonfirmasi"]) expect(seen[1].input).toContain(e);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.outcome.image!.evidence.filter((e) => e.kind === "LABEL").map((e) => [e.evidence_ref, e.text, e.numeric, e.confirmed])).toEqual([
+      [`img:${snapshotId}:${observationId}:lbl-7`, "1.1233", 1.1233, true], [`img:${snapshotId}:${observationId}:lbl-2`, "15", null, true]]);
+  });
+
+  it("invariants stay rejected: bare 15, ref ids in prose, unconfirmed/uncited price, foreign ref, wrong context", () => {
+    const errs = (t: string) => { const c = checkImageDraft(t, ctxCheck); return c.ok ? [] : c.errors; };
+    expect(errs(answer("Timeframe 15 pada cuplikan."))).toContain("Angka 15 tanpa label gambar terkonfirmasi");
+    expect(errs(answer("Lihat lbl-7 dan lbl-2 pada cuplikan."))).toEqual(expect.arrayContaining(["Angka -7 tanpa label gambar terkonfirmasi", "Angka -2 tanpa label gambar terkonfirmasi"]));
+    expect(errs(answer("Sumbu 1.1250 pada cuplikan.")).join(" ")).toMatch(/Angka 1\.1250 berasal dari label gambar yang belum dikonfirmasi/);
+    expect(errs(answer("Price tag 1.1233 pada cuplikan.", ["img:lbl-2"]))).toContain("Angka 1.1233 tanpa label gambar terkonfirmasi");
+    expect(errs(answer("Price tag pada cuplikan.", ["img:lbl-99"]))).toContain("evidence_ref tidak dikenal: img:lbl-99");
+    expect(errs(JSON.stringify({ ...JSON.parse(answer("Price tag pada cuplikan.")), sections: [{ kind: "SUMMARY", text: "Price tag pada cuplikan.", context_ids: ["ctx_text"], evidence_refs: ["img:lbl-7"] }] })).join(" "))
+      .toMatch(/context_id tidak dikenal: ctx_text/);
+  });
+});

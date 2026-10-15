@@ -1,4 +1,14 @@
-## Persiapan chart nyata (REAL_IMAGE_V1) — satu antrean aktif (15 Oktober 2026)
+## REAL_IMAGE_EVAL — satu antrean aktif (15 Oktober 2026)
+
+- **Dataset:** diterima owner, dibekukan dan diizinkan (sumber/pengambil, kirim ke OpenAI, simpan privat sampai 30 hari setelah eval ditutup) — manifest privat `fixtures/real/manifest.frozen.json`, approval `evals/openai-approval-real-image.json`. Tidak perlu diminta ulang.
+- **Live tahap 1:** R01#1 INCOMPLETE (FIRST valid; CONFIRM + repair INVALID) → antrean berhenti, tanpa rerun ([laporan](reviews/REAL-IMAGE-LIVE-STAGE1.md)). Ledger lokal 506 / USD1.0202294.
+- **Offline (D-64):** prompt gambar **ta3-p9** (ref hanya di `evidence_refs`; metadata numerik kualitatif), validator tetap; regression + checks hijau.
+- **SYNC_PENDING:** owner menjalankan `LEDGER_SYNC=import npm run ledger:sync` (lokal → cloud) dengan kredensial di Terminal; target 506 / USD1.0202294, lalu impor ulang untuk memastikan tanpa duplikasi.
+- **Keputusan owner berikutnya:** satu retest konkret (lihat laporan tahap 1 / jawaban agent). Tidak ada live sebelum keputusan itu.
+- **Lokasi berkas (AGENTS.md):** lampiran `fixtures/real/source/`, gambar `fixtures/real/`, skrip `.scratch/`, hasil privat `evals/private/real-image/`, laporan `docs/reviews/`; semua data privat diabaikan Git. Paket review: `evals/private/real-image/review-package.zip` (rebuild `zsh .scratch/real-pack.sh`).
+
+<details><summary>Arsip persiapan (selesai; tidak aktif)</summary>
+
 
 - **Live tahap 1 (15 Okt): R01#1 INCOMPLETE → antrean berhenti** ([laporan](reviews/REAL-IMAGE-LIVE-STAGE1.md)). 8 HTTP / +USD0.0314674; sisa 84 HTTP tidak dipakai. Keputusan owner: (1) terima sebagai limitation, atau (2) perbaikan offline (prompt ta3-p9 dan/atau aturan token ref) + review + approval baru. Cloud ledger perlu `LEDGER_SYNC=export` oleh owner (506 lokal).
 
@@ -16,6 +26,9 @@
 - **Proposal biaya:** 92 HTTP / USD1.164 → total 590 / USD2.152762 (bukan approval).
 
 **Satu antrean aktif:** owner mengirim empat screenshot sesuai [panduan capture](../fixtures/real/README.md) beserta izin kirim/simpan dan lokasi privat. Agent lalu menyiapkan hash/re-encode/turunan/draft anotasi untuk review manusia. Setelah dataset REVIEWED dan dibekukan: satu approval live untuk seluruh antrean.
+
+
+</details>
 
 ## TA5 diarsipkan — tidak ada antrean aktif (14 Oktober 2026)
 

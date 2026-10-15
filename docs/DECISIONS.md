@@ -770,6 +770,12 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - Tidak membuka upload chart nyata di app, TA4 atau Production.
 - **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu. Review ulang Codex atas `a9003e9`: F1/F2 CLOSED offline; kriteria region dikunci sebelum live.
 
+## D-64 — Prompt gambar ta3-p9: ref hanya di evidence_refs (15 Oktober 2026, offline)
+- **Alasan:** REAL_IMAGE_EVAL tahap 1, R01#1 CONFIRM INVALID ("Angka 15"; repair "-7"/"-2"). Asal token ID di prosa = hipotesis (output invalid nyata tidak disimpan).
+- **Keputusan (review Codex `85881ae`):** perbaikan sempit di prompt tutor gambar; validator/tokenizer/provenance tetap. Token `lbl-N` **tidak** dibebaskan dari pemeriksaan angka (bisa menyembunyikan teks teknis yang bocor ke user).
+- **Perubahan:** ref/id teknis hanya nilai `evidence_refs`, tidak di teks user-facing; aturan metadata numerik "isi evidence_refs" (bukan "cite"). Hanya `system` prompt gambar berubah; text ta2-p6 dan observer ta3-o2 byte-identik. Retry turn ta3-p8 → STATE_CONFLICT (fencing versi).
+- **Batas:** test string prompt tidak membuktikan kepatuhan model; hanya retest live yang disetujui owner. Jika retest gagal: berhenti dan review bukti, jangan menumpuk larangan prompt.
+
 ## D-63 — Format angka chart nyata (15 Oktober 2026, offline)
 Atas handoff Codex (owner meneruskan; opsi 1 scope terbatas), basis `a65e6e9`. Tanpa API/COUNT, deploy, migration, approval/ledger/scope/env.
 - **Masalah (inspeksi screenshot owner):** parser lama hanya US: `4.150,920` dan `55,93800` → null; `19.098` → 19.098 (salah skala bila maksudnya 19098). Tokenisasi validator juga US, jadi angka Indonesia dipecah.

@@ -16,14 +16,37 @@
 | CONFIRM | tutor Luna | INVALID: `Angka 15 tanpa label gambar terkonfirmasi` (menulis digit timeframe). |
 | CONFIRM | repair Luna | INVALID: `Angka -7`, `Angka -2 tanpa label gambar terkonfirmasi`. |
 
-Bacaan "-7"/"-2" hampir pasti berasal dari ID label terkonfirmasi (`lbl-7`, `lbl-2`) yang ditulis tutor di teks; tokenizer v3 membaca tanda menempel setelah huruf (v2 akan menolak sebagai `7`/`2`). Teks mentah tidak tersimpan (capture output invalid dilarang untuk data nyata), jadi ini inferensi dari pesan validator, bukan bukti teks.
+**Hipotesis (belum terbukti):** "-7"/"-2" mungkin berasal dari ID label terkonfirmasi (`lbl-7`, `lbl-2`) yang ditulis tutor di teks — nomornya cocok, tetapi itu petunjuk, bukan bukti asal token. Teks mentah tidak tersimpan (capture output invalid dilarang untuk data nyata); kalimat persis yang memuat `15` juga tidak diketahui.
 
 ## Biaya dan status
 - Ledger lokal: 506 HTTP (250 COUNT) / committed USD1.0202294 (+8 HTTP / +USD0.0314674). Sisa approval 84 HTTP / USD1.1325326 **tidak dipakai**.
-- Cloud ledger belum disinkron (key cloud tidak tersedia di sesi; pilot/env off): local 506 vs checkpoint cloud 498. Sinkron = `LEDGER_SYNC=export npm run ledger:sync` dengan kredensial owner di Terminal.
+- **SYNC_PENDING:** cloud ledger belum disinkron (kredensial cloud tidak tersedia di sesi; pilot/env off): lokal 506 vs checkpoint cloud 498. Arah yang benar untuk lokal lebih maju adalah **`LEDGER_SYNC=import npm run ledger:sync`** (JSONL lokal → cloud, append/idempotent dengan ID asli, assert jumlah + committed USD), dijalankan owner di Terminal dengan `CLOUD_SUPABASE_*` di shell. *Koreksi:* laporan awal menyebut `export` — itu salah arah (export = cloud → lokal).
 - Bukti privat: `evals/private/real-image/units/` dan `evals/private/real-image/ta3-2026-10-15T06-51-32-828Z-live.*`.
 
 ## Temuan dan opsi (keputusan owner; tidak ada yang dijalankan)
 Validator bekerja sesuai kebijakan (tidak dilonggarkan). Kegagalan = kepatuhan tutor pada dua aturan: timeframe angka murni tidak ditulis sebagai digit, dan ID ref tidak ditulis di prosa.
 1. **Terima sebagai hasil kualifikasi:** R01 gagal pada CONFIRM; tutup antrean dengan known limitation.
 2. **Perbaikan offline lalu satu approval baru:** contoh (a) instruksi tutor ta3-p9 yang lebih tegas: jangan menulis ID ref/`lbl-…` di teks dan jangan menulis digit timeframe; (b) validator mengabaikan token berbentuk ref (`img:lbl-N`/`lbl-N`) dalam pemeriksaan angka — perubahan kebijakan, perlu review. Keduanya mengubah prompt/validator → perlu keputusan owner dan review sebelum live lagi; sisa budget tidak dipakai otomatis.
+
+## Tindak lanjut offline (review Codex `85881ae` → prompt ta3-p9)
+Review: [REAL-IMAGE-STAGE1-OFFLINE-REVIEW](REAL-IMAGE-STAGE1-OFFLINE-REVIEW.md). Validator, tokenizer, provenance, dataset, target dan region **tidak** diubah; tidak ada API/COUNT.
+
+- **Diff prompt (ta3-p8 → ta3-p9):** (1) aturan ref gambar: ref/id teknis (`img:lbl-7`, `img:obs-2`, `lbl-7`, `obs-2`) hanya sebagai nilai `evidence_refs`, tidak di `text`/`follow_up`/`uncertainties`; (2) `numberFormatRule`: "cite evidence_ref labelnya" → "isi evidence_refs section itu dengan ref labelnya (bukan di teks)". Repair memakai system yang sama (+ daftar error di input).
+- **Kompatibilitas body** (input beku sintetis, sha256 system+input):
+
+| Cabang | ta3-p8 | ta3-p9 | Hasil |
+| --- | --- | --- | --- |
+| `image_first_no_confirm` | `1d79a962aa3a` | `9bf3b2be1905` | berubah (system saja; input identik) |
+| `image_price_only` | `455be5ba8944` | `39be07f4ad62` | berubah (system saja; input identik) |
+| `image_numeric_tf_only` | `8b4ffe0cee3b` | `6f80b8aa09b0` | berubah (system saja; input identik) |
+| `image_price_and_numeric_tf` | `7ac7a52385bb` | `7b4772a476f8` | berubah (system saja; input identik) |
+| `image_alpha_metadata` | `ec636fb02c1a` | `8bb4034a59d4` | berubah (system saja; input identik) |
+| `image_ambiguous_price` | `9a0ce2e2c241` | `bef2f65e2f5f` | berubah (system saja; input identik) |
+| `image_explain_chart` | `5e014178bc36` | `78a798eebec0` | berubah (system saja; input identik) |
+| `text_ask` | `f1885928cadd` | `f1885928cadd` | identik |
+| `text_explain_directly` | `e7849412376f` | `e7849412376f` | identik |
+| `text_guide_me` | `db77acd73db4` | `db77acd73db4` | identik |
+| `observer` | `c87546655c87` | `c87546655c87` | identik |
+
+- **Regression** (`tests/unit/number-format.test.ts`, reproduksi sintetis pola error — bukan rekonstruksi output nyata, bukan bukti kepatuhan model): system prompt memisahkan ref terstruktur vs prosa (gagal pada `85881ae`); primary dengan `15`/`lbl-2`/`img:lbl-7` di prosa → INVALID, repair dengan system identik + error; jawaban kualitatif dengan refs diterima dan provenance penuh tersimpan (`1.1233` numeric, `15` numeric null); invarian tetap ditolak (bare `15`, id ref di prosa, harga belum dikonfirmasi/di-cite, ref asing, context salah).
+- **Checks:** unit 416, DB 81, E2E 40, lint, typecheck, build (4 trace).

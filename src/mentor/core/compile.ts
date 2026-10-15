@@ -177,7 +177,9 @@ export function buildPrompt(a: {
 // price labels, NOT_PRICE for metadata) and value only when VALID (Indonesian "4.150,920" now VALID; numeric TIMEFRAME "15"
 // no longer gets a value). numberFormatRule is added only when a confirmed label is an unresolved price or digits-only metadata.
 // ta3-p8 (external review of 288395c): signs are kept, so a U+2212 label ("−1.1233") now gets value -1.1233 (VALID).
-export const IMAGE_PROMPT_VERSION = "ta3-p8";
+// ta3-p9 (REAL_IMAGE_EVAL stage 1: R01#1 CONFIRM INVALID "Angka 15", repair "-7"/"-2"): refs/technical ids only as values in
+// evidence_refs, never in user-facing text; numberFormatRule says "fill evidence_refs" instead of "cite". Validator unchanged.
+export const IMAGE_PROMPT_VERSION = "ta3-p9";
 export const OBSERVER_VERSION = "ta3-o2"; // D-61 TA3 review: only visibly drawn labels, no interpolation; Indonesian descriptions
 export const OBSERVATION_SCHEMA_VERSION = 1;
 export const OBSERVATION_JSON_SCHEMA = z.toJSONSchema(ImageObservation); // provider-neutral; adapters convert
@@ -217,7 +219,7 @@ function numberFormatRule(o: ImageObservation, confirmedIds: string[]): string {
   const price = ls.some((l) => ["AMBIGUOUS", "INVALID"].includes(labelValueStatus(l)));
   const meta = ls.some((l) => (l.kind === "SYMBOL" || l.kind === "TIMEFRAME") && !/\p{L}/u.test(l.text));
   if (!price && !meta) return "";
-  return `\nFORMAT ANGKA LABEL:${price ? " confirmed_labels dengan value_status AMBIGUOUS atau INVALID formatnya tidak dapat ditafsirkan pasti (pemisah ribuan/desimal): jangan menulis angkanya dan jangan memilih salah satu tafsiran; cite evidence_ref labelnya, jelaskan keterbatasan format itu singkat di uncertainties; aplikasi menampilkan teks persis label." : ""}${meta ? " Label SYMBOL/TIMEFRAME yang hanya berisi angka adalah metadata, bukan harga: jangan menulis angkanya dan jangan menambah satuan yang tidak tertulis; sebut secara kualitatif (mis. 'timeframe pada label yang kamu konfirmasi') dan cite evidence_ref labelnya; aplikasi menampilkan teks persisnya." : ""}`;
+  return `\nFORMAT ANGKA LABEL:${price ? " confirmed_labels dengan value_status AMBIGUOUS atau INVALID formatnya tidak dapat ditafsirkan pasti (pemisah ribuan/desimal): jangan menulis angkanya dan jangan memilih salah satu tafsiran; isi evidence_refs section itu dengan ref labelnya (bukan di teks), jelaskan keterbatasan format itu singkat di uncertainties; aplikasi menampilkan teks persis label." : ""}${meta ? " Label SYMBOL/TIMEFRAME yang hanya berisi angka adalah metadata, bukan harga: jangan menulis angkanya dan jangan menambah satuan yang tidak tertulis; sebut secara kualitatif (mis. 'timeframe pada label yang kamu konfirmasi') dan isi evidence_refs section itu dengan ref labelnya (bukan di teks); aplikasi menampilkan teks persisnya." : ""}`;
 }
 const AXES = [{ kind: "PRICE_AXIS", name: "harga", unsure: "level harga" }, { kind: "TIME_AXIS", name: "waktu", unsure: "waktu candle" }];
 
@@ -231,7 +233,7 @@ export function buildImagePrompt(a: {
   const policy = POLICY
     .replace("3. Tidak ada chart pada percakapan ini. Jangan menyebut harga, level, indikator, symbol, timeframe, atau waktu chart seolah-olah terlihat. Jangan mengklaim data live.", IMAGE_RULE_3)
     .replace("- evidence_refs hanya boleh berisi id dari lessons di DATA; jika tidak memakai materi, kosongkan (jawaban dianggap penjelasan umum).",
-      "- evidence_refs hanya id lesson approved atau ref gambar dalam DATA (format img:obs-<n> atau img:lbl-<n>). Jangan membuat ref lain.")
+      "- evidence_refs hanya id lesson approved atau ref gambar dalam DATA (format img:obs-<n> atau img:lbl-<n>). Jangan membuat ref lain. Ref dan id teknis (mis. img:lbl-7, img:obs-2, lbl-7, obs-2) hanya ditulis sebagai nilai di array evidence_refs, tidak pernah di text, follow_up atau uncertainties; mengutip bukti berarti mengisi evidence_refs, bukan menulis nama ref di kalimat.")
     .replace('- context_ids hanya boleh "ctx_text" atau kosong. annotation_proposals selalu kosong.',
       `- context_ids gambar hanya "${a.context.context_id}". OBSERVATION wajib context_id itu dan minimal satu ref gambar. annotation_proposals selalu kosong.`);
   const clarify = a.observation.needs_clarification

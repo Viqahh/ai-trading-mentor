@@ -1,4 +1,4 @@
-## Format angka chart nyata (D-63) — koreksi boundary tanda, v3 (15 Oktober 2026)
+## Format angka chart nyata (D-63) — CLOSED offline oleh Codex atas 9731054; koreksi boundary tanda, v3 (15 Oktober 2026)
 Updated: 15 Oktober 2026 · Review Codex atas 01e6a3d: tanda setelah huruf/koma dibuang ("Harga-1.1233" lolos sebagai +1.1233) → price-number-auto-v3 (kandidat satu baris Codex): tanda menempel dipertahankan, U+2212 selalu tanda, rentang "10-12" dan bullet tetap · ta3-p8 tetap (hanya validator) · regression gagal pada 01e6a3d · unit 413, DB 81, E2E 40, lint, typecheck, build · tanpa API/deploy; ledger 498 / USD0,988762 · antrean: file asli, R04 bertanggal, anotasi, izin/retensi
 
 ## Format angka chart nyata (D-63) — koreksi tanda, ta3-p8 (15 Oktober 2026)

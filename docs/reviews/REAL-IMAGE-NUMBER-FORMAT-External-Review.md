@@ -1,8 +1,8 @@
 # External review — format angka chart nyata
 
-Checkpoint terbaru: review 01e6a3d ada di bagian akhir. Reproducer awal sudah tertutup, tetapi lima kasus boundary tambahan masih gagal; kandidat satu baris 15/15 PASS hanya di scratch. Live tetap NOT APPROVED.
+Checkpoint terbaru: **CLOSED offline pada 9731054**, berdasarkan source aktual dan 15/15 tes terarah Codex. Resolusi ada di bagian akhir. Kualifikasi chart nyata belum dijalankan; live dataset tetap NOT APPROVED.
 
-**Instruksi Claude yang aktif hanya “Handoff koreksi lanjutan” pada bagian 01e6a3d di akhir file. Bagian 288395c di bawah adalah arsip bukti, tidak dikerjakan ulang.**
+**Tidak ada instruksi koreksi kode aktif di file ini. Handoff 288395c/01e6a3d di bawah adalah arsip bukti dan sudah ditutup. Antrean kembali ke dataset asli dan approval live setelah review.**
 
 **Source:** 288395c35e1ff9bd83cf8ae4cd8c38195db22179
 **Reviewer:** Codex (AI), 15 Oktober 2026
@@ -121,3 +121,23 @@ Ini bukan klaim parser memahami semua ekspresi matematika; grammar yang tidak di
 5. Commit/push menurut workflow repo tanpa force. Tetap tanpa API/COUNT/deploy/migration/approval/ledger/scope/env/UI locale atau perubahan observer/text.
 
 Tidak ada keputusan data/budget baru yang perlu diminta untuk memperbaiki boundary offline ini. Setelah tertutup, antrean kembali ke originals/R04 bertanggal/anotasi/izin/retensi. Klaim 412 unit/81 DB/40 E2E dari Claude tidak saya ulang secara penuh.
+
+## Resolusi final — 9731054, 15 Oktober 2026
+
+**Temuan sign/boundary: CLOSED offline** pada 97310540862b6852f9ef5ff0fcb383f45292f27a.
+
+Codex membaca patch context.ts, tests dan policy, lalu menjalankan kembali 15 tes terarah dengan source context aktual dan validator/dependency yang tidak berubah sejak patch sebelumnya. Semuanya PASS, termasuk:
+- harga ID/US yang sah, ambiguity dan unconfirmed price;
+- tanda ASCII dan U+2212, negative yang cocok/tidak cocok;
+- empat attached-sign setelah huruf/koma yang sebelumnya lolos;
+- U+2212 setelah digit, range ASCII, versi dan bullet.
+
+Kebijakan kini price-number-auto-v3. Prompt gambar ta3-p8 tetap: perubahan final ini ada pada tokenizer validator, bukan payload tutor. Observer/text tidak berubah.
+
+Patch assertion image-evidence.test.ts tetap mewajibkan error “Angka ... tanpa label gambar terkonfirmasi”; variasi 10/-10 menyesuaikan semantik attached sign, bukan mengizinkan output salah.
+
+Codex tidak mengulang suite penuh 413 unit/81 DB/40 E2E/lint/typecheck/build yang dilaporkan Claude dan tidak memeriksa cloud. Tidak ada repo edit/push/API model/deploy/approval/ledger dari Codex.
+
+Review ini menutup dua reproducer sign yang diketahui; bukan pembuktian parser memahami semua bentuk matematika atau gambar nyata. Dataset tetap ASSETS_MISSING / NOT_REVIEWED / NOT_APPROVED.
+
+Antrean satu-satunya: empat file asli di Mac privat; R04 dengan tanggal market terlihat; sumber/pengambil/izin kirim-simpan/lokasi/retensi; hash/derivasi/anotasi serta review manusia. Setelah dataset dibekukan, ajukan satu approval live dari ledger aktual. Tidak perlu batch perbaikan lain dari temuan review ini.

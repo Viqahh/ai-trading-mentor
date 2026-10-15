@@ -1,3 +1,6 @@
+## Revisi anotasi bid/ask rev2 — offline (15 Oktober 2026)
+Updated: 15 Oktober 2026 · review Codex c303ea8: angka kotak bid/ask = PRICE_TAG; manifest terpisah rev2 (10 label OTHER→PRICE_TAG), manifest beku utuh · re-score R02#1 tersimpan dengan comparator asli: frozen 2 mismatch → rev2 0; R01#1 p9 kompatibel (hanya manifest_sha256 beda) · paket review rev2 + evidence-stage2.zip privat · rencana: A 76 HTTP (kumulatif 592 / USD2.0467458) atau B +retest R02 82 HTTP (598 / USD2.1407458) · tanpa API · menunggu keputusan owner
+
 ## Live ta3-p9 (opsi A) — R01#1 lolos, berhenti di R02#1 (15 Oktober 2026)
 Updated: 15 Oktober 2026 · ledger diimpor ke cloud sebelum live (506 = 506, impor ulang 0; scope cloud off) · R01#1 DONE + must lolos (1.1233 terkonfirmasi dengan ref, `15` kualitatif, tanpa ID di prosa) · R02#1 DONE tetapi runner HALTED:UNDRAWN_PRICE_LABEL (observer: bid/ask sebagai PRICE_TAG, truth: OTHER) → berhenti, tanpa rerun · ledger 516 / USD1.0779458, lokal = cloud · laporan docs/reviews/REAL-IMAGE-LIVE-STAGE2.md · menunggu keputusan owner
 

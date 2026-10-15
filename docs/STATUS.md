@@ -1,3 +1,6 @@
+## Eval real-qualitative-v1 — 5/5 DONE + must YES (15 Oktober 2026)
+Updated: 15 Oktober 2026 · Q01 (timeframe saja), Q05, Q06, Q07, Q08 · satu repair bawaan di Q08 · tidak ada selisih label harga · ledger 574 / USD1.3548981 = cloud (impor ulang 0) · ZIP audit evidence-qualitative.zip · bukan full qualification PASS / izin gambar nyata · docs/reviews/REAL-IMAGE-QUALITATIVE-EVAL-RESULT.md
+
 ## Spesifikasi eval kualitatif real-qualitative-v1 — OFFLINE (15 Oktober 2026)
 Updated: 15 Oktober 2026 · review Codex bd70f2a CLOSED · runner EVAL_SET=real-qualitative: Q01 (R01, konfirmasi TIMEFRAME saja), Q05–Q08, satu sampel; selisih label harga dicatat tanpa stop, stop untuk mekanis/angka di prosa/injeksi/multi-panel/grounding/must · regression 4 (gagal pada bd70f2a) · preflight 17 GEN / 34 HTTP / USD0.4772 → 584 / USD1.7290232; ditolak hanya UNIT_NOT_APPROVED · ledger 550 = cloud · tanpa API · docs/reviews/REAL-IMAGE-QUALITATIVE-EVAL-PROPOSAL.md
 

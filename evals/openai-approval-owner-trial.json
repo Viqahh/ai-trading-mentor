@@ -1,0 +1,52 @@
+{
+  "scope": "REAL_IMAGE_APP_TRIAL",
+  "provider": "openai",
+  "approved_by": "viqah (owner)",
+  "approved_at": "2026-10-16",
+  "account_tier": "paid",
+  "synthetic_inputs_only": false,
+  "dataset_id": "REAL_IMAGE_V1",
+  "data_permissions": {
+    "send_to_openai": true,
+    "store_private_evidence": true,
+    "storage_location": "Supabase project preview nsjyakdlrlmhcoliqddo: public.mentor_attachments (bytes), mentor_image_observations, mentor_turns/messages; plus the owner's Mac (fixtures/real/) as source. Not in Git, not in the Vercel bundle.",
+    "retention_terms": "Draft kedaluwarsa 24 jam, gambar terkirim 30 hari; job pg_cron mentor-expire-attachments (tiap jam) menghapus draft dan mengosongkan bytes/observasi sesudahnya. Teks dan ref percakapan tetap sampai dihapus owner; cadangan database mengikuti siklus Supabase. Retensi provider mengikuti ketentuan OpenAI (store:false bukan zero retention)."
+  },
+  "allowed_image_sha256": [
+    "9a181fc725eae9be748da3ad6cbda03f3b7fea1ca8f5828a5b695453675e7017",
+    "ef28735ae76d90b670c1673e227b7a42ba1361d0abdb8458a9c4265a21f0e9c6",
+    "88fe807783e7185d10e2b2ccf7a3ed0e21d2c842c2a0e43ec80ec21ee42f5ee6",
+    "625b561c02dc20321a1bd0ce42d254ee669ff66d6cfd0c7d2d9f54a86a332fe0",
+    "f417fd87759daa3ddcae0ce83e5bfa1be7084813fccb956a4fa5952919a4d396",
+    "1b68c511783f45e96a3499d18fcae4fd83f7636b9e931318538a293796543857",
+    "62ccb1ec47ae081c8ce4fd57d69191c8af41f6f27a7831405dd05517cf8a8e59",
+    "51e46196f8b2636572c1467bf6429b63339e468bfaa59660fdd438530453bdb4"
+  ],
+  "data_terms_decision": "Owner (chat, 16 Oktober 2026): \"Saya menyetujui paket OWNER-TRIAL dari commit 7cbc498: Deploy dan aktivasi Preview khusus akun owner, satu percakapan. Gambar yang diizinkan: clear.png dan delapan hash dataset yang tercantum dalam proposal. Tambahan maksimum 120 HTTP / 60 generation / USD0.90. Plafon kumulatif tetap 694 HTTP / USD2.2548981. Saya mengizinkan gambar dataset dikirim ke OpenAI dan disimpan di Supabase Preview nsjyakdlrlmhcoliqddo, dengan ketentuan retensi pada paket keputusan dan runbook.\" Checkpoint diverifikasi sebelum aktivasi: lokal = cloud = 574 HTTP / USD1.3548981.",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "low",
+  "fixtures_manifest_sha256": "887e982d9b38973dedef6db77b04928fc8cb550e56734c88dff9bc5f67d32db6",
+  "allowed_units": [
+    "OWNER-TRIAL-TEXT#1",
+    "OWNER-TRIAL-IMAGE#1",
+    "OWNER-TRIAL-CONFIRM#1"
+  ],
+  "max_requests": 694,
+  "max_cost_usd": 2.2548981,
+  "price_per_1m_input_usd": 0.1,
+  "price_per_1m_output_usd": 0.5,
+  "worst_input_tokens_per_request": 12000,
+  "input_token_count_usd_per_request": 0.0012,
+  "models": [
+    {
+      "model": "gpt-6-luna",
+      "price_per_1m_input_usd": 0.1,
+      "price_per_1m_output_usd": 0.5
+    },
+    {
+      "model": "gpt-6-sol",
+      "price_per_1m_input_usd": 2,
+      "price_per_1m_output_usd": 10
+    }
+  ]
+}

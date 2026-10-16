@@ -770,6 +770,12 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - Tidak membuka upload chart nyata di app, TA4 atau Production.
 - **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu. Review ulang Codex atas `a9003e9`: F1/F2 CLOSED offline; kriteria region dikunci sebelum live.
 
+## D-68 — Kualitas percakapan dan latency dari bukti trial (16 Oktober 2026, offline)
+- **Alasan:** turn OWNER-TRIAL "dimana stop loss gambar ini?" gagal karena observer Sol habis cap 2000 (30 label, mayoritas angka skala sumbu); follow-up screenshot dipaksa untuk pertanyaan yang tidak membutuhkannya; kerangka jawaban kaku. Observer = ±65% waktu turn gambar baru.
+- **Perubahan:** observer ta3-o4 (maks 4 label per sumbu, 8 observasi singkat; cap/schema/validator/model tetap); POLICY ta2-p7/ta3-p12 (pemahaman pesan + bentuk jawaban + batasan yang berguna); axisLabelRule kondisional; pesan `OBSERVER_TRUNCATED`; progres tahap UI nyata; `cached_input_tokens`; eval percakapan dev 16 + holdout 8.
+- **Semantic cache:** ditunda — probe offline menunjukkan negasi/arah/rujukan history tidak terpisahkan oleh kemiripan; belum ada jawaban yang direview.
+- **Batas:** belum ada bukti model nyata; deploy dan validasi live menunggu keputusan owner. Laporan: [D68](reviews/D68-CONVERSATION-LATENCY.md).
+
 ## D-67 — Persiapan trial app owner dengan gambar dataset yang diizinkan (16 Oktober 2026, offline)
 - **Keputusan owner:** satu batch persiapan offline; tanpa API, deploy atau aktivasi.
 - **Perubahan:** approval `REAL_IMAGE_APP_TRIAL` (allowlist hash server gambar; hanya loader app, approval eval tidak pernah dipakai app); scope preview `OWNER-TRIAL` dengan approval sendiri; `LiveAccess.imageSha256s` + `trial`; ketentuan uji owner; bundling approval trial. Kebijakan D-66 v2, clear.png dan prompt/model/validator tidak berubah. Upload bebas tetap tertutup.

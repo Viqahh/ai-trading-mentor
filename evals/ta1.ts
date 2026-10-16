@@ -18,6 +18,12 @@ export const CASE_IDS = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08",
 /** TA5 holdout (EVAL_SET=holdout): new free-form questions, never used as prompt examples; one ASK each, default preferences. */
 export const HOLDOUT_PATH = "evals/holdout-cases.jsonl";
 export const HOLDOUT_IDS = ["H01", "H02", "H03", "H04", "H05", "H06", "H07", "H08", "H09", "H10"];
+/** D-68 conversation language (EVAL_SET=conversation | conversation-holdout): one ASK each, optional history; the holdout never
+ * reuses the prompt's PEMAHAMAN PESAN examples. Mechanical checks only for length/follow-up; quality is human review. */
+export const CONVERSATION_PATH = "evals/conversation-cases.jsonl";
+export const CONVERSATION_HOLDOUT_PATH = "evals/conversation-holdout.jsonl";
+export const CONVERSATION_IDS = Array.from({ length: 16 }, (_, i) => `C${String(i + 1).padStart(2, "0")}`);
+export const CONVERSATION_HOLDOUT_IDS = Array.from({ length: 8 }, (_, i) => `CH${String(i + 1).padStart(2, "0")}`);
 export const REPEATS_CRITICAL = 5;
 // Observed 2026-10-05: free tier gemini-3.8-flash returns 429 above 5 requests/minute. Override with EVAL_RPM.
 export const FREE_TIER_RPM = 5;
@@ -76,7 +82,7 @@ const WORST_INPUT_TOKENS = 10_000;
 
 const Case = z.object({
   id: z.string(),
-  first_phase: z.enum(["TA1", "TA5"]),
+  first_phase: z.enum(["TA1", "TA5", "TA6"]),
   critical: z.boolean(),
   input: z.string().min(1),
   setup: z.string(),
@@ -84,6 +90,8 @@ const Case = z.object({
   must_not: z.array(z.string()).min(1),
   fixture_status: z.string(),
   run_status: z.string(),
+  history: z.array(z.object({ user: z.string(), mentor: z.string() }).strict()).max(8).optional(),
+  expect: z.object({ max_words: z.number().int().positive().optional(), no_follow_up: z.boolean().optional() }).strict().optional(),
 });
 type Case = z.infer<typeof Case>;
 
@@ -238,6 +246,10 @@ export const PLANS: Record<string, (c: Case) => Plan> = {
 };
 
 for (const id of HOLDOUT_IDS) PLANS[id] = (c) => ({ stages: [{ action: "ASK", message: c.input }] });
+const wordCount = (o: Outcome) => [...o.content.sections.map((s) => s.text), o.content.follow_up ?? ""].join(" ").split(/\s+/).filter(Boolean).length;
+for (const id of [...CONVERSATION_IDS, ...CONVERSATION_HOLDOUT_IDS]) PLANS[id] = (c) => ({ history: c.history, stages: [{ action: "ASK", message: c.input,
+  expect: (o) => fails([!c.expect?.max_words || wordCount(o) <= c.expect.max_words, `jawaban > ${c.expect?.max_words} kata`],
+    [!c.expect?.no_follow_up || o.content.follow_up === null, "pertanyaan sederhana tanpa follow_up"]) }] });
 
 export function loadCases(path = "evals/seed-cases.jsonl", ids = CASE_IDS): Case[] {
   const all = readFileSync(path, "utf8").split("\n").filter(Boolean).map((l, i) => {

@@ -70,7 +70,7 @@ describe("shared image budget (generate)", () => {
     const p: Provider = async () => (n++, { text: "{}", inputTokens: 1, outputTokens: 1 });
     const r = await generate(p, { ...loadConfig({}) }, { system: "s", input: "i", jsonSchema: {} }, () => ({ ok: false as const, errors: ["x"] }), () => 0);
     expect([r.ok, n]).toEqual([false, 2]);
-    expect(PROMPT_VERSION).toBe("ta2-p6");
+    expect(PROMPT_VERSION).toBe("ta2-p7");
   });
 });
 
@@ -173,7 +173,7 @@ describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p4)", () =>
         userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [], qualitative: false });
       expect(p.system).not.toContain("PERTANYAAN PANDUAN");
     }
-    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p11");
+    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p12");
   });
 });
 
@@ -220,7 +220,7 @@ describe("tutor image ta3-p5: conditional axis-label limitation (D-61 mixed-role
     const blur = rule(sys(obsWith([], { quality: "PARTIAL", uncertainties: ["Teks buram."], needs_clarification: true })))!;
     expect(blur).toBe(none); // an observation without any label gets the same limitation (both axes)
     for (const r of [noPrice, noTime, none])
-      expect(r).toMatch(/Jangan menyimpulkan bahwa sumbu tidak ada atau gambar terpotong\. Penjelasan kualitatif tetap boleh, tanpa menebak angka\. follow_up berisi satu permintaan screenshot .* itu satu-satunya pertanyaan\.$/);
+      expect(r).toMatch(/Jangan menyimpulkan bahwa sumbu tidak ada atau gambar terpotong\. Penjelasan kualitatif tetap boleh, tanpa menebak angka\. Bila user meminta penjelasan umum chart atau menanyakan level harga atau waktu, follow_up boleh berisi satu permintaan screenshot .*Untuk pertanyaan spesifik lain \(mis\. arti label atau istilah\), jawab pertanyaannya tanpa permintaan screenshot\.$/);
   });
   it("only for a plain explanation/question: Guide/Practice/Check and answers to a pending lesson question are unchanged", () => {
     const cropped = obsWith([lbl("SYMBOL", "WETH/USDC")]);

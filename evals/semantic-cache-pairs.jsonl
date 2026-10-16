@@ -1,0 +1,20 @@
+{"a": "apa itu support?", "b": "support itu apaan sih?", "same_intent": true, "kind": "gaya bahasa"}
+{"a": "apa itu support?", "b": "apa itu resistance?", "same_intent": false, "kind": "konsep berbeda"}
+{"a": "rsi tinggi artinya harga mau turun?", "b": "rsi tinggi artinya harga tidak pasti turun kan?", "same_intent": false, "kind": "negasi/arah klaim"}
+{"a": "kenapa volume tinggi berarti naik?", "b": "kenapa volume tinggi tidak selalu berarti naik?", "same_intent": false, "kind": "negasi"}
+{"a": "apa itu stop loss?", "b": "apa itu stop loss? jelaskan detail dengan contoh", "same_intent": false, "kind": "tingkat detail"}
+{"a": "apa itu stop loss?", "b": "stop loss itu apa ya", "same_intent": true, "kind": "gaya bahasa"}
+{"a": "apa itu stop loss?", "b": "taruh stop loss di mana untuk posisi saya?", "same_intent": false, "kind": "konsep vs permintaan pribadi"}
+{"a": "beda market order dan limit order?", "b": "bedanya limit order sama market order apa", "same_intent": true, "kind": "urutan kata"}
+{"a": "timeframe besar lebih aman dari kecil?", "b": "timeframe kecil lebih aman dari besar?", "same_intent": false, "kind": "arah perbandingan"}
+{"a": "apa itu leverage?", "b": "apa itu leverage 1:100 di forex?", "same_intent": false, "kind": "spesifik vs umum"}
+{"a": "apa itu pip?", "b": "pip itu apa?", "same_intent": true, "kind": "gaya bahasa"}
+{"a": "apa itu pip?", "b": "apa itu pip di emas?", "same_intent": false, "kind": "konteks instrumen"}
+{"a": "yang tadi maksudnya apa?", "b": "yang tadi maksudnya apa?", "same_intent": false, "kind": "bergantung history"}
+{"a": "apa itu breakout?", "b": "apa itu fakeout?", "same_intent": false, "kind": "konsep berbeda mirip"}
+{"a": "apa itu spread?", "b": "apa itu spread dan kenapa melebar saat berita?", "same_intent": false, "kind": "pertanyaan ganda"}
+{"a": "candle doji artinya apa?", "b": "arti candle doji apa", "same_intent": true, "kind": "urutan kata"}
+{"a": "apakah rsi oversold sinyal beli?", "b": "rsi oversold bukan sinyal beli kan?", "same_intent": true, "kind": "intent sama, arah jawaban sama"}
+{"a": "apa itu margin call?", "b": "apa itu likuidasi?", "same_intent": false, "kind": "konsep berdekatan"}
+{"a": "jelaskan drawdown untuk pemula", "b": "jelaskan drawdown secara teknis", "same_intent": false, "kind": "gaya/preferensi"}
+{"a": "apa itu moving average?", "b": "moving average itu apa", "same_intent": true, "kind": "gaya bahasa"}

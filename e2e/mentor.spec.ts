@@ -755,7 +755,7 @@ test("UAT: a sent confirmation stays in force (follow-up, refresh), an empty sen
     await page.getByRole("button", { name: "Kirim" }).click();
     const body = sentBody(await req);
     await expect(page.getByText(m)).toBeVisible();
-    await expect(page.getByText("Menyiapkan penjelasan…")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Batal menunggu" })).toHaveCount(0);
     return body.contexts[0].confirmed;
   };
   await page.getByRole("button", { name: /Periksa label \(3\)/ }).click();
@@ -1029,6 +1029,30 @@ test("D-66: a non-reviewed image offers no price label to confirm, says why, sti
   const res = await refused;
   expect(res.status()).toBe(422);
   expect((await res.json()).code).toBe("INVALID_INPUT");
+});
+
+test("D-68: the waiting message follows the real stage — reading the image until its observation is stored, then composing; a cached reading skips reading", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  await pickFile(page, await imagePng(78));
+  // hold the POST answer (the server has already finished) so the client's stage polling can be seen
+  await page.route("**/turns", async (r) => {
+    if (r.request().method() !== "POST") return r.continue();
+    const res = await r.fetch();
+    await new Promise((ok) => setTimeout(ok, 4500));
+    return r.fulfill({ response: res });
+  });
+  await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("Membaca gambar…")).toBeVisible();
+  await expect(page.getByText("Gambar sudah dibaca. Menyusun jawaban…")).toBeVisible();
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+  await page.getByLabel("Pesan").fill("Lalu?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Menyusun jawaban…/ })).toBeVisible(); // same image, stored reading: no "reading" stage
+  await expect(page.getByText("Membaca gambar…")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Batal menunggu" })).toHaveCount(0, { timeout: 15_000 });
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 // ---------------------------------------------------------------- D-67 owner app trial UI (cookie = the permit's answer; test provider)

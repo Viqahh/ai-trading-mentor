@@ -147,7 +147,7 @@ describe("prompt: conditional rule, observer byte-identical, stored values not r
     expect(prompt(["lbl-3"]).system).toMatch(/FORMAT ANGKA LABEL: Label SYMBOL\/TIMEFRAME yang hanya berisi angka/);
   });
 
-  it("observer request is pinned: ta3-o3 (changed deliberately in this batch; ta3-o2 was df5ae02d… at a65e6e9)", () => {
+  it("observer request is pinned: ta3-o4 (D-68 concise axis labels; ta3-o3 was 33d8dd45…, ta3-o2 df5ae02d…)", () => {
     const o = buildObserverPrompt();
     expect(createHash("sha256").update(o.system + "\n" + o.input).digest("hex")).toBe(OBSERVER_SHA);
   });
@@ -158,7 +158,7 @@ describe("prompt: conditional rule, observer byte-identical, stored values not r
     expect(safeEnvelope({ image: old }).image.evidence[0].numeric).toBe(15);
   });
 });
-const OBSERVER_SHA = "33d8dd45ddad3490f153941351f46f451039702a50e52c37398f851b960abe94";
+const OBSERVER_SHA = "dbf4903694ba5191ec2c30cce2b89dca9b7b6bfc85ac6d3b4019c1b8639aabb6";
 
 // REAL_IMAGE_EVAL stage 1 (R01#1): CONFIRM was rejected ("Angka 15"; repair "-7"/"-2"). SYNTHETIC reproduction of that error
 // pattern (the real invalid text was not stored): prompt ta3-p9 keeps refs out of prose for primary AND repair; the validator is

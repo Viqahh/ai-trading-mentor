@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MentorError } from "./contracts/errors";
+import { MentorError, OBSERVER_TRUNCATED } from "./contracts/errors";
 import { ImageObservation, ImageSnapshot, type MetadataResolution, type SnapshotBinding } from "./contracts/context";
 import { DRAFT_JSON_SCHEMA, type Action, type LearningState, type MetadataConflict, type TurnRequest } from "./contracts/turn";
 import type { Preferences } from "./contracts/preferences";
@@ -201,7 +201,7 @@ export async function observeAndTeach(a: {
     const g = await generate(a.provider, { ...cfg, primaryModel: ocfg.model_requested, primaryTimeoutMs: OBSERVER_TIMEOUT_MS, maxOutputTokens: ocfg.max_output_tokens, fallbackEnabled: false, requireResolvedModel: true },
       { ...buildObserverPrompt(), jsonSchema: OBSERVATION_JSON_SCHEMA, image: img, budget }, checkObservation, now);
     track(g, "OBSERVER");
-    if (!g.ok) return failed(g, "Pembacaan gambar");
+    if (!g.ok) return g.calls.at(-1)?.error_class === "INCOMPLETE" ? done(null, new MentorError(g.code, OBSERVER_TRUNCATED, g.retryable)) : failed(g, "Pembacaan gambar");
     // Unknown (null) or different model → never stored as a compatible observation.
     if (g.modelResolved !== ocfg.model_requested)
       return done(null, new MentorError("PROVIDER_UNAVAILABLE", "Model pembaca gambar tidak dapat dipastikan; hasil tidak dipakai.", false));

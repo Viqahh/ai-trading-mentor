@@ -1,3 +1,6 @@
+## D-68 kualitas percakapan + latency — OFFLINE (16 Oktober 2026)
+Updated: 16 Oktober 2026 · akar masalah trial: observer cap 2000 habis (label sumbu) · observer ta3-o4, prompt ta2-p7/ta3-p12, pesan observer terpotong, progres tahap UI, cached_input_tokens, eval percakapan 16+8 · semantic cache ditunda · lint, typecheck, unit 455, DB 85, build, E2E 42 + 1 baru · belum deploy (Preview aktif masih ta2-p6/ta3-p11/ta3-o3; trial owner masih aktif) · [laporan](reviews/D68-CONVERSATION-LATENCY.md)
+
 ## OWNER-TRIAL AKTIF (16 Oktober 2026)
 Updated: 16 Oktober 2026 · keputusan owner atas paket 7cbc498 · approval 46404da (694 / USD2.2548981; checkpoint 574 / USD1.3548981 lokal = cloud, impor ulang 0) · cron retensi aktif · scope OWNER-TRIAL 120 HTTP / 60 gen / USD0.90 enabled (scope lain off) · env Preview: allowlist owner fc1d388c… → OWNER-TRIAL, `MENTOR_PREVIEW_LIVE=on` diubah owner via dashboard · deploy `dpl_HHBa4W8sdqSmu8qFeMvHaraS7azr` https://ai-trading-mentor-preview-frkwqzjvf-viqahhs-projects.vercel.app (preview, Ready, sin1, tanpa alias, SSO 302; trace turns/page/live memuat approval trial; log build tanpa fixtures/real, evals/private, .scratch) · tanpa panggilan AI oleh agent · berikutnya: owner memakai, lalu audit + matikan + rekonsiliasi
 

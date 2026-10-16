@@ -21,7 +21,7 @@
 5. **Kuota yang terlihat:** sisa kuota harian (pesan/upload/gambar) di UI untuk semua pengguna, bukan hanya kartu uji AI nyata; reset harian yang dijelaskan.
 6. **Rate limit:** per pengguna per menit dan per IP untuk endpoint mahal (turns, upload, login/reset) — saat ini hanya kuota harian.
 7. **Batas request bersamaan lintas percakapan:** per pengguna (mis. maks N turn PENDING) dan global per deployment; saat ini hanya per percakapan.
-8. **Ditunda:** semantic cache (butuh desain privasi + evaluasi terpisah).
+8. **Ditunda:** semantic cache — D-68: probe offline tidak memisahkan negasi/arah/rujukan history; belum ada jawaban yang direview ([laporan](../reviews/D68-CONVERSATION-LATENCY.md)).
 
 ## Urutan usulan
 Kuota terlihat + rate limit/concurrency (risiko biaya) → lupa password → onboarding + UI interaktif → signup terkendali + verifikasi. Status tetap **PLANNING**. Pekerjaan dikelompokkan per milestone (M1 biaya/keamanan: kuota terlihat + rate limit + concurrency; M2 akun: lupa password + signup terkendali + verifikasi; M3 pengalaman: onboarding + UI interaktif). Di dalam milestone, tiap butir memakai checklist internal (spec → regression → review) tanpa approval per butir; **keputusan owner satu kali per milestone** (mulai implementasi, lalu terima hasil/deploy).

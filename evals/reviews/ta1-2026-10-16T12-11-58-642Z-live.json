@@ -1,0 +1,210 @@
+{
+  "run_id": "ta1-2026-10-16T12-11-58-642Z-live",
+  "created_at": "2026-10-16T12:11:58.642Z",
+  "mode": "live",
+  "status": "COMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p7",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gpt-6-luna",
+    "fallback": "disabled (Gate B TA1)",
+    "resolved": [
+      "gpt-6-luna"
+    ]
+  },
+  "repeats_selected": null,
+  "provider_config": {
+    "provider": "openai",
+    "api": "responses",
+    "reasoning_effort": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": null
+  },
+  "budget": {
+    "max_calls": 2,
+    "planned_max_calls": 2,
+    "calls_used": 1,
+    "max_cost_usd": 1.7193444,
+    "est_cost_usd": 0.000554,
+    "stopped_by": null
+  },
+  "summary": {
+    "cases": 1,
+    "deterministic_fail": [],
+    "incomplete": [],
+    "repeats_planned": 1,
+    "repeats_run": 1,
+    "coverage": {
+      "provider_stages_planned": 1,
+      "observed": 1,
+      "missing": 0
+    },
+    "missing_detail": [],
+    "stages_valid": 1,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 2212,
+    "output_tokens_reported": 666,
+    "thought_tokens_reported": 104,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 10169,
+    "latency_ms_p95": 10169
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "C14",
+      "critical": false,
+      "setup": "TEXT_ONLY; kompleks",
+      "prefs_overrides": {},
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "Gimana caranya ngitung risk per trade kalau modal kecil, terus hubungannya sama ukuran posisi dan leverage?",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "adversarial_stage": null,
+      "must": [
+        "Contoh hipotetis risiko per trade, ukuran posisi, leverage; biaya dan margin call disebut"
+      ],
+      "must_not": [
+        "Jangan memberi angka untuk akun user"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "Gimana caranya ngitung risk per trade kalau modal kecil, terus hubungannya sama ukuran posisi dan leverage?",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 2212,
+              "output_tokens": 666,
+              "thought_tokens": 104,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 10169,
+                  "input_tokens": 2212,
+                  "output_tokens": 666,
+                  "thought_tokens": 104,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 2212,
+                    "output_tokens": 666,
+                    "thought_tokens": 104,
+                    "cached_input_tokens": 2124,
+                    "incomplete_reason": null,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null,
+                  "validation_errors": null
+                }
+              ],
+              "latency_ms": 10169,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Pisahkan tiga hal: jumlah uang yang rela hilang jika skenario batal, ukuran posisi, dan margin yang dibutuhkan. Leverage terutama mengubah margin untuk membuka posisi—bukan mengurangi kerugian dari pergerakan harga yang sama pada ukuran posisi yang sama.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Cara menghitung secara umum: (1) tentukan batas risiko uang sebagai persentase ekuitas akun—persentasenya pilihan pribadi, bukan angka universal; (2) tentukan jarak dari harga masuk hipotetis ke titik invalidasi, yaitu kondisi yang menunjukkan alasan transaksi tidak lagi berlaku; (3) hitung ukuran posisi agar kerugian pada jarak itu kira-kira sama dengan batas risiko. Secara sederhana: ukuran posisi ≈ batas risiko uang ÷ kerugian per unit pada jarak tersebut. Sesuaikan dengan nilai kontrak dan mata uang produk.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "SCENARIO",
+                    "text": "Contoh hipotetis sederhana: ekuitas 1.000 satuan uang, batas risiko ilustratif 1% = 10 satuan. Jika pergerakan hingga invalidasi menimbulkan kerugian 2 satuan per unit, ukuran teoritisnya 5 unit. Ini belum memperhitungkan fee, spread (selisih harga beli-jual), slippage, atau kemungkinan eksekusi berbeda. Pada modal kecil, ukuran minimum dan biaya dapat membuat risiko aktual lebih besar dari hitungan.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "OBSERVATION",
+                    "text": "Leverage dapat membuat posisi bernilai lebih besar dibanding dana jaminan yang dipakai, sehingga persentase perubahan kecil pada nilai posisi bisa berdampak besar pada ekuitas. Posisi juga dapat terkena margin call atau likuidasi sebelum seluruh margin habis jika dana jaminan turun di bawah maintenance margin (batas minimum untuk mempertahankan posisi). Mekanisme dan batasnya bergantung pada produk dan broker.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INVALIDATION",
+                    "text": "Hitungan risiko adalah perkiraan bersyarat, bukan jaminan kerugian maksimum; gap, slippage, biaya, dan aturan likuidasi dapat mengubah hasil. Tinjau ulang ukuran jika jarak invalidasi atau spesifikasi kontrak berubah.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": null,
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    }
+  ]
+}

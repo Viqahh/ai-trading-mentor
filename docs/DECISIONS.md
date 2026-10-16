@@ -776,6 +776,7 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - **Semantic cache:** ditunda — probe offline menunjukkan negasi/arah/rujukan history tidak terpisahkan oleh kemiripan; belum ada jawaban yang direview.
 - **Batas:** belum ada bukti model nyata; deploy dan validasi live menunggu keputusan owner. Laporan: [D68](reviews/D68-CONVERSATION-LATENCY.md).
 - **Review Codex c23903c** ([review](reviews/D68-CONVERSATION-LATENCY-INDEPENDENT-REVIEW.md)): F1 progres hanya dari observasi yang cocok kontrak cache aktif (`observationMatches`, flag `active` di GET); F2 pesan cap hanya untuk `incomplete_reason = max_output_tokens`, selain itu netral; klaim latency/cache dibatasi; ZIP bukti diagnosis; TA6 M1 planning ([TA6-M1](phases/TA6-M1.md)). Versi prompt/observer tidak berubah.
+- **Validasi live (owner, 16 Okt 2026)** setelah trial ditutup pada checkpoint 590 / USD1.4377444: 14 unit DONE, 17 generation primer tanpa repair, must YES (review agent); observer 4+4 dipatuhi pada Q01/Q07 (−30% output, ≈−3 s). Ledger 624 / USD1.4985133. [Hasil](reviews/D68-LIVE-RESULT.md).
 
 ## D-67 — Persiapan trial app owner dengan gambar dataset yang diizinkan (16 Oktober 2026, offline)
 - **Keputusan owner:** satu batch persiapan offline; tanpa API, deploy atau aktivasi.

@@ -1,0 +1,99 @@
+{
+  "unit": "CH02#1",
+  "run_id": "533ff4a3-ac73-44d3-97f8-1a65546b0f90",
+  "at": "2026-10-16T12:11:00.746Z",
+  "identity": {
+    "provider": "openai",
+    "api": "responses",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "max_output_tokens": 2400,
+    "prompt": "ta2-p7",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft",
+    "fallback": "disabled"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "action": "ASK",
+      "message": "apa itu divergen di indikator mcad?",
+      "model_requested": "gpt-6-luna",
+      "model_resolved": "gpt-6-luna",
+      "fallback_reason": null,
+      "calls": 1,
+      "input_tokens": 2198,
+      "output_tokens": 204,
+      "thought_tokens": 0,
+      "call_records": [
+        {
+          "purpose": "PRIMARY",
+          "model": "gpt-6-luna",
+          "outcome": "OK",
+          "error_class": null,
+          "latency_ms": 5558,
+          "input_tokens": 2198,
+          "output_tokens": 204,
+          "thought_tokens": 0,
+          "diag": {
+            "model": "gpt-6-luna",
+            "interaction_status": "completed",
+            "http_status": 200,
+            "error_codes": null,
+            "input_tokens": 2198,
+            "output_tokens": 204,
+            "thought_tokens": 0,
+            "cached_input_tokens": 2124,
+            "incomplete_reason": null,
+            "output_present": true,
+            "continuation_token_present": null
+          },
+          "error_detail": null,
+          "validation_errors": null
+        }
+      ],
+      "latency_ms": 5558,
+      "status": "VALID",
+      "code": null,
+      "error": null,
+      "outcome_status": "COMPLETED",
+      "content": {
+        "mode": "QUESTION",
+        "assessment": null,
+        "sections": [
+          {
+            "kind": "SUMMARY",
+            "text": "Divergensi pada MACD (kemungkinan yang dimaksud “MCAD”) terjadi ketika arah gerak harga berbeda dari arah gerak indikator MACD, yang membandingkan hubungan dua rata-rata bergerak untuk membantu membaca momentum.",
+            "context_ids": [
+              "ctx_text"
+            ],
+            "evidence_refs": []
+          },
+          {
+            "kind": "INTERPRETATION",
+            "text": "Contoh: harga membentuk puncak yang lebih tinggi, tetapi MACD membentuk puncak yang lebih rendah. Ini dapat mengisyaratkan momentum kenaikan melemah, tetapi bukan bukti bahwa harga pasti berbalik. Divergensi juga bisa bertahan atau gagal; maknanya perlu dilihat bersama struktur harga dan konteks lainnya.",
+            "context_ids": [
+              "ctx_text"
+            ],
+            "evidence_refs": []
+          }
+        ],
+        "follow_up": null,
+        "evidence_refs": [],
+        "uncertainties": []
+      },
+      "next_state": {
+        "mode": "QUESTION",
+        "learning_state": "READY",
+        "pending": null,
+        "suspended_pending": null
+      },
+      "auto_checks": [
+        {
+          "check": "semua cek mekanis lulus",
+          "pass": true
+        }
+      ]
+    }
+  ]
+}

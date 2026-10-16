@@ -1,3 +1,6 @@
+## D-68 validasi live — 14/14 DONE, 0 repair (16 Oktober 2026)
+Updated: 16 Oktober 2026 · trial OWNER-TRIAL ditutup (scope off, env off, mapping dihapus) · checkpoint 590 / USD1.4377444 cocok · CH01–CH08, C09/C11/C14/C15, Q01, Q07: semua primer, must YES (review agent) · observer Q01 1220 tok/12.8 s, Q07 1098 tok/11.8 s (baseline 1768/15.8, 1573/14.6), 4+4 dipatuhi · pemakaian 34 HTTP / USD0.0607689 · lokal = cloud = 624 / USD1.4985133 · tanpa deploy · [hasil](reviews/D68-LIVE-RESULT.md)
+
 ## D-68 review Codex ditindaklanjuti — OFFLINE (16 Oktober 2026)
 Updated: 16 Oktober 2026 · F1 progres = observasi aktif (kontrak cache sama) · F2 pesan cap hanya untuk max_output_tokens · laporan dikoreksi · ZIP bukti `evals/private/d68-evidence.zip` · TA6 M1 planning · ledger cloud aktual 590 / USD1.4377444 (trial masih aktif) · paket live 64 HTTP / USD0.2816 setelah trial ditutup · tanpa API/deploy
 

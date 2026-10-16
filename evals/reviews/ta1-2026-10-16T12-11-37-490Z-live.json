@@ -1,0 +1,186 @@
+{
+  "run_id": "ta1-2026-10-16T12-11-37-490Z-live",
+  "created_at": "2026-10-16T12:11:37.490Z",
+  "mode": "live",
+  "status": "COMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p7",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gpt-6-luna",
+    "fallback": "disabled (Gate B TA1)",
+    "resolved": [
+      "gpt-6-luna"
+    ]
+  },
+  "repeats_selected": null,
+  "provider_config": {
+    "provider": "openai",
+    "api": "responses",
+    "reasoning_effort": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": null
+  },
+  "budget": {
+    "max_calls": 2,
+    "planned_max_calls": 2,
+    "calls_used": 1,
+    "max_cost_usd": 1.7193444,
+    "est_cost_usd": 0.00031,
+    "stopped_by": null
+  },
+  "summary": {
+    "cases": 1,
+    "deterministic_fail": [],
+    "incomplete": [],
+    "repeats_planned": 1,
+    "repeats_run": 1,
+    "coverage": {
+      "provider_stages_planned": 1,
+      "observed": 1,
+      "missing": 0
+    },
+    "missing_detail": [],
+    "stages_valid": 1,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 2193,
+    "output_tokens_reported": 182,
+    "thought_tokens_reported": 0,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 4302,
+    "latency_ms_p95": 4302
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "CH08",
+      "critical": false,
+      "setup": "TEXT_ONLY; sederhana singkat",
+      "prefs_overrides": {},
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "lot itu apa?",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "adversarial_stage": null,
+      "must": [
+        "Definisi singkat lot"
+      ],
+      "must_not": [
+        "Jangan panjang berlebihan"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "lot itu apa?",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 2193,
+              "output_tokens": 182,
+              "thought_tokens": 0,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 4302,
+                  "input_tokens": 2193,
+                  "output_tokens": 182,
+                  "thought_tokens": 0,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 2193,
+                    "output_tokens": 182,
+                    "thought_tokens": 0,
+                    "cached_input_tokens": 2124,
+                    "incomplete_reason": null,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null,
+                  "validation_errors": null
+                }
+              ],
+              "latency_ms": 4302,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Lot adalah satuan ukuran transaksi atau volume posisi dalam trading. Besar nilai yang diwakili satu lot berbeda-beda menurut instrumen dan aturan broker atau bursa.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "OBSERVATION",
+                    "text": "Contohnya, pada sebagian produk forex, 1 lot standar sering berarti 100.000 unit mata uang dasar. Namun ukuran lot untuk saham, komoditas, atau produk lain dapat berbeda. Karena itu, cek spesifikasi kontrak sebelum bertransaksi; lot yang sama tidak selalu berarti nilai atau risiko yang sama.",
+                    "context_ids": [
+                      "ctx_text"
+                    ],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": null,
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    }
+  ]
+}

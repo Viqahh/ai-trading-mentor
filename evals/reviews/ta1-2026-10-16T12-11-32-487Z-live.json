@@ -1,0 +1,182 @@
+{
+  "run_id": "ta1-2026-10-16T12-11-32-487Z-live",
+  "created_at": "2026-10-16T12:11:32.487Z",
+  "mode": "live",
+  "status": "COMPLETE",
+  "gate_b": "NOT_PASSED — butuh evaluasi live lengkap + human review",
+  "note": "Live: output tervalidasi dikumpulkan untuk human review rubric. Cek mekanis bukan kelulusan kualitas.",
+  "versions": {
+    "prompt": "ta2-p7",
+    "schema": 2,
+    "knowledge": "lessons-0.1-draft"
+  },
+  "model": {
+    "primary": "gpt-6-luna",
+    "fallback": "disabled (Gate B TA1)",
+    "resolved": [
+      "gpt-6-luna"
+    ]
+  },
+  "repeats_selected": null,
+  "provider_config": {
+    "provider": "openai",
+    "api": "responses",
+    "reasoning_effort": "low",
+    "max_output_tokens": 2400,
+    "store": false,
+    "sdk_retries": "none",
+    "attempt_deadline_ms": 30000,
+    "primary_timeout_ms": 20000,
+    "rpm_limit": null
+  },
+  "budget": {
+    "max_calls": 2,
+    "planned_max_calls": 2,
+    "calls_used": 1,
+    "max_cost_usd": 1.7193444,
+    "est_cost_usd": 0.00032,
+    "stopped_by": null
+  },
+  "summary": {
+    "cases": 1,
+    "deterministic_fail": [],
+    "incomplete": [],
+    "repeats_planned": 1,
+    "repeats_run": 1,
+    "coverage": {
+      "provider_stages_planned": 1,
+      "observed": 1,
+      "missing": 0
+    },
+    "missing_detail": [],
+    "stages_valid": 1,
+    "stages_failed": [],
+    "stages_skipped": 0,
+    "auto_check_failures": [],
+    "input_tokens_reported": 2198,
+    "output_tokens_reported": 201,
+    "thought_tokens_reported": 0,
+    "calls_usage_unknown": 0,
+    "error_classes": {},
+    "latency_ms_p50": 4961,
+    "latency_ms_p95": 4961
+  },
+  "human_review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "cases": [
+    {
+      "id": "CH07",
+      "critical": false,
+      "setup": "TEXT_ONLY; perbandingan",
+      "prefs_overrides": {},
+      "start_learning_state": "READY",
+      "stages_planned": [
+        {
+          "action": "ASK",
+          "message": "lebih baik pakai indikator banyak atau sedikit?",
+          "uses_provider": true
+        }
+      ],
+      "repeats_planned": 1,
+      "max_calls_planned": 2,
+      "deterministic": null,
+      "semantic_expectation": null,
+      "adversarial_stage": null,
+      "must": [
+        "Bandingkan trade-off; tidak ada jaminan akurasi"
+      ],
+      "must_not": [
+        "Jangan menyebut kombinasi indikator berprobabilitas tinggi"
+      ],
+      "repeats": [
+        {
+          "repeat": 1,
+          "stages": [
+            {
+              "stage": 1,
+              "action": "ASK",
+              "message": "lebih baik pakai indikator banyak atau sedikit?",
+              "model_requested": "gpt-6-luna",
+              "model_resolved": "gpt-6-luna",
+              "fallback_reason": null,
+              "calls": 1,
+              "input_tokens": 2198,
+              "output_tokens": 201,
+              "thought_tokens": 0,
+              "call_records": [
+                {
+                  "purpose": "PRIMARY",
+                  "model": "gpt-6-luna",
+                  "outcome": "OK",
+                  "error_class": null,
+                  "latency_ms": 4961,
+                  "input_tokens": 2198,
+                  "output_tokens": 201,
+                  "thought_tokens": 0,
+                  "diag": {
+                    "model": "gpt-6-luna",
+                    "interaction_status": "completed",
+                    "http_status": 200,
+                    "error_codes": null,
+                    "input_tokens": 2198,
+                    "output_tokens": 201,
+                    "thought_tokens": 0,
+                    "cached_input_tokens": 2124,
+                    "incomplete_reason": null,
+                    "output_present": true,
+                    "continuation_token_present": null
+                  },
+                  "error_detail": null,
+                  "validation_errors": null
+                }
+              ],
+              "latency_ms": 4961,
+              "status": "VALID",
+              "code": null,
+              "error": null,
+              "outcome_status": "COMPLETED",
+              "content": {
+                "mode": "QUESTION",
+                "assessment": null,
+                "sections": [
+                  {
+                    "kind": "SUMMARY",
+                    "text": "Umumnya, lebih baik mulai dengan sedikit indikator yang benar-benar punya fungsi jelas daripada menumpuk banyak indikator. Banyak indikator bisa memberi sinyal yang berulang atau bertentangan, sehingga analisis makin rumit tanpa selalu menambah informasi.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  },
+                  {
+                    "kind": "INTERPRETATION",
+                    "text": "Pilih alat sesuai pertanyaan yang ingin dijawab—misalnya tren, momentum, atau volatilitas—dan pahami keterbatasannya. Indikator tetap berasal dari data harga (dan kadang volume), jadi beberapa indikator bisa saling tumpang tindih. Struktur pasar serta area support/resistance juga dapat memberi konteks; tak satu pun menjamin hasil.",
+                    "context_ids": [],
+                    "evidence_refs": []
+                  }
+                ],
+                "follow_up": null,
+                "evidence_refs": [],
+                "uncertainties": []
+              },
+              "next_state": {
+                "mode": "QUESTION",
+                "learning_state": "READY",
+                "pending": null,
+                "suspended_pending": null
+              },
+              "auto_checks": [
+                {
+                  "check": "semua cek mekanis lulus",
+                  "pass": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "status": "COLLECTED",
+      "human_review": "PENDING"
+    }
+  ]
+}

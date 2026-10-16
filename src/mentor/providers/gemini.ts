@@ -37,6 +37,8 @@ export type ProviderDiag = {
   continuation_token_present: boolean | null;
   /** D-68: input tokens served from the provider's prompt cache (OpenAI usage.input_tokens_details.cached_tokens); absent = not reported */
   cached_input_tokens?: number | null;
+  /** D-68 review F2: the provider's reason for an incomplete response (OpenAI incomplete_details.reason); absent = not reported */
+  incomplete_reason?: string | null;
 };
 const UNKNOWN_DIAG: ProviderDiag = {
   model: null,

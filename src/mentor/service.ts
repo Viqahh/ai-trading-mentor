@@ -13,9 +13,9 @@ import {
   type LearningState,
 } from "./contracts/turn";
 import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, IMAGE_PROMPT_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "./core/compile";
-import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observerConfig, runImageAttempt, type ImageTrace } from "./image-turn";
+import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observationMatches, observerConfig, runImageAttempt, type ImageTrace, type ObserverConfig } from "./image-turn";
 import { priceConfirmable, reviewedImageSha256 } from "./context/reviewed-image";
-import { providerIdentity, type MentorConfig } from "./core/config";
+import { loadConfig, providerIdentity, type MentorConfig } from "./core/config";
 import type { LivePermit } from "./core/local-live";
 import { generate, type CallRecord } from "./core/generate";
 import { checkRequest, deterministicOutcome, needsProvider, type ImageOutcome } from "./core/state";
@@ -64,7 +64,7 @@ export async function deleteConversation(db: SupabaseClient, userId: string, id:
   return { deleted: true };
 }
 
-export async function getConversation(db: SupabaseClient, userId: string, id: string, cursor: string | null, limit = 25) {
+export async function getConversation(db: SupabaseClient, userId: string, id: string, cursor: string | null, limit = 25, cfg: MentorConfig = loadConfig()) {
   const conv = await ownedConversation(db, userId, id);
   let q = db
     .from("mentor_turns")
@@ -100,7 +100,7 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
       };
     }),
     next_cursor: rows.length === limit ? rows[0].created_at : null,
-    ...(await imageRestore(db, userId, id)),
+    ...(await imageRestore(db, userId, id, observerConfig(cfg))),
   };
 }
 
@@ -108,7 +108,7 @@ export async function getConversation(db: SupabaseClient, userId: string, id: st
  * TA3 restore without bytes: every image of the conversation with attachment status, frozen context/claims,
  * observations and resolutions (effective = its RESOLVE turn completed). `draft` = the unsent preview, if any.
  */
-async function imageRestore(db: SupabaseClient, userId: string, conversationId: string) {
+async function imageRestore(db: SupabaseClient, userId: string, conversationId: string, ocfg: ObserverConfig) {
   const q = async <T>(p: PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
     const { data, error } = await p;
     if (error) throw new Error(error.message);
@@ -126,7 +126,7 @@ async function imageRestore(db: SupabaseClient, userId: string, conversationId: 
   const reviewed = await reviewedImageSha256();
   const [snaps, obs, res] = await Promise.all([
     q(db.from("mentor_snapshots").select("id, payload").eq("owner_id", userId).in("id", sentIds)),
-    q(db.from("mentor_image_observations").select("id, snapshot_id, payload, observer_version, observation_schema_version, model_requested, created_at")
+    q(db.from("mentor_image_observations").select("id, snapshot_id, payload, observer_version, observation_schema_version, provider, model_requested, image_sha256, created_at")
       .eq("owner_id", userId).in("snapshot_id", sentIds).order("created_at")),
     q(db.from("mentor_image_resolutions").select("snapshot_id, observation_id, turn_id, field, choice, value, created_at, mentor_turns!inner(status)")
       .eq("owner_id", userId).in("snapshot_id", sentIds).order("created_at")),
@@ -138,7 +138,9 @@ async function imageRestore(db: SupabaseClient, userId: string, conversationId: 
       return {
         snapshot_id: a.id, attachment: view(a), context: s?.context ?? null, user_claimed: s?.user_claimed ?? null,
         price_confirmable: Boolean(s?.fixture_hash) && s.fixture_hash === reviewed, // D-66: server decides from the snapshot hash; missing → false
-        observations: obs.filter((o) => o.snapshot_id === a.id).map((o) => ({ ...o, payload: safeObservation(ImageObservation.parse(o.payload)) })), // estimates masked
+        // estimates masked; active = the reading the next attempt would reuse (same cache contract as the pipeline), D-68 review F1
+        observations: obs.filter((o) => o.snapshot_id === a.id).map(({ provider: _p, image_sha256: _h, ...o }) => ({ ...o, payload: safeObservation(ImageObservation.parse(o.payload)),
+          active: observationMatches({ ...o, provider: _p, image_sha256: _h }, ocfg, s?.fixture_hash ?? null) })),
         resolutions: res.filter((r) => r.snapshot_id === a.id).map(({ mentor_turns, ...r }) =>
           ({ ...r, effective: [mentor_turns].flat()[0]?.status === "COMPLETED" })), // many-to-one embed: object at runtime
       };

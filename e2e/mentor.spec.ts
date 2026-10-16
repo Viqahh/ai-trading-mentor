@@ -1052,6 +1052,19 @@ test("D-68: the waiting message follows the real stage — reading the image unt
   await expect(page.getByRole("status").filter({ hasText: /^Menyusun jawaban…/ })).toBeVisible(); // same image, stored reading: no "reading" stage
   await expect(page.getByText("Membaca gambar…")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Batal menunggu" })).toHaveCount(0, { timeout: 15_000 });
+  // review F1: a stored reading the server does not mark active (e.g. an older observer version) never counts as already read
+  await page.route("**/api/mentor/conversations/*?limit=*", async (r) => {
+    const res = await r.fetch();
+    const c = await res.json();
+    for (const i of c.images ?? []) for (const o of i.observations) o.active = false;
+    return r.fulfill({ response: res, json: c });
+  });
+  await page.reload(); // the conversation state now comes through the route
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.").first()).toBeVisible();
+  await page.getByLabel("Pesan").fill("Dan?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText("Membaca gambar…")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Batal menunggu" })).toHaveCount(0, { timeout: 15_000 });
   await page.unrouteAll({ behavior: "wait" });
 });
 

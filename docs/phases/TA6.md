@@ -23,5 +23,8 @@
 7. **Batas request bersamaan lintas percakapan:** per pengguna (mis. maks N turn PENDING) dan global per deployment; saat ini hanya per percakapan.
 8. **Ditunda:** semantic cache — D-68: probe offline tidak memisahkan negasi/arah/rujukan history; belum ada jawaban yang direview ([laporan](../reviews/D68-CONVERSATION-LATENCY.md)).
 
+## M1 keamanan dan beban
+Rancangan konkret (inventaris ada vs gap, matriks rate limit per jalur, concurrency, ownership dua akun, secret/RLS, isolasi cache, load test, release gate): [TA6-M1](TA6-M1.md). PLANNING.
+
 ## Urutan usulan
 Kuota terlihat + rate limit/concurrency (risiko biaya) → lupa password → onboarding + UI interaktif → signup terkendali + verifikasi. Status tetap **PLANNING**. Pekerjaan dikelompokkan per milestone (M1 biaya/keamanan: kuota terlihat + rate limit + concurrency; M2 akun: lupa password + signup terkendali + verifikasi; M3 pengalaman: onboarding + UI interaktif). Di dalam milestone, tiap butir memakai checklist internal (spec → regression → review) tanpa approval per butir; **keputusan owner satu kali per milestone** (mulai implementasi, lalu terima hasil/deploy).

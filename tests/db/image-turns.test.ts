@@ -121,6 +121,23 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect(JSON.stringify([g, replay])).not.toMatch(/64,100|64,300/);
   });
 
+  it("D-68 review F1: GET marks only the reading the next attempt reuses as active (old observer version stays inactive)", async () => {
+    const { conv, att } = await setup();
+    const s = scripted([observation()], [tutor()]);
+    await runTurn(db, A, conv, await body(conv, att), deps(s.p));
+    const { data: cur } = await db.from("mentor_image_observations").select("*").eq("snapshot_id", att).single();
+    const { id: _id, created_at: _c, ...copy } = cur!;
+    const ins = await db.from("mentor_image_observations").insert({ ...copy, observer_version: "ta3-o3" }); // a pre-D-68 reading of the same image
+    expect(ins.error).toBeNull();
+    const g = await getConversation(db, A, conv, null, 25, cfg);
+    const flags = Object.fromEntries(g.images[0].observations.map((o) => [o.observer_version, o.active]));
+    expect(flags).toEqual({ [OBSERVER_VERSION]: true, "ta3-o3": false });
+    // the pipeline agrees: a follow-up reuses the active reading (no observer call)
+    const s2 = scripted([], [tutor()]);
+    await runTurn(db, A, conv, await body(conv, att, { message: "Lalu?" }), deps(s2.p));
+    expect(s2.seen.map((x) => x.stage)).toEqual(["TUTOR"]);
+  });
+
   it("flag off → FEATURE_UNAVAILABLE before any claim", async () => {
     const { conv, att } = await setup();
     const s = scripted([observation()], [tutor()]);

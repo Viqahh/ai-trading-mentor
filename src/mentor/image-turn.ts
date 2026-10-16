@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MentorError, OBSERVER_TRUNCATED } from "./contracts/errors";
+import { MentorError, OBSERVER_INCOMPLETE, OBSERVER_TRUNCATED } from "./contracts/errors";
 import { ImageObservation, ImageSnapshot, type MetadataResolution, type SnapshotBinding } from "./contracts/context";
 import { DRAFT_JSON_SCHEMA, type Action, type LearningState, type MetadataConflict, type TurnRequest } from "./contracts/turn";
 import type { Preferences } from "./contracts/preferences";
@@ -38,14 +38,19 @@ export const imageBinding = (attachmentId: string): SnapshotBinding => ({ snapsh
 export type StoredObservation = { id: string; payload: ImageObservation };
 export type ImageSelector = Extract<TurnRequest["contexts"][number], { source_type: "UPLOADED_IMAGE" }>;
 
+export type ObservationIdentity = { observer_version: string; observation_schema_version: number; provider: string; model_requested: string; image_sha256: string };
+/** The cache contract (TA3 §4.3, D-61): same observer version, schema, provider and model, and the same image when its hash is known. */
+export const observationMatches = (r: ObservationIdentity, cfg: ObserverConfig, sha256: string | null) =>
+  r.observer_version === cfg.observer_version && r.observation_schema_version === cfg.observation_schema_version && r.provider === cfg.provider
+  && r.model_requested === cfg.model_requested && (!sha256 || r.image_sha256 === sha256);
+
 /** The compatible observation for this snapshot and observer config (TA3 §4.3), or null. */
 export async function compatibleObservation(db: SupabaseClient, userId: string, snapshotId: string, cfg: ObserverConfig, sha256: string | null): Promise<StoredObservation | null> {
-  let q = db.from("mentor_image_observations").select("id, payload").eq("owner_id", userId).eq("snapshot_id", snapshotId)
-    .eq("observer_version", cfg.observer_version).eq("observation_schema_version", cfg.observation_schema_version).eq("provider", cfg.provider).eq("model_requested", cfg.model_requested);
-  if (sha256) q = q.eq("image_sha256", sha256);
-  const { data, error } = await q.maybeSingle();
+  const { data, error } = await db.from("mentor_image_observations").select("id, payload, observer_version, observation_schema_version, provider, model_requested, image_sha256")
+    .eq("owner_id", userId).eq("snapshot_id", snapshotId);
   if (error) throw new Error(error.message);
-  return data ? { id: data.id, payload: ImageObservation.parse(data.payload) } : null;
+  const hit = (data ?? []).find((r) => observationMatches(r, cfg, sha256));
+  return hit ? { id: hit.id, payload: ImageObservation.parse(hit.payload) } : null;
 }
 
 /**
@@ -201,7 +206,10 @@ export async function observeAndTeach(a: {
     const g = await generate(a.provider, { ...cfg, primaryModel: ocfg.model_requested, primaryTimeoutMs: OBSERVER_TIMEOUT_MS, maxOutputTokens: ocfg.max_output_tokens, fallbackEnabled: false, requireResolvedModel: true },
       { ...buildObserverPrompt(), jsonSchema: OBSERVATION_JSON_SCHEMA, image: img, budget }, checkObservation, now);
     track(g, "OBSERVER");
-    if (!g.ok) return g.calls.at(-1)?.error_class === "INCOMPLETE" ? done(null, new MentorError(g.code, OBSERVER_TRUNCATED, g.retryable)) : failed(g, "Pembacaan gambar");
+    const last = g.calls.at(-1);
+    if (!g.ok && last?.error_class === "INCOMPLETE") // the token cap only when the provider says so (D-68 review F2)
+      return done(null, new MentorError(g.code, last.diag?.incomplete_reason === "max_output_tokens" ? OBSERVER_TRUNCATED : OBSERVER_INCOMPLETE, g.retryable));
+    if (!g.ok) return failed(g, "Pembacaan gambar");
     // Unknown (null) or different model → never stored as a compatible observation.
     if (g.modelResolved !== ocfg.model_requested)
       return done(null, new MentorError("PROVIDER_UNAVAILABLE", "Model pembaca gambar tidak dapat dipastikan; hasil tidak dipakai.", false));

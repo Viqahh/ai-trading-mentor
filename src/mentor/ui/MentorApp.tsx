@@ -11,7 +11,7 @@ import HistoricalChart from "./HistoricalChart";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 import type { Flow, LiveAccess } from "../core/local-live";
 import { PILOT_TERMS, TRIAL_TERMS } from "../contracts/pilot";
-import { OBSERVER_TRUNCATED } from "../contracts/errors";
+import { OBSERVER_INCOMPLETE, OBSERVER_TRUNCATED } from "../contracts/errors";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
 type Resolution = { observation_id: string; choices: { field: "symbol" | "timeframe"; choice: Choice }[] };
@@ -233,8 +233,9 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
     setBusy(req);
     setFailed(null);
     setNotice(null);
-    // Image turns: "reading" until this image's observation is stored (GET, no AI call); a cached reading skips straight to the answer.
-    const read = (c: Conv) => c.images?.find((i) => i.snapshot_id === sentImage)?.observations.length ?? 0;
+    // Image turns: "reading" until a reading the pipeline reuses (server `active`, same cache contract) is stored (GET, no AI call);
+    // only such a reading skips straight to the answer — an older observer version's reading does not (D-68 review F1).
+    const read = (c: Conv) => c.images?.find((i) => i.snapshot_id === sentImage)?.observations.filter((o) => o.active).length ?? 0;
     const before = sentImage ? read(conv) : 1;
     setStage(before ? "Menyusun jawaban…" : "Membaca gambar…");
     const stopStage = before ? () => {} : startPolling(async () => read(await api<Conv>(`/api/mentor/conversations/${conv.conversation_id}?limit=1`)) > 0
@@ -627,7 +628,7 @@ function TurnView({ t, retry, onRetry, onSnapshot, busy, hideFollowUp, image }: 
       {t.status === "PENDING" && <div className="msg ai muted">Sedang diproses…</div>}
       {t.status === "FAILED" && t.error && (
         <div className="msg error" role="alert">
-          {t.error.message === OBSERVER_TRUNCATED ? t.error.message : ERROR_TEXT[t.error.code] ?? t.error.message}{" "}
+          {[OBSERVER_TRUNCATED, OBSERVER_INCOMPLETE].includes(t.error.message) ? t.error.message : ERROR_TEXT[t.error.code] ?? t.error.message}{" "}
           {t.error.retryable && (retry
             ? <button type="button" onClick={() => onRetry(retry)} disabled={busy}>Coba lagi</button>
             : <span className="small">Input asli pesan lama ini tidak tersimpan, jadi tidak bisa diulang persis. Kirim sebagai pesan baru.</span>)}

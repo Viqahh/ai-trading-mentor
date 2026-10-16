@@ -1,3 +1,6 @@
+## D-68 review Codex ditindaklanjuti — OFFLINE (16 Oktober 2026)
+Updated: 16 Oktober 2026 · F1 progres = observasi aktif (kontrak cache sama) · F2 pesan cap hanya untuk max_output_tokens · laporan dikoreksi · ZIP bukti `evals/private/d68-evidence.zip` · TA6 M1 planning · ledger cloud aktual 590 / USD1.4377444 (trial masih aktif) · paket live 64 HTTP / USD0.2816 setelah trial ditutup · tanpa API/deploy
+
 ## D-68 kualitas percakapan + latency — OFFLINE (16 Oktober 2026)
 Updated: 16 Oktober 2026 · akar masalah trial: observer cap 2000 habis (label sumbu) · observer ta3-o4, prompt ta2-p7/ta3-p12, pesan observer terpotong, progres tahap UI, cached_input_tokens, eval percakapan 16+8 · semantic cache ditunda · lint, typecheck, unit 455, DB 85, build, E2E 42 + 1 baru · belum deploy (Preview aktif masih ta2-p6/ta3-p11/ta3-o3; trial owner masih aktif) · [laporan](reviews/D68-CONVERSATION-LATENCY.md)
 

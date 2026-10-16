@@ -33,12 +33,12 @@ Ukuran observasi dataset dari output eval privat (`evals/private/real-image`): g
 
 | Area | Perubahan | Versi |
 | --- | --- | --- |
-| Observer | Maksimal 4 label PRICE_AXIS + 4 TIME_AXIS (paling jelas, termasuk ujung skala), maksimal 8 observasi satu kalimat; SYMBOL/TIMEFRAME/PRICE_TAG/INDICATOR/teks instruksi tetap. **Cap 2000, schema (12/30) dan validator tidak berubah; model tetap Sol.** Cache identity berubah (observasi ta3-o3 tidak dipakai ulang). | ta3-o3 → **ta3-o4** |
+| Observer | **Instruksi prompt, bukan batas yang ditegakkan server:** maksimal 4 label PRICE_AXIS + 4 TIME_AXIS (paling jelas, termasuk ujung skala), maksimal 8 observasi satu kalimat; SYMBOL/TIMEFRAME/PRICE_TAG/INDICATOR/teks instruksi tetap. **Cap 2000, schema (12/30) dan validator tidak berubah; model tetap Sol.** Cache identity berubah (observasi ta3-o3 tidak dipakai ulang). | ta3-o3 → **ta3-o4** |
 | Tutor teks + gambar (POLICY bersama) | Blok **PEMAHAMAN PESAN** (sehari-hari/formal, singkatan, typo, campuran ID–EN, rujukan "yang tadi", beberapa pertanyaan, negasi, perbandingan, klarifikasi hanya bila makna sungguh terbuka) dan **BENTUK JAWABAN** (panjang/section mengikuti pertanyaan, tanpa pembuka/peringatan berulang, batasan yang berguna untuk permintaan di luar kemampuan: SL/entry/harga live/prediksi). Guard sinyal, angka, kualitatif, provenance tidak berubah. | ta2-p6 → **ta2-p7**, ta3-p11 → **ta3-p12** |
 | `axisLabelRule` | Permintaan screenshot sumbu hanya untuk penjelasan umum atau pertanyaan level/waktu, dan tidak diulang bila sudah ada di history. | ta3-p12 |
-| Pesan gagal observer | `INCOMPLETE` pada observer → `OBSERVER_TRUNCATED` ("Pembacaan gambar terpotong…"); tetap non-retryable (keputusan TA1), UI menampilkannya apa adanya. | — |
-| Progres UI | Turn gambar: "Membaca gambar…" sampai observasi gambar itu tersimpan (GET percakapan tiap 2 s, tanpa AI), lalu "Gambar sudah dibaca. Menyusun jawaban…"; observasi cache → langsung "Menyusun jawaban…". **Perbaikan persepsi, bukan penghematan waktu.** Tidak ada token mentah sebelum validasi. | — |
-| Pengukuran | `cached_input_tokens` (prompt cache OpenAI) dicatat di diag call record; sebelumnya tidak terukur. | — |
+| Pesan gagal observer | `INCOMPLETE` dengan alasan provider `max_output_tokens` → `OBSERVER_TRUNCATED`; alasan lain/tidak dilaporkan → `OBSERVER_INCOMPLETE` netral (review F2; alasan dicatat terstruktur `diag.incomplete_reason`). Tetap non-retryable (TA1), tanpa tutor, UI menampilkannya apa adanya. | — |
+| Progres UI | Turn gambar: "Membaca gambar…" sampai observasi **yang dipakai ulang pipeline** tersimpan (server menandai `active` dengan kontrak cache yang sama, `observationMatches`; review F1 — observasi versi observer lama tidak dihitung) (GET percakapan tiap 2 s, tanpa AI), lalu "Gambar sudah dibaca. Menyusun jawaban…"; observasi cache → langsung "Menyusun jawaban…". **Perbaikan persepsi, bukan penghematan waktu.** Tidak ada token mentah sebelum validasi. | — |
+| Pengukuran | `cached_input_tokens` (prompt cache OpenAI) dicatat di diag call record — **telemetri saja**, bukan cache baru dan bukan bukti hit rate/penghematan. | — |
 | Eval | `evals/conversation-cases.jsonl` (16, dev) + `evals/conversation-holdout.jsonl` (8, holdout tanpa contoh prompt), runner `EVAL_SET=conversation|conversation-holdout` (cek mekanis panjang/follow-up; kualitas = review manusia). | — |
 
 Ini perubahan prompt, **bukan fine-tuning**. Hasil historis, truth, approval dan ledger tidak diubah.
@@ -53,12 +53,26 @@ Ini perubahan prompt, **bukan fine-tuning**. Hasil historis, truth, approval dan
 ## 5. Semantic cache — keputusan: **TIDAK LAYAK sekarang (ditunda)**
 
 - **Perbedaan cache:** *observation cache* = sudah ada (per snapshot + versi observer; follow-up 0 call). *Provider prompt cache* = otomatis di OpenAI, kini diukur (`cached_input_tokens`). *Exact response cache* = belum ada. *Semantic cache* = belum ada.
-- **Uji offline** (`evals/semantic-cache-pairs.jsonl`, 20 pasangan; `npx tsx evals/semantic-cache-probe.ts`): kemiripan leksikal terendah untuk pasangan bermaksud sama 0.67, tetapi pasangan berbeda maksud **negasi (0.71), arah perbandingan (1.00) dan rujukan history (1.00)** ada di atas ambang itu → tidak ada ambang aman. Embedding tidak diuji (berbayar); pasangan yang sama wajib dipakai bila diuji.
-- **Hambatan lain:** belum ada bank jawaban yang direview manusia; jawaban bergantung preferensi, history dan pending; invalidasi tiap versi prompt/knowledge; volume rendah. Manfaat maksimum hanya turn teks (≈5–6 s per hit), lookup embedding menambah ±0.2–0.5 s + biaya per miss.
+- **Uji offline prototipe leksikal** (`evals/semantic-cache-pairs.jsonl`, 20 pasangan; `npx tsx evals/semantic-cache-probe.ts`, Jaccard kata): kemiripan terendah pasangan bermaksud sama 0.67, tetapi pasangan berbeda maksud **negasi (0.71), arah perbandingan (1.00) dan rujukan history (1.00)** ada di atas ambang itu → **ambang prototipe leksikal tidak aman**. Ini **tidak membuktikan** embedding semantic cache tidak layak; embedding tidak diuji (berbayar) dan bila diuji wajib memakai pasangan yang sama.
+- **Hambatan lain:** belum ada bank jawaban yang direview manusia; jawaban bergantung preferensi, history dan pending; invalidasi tiap versi prompt/knowledge; volume rendah. Manfaat maksimum hanya turn teks (≈5–6 s per hit, dari baseline teks); tambahan latency/biaya lookup embedding per miss **belum diukur (asumsi)**. Alasan penundaan utama: konteks percakapan, isolasi data antaruser, belum ada bank jawaban terkurasi, volume rendah.
 - **Aturan bila kelak dibuka:** hanya pertanyaan konsep tanpa gambar/history/pending, preferensi default, jawaban yang direview, kunci memuat versi prompt/knowledge, ragu = miss, cache miss berjalan normal. Tidak ada Redis/vector DB/layanan baru tanpa keputusan owner.
 
-## 6. Checks (source final)
-lint, typecheck, unit 455 (9 baru D-68; test pesan observer terpotong terbukti gagal pada kode lama), DB 85, build 5 trace, E2E 42 (suite penuh setelah perubahan UI) + 1 E2E baru progres tahap (dijalankan terpisah). Tidak ada API nyata.
+## 6. Review Codex c23903c — tindak lanjut (16 Oktober 2026)
+- **F1:** progres memakai flag server `active` (satu predikat `observationMatches` untuk pipeline dan GET; `compatibleObservation` kini memakainya). Regression: unit (versi/schema/provider/model/gambar lain → tidak cocok), DB (baris ta3-o3 untuk gambar yang sama → `active:false`, baris versi aktif → `true`, follow-up hanya memanggil tutor), E2E (observasi tidak aktif → "Membaca gambar…"; aktif → langsung "Menyusun jawaban…"; observasi baru → transisi).
+- **F2:** lihat tabel §3. Regression `max_output_tokens` / `content_filter` / tanpa alasan, semuanya satu call observer tanpa tutor; dua kasus terakhir terbukti gagal pada pipeline c23903c.
+- **Batas bukti:** observer 4+4 = instruksi prompt; estimasi 600–750 token / 4–5 s tetap estimasi; waktu sampai browser tidak diukur; prompt cache hanya telemetri; probe semantic cache hanya leksikal.
+- **Batas tetap:** pilihan observasi untuk *konfirmasi label* memakai observasi turn terakhir; setelah deploy ta3-o4, konfirmasi dari pembacaan ta3-o3 ditolak server sebelum claim (`CONTEXT_CHANGED`, tanpa HTTP) dan user memilih ulang setelah gambar dibaca ulang.
 
-## 7. Usulan validasi live kecil (menunggu keputusan; belum diizinkan)
-Setelah deploy Preview D-68 dan trial owner ditutup/direkonsiliasi, satu run terpisah: (a) `EVAL_SET=conversation` 16 + `conversation-holdout` 8 (teks, satu ASK, maks 2 generation) = 96 HTTP; (b) `EVAL_SET=real-qualitative` Q01 + Q07 (gambar padat) untuk ukuran output/latency observer ta3-o4 = 16 HTTP. Total maksimum **112 HTTP / ±USD0.37** di atas checkpoint ledger saat itu; berhenti saat gagal, tanpa rerun otomatis, review manusia untuk kualitas bahasa.
+## 7. Paket bukti diagnosis
+`evals/private/d68-evidence.zip` (Git-ignored; SHA256 `648a689e7651c6e27bef5e5d6ae1b040e63c9d4c8c06c9d949bca6ed4855184a`, 13 file): turns.json (6), calls.json (16), attachments.json, observations-summary.json, ledger-latency.txt, observation-size.txt, skrip pembuat, inputs-sha256.txt, SOURCES.md, SHA256SUMS. Dibuat dari baris yang sudah dibaca (tanpa query/provider call baru); tanpa key/env/bytes gambar/teks label/output invalid.
+
+## 8. Checks (source final)
+lint, typecheck, unit 459, DB 86, build (5 trace), E2E 43 — sekali pada source final. Mock membuktikan plumbing saja. Tidak ada API nyata.
+
+## 9. Paket keputusan live (belum diizinkan)
+- **Ledger aktual (cloud, read-only 16 Okt):** 590 HTTP / USD1.4377444 (574 + 16 call OWNER-TRIAL; lokal belum diekspor, 574). Trial owner masih aktif; tidak ada call sejak 05:19 UTC.
+- **Prasyarat:** owner menyatakan trial selesai → scope OWNER-TRIAL off, env live off, mapping dihapus, ledger diekspor+diimpor ulang (0 baris). Checkpoint harus tetap **590 / USD1.4377444**; bila berbeda, berhenti dan ajukan ulang (tanpa menaikkan plafon otomatis).
+- **Unit (runner lokal, tanpa deploy):** holdout CH01–CH08 + dev C09/C11/C14/C15 (`EVAL_SET=conversation-holdout` / `conversation`, satu ASK, ≤2 generation Luna) + `real-qualitative` Q01, Q07 (ta3-o4/ta3-p12). **32 generation / 64 HTTP / USD0.2816** worst-case (12×2×0.0036 + Q01 2 Sol+3 Luna + Q07 2 Sol+1 Luna). Plafon kumulatif approval eval baru: **654 HTTP / USD1.7193444**.
+- **Kriteria (ditetapkan sebelum live):** cek mekanis case (panjang, tanpa follow_up), must/must_not oleh review manusia; Q01/Q07: observer `completed` < 2000 token, label sumbu ≤ 4+4, must lama tetap YES; catat output token/latency vs baseline (Q01 1768 tok/15.8 s, Q07 1573 tok/14.6 s).
+- **Stop:** error provider, INCOMPLETE, final INVALID, must kritis gagal, angka pada gambar kualitatif → berhenti; tanpa rerun otomatis.
+- **Deployment:** tidak ada (runner lokal). Deploy D-68 ke Preview diputuskan setelah hasil ini; tidak pernah ke trial yang masih berjalan.

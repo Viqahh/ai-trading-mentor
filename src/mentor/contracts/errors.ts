@@ -26,8 +26,11 @@ export const ERRORS = {
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;
-/** D-68: observer output cut at its token cap (OWNER-TRIAL R01). Shown as is: the generic OUTPUT_INVALID text blamed the mentor's answer. */
+/** D-68: observer output cut at its token cap (OWNER-TRIAL R01; provider reason max_output_tokens only). Shown as is: the generic
+ * OUTPUT_INVALID text blamed the mentor's answer. */
 export const OBSERVER_TRUNCATED = "Pembacaan gambar terpotong karena terlalu banyak teks pada gambar, jadi tidak dipakai (jatah uji tetap terpakai). Coba kirim gambar yang dipotong ke area chart utama.";
+/** D-68 review F2: incomplete observer reading for another or unreported reason — no guess at the cause. */
+export const OBSERVER_INCOMPLETE = "Pembacaan gambar tidak selesai di penyedia AI, jadi tidak dipakai (jatah uji tetap terpakai).";
 
 export type ApiError = { code: ErrorCode; message: string; retryable: boolean; request_id: string };
 

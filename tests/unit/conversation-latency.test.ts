@@ -5,11 +5,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildImagePrompt, buildObserverPrompt, buildPrompt, IMAGE_PROMPT_VERSION, OBSERVER_VERSION, PROMPT_VERSION } from "@/mentor/core/compile";
 import { ImageObservation } from "@/mentor/contracts/context";
-import { OBSERVER_TRUNCATED } from "@/mentor/contracts/errors";
+import { OBSERVER_INCOMPLETE, OBSERVER_TRUNCATED } from "@/mentor/contracts/errors";
 import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
 import { INITIAL_STATE } from "@/mentor/contracts/turn";
 import { loadConfig } from "@/mentor/core/config";
-import { observeAndTeach, type ImageIO, type ImageTrace } from "@/mentor/image-turn";
+import { observationMatches, observerConfig, observeAndTeach, type ImageIO, type ImageTrace } from "@/mentor/image-turn";
 import { ProviderError, type Provider } from "@/mentor/providers/gemini";
 import { diagnose } from "@/mentor/providers/openai";
 
@@ -55,19 +55,34 @@ describe("D-68 prompts", () => {
   });
 });
 
-describe("D-68 truncated observer reading", () => {
-  it("INCOMPLETE observer → OBSERVER_TRUNCATED (not 'jawaban mentor tidak lolos'), still non-retryable, no tutor call", async () => {
+describe("D-68 incomplete observer reading (review F2: the cause is the provider's reason, never a guess)", () => {
+  const run = async (reason: string | null) => {
     let calls = 0;
-    const provider: Provider = async () => { calls++; throw new ProviderError("INCOMPLETE", "response status incomplete (max_output_tokens)", 200); };
+    const diag = { model: "gpt-6-sol", interaction_status: "incomplete", http_status: 200, error_codes: null, input_tokens: 3520, output_tokens: 2000,
+      thought_tokens: 69, output_present: true, continuation_token_present: null, incomplete_reason: reason };
+    const provider: Provider = async () => { calls++; throw new ProviderError("INCOMPLETE", `response status incomplete${reason ? ` (${reason})` : ""}`, 200, diag); };
     const io = { snapshot: async () => ({ fixture_hash: "f".repeat(64) }), cachedObservation: async () => null,
       imageData: async () => ({ mime: "image/png", data: "AAAA" }) } as unknown as ImageIO;
     const trace: ImageTrace = { calls: [], modelUsed: null, modelResolved: null };
     const r = await observeAndTeach({ io, snapshotId: "aaaaaaaa-0000-4000-8000-000000000000", action: "ASK", message: "dimana stop loss gambar ini?",
       state: INITIAL_STATE, selector: { source_type: "UPLOADED_IMAGE", attachment_id: "aaaaaaaa-0000-4000-8000-000000000000" } as never, resolution: null,
       provider, cfg: loadConfig({ MENTOR_OBSERVER_MODEL: "gpt-6-sol" }), now: () => 0, trace });
-    expect(calls).toBe(1);
+    expect(calls).toBe(1); // fail-closed: no repair, no tutor
     expect(trace.calls.map((c) => [c.stage, c.error_class])).toEqual([["OBSERVER", "INCOMPLETE"]]);
-    expect(r.failure).toMatchObject({ code: "OUTPUT_INVALID", message: OBSERVER_TRUNCATED, retryable: false });
+    return r.failure;
+  };
+  it("max_output_tokens → OBSERVER_TRUNCATED (not 'jawaban mentor tidak lolos'), still non-retryable", async () =>
+    expect(await run("max_output_tokens")).toMatchObject({ code: "OUTPUT_INVALID", message: OBSERVER_TRUNCATED, retryable: false }));
+  it.each(["content_filter", null])("reason %s → neutral OBSERVER_INCOMPLETE, never 'terlalu banyak teks'", async (reason) => {
+    const f = await run(reason);
+    expect(f).toMatchObject({ code: "OUTPUT_INVALID", message: OBSERVER_INCOMPLETE, retryable: false });
+    expect(f!.message).not.toMatch(/terlalu banyak teks|dipotong/);
+  });
+  it("the OpenAI adapter keeps incomplete_details.reason as a structured diag field", () => {
+    const d = diagnose({ model: "gpt-6-sol", status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, output_text: "{",
+      usage: { input_tokens: 3520, output_tokens: 2000, output_tokens_details: { reasoning_tokens: 69 }, total_tokens: 5520 } } as never);
+    expect(d.incomplete_reason).toBe("max_output_tokens");
+    expect(diagnose({ model: "x", status: "completed", output_text: "{}" } as never).incomplete_reason).toBeNull();
   });
 
   it("OpenAI diag records prompt-cache hits (cached_input_tokens) for latency/cost measurement", () => {
@@ -98,5 +113,17 @@ describe("D-68 eval sets", () => {
     const pairs = read("evals/semantic-cache-pairs.jsonl");
     const diff = pairs.filter((p) => !p.same_intent).map((p) => p.kind).join(" ");
     for (const k of ["negasi", "arah perbandingan", "bergantung history", "tingkat detail", "konteks instrumen"]) expect(diff).toContain(k);
+  });
+});
+
+describe("D-68 review F1: only a reading under the active cache contract counts as already read", () => {
+  const cfg = observerConfig(loadConfig({ MENTOR_OBSERVER_MODEL: "gpt-6-sol" }));
+  const sha = "a".repeat(64);
+  const row = { observer_version: cfg.observer_version, observation_schema_version: cfg.observation_schema_version, provider: cfg.provider, model_requested: cfg.model_requested, image_sha256: sha };
+  it("the current version/schema/provider/model/image matches; each older or different field does not", () => {
+    expect(observationMatches(row, cfg, sha)).toBe(true);
+    for (const old of [{ observer_version: "ta3-o3" }, { observation_schema_version: 0 }, { provider: "legacy" }, { model_requested: "gpt-6-luna" }, { image_sha256: "b".repeat(64) }])
+      expect(observationMatches({ ...row, ...old }, cfg, sha)).toBe(false);
+    expect(observationMatches({ ...row, image_sha256: "b".repeat(64) }, cfg, null)).toBe(true); // hash unknown: same as the DB query before
   });
 });

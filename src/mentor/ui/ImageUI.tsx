@@ -10,7 +10,7 @@ export type Att = {
 };
 export type ImageView = {
   snapshot_id: string; attachment: Att; user_claimed: { symbol: string | null; timeframe: string | null } | null;
-  observations: { id: string; payload: ImageObservation }[];
+  observations: { id: string; payload: ImageObservation; /** server: the reading the next attempt reuses (cache contract) */ active?: boolean }[];
   resolutions: { field: "symbol" | "timeframe"; choice: "LABEL" | "CLAIM" | "UNKNOWN"; value: string | null; turn_id: string; observation_id: string; effective: boolean }[];
   /** D-66, decided by the server from the image hash; missing → false (only the reviewed test image) */ price_confirmable?: boolean;
 };

@@ -55,6 +55,7 @@ export function diagnose(r: Response): ProviderDiag {
     output_tokens: num(r.usage?.output_tokens),
     thought_tokens: num(r.usage?.output_tokens_details?.reasoning_tokens),
     cached_input_tokens: num(r.usage?.input_tokens_details?.cached_tokens),
+    incomplete_reason: typeof r.incomplete_details?.reason === "string" ? r.incomplete_details.reason : null,
     output_present: typeof r.output_text === "string" && r.output_text.length > 0,
     continuation_token_present: null, // not applicable to foreground Responses
   };

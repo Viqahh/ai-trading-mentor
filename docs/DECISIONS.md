@@ -775,6 +775,7 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - **Perubahan:** observer ta3-o4 (maks 4 label per sumbu, 8 observasi singkat; cap/schema/validator/model tetap); POLICY ta2-p7/ta3-p12 (pemahaman pesan + bentuk jawaban + batasan yang berguna); axisLabelRule kondisional; pesan `OBSERVER_TRUNCATED`; progres tahap UI nyata; `cached_input_tokens`; eval percakapan dev 16 + holdout 8.
 - **Semantic cache:** ditunda — probe offline menunjukkan negasi/arah/rujukan history tidak terpisahkan oleh kemiripan; belum ada jawaban yang direview.
 - **Batas:** belum ada bukti model nyata; deploy dan validasi live menunggu keputusan owner. Laporan: [D68](reviews/D68-CONVERSATION-LATENCY.md).
+- **Review Codex c23903c** ([review](reviews/D68-CONVERSATION-LATENCY-INDEPENDENT-REVIEW.md)): F1 progres hanya dari observasi yang cocok kontrak cache aktif (`observationMatches`, flag `active` di GET); F2 pesan cap hanya untuk `incomplete_reason = max_output_tokens`, selain itu netral; klaim latency/cache dibatasi; ZIP bukti diagnosis; TA6 M1 planning ([TA6-M1](phases/TA6-M1.md)). Versi prompt/observer tidak berubah.
 
 ## D-67 — Persiapan trial app owner dengan gambar dataset yang diizinkan (16 Oktober 2026, offline)
 - **Keputusan owner:** satu batch persiapan offline; tanpa API, deploy atau aktivasi.

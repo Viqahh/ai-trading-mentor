@@ -1,3 +1,6 @@
+## TA6 M1 keamanan dan beban — IMPLEMENTED offline (16 Oktober 2026)
+Updated: 16 Oktober 2026 · rate limit per jalur (Postgres, bersama lintas deployment) · slot turn atomik 2/user, 10/project (trigger + advisory lock) · ownership dua akun · RLS JWT A/B/anon 13 tabel + 14 RPC = 42501 · log tanpa data · audit nilai secret di bundle · load test provider tiruan (penolakan tanpa baris/AI) · migration additive lokal saja · koreksi laporan D-68 (prompt cache, batas latency, deviasi stop) + ZIP `evals/private/d68-live-evidence.zip` · tanpa API/deploy · [hasil + paket rilis](reviews/TA6-M1-RESULT.md)
+
 ## D-68 validasi live — 14/14 DONE, 0 repair (16 Oktober 2026)
 Updated: 16 Oktober 2026 · trial OWNER-TRIAL ditutup (scope off, env off, mapping dihapus) · checkpoint 590 / USD1.4377444 cocok · CH01–CH08, C09/C11/C14/C15, Q01, Q07: semua primer, must YES (review agent) · observer Q01 1220 tok/12.8 s, Q07 1098 tok/11.8 s (baseline 1768/15.8, 1573/14.6), 4+4 dipatuhi · pemakaian 34 HTTP / USD0.0607689 · lokal = cloud = 624 / USD1.4985133 · tanpa deploy · [hasil](reviews/D68-LIVE-RESULT.md)
 

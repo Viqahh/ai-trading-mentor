@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "m1-load-test",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["MENTOR_TEST_PROVIDER=1", "OPENAI_API_KEY=", "GEMINI_API_KEY=", "MENTOR_IMAGE_ENABLED=true", "MENTOR_APP_ORIGIN=http://127.0.0.1:3200", "npx", "next", "dev", "-p", "3200", "-H", "127.0.0.1"],
+      "port": 3200
+    }
+  ]
+}

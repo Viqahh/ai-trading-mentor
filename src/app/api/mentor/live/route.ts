@@ -21,4 +21,4 @@ export const POST = route(async ({ db, userId, req }) => {
   if (live.origin && req.headers.get("origin") !== live.origin) throw new MentorError("FORBIDDEN", "Origin tidak diizinkan.");
   await live.consent(userId);
   return live.access(userId);
-});
+}, { rate: "live" });

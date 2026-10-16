@@ -13,4 +13,4 @@ export const POST = route(({ req, db, userId, params, body, requestId }) => {
   if (live?.origin && req.headers.get("origin") !== live.origin) throw new MentorError("FORBIDDEN", "Origin tidak diizinkan.");
   return runTurn(db, userId, params.id, body, { cfg: live ? { ...cfg, requireResolvedModel: true } : cfg,
     provider: cfg.useTestProvider ? getProvider(cfg) : null, live, requestId });
-});
+}, { rate: "turn" });

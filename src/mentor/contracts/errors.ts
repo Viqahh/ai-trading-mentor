@@ -39,6 +39,7 @@ export class MentorError extends Error {
     public code: ErrorCode,
     message: string,
     public retryable: boolean = ERRORS[code].retryable,
+    /** seconds, sent as Retry-After (TA6 M1 rate limits and turn slots) */ public retryAfter?: number,
   ) {
     super(message);
   }

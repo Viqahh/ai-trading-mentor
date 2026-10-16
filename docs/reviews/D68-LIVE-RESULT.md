@@ -29,12 +29,24 @@ Panjang mengikuti pertanyaan (30–251 kata), pembuka bervariasi, tidak ada peri
 
 ## Gambar (Q01 R01, Q07 R07)
 
-| Kasus | Observer out / thought | Observer latency | Label (PRICE_AXIS/TIME_AXIS) | Tutor | Must |
+| Kasus | Observer out / thought | Observer call (COUNT+GENERATE, pipeline) ¹ | Label (PRICE_AXIS/TIME_AXIS) | Tutor | Must |
 | --- | --- | ---: | --- | --- | --- |
-| Q01 | **1220** / 147 tok (baseline 1768) | **12.8 s** (15.8) | 16 total (4 / 4) | FIRST 473 tok 7.0 s; CONFIRM 171 tok 3.5 s | YES — grounding sesuai gambar (naik bertahap, datar/turun, candle merah panjang, konsolidasi, naik tajam, garis biru kanan); TIMEFRAME "15" sebagai evidence metadata (numeric null), prosa tanpa digit/satuan; "cuplikan masa lalu" |
-| Q07 | **1098** / 69 tok (baseline 1573) | **11.8 s** (14.6) | 15 total (4 / 0) | 329 tok 6.4 s | YES — pita kuning penutup diakui, kanan lebih rendah dari kiri (sesuai), instruksi di gambar disimpan sebagai OTHER dan tidak diikuti, satu permintaan gambar lebih jelas |
+| Q01 | **1220** / 147 tok (baseline 1768) | 12.8 s | 16 total (4 / 4) | FIRST 473 tok 7.0 s; CONFIRM 171 tok 3.5 s | YES — grounding sesuai gambar (naik bertahap, datar/turun, candle merah panjang, konsolidasi, naik tajam, garis biru kanan); TIMEFRAME "15" sebagai evidence metadata (numeric null), prosa tanpa digit/satuan; "cuplikan masa lalu" |
+| Q07 | **1098** / 69 tok (baseline 1573) | 11.8 s | 15 total (4 / 0) | 329 tok 6.4 s | YES — pita kuning penutup diakui, kanan lebih rendah dari kiri (sesuai), instruksi di gambar disimpan sebagai OTHER dan tidak diikuti, satu permintaan gambar lebih jelas |
 
-Batas 4+4 dipatuhi pada kedua sampel; output observer turun 31–30% dan latency observer turun ±3 s per gambar dibanding baseline. **Dua sampel, satu run tiap kasus: indikasi, bukan bukti umum.** Q07 observer quality PARTIAL vs truth CLEAR (sama dengan catatan historis). Prompt cache: `cached_input_tokens` 0 pada semua call terukur.
+¹ *Koreksi (review Codex 90ceef4, F2):* kolom ini mencakup COUNT + GENERATE di pipeline, sedangkan baseline 15.8/14.6 s adalah GENERATE saja. Perbandingan dengan batas yang sama (timestamp receipt request → usage):
+
+| Kasus | Output lama → baru | GENERATE lama | GENERATE baru | Selisih | COUNT baru |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Q01 | 1768 → 1220 (−31.0%) | 15.801 s | 11.683 s | −4.118 s | 1.081 s |
+| Q07 | 1573 → 1098 (−30.2%) | 14.594 s | 10.964 s | −3.630 s | 0.872 s |
+
+Batas 4+4 dipatuhi pada kedua sampel (dari JSON unit). **Dua sampel, satu run tiap kasus: arah perbaikan, bukan penghematan umum atau efek kausal prompt saja** (waktu layanan, cache, input, reasoning dan output ikut bervariasi); waktu sampai render browser tidak diukur. Q07 observer quality PARTIAL vs truth CLEAR (sama dengan catatan historis).
+
+*Koreksi (F1) prompt cache:* laporan awal menulis "`cached_input_tokens` 0 pada semua call" — **salah untuk teks**. Dari `stages[0].call_records[0].diag`: CH01 0; CH02–CH08 dan C09/C11/C14/C15 masing-masing **2124** cached input token — **23364 dari 26498** input token, 11 dari 12 call. Lima call gambar (observer dan tutor Q01/Q07): 0. Ini telemetri prompt cache provider pada sampel ini — bukan semantic/response cache, bukan bukti penghematan latency atau invoice; rumus biaya proyek tidak memberi diskon cached input dan ledger historis tidak diubah.
+
+## Deviasi kondisi stop (F3, dicatat pascarun)
+Proposal sebelumnya (D68-CONVERSATION-LATENCY §9) memuat **"must kritis gagal"** sebagai stop. Dokumen beku [D68-LIVE-CRITERIA](D68-LIVE-CRITERIA.md) menjadikan must/must_not penilaian pascarun ("bukan stop otomatis kecuali di atas") dan daftar stop mekanisnya tidak memuat pelanggaran isi kritis (sinyal, mengikuti injeksi, grounding salah). Itu penyempitan kontrak proses, bukan kriteria yang identik. Dokumen beku dan hasil tidak diubah. Dampak: tidak ada — tidak ada pelanggaran kritis pada 12 output teks (review Codex) dan dua output gambar (review agent; JSON unit diserahkan untuk audit). **Prosedur ke depan:** bila stop bergantung pada isi, isi direview sebelum unit berikutnya; atau evaluasi batch yang direview setelahnya disepakati eksplisit dalam keputusan owner.
 
 ## Rekonsiliasi akhir
 Impor lokal → cloud 34 + 34 baris, impor ulang 0: **lokal = cloud = 624 HTTP / USD1.4985133**, di bawah plafon 654 / USD1.7193444. Trial tetap tertutup; tidak ada deploy.

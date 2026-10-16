@@ -1,6 +1,8 @@
-# TA6 M1 — keamanan dan beban (PLANNING, 16 Oktober 2026)
+# TA6 M1 — keamanan dan beban (IMPLEMENTED offline, 16 Oktober 2026)
 
-**Status: PLANNING, belum diimplementasikan.** Rancangan konkret untuk satu keputusan owner "mulai M1". Tanpa layanan berbayar baru, tanpa semantic cache. SSO Vercel Preview hanya melindungi deployment Preview; **itu bukan authorization aplikasi** dan tidak ada di Production/publik.
+**Status: IMPLEMENTED offline (lokal), belum di cloud/Preview.** Hasil dan paket rilis: [TA6-M1-RESULT](../reviews/TA6-M1-RESULT.md). Teks di bawah adalah rancangan planning (riwayat; tabel inventaris = keadaan sebelum M1).
+
+*Planning asli:* Rancangan konkret untuk satu keputusan owner "mulai M1". Tanpa layanan berbayar baru, tanpa semantic cache. SSO Vercel Preview hanya melindungi deployment Preview; **itu bukan authorization aplikasi** dan tidak ada di Production/publik.
 
 ## 1. Inventaris: ada vs gap (dari kode/migration/test, 16 Okt 2026)
 

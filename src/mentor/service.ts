@@ -27,6 +27,7 @@ import { HistoricalSnapshot, ImageObservation, safeEnvelope, safeObservation, ty
 import { FIXTURE_ID, makeSnapshot, checkContextBinding, bindOutcomeState } from "./context/historical";
 import { processImage } from "./context/image";
 import { rpc } from "./storage/rpc";
+import { logError } from "./core/log";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
@@ -375,7 +376,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     // Any post-claim error must release the turn (FAILED), not leave it PENDING until the lease expires.
     outcome = null;
     failure = e instanceof MentorError ? e : new MentorError("INTERNAL", "Terjadi kesalahan server.");
-    if (!(e instanceof MentorError)) console.error(JSON.stringify({ event: "mentor_error", request_id: deps.requestId, message: String(e) }));
+    if (!(e instanceof MentorError)) logError(deps.requestId, e);
   }
   if (trace.calls.length) ({ calls, modelUsed, modelResolved } = trace);
 

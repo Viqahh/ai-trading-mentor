@@ -126,7 +126,9 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     const s = scripted([observation()], [tutor()]);
     await runTurn(db, A, conv, await body(conv, att), deps(s.p));
     const { data: cur } = await db.from("mentor_image_observations").select("*").eq("snapshot_id", att).single();
-    const { id: _id, created_at: _c, ...copy } = cur!;
+    const copy = { ...cur! };
+    delete copy.id;
+    delete copy.created_at;
     const ins = await db.from("mentor_image_observations").insert({ ...copy, observer_version: "ta3-o3" }); // a pre-D-68 reading of the same image
     expect(ins.error).toBeNull();
     const g = await getConversation(db, A, conv, null, 25, cfg);

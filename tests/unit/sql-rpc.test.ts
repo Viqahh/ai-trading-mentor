@@ -47,6 +47,8 @@ beforeAll(async () => {
     alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   `);
   for (const f of readdirSync("supabase/migrations").sort()) await pg.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+  // These SQL tests leave live PENDING turns of one user on purpose; turn slots (M1) are tested in tests/db/m1-limits.test.ts.
+  await pg.exec("update public.mentor_turn_limits set max_user = 1000, max_global = 1000");
 });
 
 describe("migration SQL (PGlite)", () => {

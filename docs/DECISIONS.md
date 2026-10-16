@@ -770,6 +770,12 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - Tidak membuka upload chart nyata di app, TA4 atau Production.
 - **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu. Review ulang Codex atas `a9003e9`: F1/F2 CLOSED offline; kriteria region dikunci sebelum live.
 
+## D-69 — TA6 M1 keamanan dan beban (16 Oktober 2026, offline)
+- **Keputusan owner:** implementasi M1 offline satu batch; migration additive lokal tanpa reset; tanpa API/deploy/migration cloud/aktivasi; signup dan live off.
+- **Perubahan:** limiter Postgres per jalur (`mentor_rate_hit`, cleanup pg_cron), slot turn atomik (trigger `mentor_turn_slot`, `mentor_turn_limits` 2/10), 429 + Retry-After, IP hanya `x-real-ip` di Vercel, log tersanitasi, audit nilai secret postbuild, test ownership dua akun + RLS JWT penuh, load test provider tiruan. Prompt/model/guard/budget tidak berubah.
+- **Batas:** belum di cloud; load test lokal `next dev`; nilai rate limit Supabase Auth cloud belum dibaca. [Hasil](reviews/TA6-M1-RESULT.md).
+- **D-68 laporan:** koreksi prompt cache (teks 23364/26498 cached) dan batas latency (GENERATE vs GENERATE), deviasi kondisi stop dicatat; dokumen kriteria beku tidak diubah.
+
 ## D-68 — Kualitas percakapan dan latency dari bukti trial (16 Oktober 2026, offline)
 - **Alasan:** turn OWNER-TRIAL "dimana stop loss gambar ini?" gagal karena observer Sol habis cap 2000 (30 label, mayoritas angka skala sumbu); follow-up screenshot dipaksa untuk pertanyaan yang tidak membutuhkannya; kerangka jawaban kaku. Observer = ±65% waktu turn gambar baru.
 - **Perubahan:** observer ta3-o4 (maks 4 label per sumbu, 8 observasi singkat; cap/schema/validator/model tetap); POLICY ta2-p7/ta3-p12 (pemahaman pesan + bentuk jawaban + batasan yang berguna); axisLabelRule kondisional; pesan `OBSERVER_TRUNCATED`; progres tahap UI nyata; `cached_input_tokens`; eval percakapan dev 16 + holdout 8.

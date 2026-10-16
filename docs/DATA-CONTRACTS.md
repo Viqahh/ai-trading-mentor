@@ -20,7 +20,7 @@ Indicator value: {indicator_id, name, value, candle_id, computed_by, parameters}
 Hitung nilai numerik deterministik di server bila diperlukan dan terdokumentasi; LLM menjelaskan hasilnya. Baseline MVP tidak menghitung indikator baru tanpa kebutuhan fase.
 
 ## 3. Image observation
-ImageObservation: {snapshot_id, quality, symbol, timeframe, observations[], readable_labels[], uncertainties[], needs_clarification}.
+ImageObservation: {snapshot_id, quality, symbol, timeframe, observations[], readable_labels[], uncertainties[], needs_clarification}. GET conversation `images[].observations[].active` (D-68): pembacaan yang dipakai ulang attempt berikutnya (kontrak cache `observationMatches`).
 quality: CLEAR / PARTIAL / UNREADABLE / NOT_A_CHART.
 observations: {evidence_id, description, region: bounding_box|null}; deskripsi visual, bukan kepastian strategi.
 readable_labels: {evidence_id, text, region}; hasil ekstraksi **belum ground truth**.
@@ -95,7 +95,7 @@ Body {code, message, retryable, request_id}; jangan expose secrets/provider raw 
 | PROVIDER_TIMEOUT | 504 | true (turn yang sama, dalam batas attempt) |
 | PROVIDER_UNAVAILABLE | 502 | true untuk kegagalan sementara; false untuk auth/billing/invalid request (detail hanya di log) (D-24) |
 | PROVIDER_UNCONFIGURED | 503 | false — key/model server belum dikonfigurasi (D-20) |
-| RATE_LIMITED | 429 | true setelah reset quota |
+| RATE_LIMITED | 429 | true setelah reset quota; TA6 M1: juga batas per jalur (menit/jam) dan slot turn (maks 2 PENDING per user lintas percakapan, 10 per project) — header `Retry-After` (detik) |
 | INTERNAL | 500 | false — error tak terduga; detail hanya di log |
 Error envelope turn (status FAILED) memakai code yang sama.
 

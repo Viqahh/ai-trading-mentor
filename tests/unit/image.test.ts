@@ -8,7 +8,7 @@ import { MentorError } from "@/mentor/contracts/errors";
 import { MAX_IMAGE_BYTES, processImage, readCapped } from "@/mentor/context/image";
 
 const session = vi.hoisted(() => ({ user: "u1" as string | null }));
-vi.mock("@/mentor/storage/supabase", () => ({ adminDb: () => ({}), sessionUserId: async () => session.user }));
+vi.mock("@/mentor/storage/supabase", () => ({ adminDb: () => ({ rpc: async () => ({ data: { outcome: "OK" }, error: null }) }), sessionUserId: async () => session.user })); // rpc = M1 rate limiter
 const { route } = await import("@/app/api/mentor/handler");
 const { requestHashOf } = await import("@/mentor/service");
 

@@ -1,3 +1,6 @@
+## TA6 M1 rilis Preview (17 Oktober 2026) — live tetap OFF
+Updated: 17 Oktober 2026 · F1–F3 CLOSED offline (ab9761d) · D-68 + ZIP Q01/Q07 ACCEPT WITH LIMITATIONS · migration cloud 20261016000001 + 20261017000001 (additive, terverifikasi) · deploy `dpl_7qoif8Eo…` https://ai-trading-mentor-preview-k3zu9qvpt-viqahhs-projects.vercel.app · checkpoint 624 / USD1.4985133 · Auth cloud: signup off, rate limit = config · AI/signup/Production/M2–M3 belum aktif · [rilis](reviews/TA6-M1-RESULT.md)
+
 ## TA6 M1 koreksi review Codex — OFFLINE (17 Oktober 2026)
 Updated: 17 Oktober 2026 · F1 limiter gate sempit → luas (migration additive 20261017000001; penolakan tidak menghabiskan jatah global/IP) · F2 log hanya metadata allowlist (tanpa message) · F3 pengali rate hanya server test lokal · rollback trigger diperjelas · regression gagal pada 9095e42 · load test terarah lintas-scope · tanpa API/deploy/migration cloud · [hasil](reviews/TA6-M1-RESULT.md)
 

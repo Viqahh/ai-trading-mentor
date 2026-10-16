@@ -55,3 +55,19 @@ Invarian (run final 17 Okt, source koreksi): AI request baru **0**; turn diterim
    - Menonaktifkan trigger saja (kode M1 tetap) hanya mencabut slot concurrency; **limiter HTTP tetap aktif** karena berada di handler. Untuk mencabut limiter, perlu rollback kode.
    - Tabel `mentor_rate_counters`/`mentor_turn_limits` dan fungsi rate tidak dipakai kode lama dan boleh tetap ada; job cron `mentor-rate-cleanup` aman dibiarkan (hanya menghapus counter lama).
 6. Live/AI nyata, signup, Production, TA6 M2/M3 = keputusan terpisah.
+
+## Rilis Preview (17 Oktober 2026) — keputusan owner atas review final Codex
+Status review: **F1–F3 CLOSED offline pada ab9761d** ([review-2](TA6-M1-INDEPENDENT-REVIEW-2.md), 31 pemeriksaan independen). Audit D-68 termasuk ZIP Q01/Q07: **ACCEPT WITH LIMITATIONS** (14 unit terpilih; catatan OCR/kualitas dan sampel tetap).
+
+| Langkah | Hasil |
+| --- | --- |
+| Target | Supabase `nsjyakdlrlmhcoliqddo` ("AI-Trading-Mentor-Preview", linked); Vercel `ai-trading-mentor-preview` (`prj_ypcJsNwf…`) |
+| Pra-cek | Semua scope AI `enabled=false` (CLOUD-PREVIEW, OWNER-TRIAL, PILOT-T1..T3); env Preview tanpa `MENTOR_RATE_SCALE`; `MENTOR_PREVIEW_LIVE=off` dan `MENTOR_PREVIEW_USERS={}` diset 16 Okt (nilai Secret tidak dapat dibaca ulang lewat CLI) |
+| Checkpoint | lokal = cloud = **624 HTTP / USD1.4985133**; request AI terakhir 16 Okt 12:13 UTC |
+| Dry-run | hanya `20261016000001_m1_limits.sql` → `20261017000001_m1_rate_gate.sql` |
+| Migration | `supabase db push --linked` (additive, tanpa reset): keduanya diterapkan berurutan |
+| Verifikasi DB (read-only) | md5 body `mentor_rate_hit` = source gate (`eda9c772…`), `mentor_turn_slot` `b34274b6…`, `mentor_rate_cleanup` `ec42b88c…`; execute hanya service_role (anon/authenticated false); RLS on + tanpa privilege anon/authenticated pada `mentor_rate_counters`/`mentor_turn_limits`; trigger `mentor_turn_slot` aktif (`O`); `mentor_turn_limits` 2/10; cron `mentor-rate-cleanup` `43 * * * *` aktif (+ `mentor-expire-attachments`) |
+| Deploy | `dpl_7qoif8EoSA5YkddJnNdyLHJR66ka` dari ab9761d — https://ai-trading-mentor-preview-k3zu9qvpt-viqahhs-projects.vercel.app — target preview, Ready, tanpa alias |
+| Build | 5 trace lengkap; audit nilai secret dengan env Vercel: 7 nilai, 517 file, tidak ditemukan; log build tanpa `fixtures/real`/`evals/private`/`.scratch` |
+| Akses | tanpa sesi: halaman dan API → 302 SSO Vercel |
+| Supabase Auth cloud | `config diff` (read-only) tanpa perbedaan scope auth terhadap `supabase/config.toml`: rate limit email 2/jam, SMS 30/jam, anonymous 30/jam, token refresh 150/5 mnt/IP, sign-in/sign-up 30/5 mnt/IP, token verification 30/5 mnt/IP, web3 30; `/auth/v1/settings`: `disable_signup: true`, anonymous off. Password minimum 6 (naikkan di M2 sebelum signup). |

@@ -71,3 +71,8 @@ Status review: **F1–F3 CLOSED offline pada ab9761d** ([review-2](TA6-M1-INDEPE
 | Build | 5 trace lengkap; audit nilai secret dengan env Vercel: 7 nilai, 517 file, tidak ditemukan; log build tanpa `fixtures/real`/`evals/private`/`.scratch` |
 | Akses | tanpa sesi: halaman dan API → 302 SSO Vercel |
 | Supabase Auth cloud | `config diff` (read-only) tanpa perbedaan scope auth terhadap `supabase/config.toml`: rate limit email 2/jam, SMS 30/jam, anonymous 30/jam, token refresh 150/5 mnt/IP, sign-in/sign-up 30/5 mnt/IP, token verification 30/5 mnt/IP, web3 30; `/auth/v1/settings`: `disable_signup: true`, anonymous off. Password minimum 6 (naikkan di M2 sebelum signup). |
+| Verifikasi dengan sesi owner (browser bawaan; owner login sendiri, tanpa admin API/password lewat chat) | Turn "Apa itu support?" → **503** "Mentor AI nyata belum aktif…" (live off), tanpa baris turn. Burst 140 GET `/api/mentor/live` mulai 18:16:00 UTC dalam satu jendela: **120 × 200, 20 × 429** `RATE_LIMITED`, retryable, `Retry-After` 22→18 s. Percobaan pertama (125 berurutan, 44 s) terbelah dua jendela (98 + 28) sehingga tanpa 429 — perilaku fixed window. Counter IP tercatat (IP Vercel `x-real-ip` dipercaya). |
+| Pemulihan UI | Reload saat dibatasi: halaman tampil normal + pesan "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi." (tanpa crash). Reload setelah jendela habis (18:17:09): preferences dan percakapan 200, tanpa pesan error. |
+| Pembersihan + ledger | 11 baris counter uji dihapus (tabel kosong). AI request tetap **624**, committed **USD1.4985133**; tidak ada turn PENDING; scope tetap off. |
+
+**Status:** rilis Preview M1 selesai dengan live OFF. Rollback siap (bagian Paket rilis §5). AI, signup publik, Production, TA6 M2/M3 belum aktif.

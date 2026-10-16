@@ -1,3 +1,6 @@
+## OWNER-TRIAL AKTIF (16 Oktober 2026)
+Updated: 16 Oktober 2026 · keputusan owner atas paket 7cbc498 · approval 46404da (694 / USD2.2548981; checkpoint 574 / USD1.3548981 lokal = cloud, impor ulang 0) · cron retensi aktif · scope OWNER-TRIAL 120 HTTP / 60 gen / USD0.90 enabled (scope lain off) · env Preview: allowlist owner fc1d388c… → OWNER-TRIAL, `MENTOR_PREVIEW_LIVE=on` diubah owner via dashboard · deploy `dpl_HHBa4W8sdqSmu8qFeMvHaraS7azr` https://ai-trading-mentor-preview-frkwqzjvf-viqahhs-projects.vercel.app (preview, Ready, sin1, tanpa alias, SSO 302; trace turns/page/live memuat approval trial; log build tanpa fixtures/real, evals/private, .scratch) · tanpa panggilan AI oleh agent · berikutnya: owner memakai, lalu audit + matikan + rekonsiliasi
+
 ## D-67 tindak lanjut review Codex — siap keputusan (16 Oktober 2026)
 Updated: 16 Oktober 2026 · F1 test lifecycle approval diperbaiki (lolos saat approval aktif absen maupun valid) · cron `mentor-expire-attachments` cloud aktif, 43 run/0 gagal, fungsi = source (read-only) · teks retensi + penjelasan cap budget diperjelas · TA6 keputusan per milestone · tanpa API/deploy/aktivasi · [review](reviews/OWNER-TRIAL-PREP-INDEPENDENT-REVIEW.md)
 

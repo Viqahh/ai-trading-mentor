@@ -376,7 +376,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     // Any post-claim error must release the turn (FAILED), not leave it PENDING until the lease expires.
     outcome = null;
     failure = e instanceof MentorError ? e : new MentorError("INTERNAL", "Terjadi kesalahan server.");
-    if (!(e instanceof MentorError)) logError(deps.requestId, e);
+    if (!(e instanceof MentorError)) logError(deps.requestId, e, "turn");
   }
   if (trace.calls.length) ({ calls, modelUsed, modelResolved } = trace);
 

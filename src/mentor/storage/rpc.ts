@@ -10,6 +10,6 @@ const SLOT: Record<string, string> = {
 export async function rpc<T = Record<string, unknown>>(db: SupabaseClient, fn: string, args: object): Promise<T> {
   const { data, error } = await db.rpc(fn, args);
   if (error && SLOT[error.message]) throw new MentorError("RATE_LIMITED", SLOT[error.message], true, 5);
-  if (error) throw new Error(`${fn}: ${error.message}`);
+  if (error) throw Object.assign(new Error(`${fn}: ${error.message}`), { sqlstate: error.code }); // logs keep only the SQLSTATE
   return data as T;
 }

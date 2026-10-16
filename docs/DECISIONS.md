@@ -774,6 +774,7 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - **Keputusan owner:** implementasi M1 offline satu batch; migration additive lokal tanpa reset; tanpa API/deploy/migration cloud/aktivasi; signup dan live off.
 - **Perubahan:** limiter Postgres per jalur (`mentor_rate_hit`, cleanup pg_cron), slot turn atomik (trigger `mentor_turn_slot`, `mentor_turn_limits` 2/10), 429 + Retry-After, IP hanya `x-real-ip` di Vercel, log tersanitasi, audit nilai secret postbuild, test ownership dua akun + RLS JWT penuh, load test provider tiruan. Prompt/model/guard/budget tidak berubah.
 - **Batas:** belum di cloud; load test lokal `next dev`; nilai rate limit Supabase Auth cloud belum dibaca. [Hasil](reviews/TA6-M1-RESULT.md).
+- **Review Codex 9095e42 (17 Okt):** F1 gate limiter (penolakan scope sempit tidak menghabiskan scope luas; migration additive `20261017000001`), F2 log allowlist tanpa message, F3 skala rate hanya server test lokal; rollback trigger dicatat. [Review](reviews/TA6-M1-INDEPENDENT-REVIEW.md).
 - **D-68 laporan:** koreksi prompt cache (teks 23364/26498 cached) dan batas latency (GENERATE vs GENERATE), deviasi kondisi stop dicatat; dokumen kriteria beku tidak diubah.
 
 ## D-68 — Kualitas percakapan dan latency dari bukti trial (16 Oktober 2026, offline)

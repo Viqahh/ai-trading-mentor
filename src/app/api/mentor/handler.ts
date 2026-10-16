@@ -3,7 +3,7 @@ import { adminDb, sessionUserId } from "@/mentor/storage/supabase";
 import { appOrigin } from "@/mentor/core/local-live";
 import { IMAGE_TYPES, mb, readCapped, uploadCap } from "@/mentor/context/image";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { rateCheck, trustedIp, type RateClass } from "@/mentor/core/rate-limit";
+import { rateCheck, rateScale, trustedIp, type RateClass } from "@/mentor/core/rate-limit";
 import { logError } from "@/mentor/core/log";
 
 type Ctx = { req: Request; body: unknown; db: SupabaseClient; userId: string; requestId: string; params: Record<string, string> };
@@ -13,7 +13,7 @@ type Ctx = { req: Request; body: unknown; db: SupabaseClient; userId: string; re
  * accept "image" (upload route only, TA3 §3.2): raw image body, Origin must equal appOrigin() (MENTOR_APP_ORIGIN, or this Vercel deployment's URL),
  * exact image Content-Type, byte-capped stream. A handler may return a Response (binary content).
  * rate (TA6 M1): per-path limits after the session check, before any service work; default read (GET) or write.
- * MENTOR_RATE_SCALE multiplies every limit (test servers only; default 1).
+ * MENTOR_RATE_SCALE multiplies every limit on local test servers only (rateScale; production is always 1).
  */
 export function route(fn: (ctx: Ctx) => Promise<unknown>, opts: { accept?: "image"; rate?: RateClass } = {}) {
   return async (req: Request, { params }: { params: Promise<Record<string, string>> }) => {
@@ -53,12 +53,12 @@ export function route(fn: (ctx: Ctx) => Promise<unknown>, opts: { accept?: "imag
       if (!userId) throw new MentorError("UNAUTHENTICATED", "Silakan masuk terlebih dahulu.");
       const db = adminDb();
       await rateCheck(db, opts.rate ?? (req.method === "GET" ? "read" : "write"), userId, trustedIp(req.headers),
-        { scale: Number(process.env.MENTOR_RATE_SCALE) || 1, onStoreError: (e) => logError(requestId, e) });
+        { scale: rateScale(), onStoreError: (e) => logError(requestId, e, "rate_limit") });
       const out = await fn({ req, body, db, userId, requestId, params: await params });
       return out instanceof Response ? out : Response.json(out);
     } catch (e) {
       if (e instanceof MentorError) return fail(e);
-      logError(requestId, e);
+      logError(requestId, e, "route");
       return fail(new MentorError("INTERNAL", "Terjadi kesalahan server."));
     }
   };

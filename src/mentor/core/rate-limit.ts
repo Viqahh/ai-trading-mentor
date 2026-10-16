@@ -26,6 +26,15 @@ export function trustedIp(headers: Headers, env: Record<string, string | undefin
   return env.VERCEL === "1" ? headers.get("x-real-ip") : null;
 }
 
+/**
+ * Limit multiplier for local test servers only (review F3): the same fence as the test provider (MENTOR_TEST_PROVIDER=1 and
+ * not production); finite and > 0, otherwise 1. A production build always gets 1 whatever its env says.
+ */
+export function rateScale(env: Record<string, string | undefined> = process.env): number {
+  const s = Number(env.MENTOR_RATE_SCALE);
+  return env.NODE_ENV !== "production" && env.MENTOR_TEST_PROVIDER === "1" && Number.isFinite(s) && s > 0 ? s : 1;
+}
+
 export function rateKeys(cls: RateClass, userId: string, ip: string | null, scale = 1) {
   const id = { user: userId, ip: ip && createHash("sha256").update(ip).digest("hex").slice(0, 32), global: "all" };
   return RATE_RULES[cls].filter((r) => id[r.scope]).map((r) => ({ key: `${r.scope}:${cls}:${r.window_s}:${id[r.scope]}`, window_s: r.window_s, max: Math.ceil(r.max * scale) }));

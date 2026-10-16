@@ -10,6 +10,7 @@ import { ProviderError, type Provider } from "@/mentor/providers/gemini";
 import { testDoubleProvider } from "@/mentor/providers/test-double";
 import { createConversation, createSnapshot, deleteAttachment, getAttachmentContent, getSnapshot, IMAGE_LIMITS, runTurn, uploadAttachment } from "@/mentor/service";
 import { FIXTURE_ID } from "@/mentor/context/historical";
+import { rateCheck, rateKeys } from "@/mentor/core/rate-limit";
 
 process.loadEnvFile(".env.local");
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -79,6 +80,50 @@ describe("M1 rate limiter (mentor_rate_hit)", () => {
     expect((await db.rpc("mentor_rate_cleanup")).data).toBeGreaterThanOrEqual(1);
     const left = (await db.from("mentor_rate_counters").select("key").in("key", [old, fresh])).data!.map((r) => r.key);
     expect(left).toEqual([fresh]);
+  });
+});
+
+describe("M1 review F1: a refusal at a narrow scope never spends a broader scope's admission", () => {
+  const counter = async (key: string) => (await db.from("mentor_rate_counters").select("n").eq("key", key)).data!.reduce((n, r) => n + r.n, 0);
+  const keyOf = (cls: "turn", scope: string) => rateKeys(cls, crypto.randomUUID(), "198.51.100.1").find((r) => r.key.startsWith(`${scope}:`))!.key;
+  const outcome = (user: string, ip: string) => rateCheck(db, "turn", user, ip).then(() => "OK", (e: MentorError) => `${e.code}`);
+  it("attacker A (IP X) sends 60 → 6 OK, 54 refused; global and IP grow by 6 only; B on another IP and C on the same IP still pass", async () => {
+    const left = 60_000 - (Date.now() % 60_000);
+    if (left < 5000) await new Promise((r) => setTimeout(r, left + 500)); // 60 hits stay inside one minute window
+    const ipX = `203.0.113.${Math.floor(Math.random() * 200)}`, ipY = `198.51.100.${Math.floor(Math.random() * 200)}`;
+    const globalKey = keyOf("turn", "global"), ipKey = rateKeys("turn", "x", ipX).find((r) => r.key.startsWith("ip:"))!.key;
+    const g0 = await counter(globalKey), i0 = await counter(ipKey);
+    const A = crypto.randomUUID();
+    const out: string[] = [];
+    for (let i = 0; i < 60; i++) out.push(await outcome(A, ipX));
+    expect([out.filter((o) => o === "OK").length, out.filter((o) => o === "RATE_LIMITED").length]).toEqual([6, 54]);
+    expect([(await counter(globalKey)) - g0, (await counter(ipKey)) - i0]).toEqual([6, 6]);
+    expect(await outcome(crypto.randomUUID(), ipY)).toBe("OK"); // unrelated user, other IP
+    expect(await outcome(crypto.randomUUID(), ipX)).toBe("OK"); // other account on the attacker's IP keeps the IP allowance
+  });
+  it("30 parallel requests of one user: exactly 6 pass; broader counters move by 6", async () => {
+    const globalKey = keyOf("turn", "global");
+    const g0 = await counter(globalKey);
+    const U = crypto.randomUUID(), ip = `192.0.2.${Math.floor(Math.random() * 200)}`;
+    const out = await Promise.all(Array.from({ length: 30 }, () => outcome(U, ip)));
+    expect(out.filter((o) => o === "OK").length).toBe(6);
+    expect((await counter(globalKey)) - g0).toBeLessThanOrEqual(6 + 2); // + at most a concurrent test elsewhere
+  });
+  it("hour, IP and global rules still refuse when they are the scope that is full (gate order: narrow → broad)", async () => {
+    const hit = (rules: { key: string; window_s: number; max: number }[]) => db.rpc("mentor_rate_hit", { p_rules: rules }).then((r) => r.data);
+    const k = () => `test:${crypto.randomUUID()}`;
+    const [user, hour, ip, global] = [k(), k(), k(), k()];
+    const rules = (m: [number, number, number, number]) => [{ key: user, window_s: 60, max: m[0] }, { key: hour, window_s: 3600, max: m[1] }, { key: ip, window_s: 60, max: m[2] }, { key: global, window_s: 60, max: m[3] }];
+    expect((await hit(rules([9, 9, 9, 1]))).outcome).toBe("OK");
+    expect(await hit(rules([9, 9, 9, 1]))).toMatchObject({ outcome: "RATE_LIMITED", scope: "test" }); // global full
+    expect([await counter(user), await counter(hour), await counter(ip), await counter(global)]).toEqual([1, 1, 1, 2]); // narrower undone
+    const [u2, h2] = [k(), k()];
+    const hourRules = [{ key: u2, window_s: 60, max: 9 }, { key: h2, window_s: 3600, max: 1 }, { key: global, window_s: 60, max: 99 }];
+    expect((await hit(hourRules)).outcome).toBe("OK");
+    expect((await hit(hourRules)).outcome).toBe("RATE_LIMITED"); // hour full
+    expect([await counter(u2), await counter(global)]).toEqual([1, 3]); // global untouched by the refusal
+    const ipRules = [{ key: k(), window_s: 60, max: 9 }, { key: ip, window_s: 60, max: 1 }];
+    expect((await hit(ipRules)).outcome).toBe("RATE_LIMITED"); // IP already at 1
   });
 });
 

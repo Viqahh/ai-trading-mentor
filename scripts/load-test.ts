@@ -34,7 +34,11 @@ async function call(u: User, path: string, init: RequestInit = {}): Promise<Hit 
   return { status: r.status, ms: performance.now() - t0, retryAfter: r.headers.get("retry-after"), body };
 }
 const json = (b: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify(b) });
-const newConv = async (u: User) => (await call(u, "/api/mentor/conversations", json({}))).body as { conversation_id: string; state_version: number };
+async function newConv(u: User) {
+  const r = await call(u, "/api/mentor/conversations", json({}));
+  if (r.status !== 200) throw new Error(`conversation create ${r.status} ${r.body?.code}`); // setup must not be rate limited silently
+  return r.body as { conversation_id: string; state_version: number };
+}
 async function turn(u: User, message: string): Promise<Hit> {
   const c = await newConv(u);
   const h = await call(u, `/api/mentor/conversations/${c.conversation_id}/turns`, json({ client_turn_id: crypto.randomUUID(), expected_state_version: c.state_version,
@@ -49,7 +53,11 @@ function summary(name: string, hits: Hit[], extra: object = {}) {
     by_status: Object.fromEntries(Object.entries(by).map(([s, ms]) => [s, { n: ms.length, p50_ms: q(ms, 0.5), p95_ms: q(ms, 0.95) }])),
     retry_after: [...new Set(hits.filter((h) => h.status === 429).map((h) => h.retryAfter))] };
 }
-const turnsIn = async (convs: string[]) => (await admin.from("mentor_turns").select("conversation_id").in("conversation_id", convs)).data!.map((r) => r.conversation_id);
+const turnsIn = async (convs: string[]) => {
+  const { data, error } = await admin.from("mentor_turns").select("conversation_id").in("conversation_id", convs.filter(Boolean));
+  if (error) throw new Error(error.message);
+  return data.map((r) => r.conversation_id);
+};
 const aiRequests = async () => (await admin.from("mentor_ai_requests").select("id", { count: "exact", head: true })).count ?? 0;
 const quotaOf = async (ids: string[]) => ((await admin.from("mentor_usage_daily").select("turns").in("user_id", ids)).data ?? []).reduce((n, r) => n + r.turns, 0);
 /** Refused turns must leave nothing behind: no turn row in their conversation (claim never ran or rolled back). */
@@ -94,6 +102,20 @@ async function noTrace(hits: Hit[]) {
     const e = await Promise.all(Array.from({ length: 8 }, () => call(users[2], `/api/mentor/conversations/${uc.conversation_id}/attachments`,
       { method: "POST", headers: { "content-type": "image/png", origin: BASE }, body: new Uint8Array(png) })));
     out.push(summary("e: 8 concurrent uploads, one user (upload 5/min; one draft per conversation)", e));
+    // (g) review F1, cross-scope: attacker sends 20 turns back to back (user 6/min); the shared global counter may only grow by
+    // what was admitted, and an unrelated user still gets through
+    const gKey = "global:turn:60:all";
+    const win = () => new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString();
+    const gNow = async (w: string) => (await admin.from("mentor_rate_counters").select("n").eq("key", gKey).eq("window_start", w)).data?.[0]?.n ?? 0;
+    const left = 60_000 - (Date.now() % 60_000);
+    if (left < 20_000) await new Promise((r) => setTimeout(r, left + 500));
+    const w0 = win();
+    const g0 = await gNow(w0);
+    const g: Hit[] = [];
+    for (let i = 0; i < 20; i++) g.push(await turn(users[4], "Apa itu spread?"));
+    const victim = await turn(users[5], "Apa itu spread?");
+    out.push(summary("g: attacker 20 sequential turns, then an unrelated user (review F1)", [...g, victim],
+      { attacker_ok: g.filter((h) => h.status === 200).length, victim_status: victim.status, same_window: win() === w0, global_counter_delta: (await gNow(w0)) - g0, ...(await noTrace(g)) }));
     // (f) fixed-window edge: one user, 6 turns just before a minute boundary and 6 just after (user turn 6/min)
     const wait = 60_000 - (Date.now() % 60_000) - 2500;
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -102,7 +124,7 @@ async function noTrace(hits: Hit[]) {
     const f2 = await Promise.all(Array.from({ length: 7 }, () => turn(users[3], "Apa itu lot?")));
     out.push(summary("f: window edge — 6 turns before + 7 after a minute boundary (user 6/min)", [...f1, ...f2],
       { before_ok: f1.filter((h) => h.status === 200).length, after_ok: f2.filter((h) => h.status === 200).length, ...(await noTrace([...f1, ...f2])) }));
-    const ok = [a, b, c, f1, f2].flat().filter((h) => h.status === 200).length;
+    const ok = [a, b, c, g, [victim], f1, f2].flat().filter((h) => h.status === 200).length;
     out.push({ invariant: "no AI request rows and quota only for accepted turns", ai_requests_delta: (await aiRequests()) - ai0,
       accepted_turns: ok, quota_used: (await quotaOf(users.slice(0, 24).map((u) => u.id))) });
   } finally {

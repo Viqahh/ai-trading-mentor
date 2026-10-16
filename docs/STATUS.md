@@ -1,3 +1,6 @@
+## TA6 M1 koreksi review Codex — OFFLINE (17 Oktober 2026)
+Updated: 17 Oktober 2026 · F1 limiter gate sempit → luas (migration additive 20261017000001; penolakan tidak menghabiskan jatah global/IP) · F2 log hanya metadata allowlist (tanpa message) · F3 pengali rate hanya server test lokal · rollback trigger diperjelas · regression gagal pada 9095e42 · load test terarah lintas-scope · tanpa API/deploy/migration cloud · [hasil](reviews/TA6-M1-RESULT.md)
+
 ## TA6 M1 keamanan dan beban — IMPLEMENTED offline (16 Oktober 2026)
 Updated: 16 Oktober 2026 · rate limit per jalur (Postgres, bersama lintas deployment) · slot turn atomik 2/user, 10/project (trigger + advisory lock) · ownership dua akun · RLS JWT A/B/anon 13 tabel + 14 RPC = 42501 · log tanpa data · audit nilai secret di bundle · load test provider tiruan (penolakan tanpa baris/AI) · migration additive lokal saja · koreksi laporan D-68 (prompt cache, batas latency, deviasi stop) + ZIP `evals/private/d68-live-evidence.zip` · tanpa API/deploy · [hasil + paket rilis](reviews/TA6-M1-RESULT.md)
 

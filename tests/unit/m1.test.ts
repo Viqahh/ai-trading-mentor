@@ -43,6 +43,24 @@ describe("M1 route limiter", () => {
     expect(seen).toHaveLength(1);
   });
 
+  it("review F3: production ignores MENTOR_RATE_SCALE (1000/Infinity); only a local test server may scale, with a finite positive value", async () => {
+    for (const scale of ["1000", "Infinity"]) {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("MENTOR_TEST_PROVIDER", "");
+      vi.stubEnv("MENTOR_RATE_SCALE", scale);
+      state.calls.length = 0;
+      await route(async () => ({}), { rate: "turn" })(post(), ctx);
+      const maxes = (state.calls[0] as [string, { p_rules: { max: number }[] }])[1].p_rules.map((r) => r.max);
+      expect(maxes).toEqual([6, 60, 60]); // user/min, user/hour, global (no trusted IP locally)
+      vi.unstubAllEnvs();
+    }
+    const { rateScale } = await import("@/mentor/core/rate-limit");
+    expect(rateScale({ NODE_ENV: "production", MENTOR_TEST_PROVIDER: "1", MENTOR_RATE_SCALE: "1000" })).toBe(1);
+    expect(rateScale({ NODE_ENV: "development", MENTOR_TEST_PROVIDER: "", MENTOR_RATE_SCALE: "1000" })).toBe(1);
+    for (const bad of ["Infinity", "-5", "0", "NaN", "abc"]) expect(rateScale({ NODE_ENV: "test", MENTOR_TEST_PROVIDER: "1", MENTOR_RATE_SCALE: bad })).toBe(1);
+    expect(rateScale({ NODE_ENV: "development", MENTOR_TEST_PROVIDER: "1", MENTOR_RATE_SCALE: "1000" })).toBe(1000); // E2E server
+  });
+
   it("IP: only x-real-ip on Vercel; a spoofed header off Vercel is ignored; keys hold a hash, never the address; scale for test servers", () => {
     const h = new Headers({ "x-real-ip": "203.0.113.9", "x-forwarded-for": "198.51.100.1" });
     expect([trustedIp(h, { VERCEL: "1" }), trustedIp(h, {})]).toEqual(["203.0.113.9", null]);
@@ -54,20 +72,33 @@ describe("M1 route limiter", () => {
 });
 
 describe("M1 error logging", () => {
-  it("no row data, e-mail or key in the log line; request id and error class kept", () => {
+  it("review F2: a real Postgres error quoting a short private value, multiline/nested errors and untrusted name/code → allowlisted metadata only", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const pg = new PGlite();
+    const dbErr = await pg.query("select 'PRIVATE_LESSON_731'::int").then(() => null, (e: unknown) => e);
+    await pg.close();
+    expect((dbErr as { code: string }).code).toBe("22P02");
+    expect(String((dbErr as Error).message)).toContain("PRIVATE_LESSON_731"); // the raw message does quote it
+    const nested = new Error("outer\nPRIVATE_LINE_2", { cause: new Error("PRIVATE_CAUSE") });
+    const forged = Object.assign(new Error("x"), { name: "PRIVATE_NAME", code: "PRIVATE<CODE>" });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    logError("req-1", new Error('mentor_claim_turn: new row violates check constraint; Failing row contains (a@b.co, "dimana stop loss?", sk-proj-ABCDEFGHIJKLMNOP)'));
-    logError("req-2", new Error("insert failed for user viqah@example.com Key (owner_id)=(fc1d388c-e527-4e4b-9cb2-d4ec607c5161) is not present"));
-    const lines = spy.mock.calls.map((c) => String(c[0]));
+    logError("req-1", dbErr, "turn");
+    logError("req-2", nested, "route");
+    logError("req-3", forged, "route");
+    logError("req-4", "PRIVATE_STRING", "route");
+    const lines = spy.mock.calls.map((c) => JSON.parse(String(c[0])));
     spy.mockRestore();
-    for (const l of lines) {
-      expect(l).not.toMatch(/stop loss|a@b\.co|viqah@example\.com|sk-proj|fc1d388c/);
-      expect(JSON.parse(l)).toMatchObject({ event: "mentor_error", error: "Error" });
-    }
-    expect(lines[0]).toContain("Failing row contains [redacted-row]");
+    expect(JSON.stringify(lines)).not.toMatch(/PRIVATE/);
+    expect(lines).toEqual([
+      { event: "mentor_error", request_id: "req-1", op: "turn", error_class: "Other", sqlstate: "22P02" },
+      { event: "mentor_error", request_id: "req-2", op: "route", error_class: "Error", sqlstate: null },
+      { event: "mentor_error", request_id: "req-3", op: "route", error_class: "Other", sqlstate: null },
+      { event: "mentor_error", request_id: "req-4", op: "route", error_class: "Other", sqlstate: null },
+    ]);
+    for (const l of lines) expect(Object.keys(l).sort()).toEqual(["error_class", "event", "op", "request_id", "sqlstate"]);
   });
 
-  it("an unexpected handler error is answered with a generic 500 and logged through the sanitizer", async () => {
+  it("an unexpected handler error is answered with a generic 500 and logged as metadata only", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await route(async () => { throw new Error("Failing row contains (secret user text)"); })(get(), ctx);
     const line = String(spy.mock.calls[0][0]);

@@ -12,6 +12,6 @@ export const TRIAL_TERMS = [
   "Pertanyaanmu dan gambar yang disetujui dikirim ke OpenAI untuk diproses. App meminta agar tidak disimpan (store=false), tetapi kebijakan data provider tetap berlaku.",
   "Hanya clear.png dan gambar dataset yang disetujui (dicocokkan dari isi gambar di server) yang dianalisis; gambar lain tidak dikirim.",
   "Gambar dataset dijelaskan secara kualitatif: angka di gambar hanya pembacaan dan tidak bisa dikonfirmasi sebagai harga; symbol/timeframe bisa dikonfirmasi.",
-  "Gambar terkirim disimpan di database Preview dan dihapus otomatis setelah 30 hari, draft setelah 24 jam; percakapan disimpan sampai dihapus.",
+  "Gambar disimpan di database Preview: draft kedaluwarsa setelah 24 jam, gambar terkirim setelah 30 hari, lalu dibersihkan job berkala (tiap jam). Teks percakapan disimpan sampai dihapus; cadangan database mengikuti Supabase.",
   "Jatah uji terbatas; gagal dan perbaikan otomatis ikut mengurangi jatah. App tidak beralih ke jawaban tiruan.",
 ];

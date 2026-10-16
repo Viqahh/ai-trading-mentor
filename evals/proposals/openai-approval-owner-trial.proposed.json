@@ -11,7 +11,7 @@
     "send_to_openai": true,
     "store_private_evidence": true,
     "storage_location": "Supabase project preview nsjyakdlrlmhcoliqddo: public.mentor_attachments (bytes), mentor_image_observations, mentor_turns/messages; plus the owner's Mac (fixtures/real/) as source. Not in Git, not in the Vercel bundle.",
-    "retention_terms": "Draft upload dihapus otomatis 24 jam, gambar terkirim 30 hari (pg_cron mentor_expire_attachments); percakapan disimpan sampai dihapus owner. Retensi provider mengikuti ketentuan OpenAI (store:false bukan zero retention)."
+    "retention_terms": "Draft kedaluwarsa 24 jam, gambar terkirim 30 hari; job pg_cron mentor-expire-attachments (tiap jam) menghapus draft dan mengosongkan bytes/observasi sesudahnya. Teks dan ref percakapan tetap sampai dihapus owner; cadangan database mengikuti siklus Supabase. Retensi provider mengikuti ketentuan OpenAI (store:false bukan zero retention)."
   },
   "allowed_image_sha256": [
     "9a181fc725eae9be748da3ad6cbda03f3b7fea1ca8f5828a5b695453675e7017",

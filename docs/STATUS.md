@@ -1,3 +1,6 @@
+## D-67 tindak lanjut review Codex — siap keputusan (16 Oktober 2026)
+Updated: 16 Oktober 2026 · F1 test lifecycle approval diperbaiki (lolos saat approval aktif absen maupun valid) · cron `mentor-expire-attachments` cloud aktif, 43 run/0 gagal, fungsi = source (read-only) · teks retensi + penjelasan cap budget diperjelas · TA6 keputusan per milestone · tanpa API/deploy/aktivasi · [review](reviews/OWNER-TRIAL-PREP-INDEPENDENT-REVIEW.md)
+
 ## Persiapan trial app owner (D-67) — OFFLINE, siap keputusan (16 Oktober 2026)
 Updated: 16 Oktober 2026 · approval REAL_IMAGE_APP_TRIAL (allowlist hash server 8 gambar dataset + clear) untuk scope OWNER-TRIAL; app tidak memakai approval eval · UI mengikuti daftar hash + ketentuan uji owner · bundling approval trial diuji · alur lengkap DB pipeline + E2E dengan provider tiruan · lint, typecheck, unit 444, DB 85, build 5 trace, E2E 42 · budget usulan 120 HTTP / USD0.90 → 694 / USD2.2548981 · runbook + paket keputusan + TA6 planning · tanpa API/deploy/aktivasi
 

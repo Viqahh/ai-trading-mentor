@@ -775,6 +775,7 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - **Perubahan:** approval `REAL_IMAGE_APP_TRIAL` (allowlist hash server gambar; hanya loader app, approval eval tidak pernah dipakai app); scope preview `OWNER-TRIAL` dengan approval sendiri; `LiveAccess.imageSha256s` + `trial`; ketentuan uji owner; bundling approval trial. Kebijakan D-66 v2, clear.png dan prompt/model/validator tidak berubah. Upload bebas tetap tertutup.
 - **Budget usulan terpisah:** scope 120 HTTP / 60 generation / USD0.90; kumulatif 694 / USD2.2548981 dari ledger 574 / USD1.3548981. PROPOSED.
 - **TA6** direncanakan ([TA6](phases/TA6.md)); semantic cache ditunda.
+- **Tindak lanjut review Codex 1a83fc6/3c22bec** ([review](reviews/OWNER-TRIAL-PREP-INDEPENDENT-REVIEW.md)): test lifecycle approval tidak lagi menganggap approval aktif selamanya absen (F1); cron retensi cloud diverifikasi read-only (aktif, sehat) dan dicatat di runbook sebagai langkah 0; teks retensi diperjelas (kedaluwarsa + job tiap jam, teks/ref/cadangan tidak ikut terhapus); budget dijelaskan sebagai cap HTTP/generation (+92 HTTP / +USD0.0706687 pada plafon kumulatif), bukan kuota pesan; TA6 keputusan owner per milestone. Core/prompt/model/validator/eval tidak berubah.
 
 ## D-66 — MVP gambar nyata: kualitatif, satu panel, tanpa harga dari observer (15 Oktober 2026, offline)
 - **Alasan:** konfirmasi user tidak memverifikasi jenis label (spread salah jenis dapat mengesahkan harga); validator lama hanya menjaga angka di SUMMARY/OBSERVATION/INTERPRETATION (review Codex ab288a4).

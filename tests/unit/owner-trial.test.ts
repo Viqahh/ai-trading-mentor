@@ -17,9 +17,15 @@ const filled = () => {
 };
 
 describe("D-67 owner app trial approval", () => {
-  it("the committed proposal is refused by every loader; the active trial approval file does not exist yet", () => {
+  it("the committed proposal is refused by every loader; a missing approval file is refused", () => {
     for (const load of [loadAppApproval, loadOpenAIApproval, loadRealImageApproval]) expect(load(PROPOSAL).approval).toBeNull();
-    expect(loadAppApproval(TRIAL_APPROVAL_PATH).reason).toMatch(/NOT_APPROVED: .* tidak ada/);
+    const missing = join(mkdtempSync(join(tmpdir(), "trial-")), "absent.json");
+    expect(loadAppApproval(missing).reason).toMatch(/NOT_APPROVED: .* tidak ada/);
+  });
+  it("the active trial approval path, when present, is a valid app trial approval (absence is not an invariant)", () => {
+    const { approval, reason } = loadAppApproval(TRIAL_APPROVAL_PATH);
+    if (approval) expect(approval).toMatchObject({ scope: "REAL_IMAGE_APP_TRIAL" });
+    else expect(reason).toMatch(/NOT_APPROVED: .* tidak ada/);
   });
   it("a filled trial approval is accepted only by the app loader; eval and synthetic loaders refuse it", () => {
     const path = filled();

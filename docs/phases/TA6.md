@@ -24,4 +24,4 @@
 8. **Ditunda:** semantic cache (butuh desain privasi + evaluasi terpisah).
 
 ## Urutan usulan
-Kuota terlihat + rate limit/concurrency (risiko biaya) → lupa password → onboarding + UI interaktif → signup terkendali + verifikasi. Setiap butir: spec, regression, review, lalu keputusan owner.
+Kuota terlihat + rate limit/concurrency (risiko biaya) → lupa password → onboarding + UI interaktif → signup terkendali + verifikasi. Status tetap **PLANNING**. Pekerjaan dikelompokkan per milestone (M1 biaya/keamanan: kuota terlihat + rate limit + concurrency; M2 akun: lupa password + signup terkendali + verifikasi; M3 pengalaman: onboarding + UI interaktif). Di dalam milestone, tiap butir memakai checklist internal (spec → regression → review) tanpa approval per butir; **keputusan owner satu kali per milestone** (mulai implementasi, lalu terima hasil/deploy).

@@ -14,10 +14,10 @@ export function adminDb(): SupabaseClient {
   return admin;
 }
 
-/** Verifies the session with Supabase Auth (getUser hits the auth server; never trust the cookie alone). */
-export async function sessionUserId(): Promise<string | null> {
+/** Supabase Auth client bound to this request's cookies (session, PKCE verifier); route handlers may write cookies. */
+export async function authClient() {
   const store = await cookies();
-  const sb = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => {
@@ -29,6 +29,10 @@ export async function sessionUserId(): Promise<string | null> {
       },
     },
   });
-  const { data } = await sb.auth.getUser();
+}
+
+/** Verifies the session with Supabase Auth (getUser hits the auth server; never trust the cookie alone). */
+export async function sessionUserId(): Promise<string | null> {
+  const { data } = await (await authClient()).auth.getUser();
   return data.user?.id ?? null;
 }

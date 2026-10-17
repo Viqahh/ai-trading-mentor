@@ -17,7 +17,9 @@ export async function proxy(request: NextRequest) {
   });
   const { data } = await sb.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!data.user && !path.startsWith("/login") && !path.startsWith("/api/")) {
+  // TA6 M2 account pages work signed out; /auth/password itself is refused by its API without an e-mail link session.
+  const open = ["/login", "/signup", "/forgot", "/auth/", "/api/"].some((p) => path.startsWith(p));
+  if (!data.user && !open) {
     // Back to the requested page after login (e.g. /?c=<conversation>); the login page accepts only same-origin paths.
     const to = new URL("/login", request.url);
     if (path !== "/" || request.nextUrl.search) to.searchParams.set("next", path + request.nextUrl.search);

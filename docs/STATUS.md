@@ -1,3 +1,6 @@
+## TA6 M2 akun — IMPLEMENTED offline (17 Oktober 2026)
+Updated: 17 Oktober 2026 · signup terkendali di server (allowlist, akun tanpa password sampai verifikasi) · verifikasi email + kirim ulang · lupa/reset password (PKCE) · password policy = Supabase (8, huruf+angka) · rate limit auth M1 · redirect same-origin · sesi lain dicabut setelah reset · Mailpit lokal · tanpa migration/cloud/deploy · [TA6-M2](phases/TA6-M2.md)
+
 ## TA6 M1 rilis Preview (17 Oktober 2026) — live tetap OFF
 Updated: 17 Oktober 2026 · F1–F3 CLOSED offline (ab9761d) · D-68 + ZIP Q01/Q07 ACCEPT WITH LIMITATIONS · migration cloud 20261016000001 + 20261017000001 (additive, terverifikasi) · deploy `dpl_7qoif8Eo…` https://ai-trading-mentor-preview-k3zu9qvpt-viqahhs-projects.vercel.app · checkpoint 624 / USD1.4985133 · Auth cloud: signup off, rate limit = config · AI/signup/Production/M2–M3 belum aktif · [rilis](reviews/TA6-M1-RESULT.md)
 

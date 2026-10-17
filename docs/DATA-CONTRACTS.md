@@ -69,6 +69,15 @@ Urutan turn (D-25): auth → ownership conversation → resolve client_turn_id e
 - Maksimal satu turn PENDING per conversation (unique partial index), termasuk client_turn_id berbeda → 409 TURN_ACTIVE.
 - Setiap attempt punya attempt_token dan lease 45s. Lease kedaluwarsa dipulihkan menjadi FAILED retryable pada claim berikutnya; finish hanya diterima dari pemegang token aktif sehingga worker lama tidak menimpa attempt baru. Tidak ada transaksi DB yang terbuka selama provider call. Ambiguous provider timeout tidak dapat menjamin tidak ditagih dua kali oleh provider; retry terikat aplikasi dan batas attempt.
 
+### TA6 M2 akun (tanpa sesi kecuali password)
+| Endpoint | Input | Output |
+| --- | --- | --- |
+| POST /api/auth/signup | `{email}` | 200 `{ok, message}` generik; 422 `FEATURE_UNAVAILABLE` bila signup tertutup, `INVALID_INPUT` email tak valid; 429 `RATE_LIMITED` |
+| POST /api/auth/resend | `{email}` | 200 generik; 422; 429 |
+| POST /api/auth/recover | `{email}` | 200 generik; 422; 429 |
+| POST /api/auth/password | `{password}` (sesi tautan email ≤ 15 menit) | 200 `{ok}`; 401 tanpa sesi; 403 sesi bukan tautan email; 422 kebijakan |
+| GET /auth/callback | `code`, `next` | redirect ke `next` same-origin atau `/login?notice=link` |
+
 ## 6. Error contract
 400 malformed; 401 unauthenticated; 403 forbidden; 404 missing owned resource; 409 revision/context/state conflict; 413 file too large; 415 unsupported type; 422 invalid input; 429 quota; 502 provider/validation failure; 503 provider not configured; 504 timeout.
 Body {code, message, retryable, request_id}; jangan expose secrets/provider raw payload.

@@ -14,8 +14,9 @@ type Ctx = { req: Request; body: unknown; db: SupabaseClient; userId: string; re
  * exact image Content-Type, byte-capped stream. A handler may return a Response (binary content).
  * rate (TA6 M1): per-path limits after the session check, before any service work; default read (GET) or write.
  * MENTOR_RATE_SCALE multiplies every limit on local test servers only (rateScale; production is always 1).
+ * public (TA6 M2 signup/resend/recover only): no session; userId is ""; the handler applies its own "auth" limit per e-mail.
  */
-export function route(fn: (ctx: Ctx) => Promise<unknown>, opts: { accept?: "image"; rate?: RateClass } = {}) {
+export function route(fn: (ctx: Ctx) => Promise<unknown>, opts: { accept?: "image"; rate?: RateClass; public?: true } = {}) {
   return async (req: Request, { params }: { params: Promise<Record<string, string>> }) => {
     const requestId = crypto.randomUUID();
     const fail = (e: MentorError) =>
@@ -49,9 +50,13 @@ export function route(fn: (ctx: Ctx) => Promise<unknown>, opts: { accept?: "imag
           throw new MentorError("MALFORMED", "Body harus JSON.");
         }
       }
+      const db = adminDb();
+      if (opts.public) {
+        const out = await fn({ req, body, db, userId: "", requestId, params: await params });
+        return out instanceof Response ? out : Response.json(out);
+      }
       const userId = await sessionUserId();
       if (!userId) throw new MentorError("UNAUTHENTICATED", "Silakan masuk terlebih dahulu.");
-      const db = adminDb();
       await rateCheck(db, opts.rate ?? (req.method === "GET" ? "read" : "write"), userId, trustedIp(req.headers),
         { scale: rateScale(), onStoreError: (e) => logError(requestId, e, "rate_limit") });
       const out = await fn({ req, body, db, userId, requestId, params: await params });

@@ -3,7 +3,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { readdirSync, readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MentorError } from "@/mentor/contracts/errors";
 import { loadConfig } from "@/mentor/core/config";
 import { ProviderError, type Provider } from "@/mentor/providers/gemini";
@@ -16,7 +16,7 @@ process.loadEnvFile(".env.local");
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const db = createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
-let A = "", B = "";
+let A = "", B = "", devA = "", devB = ""; // A/B: fresh users owned by this file (slots/ownership); devA/devB: seeded users for JWT/RLS
 let jwtA: SupabaseClient, jwtB: SupabaseClient;
 
 const cfg = { ...loadConfig({}), dailyTurnLimit: 1000, dailyImageLimit: 1000, imageEnabled: true, useTestProvider: true };
@@ -45,8 +45,11 @@ const clearPending = () => db.from("mentor_turns").update({ status: "FAILED", at
 
 beforeAll(async () => {
   const { data } = await db.auth.admin.listUsers();
-  A = data.users.find((u) => u.email === process.env.DEV_USER_A_EMAIL)!.id;
-  B = data.users.find((u) => u.email === process.env.DEV_USER_B_EMAIL)!.id;
+  devA = data.users.find((u) => u.email === process.env.DEV_USER_A_EMAIL)!.id;
+  devB = data.users.find((u) => u.email === process.env.DEV_USER_B_EMAIL)!.id;
+  // slots count every live PENDING turn of a user: other test files may still hold slots of the seeded users
+  const fresh = async (tag: string) => (await db.auth.admin.createUser({ email: `m1-${tag}-${crypto.randomUUID()}@example.test`, email_confirm: true })).data.user!.id;
+  [A, B] = [await fresh("a"), await fresh("b")];
   const signed = async (email: string) => {
     const c = createClient(URL, ANON, { auth: { persistSession: false } });
     expect((await c.auth.signInWithPassword({ email, password: process.env.DEV_USER_PASSWORD! })).error).toBeNull();
@@ -55,6 +58,8 @@ beforeAll(async () => {
   [jwtA, jwtB] = [await signed(process.env.DEV_USER_A_EMAIL!), await signed(process.env.DEV_USER_B_EMAIL!)];
   await clearPending();
 });
+
+afterAll(async () => { for (const id of [A, B]) await db.auth.admin.deleteUser(id); });
 
 describe("M1 rate limiter (mentor_rate_hit)", () => {
   const hit = (key: string, window_s: number, max: number) => db.rpc("mentor_rate_hit", { p_rules: [{ key, window_s, max }] }).then((r) => r.data);
@@ -236,8 +241,8 @@ describe("M1 RLS with real JWTs (user A, user B) and anon", () => {
       RPCS.set(m[1], Object.fromEntries(m[2].split(",").map((x) => x.trim().split(/\s+/)[0]).filter(Boolean).map((n) => [n, null])));
   it("every mentor table refuses select/insert/update/delete and every RPC refuses execution (42501) for each browser identity", async () => {
     const anon = createClient(URL, ANON, { auth: { persistSession: false } });
-    expect((await jwtA.auth.getUser()).data.user?.id).toBe(A); // a real, valid user JWT, not the anon key
-    expect((await jwtB.auth.getUser()).data.user?.id).toBe(B);
+    expect((await jwtA.auth.getUser()).data.user?.id).toBe(devA); // a real, valid user JWT, not the anon key
+    expect((await jwtB.auth.getUser()).data.user?.id).toBe(devB);
     expect(RPCS.size).toBeGreaterThanOrEqual(14);
     for (const [who, c] of [["A", jwtA], ["B", jwtB], ["anon", anon]] as const) {
       for (const [t, [col, v]] of Object.entries(TABLES)) {

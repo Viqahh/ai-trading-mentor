@@ -1,0 +1,74 @@
+"use client";
+import { useState } from "react";
+import { passwordProblem } from "../auth/policy";
+
+type Answer = { ok?: boolean; message?: string; code?: string };
+async function post(path: string, body: object): Promise<Answer & { status: number }> {
+  const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return { ...(await r.json().catch(() => ({}))), status: r.status };
+}
+
+/** One e-mail field → a generic answer (signup, resend verification, forgot password). */
+export function EmailForm({ title, intro, endpoint, button, extra }: { title: string; intro: string; endpoint: string; button: string; extra?: React.ReactNode }) {
+  const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    const r = await post(endpoint, { email: new FormData(e.currentTarget).get("email") });
+    setBusy(false);
+    setMsg({ text: r.message ?? "Terjadi kesalahan. Coba lagi.", error: !r.ok });
+  }
+  return (
+    <main className="login">
+      <form onSubmit={submit} aria-labelledby="auth-title">
+        <h1 id="auth-title">{title}</h1>
+        <p className="muted">{intro}</p>
+        <label>
+          Email
+          <input name="email" type="email" autoComplete="email" required />
+        </label>
+        {msg && <p role={msg.error ? "alert" : "status"} className={msg.error ? "error" : "notice"}>{msg.text}</p>}
+        <button className="primary" disabled={busy}>{busy ? "Mengirim…" : button}</button>
+        {extra}
+        <p className="muted"><a href="/login">Kembali ke halaman masuk</a></p>
+      </form>
+    </main>
+  );
+}
+
+/** New password after a verification or recovery link (the server checks the link session and the policy). */
+export function PasswordForm({ isNew }: { isNew: boolean }) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const password = String(f.get("password"));
+    const problem = passwordProblem(password) ?? (password !== f.get("confirm") ? "Konfirmasi password tidak sama." : null);
+    if (problem) return setError(problem);
+    setBusy(true);
+    const r = await post("/api/auth/password", { password });
+    setBusy(false);
+    if (r.ok) window.location.replace("/");
+    else setError(r.status === 401 ? "Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru." : r.message ?? "Terjadi kesalahan. Coba lagi.");
+  }
+  return (
+    <main className="login">
+      <form onSubmit={submit} aria-labelledby="pw-title">
+        <h1 id="pw-title">{isNew ? "Buat password" : "Password baru"}</h1>
+        <p className="muted">Minimal 8 karakter, berisi huruf dan angka.{isNew ? "" : " Sesi di perangkat lain akan dikeluarkan."}</p>
+        <label>
+          Password baru
+          <input name="password" type="password" autoComplete="new-password" minLength={8} required />
+        </label>
+        <label>
+          Ulangi password
+          <input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
+        </label>
+        {error && <p role="alert" className="error">{error} <a href="/forgot">Lupa password</a></p>}
+        <button className="primary" disabled={busy}>{busy ? "Menyimpan…" : "Simpan password"}</button>
+      </form>
+    </main>
+  );
+}

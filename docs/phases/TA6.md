@@ -1,6 +1,6 @@
 # TA6 — perencanaan UI/UX dan akses pengguna (PLANNING, 16 Oktober 2026)
 
-**Status: PLANNING saja.** Tidak diimplementasikan dalam batch trial owner (D-67). Semantic cache **ditunda** (bukan cakupan TA6).
+**Status (17 Oktober 2026):** **M1 selesai dan dirilis ke Preview privat** (source `ab9761d`, catatan rilis `350329e`, live OFF; review Codex F1–F3 CLOSED offline) — [TA6-M1](TA6-M1.md), [hasil](../reviews/TA6-M1-RESULT.md). **M2 (akun) IMPLEMENTED offline** — [TA6-M2](TA6-M2.md). M3 menunggu desain owner. D-68 ACCEPT WITH LIMITATIONS (termasuk audit Q01/Q07), tanpa rerun. Semantic cache **ditunda** (bukan cakupan TA6).
 
 ## Inventaris: yang sudah ada
 | Area | Sudah ada (kode/test) |

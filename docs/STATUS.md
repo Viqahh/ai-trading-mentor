@@ -1,3 +1,6 @@
+## TA6 M3 koreksi layar pendek — offline (19 Oktober 2026), siap review menuju Preview privat
+Updated: 19 Oktober 2026 · 375×560 chart dibuka manual: percakapan 24 → 100 px, canvas 90 px, scroll halaman terkendali 93 px (115 dengan Detail; Preview −30) · 390×667 82 → 100 tanpa scroll · fokus → 207 tanpa scroll · regression baru gagal di e28b5ff pada ukuran (24/24/24/24/82) · E2E 62 · unit 473 · DB 99 · ta2-ui 12 · build + audit secret bersih · keyboard perangkat nyata belum diuji · tanpa deploy/cloud/AI · [TA6-M3](phases/TA6-M3.md)
+
 ## TA6 M3 revisi mobile — offline (19 Oktober 2026), menunggu review owner
 Updated: 19 Oktober 2026 · chart mobile dapat diringkas (otomatis di layar < 720 px/keyboard atau bila bukan konteks aktif; pilihan pengguna menang) · kartu konteks satu baris + Detail · head satu baris, disclaimer tetap · percakapan 390×844: 125 → 238 px (chart terbuka) / 447 px (diringkas); 390×667: 24 → 270; 375×560: 24 (halaman 622 > viewport) → 146, mengetik 207 · Learning Hub: tanpa chart di desktop & mobile; screenshot 11 lama diambil sebelum navigasi selesai · E2E 61 (1 regression baru) · test:ta2-ui selektor basi sejak c1a6c29 diperbaiki → 12/12 · keyboard nyata belum diuji · tanpa backend/AI/cloud/deploy · [TA6-M3](phases/TA6-M3.md)
 

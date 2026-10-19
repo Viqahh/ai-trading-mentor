@@ -175,7 +175,14 @@ details[open] > summary { margin-bottom: 6px; }
   .logo i { display: none; } /* "AI Mentor": logo, Workspace, Learning Hub and the account fit one row (sketch) */
   .account > summary { width: 40px; height: 40px; min-height: 40px; }
   .badge.warn { font-size: 11px; padding: 2px 8px; order: 5; }
-  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, auto) minmax(0, 1fr); }
+  /* One viewport normally; only when an open chart (min 200 px: tabs + header + canvas) and the mentor (chrome + 100 px)
+     cannot both fit does the page scroll, by exactly the overflow — neither the chart nor the chat is crushed. */
+  .workspace { display: flex; flex-direction: column; }
+  .workspace > .chart { flex: 0 1 auto; min-height: 0; }
+  .workspace > .chart.has-chart:not(.chart-collapsed) { min-height: 200px; }
+  .workspace > .panel { flex: 1 1 0; min-height: auto; } /* min-content = head + context + 100 px + composer */
+  .panel { grid-template-rows: auto auto minmax(100px, 1fr) auto; }
+  .conversation { contain: size; } /* its history never inflates the panel's minimum; it scrolls inside its row */
   .workspace.mentor-closed .panel { display: grid; } /* collapse is a desktop control; the mentor always stays on mobile */
   .splitter, .close-mentor, .open-mentor { display: none; }
   .hub { grid-template-columns: minmax(0, 1fr); }
@@ -224,8 +231,8 @@ details[open] > summary { margin-bottom: 6px; }
 /* Short viewports (small phones, or a phone with the keyboard open: interactive-widget=resizes-content):
    while typing, the chart yields its room to the conversation and comes back on blur. */
 @media (max-width: 1023px) and (max-height: 719px) {
-  .chart { max-height: 34dvh; } /* expanded by choice on a short screen: still leaves the chat some room */
-  .historical-canvas { height: clamp(100px, 16dvh, 170px); }
+  .chart { max-height: 34dvh; } /* opened by choice on a short screen; the mentor keeps chrome + 100 px (see .workspace) */
+  .historical-canvas { height: clamp(90px, 16dvh, 170px); }
 }
 @media (max-width: 1023px) and (max-height: 560px) {
   .workspace:has(.composer textarea:focus) .chart { display: none; }

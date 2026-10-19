@@ -178,3 +178,55 @@ test("mobile comfort: the chart collapses (automatically on short screens), the 
   await expect(page.getByRole("button", { name: "Tampilkan chart" })).toBeVisible(); // the image is the context: the chart steps aside
   await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeVisible(); // and the way back to it stays
 });
+
+// e28b5ff review: a chart opened on purpose on a short screen left the conversation ~24 px. The user's choice keeps a usable
+// chart (canvas visible) and a conversation of ≥ 100 px; if both cannot fit, the page scrolls by the overflow only.
+test("short screen, chart opened on purpose: the conversation keeps ≥ 100 px (manual open, resize without reload, focus/blur, Detail)", async ({ page }) => {
+  const room = () => page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const d = document.documentElement;
+    return { conv: Math.round(r(".conversation").height), canvas: Math.round(r(".historical-canvas").height),
+      pageOverflow: d.scrollHeight - innerHeight, overflowX: d.scrollWidth > d.clientWidth };
+  });
+  const usable = async (label: string) => {
+    const m = await room();
+    expect.soft(m.conv, `${label}: conversation`).toBeGreaterThanOrEqual(100);
+    expect.soft(m.canvas, `${label}: chart canvas`).toBeGreaterThanOrEqual(90);
+    expect.soft(m.pageOverflow, `${label}: page scroll is bounded`).toBeLessThanOrEqual(120);
+    expect.soft(m.overflowX, label).toBe(false);
+    await expect(panel(page).getByText("Untuk belajar, bukan rekomendasi jual atau beli.")).toBeVisible();
+    await expect(panel(page).getByLabel("Konteks aktif")).toContainText("Historical chart data");
+    await expect(page.getByRole("button", { name: "Sembunyikan chart" })).toBeVisible();
+    await panel(page).getByRole("button", { name: "Kirim" }).scrollIntoViewIfNeeded(); // the bounded page scroll reaches the composer
+    await expect(page.getByLabel("Pesan")).toBeInViewport();
+    await expect(panel(page).getByRole("button", { name: "Kirim" })).toBeInViewport();
+    await page.evaluate(() => scrollTo(0, 0));
+  };
+  // 1. Manual open at 375×560 (auto mode collapsed it).
+  await page.setViewportSize({ width: 375, height: 560 });
+  await login(page);
+  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  for (let i = 1; i <= 3; i++) await ask(page, `Pendek ${i}: apa itu support?`);
+  await page.getByRole("button", { name: "Tampilkan chart" }).click();
+  await expect(page.getByRole("button", { name: "Sembunyikan chart" })).toHaveAttribute("aria-expanded", "true");
+  await usable("375×560 manual open");
+  // 3. Focus then blur the textarea; open the context Detail.
+  await page.getByLabel("Pesan").focus();
+  expect.soft((await room()).pageOverflow, "typing: the chart yields, one viewport").toBeLessThanOrEqual(0);
+  await page.getByLabel("Pesan").blur();
+  await usable("after focus/blur");
+  await panel(page).getByLabel("Konteks aktif").getByRole("button", { name: "Detail" }).click();
+  await expect(panel(page).getByLabel("Konteks aktif").getByText(/bukan data live/)).toBeVisible();
+  await usable("Detail open");
+  // 2. Open at 390×844 on purpose, then shrink without a reload: the choice stays, the conversation keeps its room.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Sembunyikan chart" }).click();
+  await page.getByRole("button", { name: "Tampilkan chart" }).click();
+  expect.soft((await room()).pageOverflow, "390×844: one viewport").toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 375, height: 560 });
+  await expect(page.getByRole("button", { name: "Sembunyikan chart" })).toHaveAttribute("aria-expanded", "true");
+  await usable("844 → 560 without reload");
+  await page.setViewportSize({ width: 390, height: 667 });
+  await usable("390×667");
+  expect.soft((await room()).pageOverflow, "390×667: one viewport").toBeLessThanOrEqual(0);
+});

@@ -67,7 +67,7 @@ Fokus: kenyamanan membaca di mobile, bukan sekadar muat satu layar. Tanpa peruba
 | 390×667 · Learning Hub | 215 | 347 |
 | 375×560 · chart (default) | 24, halaman 622 > 560, composer terpotong | 146 (diringkas), halaman = 560 |
 | 375×560 · sedang mengetik | — | 207 (chart memberi ruang) |
-| 375×560 · chart dibuka pengguna | — | 24 (pilihan pengguna; mengetik → 207) |
+| 375×560 · chart dibuka pengguna | — | 24 di e28b5ff → **100** setelah koreksi (lihat bawah) |
 | 375×560 · Learning Hub | 152 | 207 |
 
 Semua keadaan: tinggi dokumen = viewport, tanpa overflow horizontal, composer di dalam viewport, hanya chart/percakapan/panel yang scroll di dalam (`overscroll-behavior: contain`).
@@ -81,8 +81,56 @@ Semua keadaan: tinggi dokumen = viewport, tanpa overflow horizontal, composer di
 **Screenshot** (`docs/reviews/m3-screens/`, dibuat ulang; badge dev Next disembunyikan): 01–08 desktop (02 chart + riwayat, 06 Learning Hub), 09 mobile awal, 10 mobile chart terbuka, 11 mobile Learning Hub, 12 chart diringkas, 13 Detail konteks, 14 panel Mode, 15a jawaban gambar, 15 Detail gambar, 16 Periksa label, 17 Custom Rules, 18 375×560 (otomatis diringkas), 19 375×560 mengetik pesan panjang, 20 AI off, 21 loading, 22 jawaban panjang.
 
 **Keterbatasan revisi:**
-- Di layar ≤ 560 px, bila pengguna sengaja membuka chart, percakapan hanya ±24 px sampai mulai mengetik atau chart diringkas lagi.
+- ~~Di layar ≤ 560 px, chart yang dibuka pengguna menyisakan percakapan ±24 px~~ — dikoreksi (bagian berikut).
 - Pilihan ringkas/buka dan Detail tidak disimpan antar-muat ulang (kembali ke mode otomatis).
 - Saat berpindah Workspace ↔ Hub, konteks chart dimuat ulang sebentar ("Memuat chart…", kirim nonaktif sejenak) — perilaku M3 yang ada.
 - Setelah error AI off, indikator "Menyusun jawaban…" bisa terlihat sesaat bersama alert selama percakapan dimuat ulang (perilaku lama, < 1,5 detik).
 - Badge TEST PROVIDER (dev) memakan 30 px; tidak tampil di Preview selama AI off.
+
+## Koreksi ruang layar pendek (review owner atas e28b5ff, 19 Oktober 2026, offline)
+**Masalah:** di 375×560, chart yang dibuka manual menyisakan percakapan ±24 px. Akar: di mobile baris chart diberi ruang lebih dulu dan baris percakapan boleh menyusut ke 0.
+
+**Perbaikan (CSS saja):** workspace mobile memakai flex kolom. Panel mentor tidak pernah lebih kecil dari head + konteks + **100 px percakapan** + composer (`minmax(100px, 1fr)`; percakapan `contain: size` agar riwayat tidak membesarkan minimum). Chart mengambil sisa ruang sampai batasnya. Chart yang dibuka tidak lebih kecil dari **200 px** (tombol + header + canvas ≥ 90 px). Hanya bila kedua minimum tidak muat, halaman scroll **sebesar luapannya saja** (scroll terkendali). Isi chart dan chat tidak dikorbankan. Kondisi lain tetap satu viewport. Saat mengetik di layar ≤ 560 px chart tetap memberi ruang, sehingga tanpa scroll halaman.
+
+**Ukuran aktual** (dev, badge TEST PROVIDER 30 px; di Preview tanpa badge luapan −30 px):
+
+| Kondisi (chart dibuka manual) | e28b5ff: percakapan | Sesudah: percakapan · canvas · scroll halaman |
+| --- | --- | --- |
+| 375×560 buka manual | 24 | 100 · 90 · 93 px |
+| 375×560 textarea fokus | — | 207 · (chart memberi ruang) · 0 |
+| 375×560 setelah blur | 24 | 100 · 90 · 93 px |
+| 375×560 Detail konteks dibuka | 24 | 100 · 90 · 115 px |
+| dibuka di 390×844 lalu viewport → 375×560 tanpa reload | 24 | 100 · 90 · 115 px (Detail masih terbuka) |
+| 390×667 | 82 | 100 · 107 · 0 |
+
+Kondisi lain tidak berubah: 390×844 chart terbuka 238 / diringkas 447, Hub 524; 390×667 default 270, Hub 331; 375×560 default 146, Hub 207.
+
+**Regression** `e2e/m3.spec.ts` "short screen, chart opened on purpose" mencakup buka manual di 375×560; fokus lalu blur; Detail dibuka; buka di 390×844 lalu mengecil tanpa reload; dan 390×667. Assertion-nya:
+- percakapan ≥ 100 px;
+- canvas ≥ 90 px;
+- scroll halaman ≤ 120 px (0 saat mengetik dan di 390×667/844);
+- tanpa overflow horizontal;
+- disclaimer, konteks aktif dan tombol chart terlihat;
+- composer dan Kirim terjangkau.
+
+Pada source e28b5ff tes ini **gagal di assertion ukuran percakapan** untuk kelima kondisi (24/24/24/24/82 px), bukan karena tombol belum ada; tombol sudah ada di e28b5ff.
+
+**Screenshot:** 23 buka manual (+`-scrolled` setelah scroll ke composer), 24 setelah fokus/blur, 25 Detail dibuka, 26 844 → 560 tanpa reload, 27 390×667.
+
+## Paket review menuju Preview privat
+- **Source kandidat:** commit koreksi ini di `feat/ta1-text-mentor`, di atas M2 yang sudah di Preview (fcaacc5). M3 hanya mengubah UI (`MentorApp`, `MentorPage`, `/learn`, `globals.css`, viewport). **Tanpa migration, env, Auth config, model/prompt/guard, budget atau ledger.** AI tetap off, signup tertutup.
+- **Langkah rilis (perlu persetujuan owner):** deploy source kandidat ke Preview, lalu smoke di Preview:
+  1. login;
+  2. Workspace ↔ Learning Hub;
+  3. muat chart, ringkas dan buka;
+  4. Detail konteks;
+  5. Custom Rules;
+  6. upload gambar;
+  7. status AI off.
+
+  Tanpa perubahan cloud lain.
+- **Yang perlu dicek owner di perangkat nyata (belum diuji):**
+  - keyboard virtual iOS/Android, apakah composer tetap terlihat (`interactive-widget=resizes-content`, Safari tidak mendukung atribut ini, sehingga di Safari bergantung pada `100dvh`);
+  - toolbar Safari;
+  - scroll halaman terkendali saat chart dibuka di layar pendek.
+- **Belum termasuk:** status ringkas/buka tidak disimpan antar-muat ulang; merek "A/URUM" menunggu keputusan; elemen Figma tanpa fitur tidak ditampilkan.

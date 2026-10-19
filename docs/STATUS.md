@@ -1,3 +1,6 @@
+## TA6 M3 revisi mobile — offline (19 Oktober 2026), menunggu review owner
+Updated: 19 Oktober 2026 · chart mobile dapat diringkas (otomatis di layar < 720 px/keyboard atau bila bukan konteks aktif; pilihan pengguna menang) · kartu konteks satu baris + Detail · head satu baris, disclaimer tetap · percakapan 390×844: 125 → 238 px (chart terbuka) / 447 px (diringkas); 390×667: 24 → 270; 375×560: 24 (halaman 622 > viewport) → 146, mengetik 207 · Learning Hub: tanpa chart di desktop & mobile; screenshot 11 lama diambil sebelum navigasi selesai · E2E 61 (1 regression baru) · test:ta2-ui selektor basi sejak c1a6c29 diperbaiki → 12/12 · keyboard nyata belum diuji · tanpa backend/AI/cloud/deploy · [TA6-M3](phases/TA6-M3.md)
+
 ## TA6 M3 UI/UX — IMPLEMENTED offline (19 Oktober 2026)
 Updated: 19 Oktober 2026 · navigasi Workspace / Learning Hub / menu akun · desktop chart|mentor 70:30, pembatas keyboard+drag 24–50% (mentor ≥ 400 px), tutup/buka mentor · mobile chart atas (≤ 40dvh) + mentor bawah, satu viewport · tema charcoal + emas · Custom Rules = preferences lama · E2E 60 (5 baru) · screenshot `docs/reviews/m3-screens/` · tanpa backend/AI/deploy · [TA6-M3](phases/TA6-M3.md)
 

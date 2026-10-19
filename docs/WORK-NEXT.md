@@ -3,7 +3,7 @@
 - **M1 selesai**, dirilis ke Preview privat: source `ab9761d`, catatan rilis `350329e`, live OFF; F1–F3 CLOSED offline ([hasil](reviews/TA6-M1-RESULT.md)).
 - **D-68 ACCEPT WITH LIMITATIONS**, termasuk audit Codex Q01/Q07; tidak perlu rerun.
 - **M2 (akun) CLOSED — dirilis ke Preview privat (19 Okt)**: https://ai-trading-mentor-preview-xi5t5f0fo-viqahhs-projects.vercel.app ([rilis](phases/TA6-M2.md)); signup tertutup, AI off. Berikutnya (keputusan terpisah): daftar undangan/SMTP sendiri, `secure_password_change`, aktivasi AI.
-- **M3 (UI/UX) IMPLEMENTED offline** ([TA6-M3](phases/TA6-M3.md), screenshot `docs/reviews/m3-screens/`): Workspace chart|mentor 70:30 dengan pembatas + tutup/buka, Learning Hub, menu akun, mobile atas-bawah satu viewport. Menunggu review owner lalu keputusan deploy Preview.
+- **M3 (UI/UX) IMPLEMENTED offline** ([TA6-M3](phases/TA6-M3.md), screenshot `docs/reviews/m3-screens/`): Workspace chart|mentor 70:30 dengan pembatas + tutup/buka, Learning Hub, menu akun, mobile atas-bawah satu viewport. **Revisi mobile (19 Okt):** chart dapat diringkas (otomatis di layar pendek), kartu konteks satu baris + Detail, percakapan 390×844 125 → 238/447 px. Menunggu review owner atas revisi, lalu keputusan deploy Preview; cek keyboard di perangkat nyata termasuk dalam review.
 
 ## REAL_IMAGE_EVAL — satu antrean aktif (15 Oktober 2026)
 

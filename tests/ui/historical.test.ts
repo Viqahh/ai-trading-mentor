@@ -79,7 +79,7 @@ it('default demo Guide progresses through distinct questions, completes, and sup
   await browserExpect(page.getByText(/Panduan demo selesai:/)).toBeVisible();
   expect(questions.size).toBe(5);expect(state.learning_state).toBe('COMPLETE');
   await page.reload();await browserExpect(page.getByText(/Panduan demo selesai:/)).toBeVisible();await browserExpect(card).toHaveCount(0);
-  await page.locator('.modes summary').click();
+  await page.getByRole('button',{name:/Pilih mode/}).click(); // Mode is a Toggle since c1a6c29 (was <details>)
   await page.getByRole('button',{name:'Guide Me',exact:true}).click();
   await browserExpect(card.getByText('Langkah 1',{exact:true})).toBeVisible();
   const calls=providerCalls;

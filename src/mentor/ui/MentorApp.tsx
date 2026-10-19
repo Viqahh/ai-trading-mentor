@@ -1,7 +1,7 @@
 "use client";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
 import type { Action, Envelope, LearningState } from "../contracts/turn";
 import { activeQuestionTurnId } from "./pending";
@@ -93,6 +93,11 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number }) {
   const [mentorPct, setMentorPct] = useState(SPLIT.start);
   const [mentorOpen, setMentorOpen] = useState(true);
+  // Mobile chart collapse: the user's choice wins; until then the chart is open only while it is the context in use
+  // and the screen is tall enough (a short phone or an open keyboard collapses it).
+  const short = useSyncExternalStore(onShortChange, () => matchMedia(SHORT).matches, () => false);
+  const [chartPick, setChartPick] = useState<boolean | null>(null);
+  const [ctxOpen, setCtxOpen] = useState(false); // mobile: snapshot details behind "Detail"
   const mainRef = useRef<HTMLElement>(null);
   const openMentorRef = useRef<HTMLButtonElement>(null);
   const closeMentorRef = useRef<HTMLButtonElement>(null);
@@ -366,6 +371,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   const metadata = s?.pending?.kind === "METADATA"; // only RESOLVE or Keluar until answered
   const draftAtt = conv?.draft ?? null;
   const activeImage = !draftAtt && imageId ? conv?.images?.find((i) => i.snapshot_id === imageId) ?? null : null;
+  const chartOpen = chartPick ?? (!short && useChart && !draftAtt && !activeImage);
   // The reading used by the latest answer on this image = the compatible observation the server reuses.
   const activeObsId = activeImage ? [...(conv?.turns ?? [])].reverse().find((t) => imageOf(t)?.snapshot_id === activeImage.snapshot_id && t.envelope?.image?.observation_id)?.envelope?.image?.observation_id : null;
   const activeObservation = activeImage?.observations.find((o) => o.id === activeObsId) ?? null;
@@ -430,7 +436,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
         </details>
       </header>
       <main ref={mainRef} className={view === "hub" ? "hub" : `workspace${mentorOpen ? "" : " mentor-closed"}${panel ? " composer-open" : ""}`} style={{ "--mentor-w": `${mentorPct}%` } as React.CSSProperties}>
-        {view === "workspace" && <section className="chart" aria-label="Chart historis">
+        {view === "workspace" && <section className={`chart${snapshot ? " has-chart" : ""}${chartOpen ? "" : " chart-collapsed"}`} aria-label="Chart historis">
           <div className="greeting">
             <div>
               <p className="eyebrow">Workspace belajar</p>
@@ -439,10 +445,11 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             {!mentorOpen && <button type="button" ref={openMentorRef} className="open-mentor" onClick={() => toggleMentor(true)}>Buka mentor</button>}
           </div>
           <div className="tabs" role="group" aria-label="Pilih chart">
-            <button type="button" aria-pressed={Boolean(snapshot && useChart)} onClick={() => { setImageId(null); loadChart(); }} disabled={blocked}>Muat chart historis</button>
+            <button type="button" aria-pressed={Boolean(snapshot && useChart && !draftAtt && !activeImage)} onClick={() => { setImageId(null); loadChart(); }} disabled={blocked}>Muat chart historis</button>
             {snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
+            {snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
           </div>
-          {snapshot ? <HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /> : <div className="chart-empty">
+          {snapshot ? <div id="chart-body" className="chart-body"><HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /></div> : <div className="chart-empty">
             <h2 id="chart-title">Chart historis untuk belajar</h2>
             <p>Muat 16 candle WETH/USDC historis, atau unggah screenshot chart lewat mentor. Tab, pin dan compare tersedia di TA4.</p>
           </div>}
@@ -477,12 +484,15 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             <p className="muted small head-note">Untuk belajar, bukan rekomendasi jual atau beli.</p>
           </div>
           <div className="context">
-            <div className="context-card" aria-label="Konteks aktif">
+            <div className={`context-card${ctxOpen ? " open" : ""}`} aria-label="Konteks aktif">
               <span className="chip">{draftAtt ? "Uploaded image · belum dikirim" : activeImage ? "Uploaded image" : useChart && snapshot ? `${snapshot.context.symbol} · 1h · Historical chart data` : "Belajar konsep · tanpa chart"}</span>
-              {useChart && snapshot && !draftAtt && !activeImage && <span className="small muted">Snapshot {snapshot.context.market_time} · bukan data live{view === "hub" && <> · <Link href="/">lihat di Workspace</Link> · <button type="button" className="inline" disabled={blocked} onClick={() => setUseChart(false)}>Belajar tanpa chart</button></>}</span>}
-              <span className="small muted ta4">Pin &amp; Compare · belum tersedia (TA4)</span>
+              {useChart && snapshot && !draftAtt && !activeImage && <button type="button" className="ctx-toggle disclosure" aria-expanded={ctxOpen} aria-controls="ctx-more" onClick={() => setCtxOpen((o) => !o)}>Detail<span className="chev" aria-hidden="true">▾</span></button>}
+              {useChart && snapshot && !draftAtt && !activeImage && <span id="ctx-more" className="small muted ctx-more">Snapshot {snapshot.context.market_time} · bukan data live{view === "hub" && <> · <Link href="/">lihat di Workspace</Link> · <button type="button" className="inline" disabled={blocked} onClick={() => setUseChart(false)}>Belajar tanpa chart</button></>}</span>}
+              <span className="ctx-foot">
+                <span className="small muted ta4">Pin &amp; Compare · belum tersedia (TA4)</span>
+                {rulesActive && <span className="chip gold">Custom rules active</span>}
+              </span>
             </div>
-            {rulesActive && <span className="chip gold">Custom rules active</span>}
           </div>
 
           <div className="conversation" aria-live="polite" ref={convRef}>
@@ -668,6 +678,9 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
     </div>
   );
 }
+
+const SHORT = "(max-width: 1023px) and (max-height: 719px)";
+const onShortChange = (cb: () => void) => { const q = matchMedia(SHORT); q.addEventListener("change", cb); return () => q.removeEventListener("change", cb); };
 
 function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, image }: { t: Turn; hub: boolean; retry: TurnReq | null; onRetry: (r: TurnReq) => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean; image?: ImageView }) {
   const c = t.envelope?.content;

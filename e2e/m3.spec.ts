@@ -1,6 +1,7 @@
 // TA6 M3 workspace UI (test provider): navigation + shared history, desktop split (keyboard, drag, limits, collapse),
 // mobile stacked layout without page scroll, account menu, AI-off and loading states. Mechanics only, not mentor quality.
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 process.loadEnvFile(".env.local");
 const panel = (page: Page) => page.getByRole("complementary", { name: "AI Trading Mentor" });
@@ -50,6 +51,9 @@ test("desktop split: starts at 30%, keyboard and pointer move it within 24–50%
   await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
   const canvas = ".historical-canvas";
   await expect(page.locator(canvas)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sembunyikan chart" })).toBeHidden(); // mobile-only controls (the desktop has the splitter)
+  await expect(panel(page).getByLabel("Konteks aktif").getByRole("button", { name: "Detail" })).toBeHidden();
+  await expect(panel(page).getByLabel("Konteks aktif")).toContainText("bukan data live"); // details always shown on desktop
   const sep = page.getByRole("separator", { name: "Ubah lebar panel mentor" });
   await expect(sep).toHaveAttribute("aria-valuenow", "30");
   const chart0 = await width(page, canvas);
@@ -125,4 +129,52 @@ test("states: loading stage, AI off (no provider) and a retryable error are show
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(panel(page).getByRole("alert")).toContainText("terlalu lama merespons");
   await expect(panel(page).getByRole("button", { name: "Coba lagi" })).toBeVisible();
+});
+
+// M3 revision (owner review of 5b534ae): at 390×844 the conversation had ~125 px with a chart; at 375×560 the page grew
+// past the viewport (622 px) and the composer was cut off.
+test("mobile comfort: the chart collapses (automatically on short screens), the context is one row + Detail, the conversation keeps reading room", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await expect(page.locator(".historical")).toBeVisible();
+  for (let i = 1; i <= 3; i++) await ask(page, `Ruang ${i}: apa itu support?`);
+  const conv = () => page.locator(".conversation").evaluate((e) => e.getBoundingClientRect().height);
+  const fits = () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  const hide = page.getByRole("button", { name: "Sembunyikan chart" });
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  expect(await conv()).toBeGreaterThanOrEqual(200);
+  await hide.click();
+  await expect(page.locator(".historical")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Tampilkan chart" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Tampilkan chart" })).toBeFocused();
+  expect(await conv()).toBeGreaterThanOrEqual(400);
+  const card = panel(page).getByLabel("Konteks aktif");
+  await expect(card).toContainText("Historical chart data"); // historical marker stays in the one-row card
+  await expect(card.getByText(/bukan data live/)).toBeHidden();
+  await card.getByRole("button", { name: "Detail" }).click();
+  await expect(card.getByText(/bukan data live/)).toBeVisible(); // snapshot time + limits one tap away
+  await expect(panel(page).getByText("Untuk belajar, bukan rekomendasi jual atau beli.")).toBeVisible();
+  await page.getByRole("button", { name: "Tampilkan chart" }).click();
+  await expect(page.locator(".historical-canvas")).toBeVisible();
+
+  await page.setViewportSize({ width: 375, height: 560 }); // small phone, or a phone with the keyboard open
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Tampilkan chart" })).toHaveAttribute("aria-expanded", "false"); // auto-collapsed
+  expect(await fits()).toBe(true);
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
+  expect(await conv()).toBeGreaterThanOrEqual(120);
+  await page.getByLabel("Pesan").fill("Pesan panjang ".repeat(60));
+  await expect(page.locator(".chart")).toBeHidden(); // typing on a short screen: the chart yields its room
+  expect(await fits()).toBe(true);
+  await expect(page.getByRole("button", { name: "Kirim" })).toBeInViewport();
+  await page.getByLabel("Pesan").blur();
+  await expect(page.locator(".chart")).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: "Sembunyikan chart" })).toBeVisible(); // tall again: the chart in use opens
+  await page.locator('input[type="file"]').setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: readFileSync("fixtures/ta3/clear.png") });
+  await expect(panel(page).getByLabel("Konteks aktif")).toContainText("Uploaded image");
+  await expect(page.getByRole("button", { name: "Tampilkan chart" })).toBeVisible(); // the image is the context: the chart steps aside
+  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeVisible(); // and the way back to it stays
 });

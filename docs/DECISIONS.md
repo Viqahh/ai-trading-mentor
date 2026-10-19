@@ -773,6 +773,7 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 ## D-71 — TA6 M3 UI/UX (19 Oktober 2026, offline)
 - **Keputusan owner:** desain sketsa desktop/mobile + Figma v2; prioritas sketsa > Figma > kontrak app; tanpa fitur backend baru, AI off, signup tertutup.
 - **Perubahan:** `/learn` (Learning Hub) + `MentorPage` bersama; header nav + menu akun; workspace split dengan pembatas WAI-ARIA dan tutup/buka; layout mobile satu viewport; tema baru di `globals.css`; viewport `interactive-widget=resizes-content`. Kontrak preferences/guard/prompt tidak berubah. Elemen Figma tanpa kemampuan tidak ditampilkan sebagai kontrol (daftar di [TA6-M3](phases/TA6-M3.md)).
+- **Revisi mobile (review owner atas 5b534ae, 19 Okt):** chart mobile dapat diringkas — mode otomatis (terbuka hanya bila chart konteks aktif dan tinggi ≥ 720 px) sampai pengguna memilih; kartu konteks satu baris + Detail (detail snapshot/"bukan data live" di balik Detail di mobile, selalu tampil di desktop); head mentor satu baris dengan disclaimer tetap; chart memberi ruang saat mengetik di layar ≤ 560 px. Learning Hub terbukti tanpa chart; screenshot lama keliru waktu. Ukuran sebelum/sesudah di [TA6-M3](phases/TA6-M3.md).
 
 ## D-70 — TA6 M2 akun (17 Oktober 2026, offline)
 - **Keputusan owner:** M2 satu batch offline; mekanisme Supabase; kontrol signup di server; tanpa enumerasi; email lokal/simulasi; tanpa cloud/deploy/AI/signup publik.

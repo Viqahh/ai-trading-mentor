@@ -1,3 +1,6 @@
+## TA6 M3 CLOSED (19 Oktober 2026)
+Updated: 19 Oktober 2026 · owner mengonfirmasi uji keyboard + toolbar Safari di HP lolos pada `dpl_65hYNyhr…` (e988ed7) · AI off, signup tertutup, checkpoint 624 / USD1.4985133 tetap · keputusan terpisah: chart historis di Preview (server), simpan status ringkas/buka, merek · [TA6-M3](phases/TA6-M3.md)
+
 ## TA6 M3 dirilis ke Preview privat (19 Oktober 2026) — PENDING uji HP owner, belum CLOSED
 Updated: 19 Oktober 2026 · deploy `dpl_65hYNyhrdoC1HJGdYnNnazMxyuu9` dari e988ed7 https://ai-trading-mentor-preview-nqbpf46do-viqahhs-projects.vercel.app · target preview, tanpa alias · trace + audit secret (7 / 737) bersih · smoke hosted lolos: login, Workspace ↔ Hub (Hub tanpa chart), pembatas 30/50/24 + tutup/buka + fokus, mobile 390×844 dan 375×560 (fokus/blur, composer di viewport), Custom Rules, upload tersedia, AI off 503 · chart historis dev-only (tidak dapat dismoke di hosted; diverifikasi lokal) · checkpoint 624 / USD1.4985133 tetap · rollback `dpl_9RNBLGAF…` (fcaacc5) · keyboard/toolbar Safari di HP **pending** · [TA6-M3](phases/TA6-M3.md)
 

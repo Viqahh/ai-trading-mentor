@@ -1,4 +1,6 @@
-# TA6 M3 — UI/UX workspace dan Learning Hub (IMPLEMENTED offline, 19 Oktober 2026)
+# TA6 M3 — UI/UX workspace dan Learning Hub (CLOSED, 19 Oktober 2026)
+
+**Status: CLOSED** — dirilis ke Preview privat (`dpl_65hYNyhr…` dari e988ed7), smoke hosted lolos, uji keyboard + toolbar Safari di HP dikonfirmasi owner. Chart historis tetap khusus development lokal (diverifikasi lokal, bukan di hosted).
 
 Sumber desain (owner, 19 Okt): sketsa desktop + mobile (struktur/navigasi) dan lima screenshot Figma "AI Trading Mentor UI Design v2" (tema/komponen/gaya). Prioritas: sketsa > Figma > kontrak aplikasi yang berjalan (kemampuan). AI tetap off, signup tertutup; tanpa perubahan backend, model, prompt, guard, budget atau ledger.
 
@@ -165,4 +167,6 @@ Pada source e28b5ff tes ini **gagal di assertion ukuran percakapan** untuk kelim
 
 **Rollback:** gunakan atau redeploy deployment M2 `dpl_9RNBLGAFdVi71sopNCPE6nF7xuQj` (source fcaacc5, https://ai-trading-mentor-preview-xi5t5f0fo-viqahhs-projects.vercel.app). Deployment itu masih ada. Tidak ada perubahan DB, env atau Auth yang perlu dikembalikan.
 
-**PENDING — uji owner di HP (belum dikonfirmasi):** keyboard virtual dan toolbar Safari di perangkat nyata. Dengan butir ini terbuka, M3 **belum CLOSED**.
+**Uji owner di HP — LOLOS (dikonfirmasi owner, 19 Okt):** keyboard virtual dan toolbar Safari di perangkat nyata (Workspace dan Learning Hub, ketik pesan panjang, tutup keyboard, scroll riwayat, landscape, kirim → pesan AI off). Batas bukti: hasil dilaporkan owner sebagai "lolos"; detail perangkat atau versi iOS tidak dicatat.
+
+**Status: M3 CLOSED (19 Oktober 2026).** Tersisa sebagai keputusan terpisah: chart historis di Preview (perlu perubahan server), simpan pilihan ringkas/buka, merek "A/URUM".

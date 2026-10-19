@@ -1,5 +1,5 @@
-## Chart historis Preview — rilis tertahan (19 Oktober 2026)
-Source `8ac2203`, draft PR https://github.com/Viqahh/ai-trading-mentor/pull/1; jangan merge/redeploy otomatis. Penolakan persetujuan otomatis perlu diselesaikan sebelum rilis Preview. Flag branch off; hosted chart/keyboard masih NOT_RUN. [Bukti dan langkah rilis](phases/TA6-HISTORICAL-PREVIEW.md).
+## Chart historis Preview — menunggu smoke sesi owner (19 Oktober 2026)
+Preview READY: https://ai-trading-mentor-preview-j4ui7a71k-viqahhs-projects.vercel.app, source `944339c`, draft PR https://github.com/Viqahh/ai-trading-mentor/pull/1. Owner login → muat chart → ringkas/buka/Detail → Hub/Workspace → reload → keyboard Safari. Jangan mengirim chart ke AI; izin display tidak memberi izin model. Build/trace/audit dan HTTP tanpa sesi PASS; hosted chart belum diklaim lolos. [Bukti, alias canceled, dan rollback](phases/TA6-HISTORICAL-PREVIEW.md).
 
 ## Chart historis Preview privat — pekerjaan aktif (19 Oktober 2026)
 - Owner meminta implementasi setelah M3 CLOSED. Izin display terpisah dari AI, Preview target + UUID owner, default off dan Production ditolak.

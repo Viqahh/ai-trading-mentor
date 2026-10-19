@@ -42,3 +42,27 @@
 5. Deploy Preview tanpa Production/alias, live tetap off; verifikasi: login, lupa password ke alamat owner, callback, set password, sesi lain keluar; `/signup` = "belum dibuka".
 6. Rollback: redeploy commit sebelumnya; pengaturan Auth dikembalikan (konfirmasi email dapat dimatikan lagi); tidak ada perubahan DB.
 7. Opsional (keputusan terpisah): `secure_password_change = true` di Auth bila penggantian password lewat provider harus mensyaratkan reautentikasi (jendela Supabase 24 jam).
+
+## Rilis Preview M2 (19 Oktober 2026) — review penutupan Codex pada fcaacc5
+[Review penutupan](../reviews/TA6-M2-CLOSURE-REVIEW.md): F1/F2 CLOSED offline; C1 batas jelas; C2 dicakup test sesi provider.
+
+| Langkah | Hasil |
+| --- | --- |
+| Target | Supabase `nsjyakdlrlmhcoliqddo` (linked), Vercel `ai-trading-mentor-preview` (`prj_ypcJsNwf…`) |
+| Pra-cek | scope AI semua off; env Preview tanpa `MENTOR_SIGNUP_ALLOWLIST` (signup tertutup) dan tanpa `MENTOR_RATE_SCALE`; live off; tidak ada migration pending |
+| Checkpoint | lokal = cloud = **624 HTTP / USD1.4985133** (sebelum dan sesudah; tidak ada request AI baru, tidak ada turn PENDING) |
+| Auth sebelum (dicatat untuk rollback) | `password_min_length` 6, `password_required_characters` null, `uri_allow_list` "" (kosong), `mailer_autoconfirm` false (konfirmasi sudah on), `disable_signup` true, `site_url` `http://localhost:3000`, `security_update_password_require_reauthentication` false, SMTP bawaan (`rate_limit_email_sent` 2/jam) |
+| Auth diterapkan (Management API, hanya field ini) | `password_min_length` 8; `password_required_characters` huruf+angka; `uri_allow_list` `https://ai-trading-mentor-preview-*-viqahhs-projects.vercel.app/auth/callback**`. Field lain dibaca ulang: tidak berubah. |
+| Koreksi saat verifikasi | Pola awal `…/auth/callback` (tanpa `**`) **tidak cocok** dengan callback ber-query `?next=…`, sehingga email reset pertama diarahkan ke `site_url` (`localhost:3000`) dan gagal dibuka. Di lokal tidak terlihat karena host app sama dengan host `site_url`. Pola diganti `…/auth/callback**`; dicek tanpa email (user sementara + tautan admin yang tidak dikirim, lalu user dihapus): callback app diterima, `https://evil.example/…` ditolak. |
+| Deploy | `dpl_9RNBLGAFdVi71sopNCPE6nF7xuQj` dari fcaacc5 — https://ai-trading-mentor-preview-xi5t5f0fo-viqahhs-projects.vercel.app — target preview, Ready, tanpa alias; 5 trace; audit nilai secret (env Vercel) 7 nilai / 716 file bersih; tanpa sesi → 302 SSO |
+| Signup tertutup | `/signup` "Pendaftaran belum dibuka"; `POST /api/auth/signup` 422 `FEATURE_UNAVAILABLE` |
+| Redirect berbahaya | callback `next` tab, tab+backslash, URL eksternal, `/.//evil` → `/login?notice=link` di origin app; login owner via `/login?next=%2F%09%2Fevil.example%2Fx` → mendarat di `/` origin app |
+| Pemulihan form | `/forgot` dengan fetch digagalkan sekali (alamat fiktif): "Koneksi terputus…", tombol aktif, input tetap; kirim ulang → jawaban generik |
+| Lupa/reset password (email owner, Safari) | email kedua (setelah koreksi pola) → callback → password baru disimpan (dilaporkan owner) |
+| Sesi perangkat lain (panel, sesi `e53c2eac…`) | setelah reset: API app **401**; Supabase `/user` **403 `session_not_found`**; refresh **400 `refresh_token_not_found`**; reload → `/login` |
+| Password | lama **ditolak**, baru **berhasil** (dilaporkan owner; panel lalu API 200) |
+| Batas bukti | Kelangsungan sesi Safari setelah reload tidak dikonfirmasi eksplisit oleh owner (owner menyelesaikan reset dan melanjutkan). Versi Auth hosted tidak dibaca; gate = perilaku sesi teramati. Email terpakai 2 dari batas 2/jam. |
+
+**Rollback:** PATCH Auth kembali ke nilai "sebelum" di atas (`password_min_length` 6, `password_required_characters` null, `uri_allow_list` ""), lalu redeploy deployment M1 `dpl_7qoif8EoSA5YkddJnNdyLHJR66ka`; tidak ada perubahan DB. Pengaturan keamanan lain tidak disentuh.
+
+**Status:** M2 dirilis ke Preview privat. AI/live off, signup publik off, allowlist kosong, Production tidak disentuh, M3 menunggu desain owner.

@@ -2,7 +2,7 @@
 
 - **M1 selesai**, dirilis ke Preview privat: source `ab9761d`, catatan rilis `350329e`, live OFF; F1–F3 CLOSED offline ([hasil](reviews/TA6-M1-RESULT.md)).
 - **D-68 ACCEPT WITH LIMITATIONS**, termasuk audit Codex Q01/Q07; tidak perlu rerun.
-- **M2 (akun) IMPLEMENTED offline** ([TA6-M2](phases/TA6-M2.md)): lupa/reset password, signup terkendali + verifikasi + kirim ulang, password policy = Supabase, rate limit auth, redirect aman, sesi lain dicabut setelah reset. Menunggu review lalu satu keputusan rilis M2 (pengaturan Auth Preview + deploy, signup tetap tertutup). M3 menunggu desain owner.
+- **M2 (akun) dirilis ke Preview privat (19 Okt)**: https://ai-trading-mentor-preview-xi5t5f0fo-viqahhs-projects.vercel.app ([rilis](phases/TA6-M2.md)); signup tertutup, AI off. Berikutnya (keputusan terpisah): daftar undangan/SMTP sendiri, `secure_password_change`, aktivasi AI. M3 menunggu desain owner.
 
 ## REAL_IMAGE_EVAL — satu antrean aktif (15 Oktober 2026)
 

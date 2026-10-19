@@ -134,3 +134,35 @@ Pada source e28b5ff tes ini **gagal di assertion ukuran percakapan** untuk kelim
   - toolbar Safari;
   - scroll halaman terkendali saat chart dibuka di layar pendek.
 - **Belum termasuk:** status ringkas/buka tidak disimpan antar-muat ulang; merek "A/URUM" menunggu keputusan; elemen Figma tanpa fitur tidak ditampilkan.
+
+## Rilis Preview privat M3 (19 Oktober 2026) — source e988ed7
+
+| Langkah | Hasil |
+| --- | --- |
+| Target | Vercel `ai-trading-mentor-preview` (`prj_ypcJsNwf…`), Supabase `nsjyakdlrlmhcoliqddo` (linked) |
+| Pra-cek | git bersih, HEAD = origin = `e988ed74102a8c315be769c2ff2b5e4f6e49be77`; 5 scope AI off; tidak ada turn PENDING; migration lokal = remote (tidak ada yang tertunda); env Preview tanpa `MENTOR_SIGNUP_ALLOWLIST` dan `MENTOR_RATE_SCALE`; Auth dibaca saja: `disable_signup` true, password 8 + huruf/angka, allow list `…/auth/callback**` (tetap sejak M2) |
+| Checkpoint | lokal = cloud = **624 HTTP / USD1.4985133**, sebelum dan sesudah; tidak ada request AI baru (terakhir 16 Okt), tidak ada turn baru |
+| Deploy | `dpl_65hYNyhrdoC1HJGdYnNnazMxyuu9` — https://ai-trading-mentor-preview-nqbpf46do-viqahhs-projects.vercel.app — target preview, Ready, tanpa alias, bukan Production; 5 trace (hanya approval + `fixtures/ta3`), audit nilai secret 7 nilai / 737 file bersih, 0 sebutan path privat; tanpa sesi → 302 SSO |
+| Tidak diubah | migration, env, Auth, model, prompt, guard, budget, ledger |
+
+**Smoke hosted** (browser bawaan, sesi owner — owner login sendiri):
+- Login → Workspace (`aria-current`), tanpa badge live (AI off). `GET /api/mentor/live` 200 `null`.
+- Navigasi Workspace ↔ Learning Hub: `/learn` tanpa area chart (0 elemen), disclaimer dan kartu konteks tampil. Desktop 1440×900 dan mobile 390×844 (percakapan 555 px, halaman = viewport).
+- Desktop 1440×900:
+  - Pembatas berfungsi: awal 30%, ArrowLeft ×10 → 50% (mentor 720 px, area chart 998 → 710 px), End → 24% (mentor 400 px), lalu kembali ke 30%. Fokus tetap di pembatas.
+  - Tutup mentor → panel tersembunyi, area chart 1440 px, fokus ke "Buka mentor". Buka → fokus ke "Tutup mentor".
+- Mobile 390×844 Workspace: percakapan 457 px, halaman = viewport, composer terlihat, pembatas tersembunyi.
+- Custom Rules dibuka lalu Escape tanpa menyimpan. Dialog tertutup dan fokus kembali ke tombol.
+- Layar pendek 375×560 tanpa chart:
+  - diam: percakapan 177 px;
+  - textarea fokus: area pemilih chart memberi ruang, percakapan 275 px;
+  - blur: kembali ke 177 px.
+  Composer dan Kirim tetap di viewport, scroll halaman 0, tanpa overflow horizontal, disclaimer tetap tampil.
+- Upload: tombol "Upload image" aktif sesuai izin server (`MENTOR_IMAGE_ENABLED`, maks. 4 MB). Tidak ada gambar yang diunggah saat smoke.
+- AI off: satu pesan teks "Apa itu support?" → `POST …/turns` **503** "Mentor AI nyata belum aktif di server ini…". Draft tetap ada, tidak ada baris turn, tidak ada request AI.
+
+**Tidak dapat diuji di hosted:** chart historis memang **khusus development lokal**. Server menolak dengan "Chart fixture hanya tersedia di development lokal." saat `NODE_ENV=production` (`src/mentor/context/historical.ts`, kontrak sejak TA2). Akibatnya ringkas/buka chart, chart dibuka manual di layar pendek, Detail konteks chart dan perubahan lebar canvas chart **tidak bisa dismoke di Preview**. Butir-butir itu diverifikasi lokal lewat E2E (`e2e/m3.spec.ts`, 7 tes) dan screenshot `docs/reviews/m3-screens/`. Catatan: placeholder Workspace tetap menawarkan "Muat 16 candle WETH/USDC historis", padahal di Preview ini menghasilkan pesan di atas. Perilaku ini lama dan tidak diubah pada rilis ini.
+
+**Rollback:** gunakan atau redeploy deployment M2 `dpl_9RNBLGAFdVi71sopNCPE6nF7xuQj` (source fcaacc5, https://ai-trading-mentor-preview-xi5t5f0fo-viqahhs-projects.vercel.app). Deployment itu masih ada. Tidak ada perubahan DB, env atau Auth yang perlu dikembalikan.
+
+**PENDING — uji owner di HP (belum dikonfirmasi):** keyboard virtual dan toolbar Safari di perangkat nyata. Dengan butir ini terbuka, M3 **belum CLOSED**.

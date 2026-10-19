@@ -770,6 +770,10 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - Tidak membuka upload chart nyata di app, TA4 atau Production.
 - **Koreksi review eksternal (F1, F2):** manifest nyata divalidasi Zod (truth/review/izin/dimensi lengkap, R01 wajib target harga + timeframe bertipe); konfirmasi R01 hanya untuk label observer yang sama dengan target dalam kind + text + region (pusat box di dalam box truth ±0.05). Tanpa fallback tag → sumbu. Review ulang Codex atas `a9003e9`: F1/F2 CLOSED offline; kriteria region dikunci sebelum live.
 
+## D-71 — TA6 M3 UI/UX (19 Oktober 2026, offline)
+- **Keputusan owner:** desain sketsa desktop/mobile + Figma v2; prioritas sketsa > Figma > kontrak app; tanpa fitur backend baru, AI off, signup tertutup.
+- **Perubahan:** `/learn` (Learning Hub) + `MentorPage` bersama; header nav + menu akun; workspace split dengan pembatas WAI-ARIA dan tutup/buka; layout mobile satu viewport; tema baru di `globals.css`; viewport `interactive-widget=resizes-content`. Kontrak preferences/guard/prompt tidak berubah. Elemen Figma tanpa kemampuan tidak ditampilkan sebagai kontrol (daftar di [TA6-M3](phases/TA6-M3.md)).
+
 ## D-70 — TA6 M2 akun (17 Oktober 2026, offline)
 - **Keputusan owner:** M2 satu batch offline; mekanisme Supabase; kontrol signup di server; tanpa enumerasi; email lokal/simulasi; tanpa cloud/deploy/AI/signup publik.
 - **Perubahan:** `/api/auth/{signup,resend,recover,password}`, `/auth/callback`, halaman `/signup`, `/signup/resend`, `/forgot`, `/auth/password`; signup Supabase publik tetap mati, akun allowlist dibuat tanpa password lalu diverifikasi; set password hanya dari sesi tautan email ≤ 15 menit lalu `signOut(others)`; kebijakan password 8 + huruf/angka (config lokal + app); kelas rate `auth`; config lokal: Mailpit, konfirmasi email on, redirect URL callback.

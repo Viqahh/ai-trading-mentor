@@ -1,5 +1,6 @@
 "use client";
 import { createBrowserClient } from "@supabase/ssr";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
 import type { Action, Envelope, LearningState } from "../contracts/turn";
@@ -84,8 +85,24 @@ const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c
 const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar" };
 
 
-export default function MentorApp({ testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES }: {
-  testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number }) {
+/** M3 desktop split: mentor share of the workspace width (%), with limits so both panes stay readable. */
+const SPLIT = { min: 24, max: 50, start: 30, step: 2 };
+const clampSplit = (v: number) => Math.min(SPLIT.max, Math.max(SPLIT.min, Math.round(v)));
+
+export default function MentorApp({ view = "workspace", testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES }: {
+  view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number }) {
+  const [mentorPct, setMentorPct] = useState(SPLIT.start);
+  const [mentorOpen, setMentorOpen] = useState(true);
+  const mainRef = useRef<HTMLElement>(null);
+  const openMentorRef = useRef<HTMLButtonElement>(null);
+  const closeMentorRef = useRef<HTMLButtonElement>(null);
+  // Keyboard users keep their place: focus moves to the control that undoes the collapse/expand.
+  const toggleMentor = (open: boolean) => { setMentorOpen(open); setTimeout(() => (open ? closeMentorRef : openMentorRef).current?.focus()); };
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!).auth.getUser()
+      .then(({ data }) => setEmail(data.user?.email ?? null)).catch(() => {});
+  }, []);
   // The live permit's answer; refreshed after every send and when a pending turn finishes (not only on reload).
   const [liveAccess, setLiveAccess] = useState(initialAccess);
   const refreshAccess = useCallback(() => {
@@ -388,56 +405,97 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
   return (
     <div className="app">
       <header className="topbar">
-        <strong>AI Trading Mentor</strong>
-        <span className="muted">Prototype lokal</span>
+        <Link className="logo" href="/" aria-label="AI Trading Mentor">AI <i>Trading </i><span>Mentor</span></Link>
+        <nav className="nav" aria-label="Navigasi utama">
+          <Link href="/" aria-current={view === "workspace" ? "page" : undefined}>Workspace</Link>
+          <Link href="/learn" aria-current={view === "hub" ? "page" : undefined}>Learning Hub</Link>
+        </nav>
         {testProvider && <span className="badge warn">TEST PROVIDER · bukan AI nyata</span>}
         {liveScope && <span className="badge warn">{liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
-        <button
-          type="button"
-          className="link"
-          onClick={async () => {
-            await createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!).auth.signOut();
-            window.location.replace("/login");
-          }}
-        >
-          Keluar akun
-        </button>
+        <details className="account">
+          <summary aria-label="Menu akun">{(email ?? "?").slice(0, 2).toUpperCase()}</summary>
+          <div className="menu">
+            {email && <p className="small muted">{email}</p>}
+            <Link href="/forgot">Ganti password</Link>
+            <button
+              type="button"
+              onClick={async () => {
+                await createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!).auth.signOut();
+                window.location.replace("/login");
+              }}
+            >
+              Keluar akun
+            </button>
+          </div>
+        </details>
       </header>
-      <main className="workspace">
-        <section className="chart" aria-label="Chart historis">
-          <div className="tabs">
-            <button type="button" onClick={() => { setImageId(null); loadChart(); }} disabled={blocked}>Muat chart historis</button>
+      <main ref={mainRef} className={view === "hub" ? "hub" : `workspace${mentorOpen ? "" : " mentor-closed"}${panel ? " composer-open" : ""}`} style={{ "--mentor-w": `${mentorPct}%` } as React.CSSProperties}>
+        {view === "workspace" && <section className="chart" aria-label="Chart historis">
+          <div className="greeting">
+            <div>
+              <p className="eyebrow">Workspace belajar</p>
+              <h2>Halo, mari baca chart dengan tenang.</h2>
+            </div>
+            {!mentorOpen && <button type="button" ref={openMentorRef} className="open-mentor" onClick={() => toggleMentor(true)}>Buka mentor</button>}
+          </div>
+          <div className="tabs" role="group" aria-label="Pilih chart">
+            <button type="button" aria-pressed={Boolean(snapshot && useChart)} onClick={() => { setImageId(null); loadChart(); }} disabled={blocked}>Muat chart historis</button>
             {snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
           </div>
           {snapshot ? <HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /> : <div className="chart-empty">
             <h2 id="chart-title">Chart historis untuk belajar</h2>
-            <p>Muat 16 candle WETH/USDC historis. Tab, pin dan compare tersedia di TA4.</p>
+            <p>Muat 16 candle WETH/USDC historis, atau unggah screenshot chart lewat mentor. Tab, pin dan compare tersedia di TA4.</p>
           </div>}
-        </section>
+        </section>}
+        {view === "workspace" && mentorOpen && (
+          // WAI-ARIA window splitter: value = mentor share of the width; arrows/Home/End move it; pointer drag on desktop.
+          <div className="splitter" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Ubah lebar panel mentor"
+            aria-valuemin={SPLIT.min} aria-valuemax={SPLIT.max} aria-valuenow={mentorPct} aria-valuetext={`Mentor ${mentorPct}% lebar`}
+            onKeyDown={(e) => {
+              const next = { ArrowLeft: (p: number) => p + SPLIT.step, ArrowRight: (p: number) => p - SPLIT.step, Home: () => SPLIT.max, End: () => SPLIT.min }[e.key];
+              if (next) { e.preventDefault(); setMentorPct((p) => clampSplit(next(p))); } // functional: key repeat never reads a stale width
+            }}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const move = (ev: PointerEvent) => {
+                const r = mainRef.current!.getBoundingClientRect();
+                setMentorPct(clampSplit(((r.right - ev.clientX) / r.width) * 100));
+              };
+              const el = e.currentTarget;
+              const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
+              el.addEventListener("pointermove", move);
+              el.addEventListener("pointerup", up);
+            }} />
+        )}
 
         <aside className="panel" aria-label="AI Trading Mentor">
           <div className="panel-head">
-            <div>
-              <h1>AI Trading Mentor</h1>
-              <p className="muted">Untuk belajar, bukan rekomendasi jual atau beli.</p>
-            </div>
+            <span className="mark" aria-hidden="true">✦</span>
+            <h1>AI Trading Mentor</h1>
             <button type="button" onClick={() => setRulesOpen(true)} aria-haspopup="dialog">Custom Rules</button>
+            {view === "workspace" && <button type="button" ref={closeMentorRef} className="close-mentor" aria-label="Tutup mentor" title="Tutup mentor" onClick={() => toggleMentor(false)}>✕</button>}
+            <p className="muted small head-note">Untuk belajar, bukan rekomendasi jual atau beli.</p>
           </div>
           <div className="context">
-            <span className="chip">{draftAtt ? "Uploaded image · belum dikirim" : activeImage ? "Uploaded image" : useChart && snapshot ? `${snapshot.context.symbol} · 1h · Historical chart data` : "Belajar konsep · tanpa chart"}</span>
+            <div className="context-card" aria-label="Konteks aktif">
+              <span className="chip">{draftAtt ? "Uploaded image · belum dikirim" : activeImage ? "Uploaded image" : useChart && snapshot ? `${snapshot.context.symbol} · 1h · Historical chart data` : "Belajar konsep · tanpa chart"}</span>
+              {useChart && snapshot && !draftAtt && !activeImage && <span className="small muted">Snapshot {snapshot.context.market_time} · bukan data live{view === "hub" && <> · <Link href="/">lihat di Workspace</Link> · <button type="button" className="inline" disabled={blocked} onClick={() => setUseChart(false)}>Belajar tanpa chart</button></>}</span>}
+              <span className="small muted ta4">Pin &amp; Compare · belum tersedia (TA4)</span>
+            </div>
             {rulesActive && <span className="chip gold">Custom rules active</span>}
-            <span className="chip small muted">Pin &amp; Compare · belum tersedia (TA4)</span>
           </div>
 
           <div className="conversation" aria-live="polite" ref={convRef}>
             {!hasTurns && (
               <div className="welcome">
                 {!conv && !notice && <p className="muted" role="status">Memuat percakapan…</p>}
+                <p className="eyebrow">Mari pahami</p>
+                <h2>Belajar melihat, bukan menebak.</h2>
                 <p>Mau mulai dari mana? Aku bisa bantu kamu memahami konsep trading, langkah demi langkah.</p>
                 <div className="actions">{actions}</div>
               </div>
             )}
-            {conv?.turns.map((t) => <TurnView key={t.turn_id} t={t} retry={retryReq(t)} onRetry={(r) => post(r)} onSnapshot={showSnapshot} busy={blocked} hideFollowUp={t.turn_id === activeAskerId}
+            {conv?.turns.map((t) => <TurnView key={t.turn_id} hub={view === "hub"} t={t} retry={retryReq(t)} onRetry={(r) => post(r)} onSnapshot={showSnapshot} busy={blocked} hideFollowUp={t.turn_id === activeAskerId}
               image={conv.images?.find((i) => i.snapshot_id === imageOf(t)?.snapshot_id)} />)}
             {contextLoading && <p className="notice" role="status">Memuat chart… Pengiriman pesan sementara dinonaktifkan.</p>}
             {busy && (
@@ -611,7 +669,7 @@ export default function MentorApp({ testProvider, imageEnabled = false, liveScop
   );
 }
 
-function TurnView({ t, retry, onRetry, onSnapshot, busy, hideFollowUp, image }: { t: Turn; retry: TurnReq | null; onRetry: (r: TurnReq) => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean; image?: ImageView }) {
+function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, image }: { t: Turn; hub: boolean; retry: TurnReq | null; onRetry: (r: TurnReq) => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean; image?: ImageView }) {
   const c = t.envelope?.content;
   const context=t.envelope?.contexts.find(c=>c.source_type==="PLATFORM_DATA");
   const imageCtx = imageOf(t);
@@ -638,7 +696,8 @@ function TurnView({ t, retry, onRetry, onSnapshot, busy, hideFollowUp, image }: 
         <div className="msg ai">
           <div className="meta">
             <span className="chip small">{imageCtx ? "Uploaded image · bukan data live" : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>
-            {context && <button type="button" onClick={()=>onSnapshot(context.snapshot_id!)} disabled={busy}>Lihat snapshot</button>}
+            {context && (hub ? <Link href="/" className="small">Lihat chart di Workspace</Link>
+              : <button type="button" onClick={()=>onSnapshot(context.snapshot_id!)} disabled={busy}>Lihat snapshot</button>)}
             {c.assessment && <span className="chip small gold">{ASSESSMENT[c.assessment]}</span>}
             {c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
           </div>

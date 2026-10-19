@@ -1,6 +1,6 @@
 # TA6 — perencanaan UI/UX dan akses pengguna (PLANNING, 16 Oktober 2026)
 
-**Status (17 Oktober 2026):** **M1 selesai dan dirilis ke Preview privat** (source `ab9761d`, catatan rilis `350329e`, live OFF; review Codex F1–F3 CLOSED offline) — [TA6-M1](TA6-M1.md), [hasil](../reviews/TA6-M1-RESULT.md). **M2 (akun) CLOSED** — dirilis ke Preview privat 19 Okt (source `fcaacc5`, catatan rilis `4ea560c`) — [TA6-M2](TA6-M2.md). M3 menunggu desain owner. D-68 ACCEPT WITH LIMITATIONS (termasuk audit Q01/Q07), tanpa rerun. Semantic cache **ditunda** (bukan cakupan TA6).
+**Status (17 Oktober 2026):** **M1 selesai dan dirilis ke Preview privat** (source `ab9761d`, catatan rilis `350329e`, live OFF; review Codex F1–F3 CLOSED offline) — [TA6-M1](TA6-M1.md), [hasil](../reviews/TA6-M1-RESULT.md). **M2 (akun) CLOSED** — dirilis ke Preview privat 19 Okt (source `fcaacc5`, catatan rilis `4ea560c`) — [TA6-M2](TA6-M2.md). **M3 (UI/UX) IMPLEMENTED offline** — [TA6-M3](TA6-M3.md) (desain owner 19 Okt). D-68 ACCEPT WITH LIMITATIONS (termasuk audit Q01/Q07), tanpa rerun. Semantic cache **ditunda** (bukan cakupan TA6).
 
 ## Inventaris: yang sudah ada
 | Area | Sudah ada (kode/test) |

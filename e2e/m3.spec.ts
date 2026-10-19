@@ -1,0 +1,128 @@
+// TA6 M3 workspace UI (test provider): navigation + shared history, desktop split (keyboard, drag, limits, collapse),
+// mobile stacked layout without page scroll, account menu, AI-off and loading states. Mechanics only, not mentor quality.
+import { expect, test, type Page } from "@playwright/test";
+
+process.loadEnvFile(".env.local");
+const panel = (page: Page) => page.getByRole("complementary", { name: "AI Trading Mentor" });
+async function login(page: Page) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(process.env.DEV_USER_A_EMAIL!);
+  await page.getByLabel("Password").fill(process.env.DEV_USER_PASSWORD!);
+  await page.getByRole("button", { name: "Masuk" }).click();
+  await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
+  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+  await page.evaluate(() => localStorage.removeItem("mentor.conversation")); // a fresh conversation per test
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+}
+const width = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().width));
+const ask = async (page: Page, q: string) => {
+  await page.getByLabel("Pesan").fill(q);
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByText(`Penjelasan konsep untuk: ${q}`)).toBeVisible();
+};
+
+test("navigation: Workspace ↔ Learning Hub share one conversation and its history; the hub has no chart but keeps the chart context visible", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  const nav = page.getByRole("navigation", { name: "Navigasi utama" });
+  await expect(nav.getByRole("link", { name: "Workspace" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await expect(page.getByLabel("Chart historis").locator(".historical")).toBeVisible();
+  await ask(page, "Apa itu candle close?");
+  await nav.getByRole("link", { name: "Learning Hub" }).click();
+  await expect(page).toHaveURL(/\/learn$/);
+  await expect(nav.getByRole("link", { name: "Learning Hub" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".historical")).toHaveCount(0); // no chart in the hub
+  await expect(page.getByText("Penjelasan konsep untuk: Apa itu candle close?")).toBeVisible(); // same history
+  await expect(panel(page).getByLabel("Konteks aktif")).toContainText("Historical chart data");
+  await expect(panel(page).getByLabel("Konteks aktif")).toContainText("bukan data live");
+  await expect(panel(page).getByRole("link", { name: "Lihat chart di Workspace" }).first()).toBeVisible();
+  await panel(page).getByLabel("Konteks aktif").getByRole("button", { name: "Belajar tanpa chart" }).click();
+  await expect(panel(page).getByLabel("Konteks aktif")).toContainText("Belajar konsep · tanpa chart");
+  await nav.getByRole("link", { name: "Workspace" }).click();
+  await expect(page.getByText("Penjelasan konsep untuk: Apa itu candle close?")).toBeVisible();
+});
+
+test("desktop split: starts at 30%, keyboard and pointer move it within 24–50%, the chart resizes, collapse/open keep focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  const canvas = ".historical-canvas";
+  await expect(page.locator(canvas)).toBeVisible();
+  const sep = page.getByRole("separator", { name: "Ubah lebar panel mentor" });
+  await expect(sep).toHaveAttribute("aria-valuenow", "30");
+  const chart0 = await width(page, canvas);
+  await sep.focus();
+  for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowLeft");
+  await expect(sep).toHaveAttribute("aria-valuenow", "50"); // max
+  await expect.poll(() => width(page, canvas)).toBeLessThan(chart0 - 200); // chart follows the panel
+  await page.keyboard.press("End");
+  await expect(sep).toHaveAttribute("aria-valuenow", "24"); // min
+  const mentorMin = await width(page, "aside.panel");
+  expect(mentorMin).toBeGreaterThanOrEqual(400); // readable floor (composer row)
+  await page.keyboard.press("Home");
+  await expect(sep).toHaveAttribute("aria-valuenow", "50");
+  const box = (await sep.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(1440 * 0.65, box.y + 200, { steps: 8 });
+  await page.mouse.up();
+  await expect(sep).toHaveAttribute("aria-valuenow", "35");
+  await panel(page).getByRole("button", { name: "Tutup mentor" }).click();
+  await expect(panel(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Buka mentor" })).toBeFocused();
+  await expect.poll(() => width(page, canvas)).toBeGreaterThan(1300);
+  await page.keyboard.press("Enter");
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Tutup mentor" })).toBeFocused();
+});
+
+test("mobile 390x844: chart on top (capped), mentor below, one viewport (no page scroll), composer reachable; a composer panel takes the chart's room", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await expect(page.locator(".historical")).toBeVisible();
+  for (let i = 1; i <= 3; i++) await ask(page, `Mobile ${i}: apa itu support?`);
+  const m = await page.evaluate(() => ({
+    page: document.documentElement.scrollHeight, vh: innerHeight, overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    chartTop: document.querySelector(".chart")!.getBoundingClientRect().top, chartH: document.querySelector(".chart")!.getBoundingClientRect().height,
+    panelTop: document.querySelector(".panel")!.getBoundingClientRect().top,
+  }));
+  expect(m.page).toBeLessThanOrEqual(m.vh); // no long page
+  expect(m.overflowX).toBe(false);
+  expect(m.chartTop).toBeLessThan(m.panelTop); // chart above the mentor
+  expect(m.chartH).toBeLessThanOrEqual(844 * 0.4 + 1);
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
+  await expect(page.getByRole("separator")).toHaveCount(0);
+  await panel(page).getByRole("button", { name: /Pilih mode/ }).click();
+  await expect(page.locator(".chart")).toBeHidden();
+  await panel(page).getByRole("button", { name: /Pilih mode/ }).click();
+  await expect(page.locator(".chart")).toBeVisible();
+});
+
+test("account menu shows the signed-in address and signs out", async ({ page }) => {
+  await login(page);
+  await page.getByLabel("Menu akun").click();
+  await expect(page.getByText(process.env.DEV_USER_A_EMAIL!)).toBeVisible();
+  await page.getByRole("button", { name: "Keluar akun" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("states: loading stage, AI off (no provider) and a retryable error are shown in the new panel", async ({ page }) => {
+  await login(page);
+  await page.getByLabel("Pesan").fill("[slow] apa itu wick?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(panel(page).getByRole("status").filter({ hasText: /^Menyusun jawaban…/ })).toBeVisible(); // loading
+  await expect(page.getByText("Penjelasan konsep untuk: [slow] apa itu wick?")).toBeVisible();
+  await page.route("**/turns", (r) => r.fulfill({ status: 503, contentType: "application/json",
+    body: JSON.stringify({ code: "PROVIDER_UNCONFIGURED", message: "x", retryable: false, request_id: "m3" }) }));
+  await page.getByLabel("Pesan").fill("AI mati?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(panel(page).getByRole("alert")).toContainText("Mentor AI nyata belum aktif");
+  await page.route("**/turns", (r) => r.fulfill({ status: 504, contentType: "application/json",
+    body: JSON.stringify({ code: "PROVIDER_TIMEOUT", message: "x", retryable: true, request_id: "m3" }) }));
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(panel(page).getByRole("alert")).toContainText("terlalu lama merespons");
+  await expect(panel(page).getByRole("button", { name: "Coba lagi" })).toBeVisible();
+});

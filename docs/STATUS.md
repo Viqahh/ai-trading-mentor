@@ -1,3 +1,6 @@
+## TA6 M3 UI/UX — IMPLEMENTED offline (19 Oktober 2026)
+Updated: 19 Oktober 2026 · navigasi Workspace / Learning Hub / menu akun · desktop chart|mentor 70:30, pembatas keyboard+drag 24–50% (mentor ≥ 400 px), tutup/buka mentor · mobile chart atas (≤ 40dvh) + mentor bawah, satu viewport · tema charcoal + emas · Custom Rules = preferences lama · E2E 60 (5 baru) · screenshot `docs/reviews/m3-screens/` · tanpa backend/AI/deploy · [TA6-M3](phases/TA6-M3.md)
+
 ## TA6 M2 CLOSED — dirilis ke Preview (19 Oktober 2026) — AI off, signup tertutup
 Updated: 19 Oktober 2026 · deploy `dpl_9RNBLGAF…` dari fcaacc5 https://ai-trading-mentor-preview-xi5t5f0fo-viqahhs-projects.vercel.app · Auth Preview: password 8 + huruf/angka, allow list callback `…/auth/callback**` (pola awal tanpa `**` dikoreksi saat verifikasi) · reset dengan email owner berhasil; sesi lain API 401 / user 403 / refresh 400; password lama ditolak; sesi aktif tetap login setelah reload · checkpoint 624 / USD1.4985133 tetap · [rilis](phases/TA6-M2.md)
 

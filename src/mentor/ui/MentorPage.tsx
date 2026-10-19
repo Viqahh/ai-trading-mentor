@@ -1,0 +1,18 @@
+import { loadConfig } from "@/mentor/core/config";
+import { localLive, previewLive } from "@/mentor/core/local-live";
+import { uploadCap } from "@/mentor/context/image";
+import { adminDb, sessionUserId } from "@/mentor/storage/supabase";
+import MentorApp from "@/mentor/ui/MentorApp";
+import { cookies } from "next/headers";
+
+/** Server part shared by Workspace (/) and Learning Hub (/learn): same permit answer, same conversation. */
+export default async function MentorPage({ view }: { view: "workspace" | "hub" }) {
+  const cfg = loadConfig();
+  const live = cfg.useTestProvider ? null : localLive() ?? previewLive(process.env, adminDb());
+  // The UI offers only what a send would be allowed to do now; every send is still checked again on the server.
+  const userId = live ? await sessionUserId() : null;
+  // e2e only (test provider, never with a live permit): a cookie stands in for the permit's answer to test the permission UI.
+  const testAccess = cfg.useTestProvider ? (await cookies()).get("mentor_test_live_access")?.value : undefined;
+  const liveAccess = live && userId ? await live.access(userId) : testAccess ? JSON.parse(testAccess) : null;
+  return <MentorApp view={view} testProvider={cfg.useTestProvider} imageEnabled={cfg.imageEnabled} liveScope={live?.scope ?? null} liveAccess={liveAccess} maxUploadBytes={uploadCap()} />;
+}

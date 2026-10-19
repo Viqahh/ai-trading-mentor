@@ -37,3 +37,13 @@ Target: Vercel `ai-trading-mentor-preview` (`prj_ypcJsNwfuQ1plJI9Nn7iRGmxoHY4`),
 Smoke dengan sesi owner: muat chart → lihat historical/source/snapshot → ringkas/buka → Detail → Workspace/Hub → reload → chart + keyboard Safari. Tidak mengirim pertanyaan chart ke AI. Read-only/muat fixture tidak memanggil provider atau menambah ledger AI.
 
 Rollback: matikan `MENTOR_HISTORICAL_PREVIEW_ENABLED` pada Preview lalu redeploy, atau kembali ke deployment M3 source e988ed7. Snapshot yang telah dibuat tidak perlu dihapus; izin read/create selanjutnya kembali tertutup. Tidak ada rollback DB/Auth.
+
+## Hasil rilis dan handoff
+
+- Source implementasi: `8ac2203a574e80a31ad2dbf43d027b5a0dfb7a07`, branch `codex/private-preview-historical-chart`, draft PR https://github.com/Viqahh/ai-trading-mentor/pull/1. Default branch tidak diubah.
+- Build bersih dengan NODE_ENV production dan konfigurasi Preview simulasi: PASS; `/` dan `/learn` dinamis, trace wajib PASS, audit 569 file bersih. Tidak menggunakan secret cloud untuk build lokal.
+- Target cloud dibaca: project/team dan Supabase sesuai target M3, SSO tetap aktif, deployment aktif tetap `dpl_65hYNyhrdoC1HJGdYnNnazMxyuu9` (e988ed7).
+- Dua env display dibuat hanya untuk Preview pada branch baru. Daftar akun hanya owner yang sudah tercatat pada `MENTOR_PREVIEW_OWNER_ID`; UUID tidak disalin ke source. Flag display dikembalikan ke **false** setelah deploy tertahan. Env AI/live/Production, Auth dan DB tidak diubah.
+- Tidak ada deployment baru: target literal `preview` ditolak validasi API; percobaan tanpa target ditolak pemeriksaan persetujuan otomatis karena berisiko memilih Production/environment lain; percobaan target eksplisit `staging` juga ditolak otomatis (alasan yang diterima terpotong setelah `target:`). Tidak melanjutkan lewat jalur lain.
+- Hosted smoke chart dan keyboard Safari dengan chart: **NOT_RUN**. Cloud ledger tidak dibaca ulang di runtime ini; tidak mengklaim rekonsiliasi checkpoint baru. Tidak ada call model, perubahan AI approval/budget/ledger atau pengiriman email.
+- Rilis Preview memerlukan penyelesaian penolakan persetujuan otomatis dan verifikasi target yang eksplisit; baru sesudahnya nyalakan flag display branch dan deploy source ini. Jangan mengganti environment atau membuka Production untuk meloloskan rilis.

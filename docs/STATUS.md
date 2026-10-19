@@ -1,3 +1,6 @@
+## Chart historis Preview — source siap, deploy tertahan (19 Oktober 2026)
+Source `8ac2203` di draft PR #1 (branch terpisah); lint/typecheck, unit 487, UI simulasi 13, build Preview simulasi + trace/audit PASS. DB/full-stack E2E dan hosted chart smoke NOT_RUN. Pemeriksaan persetujuan otomatis menolak permintaan deploy; tidak ada deployment baru. Flag chart branch kembali off; deployment aktif tetap M3 e988ed7. AI/live dan Production tidak diubah. [Handoff](phases/TA6-HISTORICAL-PREVIEW.md).
+
 ## Chart historis Preview privat — implementasi terpisah setelah M3 (19 Oktober 2026)
 Izin display server untuk Preview target + UUID akun, default off; create/read + ownership terjaga, Production ditolak; UI tidak menawarkan chart tanpa izin. Unit 487 dan UI simulasi 13 PASS; DB/full-stack E2E NOT_RUN di Codex (stack lokal tidak tersedia). AI/live tidak diubah. Build/rilis: lihat [TA6-HISTORICAL-PREVIEW](phases/TA6-HISTORICAL-PREVIEW.md).
 

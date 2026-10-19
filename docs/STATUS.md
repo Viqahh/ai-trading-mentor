@@ -1,5 +1,5 @@
-## TA6 M2 dirilis ke Preview (19 Oktober 2026) — AI off, signup tertutup
-Updated: 19 Oktober 2026 · deploy `dpl_9RNBLGAF…` dari fcaacc5 https://ai-trading-mentor-preview-xi5t5f0fo-viqahhs-projects.vercel.app · Auth Preview: password 8 + huruf/angka, allow list callback `…/auth/callback**` (pola awal tanpa `**` dikoreksi saat verifikasi) · reset dengan email owner berhasil; sesi lain API 401 / user 403 / refresh 400; password lama ditolak · checkpoint 624 / USD1.4985133 tetap · [rilis](phases/TA6-M2.md)
+## TA6 M2 CLOSED — dirilis ke Preview (19 Oktober 2026) — AI off, signup tertutup
+Updated: 19 Oktober 2026 · deploy `dpl_9RNBLGAF…` dari fcaacc5 https://ai-trading-mentor-preview-xi5t5f0fo-viqahhs-projects.vercel.app · Auth Preview: password 8 + huruf/angka, allow list callback `…/auth/callback**` (pola awal tanpa `**` dikoreksi saat verifikasi) · reset dengan email owner berhasil; sesi lain API 401 / user 403 / refresh 400; password lama ditolak; sesi aktif tetap login setelah reload · checkpoint 624 / USD1.4985133 tetap · [rilis](phases/TA6-M2.md)
 
 ## TA6 M2 koreksi review Codex — OFFLINE (19 Oktober 2026)
 Updated: 19 Oktober 2026 · F1 redirect berbasis URL terparse (tab/backslash/dot segment; callback sukses diuji) · F2 form tahan jaringan putus, password tanpa kirim ulang otomatis · C1 batas provider dicatat (updateUser diterima dari sesi biasa & recovery > 15 menit) · C2 signOut tambahan dihapus, pencabutan bawaan terbukti · tanpa cloud/deploy · [TA6-M2](phases/TA6-M2.md)

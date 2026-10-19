@@ -1,6 +1,8 @@
-# TA6 M2 — akun (IMPLEMENTED offline, 17 Oktober 2026)
+# TA6 M2 — akun (CLOSED, 19 Oktober 2026)
 
-**Status: IMPLEMENTED offline (lokal).** Tidak ada perubahan cloud, deploy, aktivasi AI atau signup publik. Prompt, model, guard, approval, budget dan ledger historis tidak berubah. Tidak ada migration (hanya `supabase/config.toml` lokal + kode).
+**Status: CLOSED** — dirilis ke Preview privat dan diverifikasi di hosted (lihat bagian Rilis). Bagian di bawah ini adalah catatan implementasi offline (17 Okt).
+
+*Implementasi offline:* Tidak ada perubahan cloud, deploy, aktivasi AI atau signup publik. Prompt, model, guard, approval, budget dan ledger historis tidak berubah. Tidak ada migration (hanya `supabase/config.toml` lokal + kode).
 
 ## Rancangan (mekanisme Supabase yang sudah ada)
 | Kebutuhan | Implementasi |
@@ -61,8 +63,9 @@
 | Lupa/reset password (email owner, Safari) | email kedua (setelah koreksi pola) → callback → password baru disimpan (dilaporkan owner) |
 | Sesi perangkat lain (panel, sesi `e53c2eac…`) | setelah reset: API app **401**; Supabase `/user` **403 `session_not_found`**; refresh **400 `refresh_token_not_found`**; reload → `/login` |
 | Password | lama **ditolak**, baru **berhasil** (dilaporkan owner; panel lalu API 200) |
-| Batas bukti | Kelangsungan sesi Safari setelah reload tidak dikonfirmasi eksplisit oleh owner (owner menyelesaikan reset dan melanjutkan). Versi Auth hosted tidak dibaca; gate = perilaku sesi teramati. Email terpakai 2 dari batas 2/jam. |
+| Sesi aktif | Sesi Safari tempat reset dilakukan **tetap login setelah reload** (dikonfirmasi owner, 19 Okt). |
+| Batas bukti | Versi Auth hosted tidak dibaca; gate = perilaku sesi teramati. Email terpakai 2 dari batas 2/jam. |
 
 **Rollback:** PATCH Auth kembali ke nilai "sebelum" di atas (`password_min_length` 6, `password_required_characters` null, `uri_allow_list` ""), lalu redeploy deployment M1 `dpl_7qoif8EoSA5YkddJnNdyLHJR66ka`; tidak ada perubahan DB. Pengaturan keamanan lain tidak disentuh.
 
-**Status:** M2 dirilis ke Preview privat. AI/live off, signup publik off, allowlist kosong, Production tidak disentuh, M3 menunggu desain owner.
+**Status: M2 CLOSED (19 Oktober 2026).** Semua butir gate penutupan terpenuhi di hosted Preview. AI/live off, signup publik off, allowlist kosong, Production tidak disentuh. Keputusan terpisah yang tersisa: daftar undangan + SMTP sendiri, `secure_password_change`, aktivasi AI. M3 menunggu desain owner.

@@ -1,3 +1,6 @@
+## Chart historis Preview privat — implementasi terpisah setelah M3 (19 Oktober 2026)
+Izin display server untuk Preview target + UUID akun, default off; create/read + ownership terjaga, Production ditolak; UI tidak menawarkan chart tanpa izin. Unit 487 dan UI simulasi 13 PASS; DB/full-stack E2E NOT_RUN di Codex (stack lokal tidak tersedia). AI/live tidak diubah. Build/rilis: lihat [TA6-HISTORICAL-PREVIEW](phases/TA6-HISTORICAL-PREVIEW.md).
+
 ## TA6 M3 CLOSED (19 Oktober 2026)
 Updated: 19 Oktober 2026 · owner mengonfirmasi uji keyboard + toolbar Safari di HP lolos pada `dpl_65hYNyhr…` (e988ed7) · AI off, signup tertutup, checkpoint 624 / USD1.4985133 tetap · keputusan terpisah: chart historis di Preview (server), simpan status ringkas/buka, merek · [TA6-M3](phases/TA6-M3.md)
 

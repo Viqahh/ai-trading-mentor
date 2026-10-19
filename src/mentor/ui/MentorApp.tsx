@@ -89,8 +89,8 @@ const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "anali
 const SPLIT = { min: 24, max: 50, start: 30, step: 2 };
 const clampSplit = (v: number) => Math.min(SPLIT.max, Math.max(SPLIT.min, Math.round(v)));
 
-export default function MentorApp({ view = "workspace", testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES }: {
-  view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number }) {
+export default function MentorApp({ view = "workspace", testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES, historicalEnabled = true }: {
+  view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number; historicalEnabled?: boolean }) {
   const [mentorPct, setMentorPct] = useState(SPLIT.start);
   const [mentorOpen, setMentorOpen] = useState(true);
   // Mobile chart collapse: the user's choice wins; until then the chart is open only while it is the context in use
@@ -445,13 +445,13 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             {!mentorOpen && <button type="button" ref={openMentorRef} className="open-mentor" onClick={() => toggleMentor(true)}>Buka mentor</button>}
           </div>
           <div className="tabs" role="group" aria-label="Pilih chart">
-            <button type="button" aria-pressed={Boolean(snapshot && useChart && !draftAtt && !activeImage)} onClick={() => { setImageId(null); loadChart(); }} disabled={blocked}>Muat chart historis</button>
+            {historicalEnabled && <button type="button" aria-pressed={Boolean(snapshot && useChart && !draftAtt && !activeImage)} onClick={() => { setImageId(null); loadChart(); }} disabled={blocked}>Muat chart historis</button>}
             {snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
             {snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
           </div>
           {snapshot ? <div id="chart-body" className="chart-body"><HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /></div> : <div className="chart-empty">
             <h2 id="chart-title">Chart historis untuk belajar</h2>
-            <p>Muat 16 candle WETH/USDC historis, atau unggah screenshot chart lewat mentor. Tab, pin dan compare tersedia di TA4.</p>
+            <p>{historicalEnabled ? "Muat 16 candle WETH/USDC historis, atau unggah screenshot chart lewat mentor." : "Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor."}</p>
           </div>}
         </section>}
         {view === "workspace" && mentorOpen && (

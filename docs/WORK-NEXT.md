@@ -1,3 +1,7 @@
+## Chart historis Preview privat — pekerjaan aktif (19 Oktober 2026)
+- Owner meminta implementasi setelah M3 CLOSED. Izin display terpisah dari AI, Preview target + UUID owner, default off dan Production ditolak.
+- Source, checks, rilis dan rollback: [TA6-HISTORICAL-PREVIEW](phases/TA6-HISTORICAL-PREVIEW.md). Lengkapi smoke chart/keyboard dengan sesi owner setelah rilis. AI tetap off; tidak ada evaluasi AI baru.
+
 ## TA6 — antrean aktif (17 Oktober 2026)
 
 - **M1 selesai**, dirilis ke Preview privat: source `ab9761d`, catatan rilis `350329e`, live OFF; F1–F3 CLOSED offline ([hasil](reviews/TA6-M1-RESULT.md)).

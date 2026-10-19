@@ -19,7 +19,7 @@ let pageErrors: string[];
 beforeAll(async()=>{
   dir=mkdtempSync(path.resolve('.ta2-ui-'));
   writeFileSync(path.join(dir,'index.html'),'<div id="root"></div><script type="module" src="./app.tsx"></script>');
-  writeFileSync(path.join(dir,'app.tsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import MentorApp from '../src/mentor/ui/MentorApp';import '../src/app/globals.css';createRoot(document.getElementById('root')!).render(<React.StrictMode><MentorApp testProvider={true}/></React.StrictMode>);`);
+  writeFileSync(path.join(dir,'app.tsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import MentorApp from '../src/mentor/ui/MentorApp';import '../src/app/globals.css';createRoot(document.getElementById('root')!).render(<React.StrictMode><MentorApp testProvider={true} historicalEnabled={new URLSearchParams(location.search).get('historical') !== 'off'}/></React.StrictMode>);`);
   const config: InlineConfig={configFile:false,root:process.cwd(),resolve:{alias:{'@':path.resolve('src')}},
     define:{'process.env.NEXT_PUBLIC_SUPABASE_URL':JSON.stringify('http://127.0.0.1:54321'),'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY':JSON.stringify('test-anon-key')},
     oxc:{jsx:{runtime:'automatic'}},server:{host:'127.0.0.1',port:0}};
@@ -65,6 +65,13 @@ beforeEach(async()=>{
 });
 afterEach(async()=>{expect(pageErrors).toEqual([]);await page?.close();});
 async function explain(){await page.getByRole('button',{name:'Muat chart historis'}).click();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();await page.getByRole('button',{name:'Explain Chart'}).click();await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();}
+it('does not offer an unavailable historical chart when the server denies display access',async()=>{
+  await page.goto(`${url}?historical=off`);
+  await browserExpect(page.getByRole('button',{name:'Muat chart historis'})).toHaveCount(0);
+  await browserExpect(page.getByText('Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor.')).toBeVisible();
+  await browserExpect(page.getByRole('button',{name:'Guide Me',exact:true})).toBeEnabled();
+  expect(captures).toBe(0);
+});
 it('default demo Guide progresses through distinct questions, completes, and supports Keluar',async()=>{
   const card=page.getByLabel('Pertanyaan aktif');
   await page.getByRole('button',{name:'Guide Me',exact:true}).click();

@@ -4,11 +4,12 @@ import manifest from "../../../fixtures/ta2/weth-usdc-uniswap-v2-20260512/manife
 import { HistoricalSnapshot, type Annotation, type EvidenceFact, type SnapshotBinding } from "../contracts/context";
 import { MentorError } from "../contracts/errors";
 import type { Action, LearningState, TutorDraft } from "../contracts/turn";
+import { requireHistoricalAccess } from "./historical-access";
 
 export const FIXTURE_ID = "weth-usdc-uniswap-v2-20260512-1h";
 export const FIXTURE_HASH = "2257d6b239cd18cd9b4478ca05dd03addfe13872dbc63802b00156f8b23bf0b6";
-export function makeSnapshot(conversationId: string): HistoricalSnapshot {
-  if (process.env.NODE_ENV === "production") throw new MentorError("FEATURE_UNAVAILABLE", "Chart fixture hanya tersedia di development lokal.");
+export function makeSnapshot(conversationId: string, userId?: string): HistoricalSnapshot {
+  requireHistoricalAccess(userId);
   if (createHash("sha256").update(JSON.stringify({ fixture, level: manifest.candidate_level })).digest("hex") !== FIXTURE_HASH ||
       !manifest.runtime_enabled || manifest.runtime_scope !== "LOCAL_DEVELOPMENT_ONLY" || manifest.agent_review.status !== "APPROVED_FOR_DEVELOPMENT")
     throw new MentorError("CONTEXT_UNAVAILABLE", "Fixture tidak cocok dengan review development.");

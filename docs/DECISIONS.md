@@ -1,3 +1,9 @@
+## D-72 — display chart historis pada Preview privat (19 Oktober 2026)
+- Owner meminta melanjutkan chart historis Preview setelah M3 CLOSED.
+- Izin display dipisahkan dari izin AI: Preview target cocok + flag khusus + allowlist UUID sesi; create/read tetap memeriksa ownership. Production ditolak.
+- Review asli fixture, fingerprint, sumber, candle dan guard AI tidak diubah. Scope display bertambah berdasarkan instruksi owner; bukan persetujuan chart ke provider/model.
+- Detail dan hasil: [TA6-HISTORICAL-PREVIEW](phases/TA6-HISTORICAL-PREVIEW.md).
+
 # Decisions and open questions
 Version 0.1 · 3 Oktober 2026
 

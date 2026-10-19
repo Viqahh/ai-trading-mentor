@@ -1,3 +1,6 @@
+## TA6 M2 koreksi review Codex — OFFLINE (19 Oktober 2026)
+Updated: 19 Oktober 2026 · F1 redirect berbasis URL terparse (tab/backslash/dot segment; callback sukses diuji) · F2 form tahan jaringan putus, password tanpa kirim ulang otomatis · C1 batas provider dicatat (updateUser diterima dari sesi biasa & recovery > 15 menit) · C2 signOut tambahan dihapus, pencabutan bawaan terbukti · tanpa cloud/deploy · [TA6-M2](phases/TA6-M2.md)
+
 ## TA6 M2 akun — IMPLEMENTED offline (17 Oktober 2026)
 Updated: 17 Oktober 2026 · signup terkendali di server (allowlist, akun tanpa password sampai verifikasi) · verifikasi email + kirim ulang · lupa/reset password (PKCE) · password policy = Supabase (8, huruf+angka) · rate limit auth M1 · redirect same-origin · sesi lain dicabut setelah reset · Mailpit lokal · tanpa migration/cloud/deploy · [TA6-M2](phases/TA6-M2.md)
 

@@ -147,6 +147,7 @@ test("an expired reset link (sent over an hour ago; otp_expiry 3600 s) ends on l
 test("forgot/reset: same answer for unknown address; link → new password; other device signed out; old password refused", async ({ page, browser }) => {
   const email = address();
   const other = await account(browser, email, "start1234x"); // already signed in elsewhere
+  expect((await other.page.request.get("/api/mentor/preferences")).status()).toBe(200);
   await submitEmail(page, "/forgot", address(), /Kirim tautan/); // unknown
   await expect(page.getByRole("status")).toHaveText(GENERIC);
   await submitEmail(page, "/forgot", email, /Kirim tautan/);
@@ -157,6 +158,7 @@ test("forgot/reset: same answer for unknown address; link → new password; othe
   await expect(page.locator("p.error")).toContainText("berbeda");
   await setPassword(page, "fresh5678y");
   await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
+  expect((await other.page.request.get("/api/mentor/preferences")).status()).toBe(401); // app API with the revoked session
   await other.page.reload();
   await expect(other.page).toHaveURL(/\/login/); // revoked session
   await other.ctx.close();
@@ -189,4 +191,58 @@ test("redirects stay on this origin: login ?next=//evil and the e-mail callback 
   await p2.goto("/auth/callback?next=https://evil.example/x"); // no code
   await expect(p2).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/login\?notice=link(#.*)?$/);
   await ctx.close();
+});
+
+// ---------------------------------------------------------------- review b12db9f: F1 redirects, F2 lost requests
+for (const [name, next] of [["tab", "/\t/evil.example/x"], ["tab + backslash", "/\t\\evil.example/x"]] as const) {
+  test(`F1 ${name}: encoded in login ?next and in the callback of a SUCCESSFUL e-mail link → stays on this origin`, async ({ browser, page }) => {
+    const email = address();
+    await admin.auth.admin.createUser({ email, password: "start1234x", email_confirm: true });
+    await page.goto(`/login?next=${encodeURIComponent(next)}`);
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill("start1234x");
+    await page.getByRole("button", { name: "Masuk" }).click();
+    await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/$/);
+    const ctx = await browser.newContext();
+    const p2 = await ctx.newPage();
+    await submitEmail(p2, "/forgot", email, /Kirim tautan/);
+    const u = new URL(await link(email));
+    const to = new URL(u.searchParams.get("redirect_to")!);
+    to.searchParams.set("next", next); // an attacker-chosen next on a genuine link
+    u.searchParams.set("redirect_to", to.href);
+    await p2.goto(u.href);
+    await expect(p2).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/(#.*)?$/); // code exchanged (session), redirected home
+    expect((await p2.request.get("/api/mentor/preferences")).status()).toBe(200);
+    await ctx.close();
+  });
+}
+
+test("F2 e-mail form: a dropped request shows a safe message, re-enables the form, keeps the input; retry works", async ({ page }) => {
+  const email = address();
+  await page.route("**/api/auth/recover", (r) => r.abort("internetdisconnected"));
+  await submitEmail(page, "/forgot", email, /Kirim tautan/);
+  await expect(page.locator("p.error")).toHaveText("Koneksi terputus. Periksa jaringan lalu coba lagi.");
+  await expect(page.getByRole("button", { name: "Kirim tautan" })).toBeEnabled();
+  await expect(page.getByLabel("Email")).toHaveValue(email);
+  await page.unroute("**/api/auth/recover");
+  await page.getByRole("button", { name: "Kirim tautan" }).click();
+  await expect(page.getByRole("status")).toHaveText(GENERIC);
+});
+
+test("F2 password form: a lost answer says the outcome is uncertain, is not resent automatically, and a manual retry works", async ({ browser, page }) => {
+  const email = address();
+  const { ctx } = await account(browser, email, "start1234x");
+  await ctx.close();
+  await submitEmail(page, "/forgot", email, /Kirim tautan/);
+  await page.goto(await link(email));
+  let sent = 0;
+  await page.route("**/api/auth/password", (r) => (sent++, r.abort("connectionreset")));
+  await setPassword(page, "fresh5678y");
+  await expect(page.locator("p.error")).toContainText("belum pasti password baru tersimpan");
+  await expect(page.getByRole("button", { name: "Simpan password" })).toBeEnabled();
+  await page.waitForTimeout(1500);
+  expect(sent).toBe(1); // no automatic resubmission
+  await page.unroute("**/api/auth/password");
+  await page.getByRole("button", { name: "Simpan password" }).click();
+  await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
 });

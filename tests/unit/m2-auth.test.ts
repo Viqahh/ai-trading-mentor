@@ -50,9 +50,13 @@ describe("M2 policy and redirects", () => {
     expect([passwordProblem("abc1234"), passwordProblem("abcdefgh"), passwordProblem("12345678"), passwordProblem("abcd1234"), passwordProblem("a1" + "é".repeat(40))])
       .toEqual(["Password minimal 8 karakter.", "Password harus berisi huruf dan angka.", "Password harus berisi huruf dan angka.", null, "Password maksimal 72 byte."]);
   });
-  it("safeNext keeps same-origin paths only", () => {
-    for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "/x\r\nLocation: //evil", null, ""]) expect(safeNext(bad)).toBe("/");
-    expect([safeNext("/?c=1"), safeNext("/auth/password?new=1")]).toEqual(["/?c=1", "/auth/password?new=1"]);
+  it("safeNext keeps same-origin paths only — decided on the parsed URL (review F1: tab, tab+backslash, dot segments)", () => {
+    for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "/x\r\nLocation: //evil", null, "",
+      "/\t/evil.example/path", "/\t\\evil.example/path", "/.//evil.example/x", "/a/..//evil.example", "/\u0000/evil", "evil.example"]) {
+      expect(safeNext(bad), JSON.stringify(bad)).toBe("/");
+    }
+    expect([safeNext("/?c=1"), safeNext("/auth/password?new=1"), safeNext("/?c=1#top"), safeNext("/a/../b")]).toEqual(["/?c=1", "/auth/password?new=1", "/?c=1#top", "/b"]);
+    for (const p of ["/", "/?c=1", "/auth/password?new=1", "/%09/evil.example"]) expect(new URL(safeNext(p), "https://mentor.example.test").origin).toBe("https://mentor.example.test");
   });
 });
 
@@ -65,14 +69,14 @@ describe("M2 set password", () => {
     }
     expect(sb.calls).toEqual([]);
   });
-  it("weak password refused before Supabase; a fresh recovery or signup link sets it and signs out other sessions only", async () => {
+  it("weak password refused before Supabase; a fresh recovery or signup link sets it; no extra sign-out call (Supabase revokes other sessions itself, review C2)", async () => {
     sb.amr = [{ method: "recovery", timestamp: now() }];
     await expect(setPassword({ password: "short1" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(sb.calls).toEqual([]);
     expect(await setPassword({ password: "abcd1234x" })).toEqual({ ok: true });
     sb.amr = [{ method: "email/signup", timestamp: now() }];
     await setPassword({ password: "abcd1234y" });
-    expect(sb.calls).toEqual(["update", "signOut:others", "update", "signOut:others"]);
+    expect(sb.calls).toEqual(["update", "update"]);
     sb.updateError = { code: "same_password" };
     await expect(setPassword({ password: "abcd1234y" })).rejects.toMatchObject({ code: "INVALID_INPUT", message: "Password baru harus berbeda dari yang lama." });
   });

@@ -774,6 +774,7 @@ Addendum Vercel Preview privat (13 Oktober 2026), Claude (agent), dari `docs/rev
 - **Keputusan owner:** M2 satu batch offline; mekanisme Supabase; kontrol signup di server; tanpa enumerasi; email lokal/simulasi; tanpa cloud/deploy/AI/signup publik.
 - **Perubahan:** `/api/auth/{signup,resend,recover,password}`, `/auth/callback`, halaman `/signup`, `/signup/resend`, `/forgot`, `/auth/password`; signup Supabase publik tetap mati, akun allowlist dibuat tanpa password lalu diverifikasi; set password hanya dari sesi tautan email ≤ 15 menit lalu `signOut(others)`; kebijakan password 8 + huruf/angka (config lokal + app); kelas rate `auth`; config lokal: Mailpit, konfirmasi email on, redirect URL callback.
 - **Batas:** belum di cloud; SMTP cloud diputuskan terpisah. [TA6-M2](phases/TA6-M2.md).
+- **Review Codex b12db9f (19 Okt):** F1 `safeNext` berbasis parsing URL (tab, tab+backslash, dot segment); F2 form tahan kegagalan jaringan, password tanpa kirim ulang otomatis; C1 klaim dipersempit ke endpoint app (provider menerima `updateUser` dari sesi sah mana pun); C2 `signOut(others)` dihapus — `updateUser` Supabase mencabut sesi lain sendiri (terbukti lokal). [Review](reviews/TA6-M2-INDEPENDENT-REVIEW.md).
 
 ## D-69 — TA6 M1 keamanan dan beban (16 Oktober 2026, offline)
 - **Keputusan owner:** implementasi M1 offline satu batch; migration additive lokal tanpa reset; tanpa API/deploy/migration cloud/aktivasi; signup dan live off.

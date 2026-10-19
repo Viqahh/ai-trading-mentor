@@ -8,8 +8,23 @@ export function passwordProblem(pw: string): string | null {
   return null;
 }
 
-/** Only a same-origin path (not "//host", "/\\host" or a scheme); anything else goes to the workspace. */
-export const safeNext = (next: string | null | undefined) => (next && /^\/(?![/\\])/.test(next) && !/[\r\n]/.test(next) ? next : "/");
+/**
+ * A same-origin path, decided on the PARSED URL (review F1: "/<tab>/evil.example" passed a prefix check and the URL parser
+ * dropped the tab → "//evil.example"). Control characters are refused outright; the input must start with "/" and resolve
+ * against a fixed base to that same origin, and so must the canonical path + query + hash it returns. Anything else → "/".
+ */
+export function safeNext(next: string | null | undefined): string {
+  if (!next || !next.startsWith("/") || /[\u0000-\u001f\u007f]/.test(next)) return "/";
+  const base = "http://app.invalid";
+  try {
+    const u = new URL(next, base);
+    const out = u.pathname + u.search + u.hash;
+    // the canonical form must itself stay on the origin: "/.//evil" normalizes to "//evil"
+    return u.origin === base && new URL(out, base).origin === base ? out : "/";
+  } catch {
+    return "/";
+  }
+}
 
 export const normalizeEmail = (e: unknown) => (typeof e === "string" ? e.trim().toLowerCase() : "");
 export const validEmail = (e: string) => e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);

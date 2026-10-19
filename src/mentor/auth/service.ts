@@ -58,8 +58,13 @@ export async function recover(db: SupabaseClient, req: Request, body: unknown) {
 }
 
 /**
- * New password, only within 15 minutes of an e-mail link session (verification or recovery: JWT amr "otp"/"recovery"),
- * so a stolen ordinary session cannot change it. Then every other session of the account is revoked; this one stays.
+ * App endpoint: a new password only within 15 minutes of an e-mail link session (JWT amr "otp"/"recovery"/"email/signup").
+ * Boundary (review C1, probed on local Auth v2.197.0): this guards THIS endpoint only. Supabase Auth itself accepts
+ * updateUser({password}) from any valid session (secure_password_change = false), including an ordinary password session
+ * and a recovery session older than 15 minutes, using the public project URL/key. Provider-wide enforcement would be a
+ * separate Auth setting decision (secure_password_change = reauthentication within 24 h, not this 15-minute rule).
+ * Supabase's updateUser revokes every other session of the account itself and keeps this one (review C2, verified locally:
+ * other session /user 403 session_not_found, refresh 400), so no extra sign-out call is made.
  */
 export async function setPassword(body: unknown) {
   const password = (body as { password?: unknown } | null)?.password;
@@ -74,6 +79,5 @@ export async function setPassword(body: unknown) {
     throw new MentorError("FORBIDDEN", "Tautan sudah kedaluwarsa. Minta tautan baru dari halaman lupa password.");
   const { error } = await sb.auth.updateUser({ password });
   if (error) throw new MentorError("INVALID_INPUT", error.code === "same_password" ? "Password baru harus berbeda dari yang lama." : "Password tidak memenuhi kebijakan.");
-  await sb.auth.signOut({ scope: "others" });
   return { ok: true };
 }

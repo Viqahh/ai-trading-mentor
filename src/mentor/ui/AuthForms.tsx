@@ -3,10 +3,18 @@ import { useState } from "react";
 import { passwordProblem } from "../auth/policy";
 
 type Answer = { ok?: boolean; message?: string; code?: string };
+/** Never throws (review F2): status 0 = no answer from the server (offline, aborted, timeout); the caller decides what that means. */
 async function post(path: string, body: object): Promise<Answer & { status: number }> {
-  const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  return { ...(await r.json().catch(() => ({}))), status: r.status };
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { ...(await r.json().catch(() => ({}))), status: r.status };
+  } catch {
+    return { status: 0 };
+  }
 }
+const OFFLINE = "Koneksi terputus. Periksa jaringan lalu coba lagi.";
+// A lost answer to a password change: it may or may not have been saved; never resend it automatically.
+const PASSWORD_UNKNOWN = "Koneksi terputus sebelum server menjawab, jadi belum pasti password baru tersimpan. Coba masuk dengan password baru; bila gagal, minta tautan baru.";
 
 /** One e-mail field → a generic answer (signup, resend verification, forgot password). */
 export function EmailForm({ title, intro, endpoint, button, extra }: { title: string; intro: string; endpoint: string; button: string; extra?: React.ReactNode }) {
@@ -17,7 +25,7 @@ export function EmailForm({ title, intro, endpoint, button, extra }: { title: st
     setBusy(true);
     const r = await post(endpoint, { email: new FormData(e.currentTarget).get("email") });
     setBusy(false);
-    setMsg({ text: r.message ?? "Terjadi kesalahan. Coba lagi.", error: !r.ok });
+    setMsg({ text: r.status === 0 ? OFFLINE : r.message ?? "Terjadi kesalahan. Coba lagi.", error: !r.ok });
   }
   return (
     <main className="login">
@@ -51,7 +59,7 @@ export function PasswordForm({ isNew }: { isNew: boolean }) {
     const r = await post("/api/auth/password", { password });
     setBusy(false);
     if (r.ok) window.location.replace("/");
-    else setError(r.status === 401 ? "Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru." : r.message ?? "Terjadi kesalahan. Coba lagi.");
+    else setError(r.status === 0 ? PASSWORD_UNKNOWN : r.status === 401 ? "Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru." : r.message ?? "Terjadi kesalahan. Coba lagi.");
   }
   return (
     <main className="login">
@@ -66,7 +74,7 @@ export function PasswordForm({ isNew }: { isNew: boolean }) {
           Ulangi password
           <input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
         </label>
-        {error && <p role="alert" className="error">{error} <a href="/forgot">Lupa password</a></p>}
+        {error && <p role="alert" className="error">{error} <a href="/login">Masuk</a> · <a href="/forgot">Lupa password</a></p>}
         <button className="primary" disabled={busy}>{busy ? "Menyimpan…" : "Simpan password"}</button>
       </form>
     </main>

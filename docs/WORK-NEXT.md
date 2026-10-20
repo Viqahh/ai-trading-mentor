@@ -1,5 +1,5 @@
-## Chart historis Preview — menunggu smoke sesi owner (19 Oktober 2026)
-Preview READY: https://ai-trading-mentor-preview-j4ui7a71k-viqahhs-projects.vercel.app, source `944339c`, draft PR https://github.com/Viqahh/ai-trading-mentor/pull/1. Owner login → muat chart → ringkas/buka/Detail → Hub/Workspace → reload → keyboard Safari. Jangan mengirim chart ke AI; izin display tidak memberi izin model. Build/trace/audit dan HTTP tanpa sesi PASS; hosted chart belum diklaim lolos. [Bukti, alias canceled, dan rollback](phases/TA6-HISTORICAL-PREVIEW.md).
+## Chart historis Preview — manual owner selesai, gate otomatis tersisa (20 Oktober 2026)
+Konfirmasi owner 20 Oktober: pengujian yang diminta sudah dilakukan kemarin dan aman. Catat sebagai PASS menurut laporan owner; jangan meminta ulang uji yang sama. Berikutnya jalankan DB/full-stack E2E pada stack lokal yang tersedia, lalu review/merge PR #1 sesuai hasil. CI GitHub belum memberi bukti suite tersebut; runtime shell sesi ini tidak tersedia. AI tidak diaktifkan, tidak ada deploy baru. [Bukti dan rollback](phases/TA6-HISTORICAL-PREVIEW.md).
 
 ## Chart historis Preview privat — pekerjaan aktif (19 Oktober 2026)
 - Owner meminta implementasi setelah M3 CLOSED. Izin display terpisah dari AI, Preview target + UUID owner, default off dan Production ditolak.

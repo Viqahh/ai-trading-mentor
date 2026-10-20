@@ -1,3 +1,13 @@
+## Chart historis Preview — gate otomatis PASS, menunggu review/merge owner (20 Oktober 2026)
+Run [39356324276](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39356324276) PASS seluruhnya pada b4a4f2f ([detail](phases/TA6-HISTORICAL-PREVIEW.md)). Berikutnya: review PR #1 oleh owner, lalu merge oleh owner. Tidak ada merge otomatis. Pantau bila timeout filechooser muncul lagi (artifact `playwright-test-results`).
+
+## Chart historis Preview — manual owner selesai, gate otomatis tersisa (20 Oktober 2026)
+Konfirmasi owner 20 Oktober: pengujian yang diminta sudah dilakukan kemarin dan aman. Catat sebagai PASS menurut laporan owner; jangan meminta ulang uji yang sama. Berikutnya jalankan DB/full-stack E2E pada stack lokal yang tersedia, lalu review/merge PR #1 sesuai hasil. CI GitHub belum memberi bukti suite tersebut; runtime shell sesi ini tidak tersedia. AI tidak diaktifkan, tidak ada deploy baru. [Bukti dan rollback](phases/TA6-HISTORICAL-PREVIEW.md).
+
+## Chart historis Preview privat — pekerjaan aktif (19 Oktober 2026)
+- Owner meminta implementasi setelah M3 CLOSED. Izin display terpisah dari AI, Preview target + UUID owner, default off dan Production ditolak.
+- Source, checks, rilis dan rollback: [TA6-HISTORICAL-PREVIEW](phases/TA6-HISTORICAL-PREVIEW.md). Lengkapi smoke chart/keyboard dengan sesi owner setelah rilis. AI tetap off; tidak ada evaluasi AI baru.
+
 ## TA6 — antrean aktif (17 Oktober 2026)
 
 - **M1 selesai**, dirilis ke Preview privat: source `ab9761d`, catatan rilis `350329e`, live OFF; F1–F3 CLOSED offline ([hasil](reviews/TA6-M1-RESULT.md)).

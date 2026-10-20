@@ -7,7 +7,12 @@ async function login(page: Page, email = process.env.DEV_USER_A_EMAIL!) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
+  // Await the real initialization request; SSR markup alone does not mean the composer is ready.
+  const initialized = page.waitForResponse((r) => r.request().method() === "GET"
+    && new URL(r.url()).pathname.startsWith("/api/mentor/conversations/") && r.ok());
   await page.getByRole("button", { name: "Masuk" }).click();
+  await page.waitForURL(/127\.0\.0\.1:3100\/$/);
+  await initialized;
   // The login page has the same h1; wait for the workspace itself (URL + mentor panel) so the session cookie exists.
   await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
   await expect(page.getByRole("complementary", { name: "AI Trading Mentor" })).toBeVisible();
@@ -511,9 +516,9 @@ test("TA3 image: keyboard upload → preview → remove → drag-drop → send; 
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/turns")) turnPosts.push(r.postData() ?? ""); });
   // Keyboard path: focus the button, Enter opens the file chooser.
   const uploadBtn = page.getByRole("button", { name: "Upload image" });
-  await uploadBtn.focus();
+  await expect(uploadBtn).toBeEnabled();
   const chooser = page.waitForEvent("filechooser");
-  await page.keyboard.press("Enter");
+  await uploadBtn.press("Enter"); // focus and activate the same control, without a page-global focus gap
   await (await chooser).setFiles({ name: "chart.png", mimeType: "image/png", buffer: await imagePng() });
   await expect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toBeVisible();
   await expect(page.getByText("Belum dianalisis")).toBeVisible();

@@ -1,3 +1,12 @@
+## Chart historis Preview — gate otomatis DB/E2E PASS (20 Oktober 2026)
+Run [39356324276](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39356324276) pada b4a4f2f: lint, typecheck, unit 487, DB 99, upload keyboard 3/3, baseline E2E 62/62, build + trace + audit secret PASS. Penyebab terbukti untuk kegagalan sebelumnya: kompilasi route pertama `next dev` di CI (3,5–4,0 s) melewati jendela 5 s → global setup pemanasan. Penyebab filechooser run awal belum terbukti (lolos sejak 73349c0; artifact kini disimpan). PR #1 draft, belum merge. [Detail](phases/TA6-HISTORICAL-PREVIEW.md)
+
+## Chart historis Preview — uji owner diterima (20 Oktober 2026)
+Owner mengonfirmasi pengujian manual yang diminta telah dilakukan 19 Oktober dan aman; dicatat PASS menurut laporan owner, bukan observasi ulang agent. Tidak perlu mengulang uji manual. Preview/source tetap dpl_3s2Tn6kp… / 944339c; tidak ada deploy, perubahan kode atau cloud baru. DB/full-stack E2E tetap NOT_RUN; HEAD ef1dbd4 tidak punya check runs/commit statuses. Draft PR #1 belum merge. [Bukti dan batas verifikasi](phases/TA6-HISTORICAL-PREVIEW.md).
+
+## Chart historis Preview privat — implementasi terpisah setelah M3 (19 Oktober 2026)
+Izin display server untuk Preview target + UUID akun, default off; create/read + ownership terjaga, Production ditolak; UI tidak menawarkan chart tanpa izin. Unit 487 dan UI simulasi 13 PASS; DB/full-stack E2E NOT_RUN di Codex (stack lokal tidak tersedia). AI/live tidak diubah. Build/rilis: lihat [TA6-HISTORICAL-PREVIEW](phases/TA6-HISTORICAL-PREVIEW.md).
+
 ## TA6 M3 CLOSED (19 Oktober 2026)
 Updated: 19 Oktober 2026 · owner mengonfirmasi uji keyboard + toolbar Safari di HP lolos pada `dpl_65hYNyhr…` (e988ed7) · AI off, signup tertutup, checkpoint 624 / USD1.4985133 tetap · keputusan terpisah: chart historis di Preview (server), simpan status ringkas/buka, merek · [TA6-M3](phases/TA6-M3.md)
 

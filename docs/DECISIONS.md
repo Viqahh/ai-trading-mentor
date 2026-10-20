@@ -1,3 +1,18 @@
+## D-73 — DB/E2E pada runner CI terisolasi (20 Oktober 2026)
+- Owner meminta melanjutkan gate DB/full-stack E2E sebelum merge chart Preview.
+- Runtime Codex tidak memiliki Docker CLI/daemon. Gunakan GitHub Actions Ubuntu dengan Supabase lokal ephemeral, CLI dari package-lock, migration up --local, akun dev, Playwright Chromium dan provider simulasi. Tidak memakai secret repo/cloud, reset data existing, eval/provider nyata atau deployment.
+- Workflow hanya pull_request, checkout HEAD PR, token contents:read, actions dipin ke commit, tanpa pull_request_target. Env AI dikosongkan dan preview live off. Hasil aktual dicatat di TA6-HISTORICAL-PREVIEW; menambahkan workflow bukan bukti tes lulus.
+- **Hasil (20 Okt):** run [39356324276](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39356324276) pada b4a4f2f **PASS** seluruhnya: lint, typecheck, unit 487/487, DB 99/99, upload keyboard 3/3, baseline E2E 62/62, serta build dengan 5 trace dan audit bundle (2 nilai / 1196 file, nihil).
+- **Penyebab terbukti:** run sebelumnya hanya gagal pada tes pertama setelah `next dev` baru start. Log server CI menunjukkan `GET /` pertama 3,8–4,3 s (kompilasi Next 3,5–4,0 s) vs 84 ms saat hangat. Total login sampai percakapan siap 5108 ms, melewati jendela `expect` 5 s.
+- **Keputusan:** `e2e/warmup.ts` (globalSetup) mengunjungi setiap halaman/route sekali lewat request nyata sebelum suite. Tanpa menaikkan timeout, sleep, retry atau mengurangi assertion. Log request server, trace kegagalan dan artifact `test-results` disimpan sebagai bukti.
+- **Belum terbukti:** penyebab timeout filechooser di run [39352350960](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39352350960) (tes ke-46, server hangat). Sejak 73349c0 (tunggu tombol enabled + `uploadBtn.press("Enter")`) tes itu lolos 3/3 + 2 baseline. Bila muncul lagi, artifact memuat trace untuk diagnosis.
+
+## D-72 — display chart historis pada Preview privat (19 Oktober 2026)
+- Owner meminta melanjutkan chart historis Preview setelah M3 CLOSED.
+- Izin display dipisahkan dari izin AI: Preview target cocok + flag khusus + allowlist UUID sesi; create/read tetap memeriksa ownership. Production ditolak.
+- Review asli fixture, fingerprint, sumber, candle dan guard AI tidak diubah. Scope display bertambah berdasarkan instruksi owner; bukan persetujuan chart ke provider/model.
+- Detail dan hasil: [TA6-HISTORICAL-PREVIEW](phases/TA6-HISTORICAL-PREVIEW.md).
+
 # Decisions and open questions
 Version 0.1 · 3 Oktober 2026
 

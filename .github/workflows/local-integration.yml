@@ -1,0 +1,62 @@
+name: Local integration checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-integration-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OPENAI_API_KEY: ""
+      GEMINI_API_KEY: ""
+      MENTOR_TEST_PROVIDER: "1"
+      MENTOR_FALLBACK_ENABLED: "false"
+      MENTOR_PREVIEW_LIVE: "off"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Start isolated local Supabase
+        run: npx supabase start
+      - name: Apply pending migrations and create local test accounts
+        run: |
+          npx supabase migration up --local
+          node scripts/dev-setup.ts
+      - name: Install test browser
+        run: npx playwright install --with-deps chromium
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Supabase database integration tests
+        run: npm run test:db
+      - name: Keyboard upload regression (three fresh browser contexts)
+        run: >-
+          npm run test:e2e -- --grep "TA3 image: keyboard upload" --repeat-each=3 --reporter=line
+      - name: Baseline browser E2E
+        run: npm run test:e2e -- --reporter=line
+      - name: Keep Playwright traces and error context of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
+      - run: npm run build
+      - name: Stop isolated stack
+        if: always()
+        run: npx supabase stop --no-backup

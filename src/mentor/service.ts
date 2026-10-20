@@ -25,6 +25,7 @@ import type { Provider } from "./providers/gemini";
 import { z } from "zod";
 import { HistoricalSnapshot, ImageObservation, safeEnvelope, safeObservation, type ContextRef } from "./contracts/context";
 import { FIXTURE_ID, makeSnapshot, checkContextBinding, bindOutcomeState } from "./context/historical";
+import { requireHistoricalAccess } from "./context/historical-access";
 import { processImage } from "./context/image";
 import { rpc } from "./storage/rpc";
 import { logError } from "./core/log";
@@ -457,7 +458,7 @@ async function history(db: SupabaseClient, userId: string, conversationId: strin
 }
 
 export async function getSnapshot(db: SupabaseClient, userId: string, id: string, conversationId?: string): Promise<HistoricalSnapshot> {
-  if (process.env.NODE_ENV === "production") throw new MentorError("FEATURE_UNAVAILABLE", "Fixture hanya tersedia di development lokal.");
+  requireHistoricalAccess(userId);
   if (!z.uuid().safeParse(id).success) throw new MentorError("NOT_FOUND", "Snapshot tidak ditemukan.");
   let q = db.from("mentor_snapshots").select("payload").eq("id", id).eq("owner_id", userId);
   if (conversationId) q = q.eq("conversation_id", conversationId);
@@ -468,10 +469,11 @@ export async function getSnapshot(db: SupabaseClient, userId: string, id: string
 }
 
 export async function createSnapshot(db: SupabaseClient, userId: string, body: unknown): Promise<HistoricalSnapshot> {
+  requireHistoricalAccess(userId);
   const p = z.object({ conversation_id: z.uuid(), fixture_id: z.literal(FIXTURE_ID) }).strict().safeParse(body);
   if (!p.success) throw new MentorError("INVALID_INPUT", "Snapshot memerlukan conversation_id dan fixture_id katalog.");
   await ownedConversation(db, userId, p.data.conversation_id);
-  const s = makeSnapshot(p.data.conversation_id);
+  const s = makeSnapshot(p.data.conversation_id, userId);
   const { data, error } = await db.from("mentor_snapshots").insert({ id: s.context.snapshot_id, owner_id: userId,
     conversation_id: p.data.conversation_id, context_id: s.context.context_id, fixture_id: FIXTURE_ID, fixture_hash: s.fixture_hash, payload: s }).select("payload").single();
   if (error?.code === "23505") {

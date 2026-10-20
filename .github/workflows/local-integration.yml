@@ -45,7 +45,8 @@ jobs:
       - name: Supabase database integration tests
         run: npm run test:db
       - name: Keyboard upload regression (three fresh browser contexts)
-        run: npm run test:e2e -- --grep "^TA3 image: keyboard upload" --repeat-each=3 --reporter=line
+        run: >-
+          npm run test:e2e -- --grep "^TA3 image: keyboard upload" --repeat-each=3 --reporter=line
       - name: Baseline browser E2E
         run: npm run test:e2e -- --reporter=line
       - run: npm run build

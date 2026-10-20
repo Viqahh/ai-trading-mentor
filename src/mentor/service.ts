@@ -49,6 +49,13 @@ async function ownedConversation(db: SupabaseClient, userId: string, id: string)
   return data as { id: string; state: LearningState; state_version: number };
 }
 
+export async function listConversations(db: SupabaseClient, userId: string) {
+  const { data, error } = await db.from("mentor_conversations").select("id,title,created_at")
+    .eq("owner_id", userId).order("created_at", { ascending: false }).limit(25);
+  if (error) throw new Error(error.message);
+  return { conversations: data ?? [] };
+}
+
 export async function createConversation(db: SupabaseClient, userId: string, title: string | null = null) {
   const { data, error } = await db
     .from("mentor_conversations")
@@ -278,8 +285,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       await priceConfirmable(snapRow?.fixture_hash)); // D-66: prices only on the reviewed image, from the server's hash
   }
   const callsProvider = (!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart);
-  // Real-provider image turns only under the local permit; historical chart stays mock-only (no live approval).
-  if (callsProvider && hasChart && !deps.cfg.useTestProvider && !(imageSel && deps.live))
+  // Production chart authorization is rechecked by its own budgeted permit; Preview/local grants remain image-only.
+  if (callsProvider && hasChart && !deps.cfg.useTestProvider && !(imageSel && deps.live) && deps.live?.scope !== "production")
     throw new MentorError("FEATURE_UNAVAILABLE", imageSel
       ? "Analisis gambar dengan model nyata belum memiliki persetujuan (data terms, model, budget). Gunakan provider tiruan lokal."
       : "Evaluasi chart dengan model nyata belum memiliki persetujuan data terms/budget. Gunakan provider tiruan lokal.");
@@ -288,7 +295,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   const imageHash = callsProvider && deps.live && imageSel ? (await db.from("mentor_attachments").select("sha256").eq("id", imageSel.attachment_id)
     .eq("owner_id", userId).eq("conversation_id", conversationId).maybeSingle()).data : null;
   const provider = callsProvider && deps.live && !deps.cfg.useTestProvider
-    ? await deps.live.provider(userId, conversationId, imageSel?.confirmed ? "CONFIRM" : imageSel ? "IMAGE" : "TEXT", imageHash)
+    ? await deps.live.provider(userId, conversationId, imageSel?.confirmed ? "CONFIRM" : imageSel ? "IMAGE" : hasChart ? "CHART" : "TEXT", imageHash)
     : deps.provider;
   if (callsProvider && !provider)
     throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI nyata belum aktif di server ini (tanpa izin uji lokal atau OPENAI_API_KEY).");

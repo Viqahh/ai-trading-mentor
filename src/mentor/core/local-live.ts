@@ -26,15 +26,15 @@ export const TRIAL_APPROVAL_PATH = "evals/openai-approval-owner-trial.json";
 export const CONSENT_MISSING = "Setujui ketentuan pilot dulu sebelum memakai AI nyata.";
 export const LOCAL_ORIGIN = "http://127.0.0.1:3000";
 const PREFIX = { smoke: "APP-SMOKE", owner: "APP-OWNER" } as const;
-export type Flow = "TEXT" | "IMAGE" | "CONFIRM";
+export type Flow = "TEXT" | "IMAGE" | "CONFIRM" | "CHART";
 /** Worst generations per flow: text primary+repair; image observer+tutor+one repair; confirmation tutor+repair (observer cached). */
-export const FLOW_GENERATIONS: Record<Flow, number> = { TEXT: 2, IMAGE: 3, CONFIRM: 2 };
+export const FLOW_GENERATIONS: Record<Flow, number> = { TEXT: 2, IMAGE: 3, CONFIRM: 2, CHART: 2 };
 /** HTTP per flow (one COUNT per generation) and per scope; COUNT-only failures count too. */
-export const FLOW_HTTP: Record<Flow, number> = { TEXT: 4, IMAGE: 6, CONFIRM: 4 };
+export const FLOW_HTTP: Record<Flow, number> = { TEXT: 4, IMAGE: 6, CONFIRM: 4, CHART: 4 };
 export const SCOPE_GENERATIONS = 7;
 export const SCOPE_HTTP = 14;
 
-export type LivePermit = { scope: keyof typeof PREFIX | "preview"; /** exact request Origin required (preview) */ origin?: string;
+export type LivePermit = { scope: keyof typeof PREFIX | "preview" | "production"; /** exact request Origin required (hosted) */ origin?: string;
   provider: (userId: string, conversationId: string, flow: Flow, image: { sha256: string } | null) => Promise<Provider>;
   /** for the UI: what a send would be allowed to do right now (the send itself re-checks everything) */
   access: (userId: string) => Promise<LiveAccess>;
@@ -47,7 +47,8 @@ export type LivePermit = { scope: keyof typeof PREFIX | "preview"; /** exact req
 export type LiveAccess = { flows: Flow[]; conversationId: string | null; reason: string | null;
   left?: { http: number; generations: number; usd: number } | null; consentRequired?: boolean;
   /** server-side hashes of the images a send may analyse (clear first; owner trial adds its permitted dataset images) */ imageSha256s?: string[] | null;
-  /** owner app trial (D-67): the UI shows the trial terms instead of the pilot terms */ trial?: boolean };
+  /** owner app trial (D-67): the UI shows the trial terms instead of the pilot terms */ trial?: boolean;
+  production?: boolean; expiresAt?: string };
 type ScopeState = { requests: number; committed: number; scopeHttp: number; unitHttp: number; scopeGens: number; bound: string | null;
   /** preview: the scope row's limits (owner-approved retests/trials set them in the DB); local: SCOPE_HTTP / SCOPE_GENERATIONS / FLOW_HTTP */
   scopeHttpMax?: number; scopeGensMax?: number; flowHttpMax?: number;
@@ -83,7 +84,7 @@ async function admit(env: Record<string, string | undefined>, allowed: boolean, 
 
 const notAllowed = (label: string) => `Uji AI nyata ${label} hanya untuk akun yang diundang.`;
 /** What the person sees for each flow (refusals and UI never name units). */
-export const FLOW_NAME: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar" };
+export const FLOW_NAME: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar", CHART: "chart historis" };
 
 /** Approved unit, binding (null = any conversation, for access()), flow/scope HTTP and worst cost of one attempt. */
 async function room(env: Record<string, string | undefined>, label: string, approvalPath: string, prefix: string, conversationId: string | null,

@@ -1,3 +1,6 @@
+## D-75 — batas tambahan Production owner (20 Oktober 2026)
+Izin Production terpisah dari Preview: env/project/origin/DB ref/UUID sesi tepat, consent scope Production dan approval OWNER_PRODUCTION. Flow CHART tetap memakai PLATFORM_DATA historis existing dengan snapshot/evidence yang sama. Harga gambar nyata tetap ditolak untuk konfirmasi; output kualitatif existing tidak dilonggarkan. GET /api/mentor/conversations mengembalikan {conversations:[{id,title,created_at}]} dari 25 row terbaru milik sesi, tanpa data user lain. LiveAccess menambah production? dan expiresAt?, flows boleh CHART; conversationId=null pada Production karena jatah agregat lintas percakapan. RPC mentor_production_state/reserve menegakkan cap/expiry/owner/consent/kill/smoke atomik sebelum HTTP. Kontrak RPC Preview lama tidak berubah. Detail [hasil](reviews/PRODUCTION-MVP-IMPLEMENTATION.md).
+
 # Data contracts
 Version 0.1 · Spec implementasi TA1 wajib menerjemahkan ini menjadi runtime schemas tunggal.
 

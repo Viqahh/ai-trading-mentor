@@ -1118,3 +1118,31 @@ test("owner trial UI: permitted dataset image analysed qualitatively, metadata c
   await page.reload();
   await expect(card).toContainText("Uji AI nyata sedang tidak tersedia: Jatah uji AI nyata untuk analisis gambar baru sudah habis.");
 });
+
+test("conversation menu: new conversation clears chart, history reopens it, another account cannot list it", async ({ page }) => {
+  await login(page);
+  const first = await page.evaluate(() => localStorage.getItem("mentor.conversation"));
+  expect(first).toBeTruthy();
+  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await page.getByRole("button", { name: "Explain Chart", exact: true }).click();
+  await expect(page.getByText("Observasi", { exact: true }).first()).toBeVisible();
+  await page.getByLabel("Menu akun").click();
+  await page.getByRole("button", { name: "Percakapan baru", exact: true }).click();
+  await expect(page).toHaveURL(/\/\?c=[0-9a-f-]+$/);
+  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+  const second = await page.evaluate(() => localStorage.getItem("mentor.conversation"));
+  expect(second).not.toBe(first);
+  await expect(page.getByText("Belajar konsep · tanpa chart", { exact: true }).first()).toBeVisible();
+  const listed = await (await page.request.get("/api/mentor/conversations")).json();
+  expect(listed.conversations.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining([first, second]));
+  await page.getByLabel("Menu akun").click();
+  await page.getByLabel("Buka percakapan").selectOption(first!);
+  await expect(page).toHaveURL(new RegExp(`c=${first}`));
+  await expect(page.getByText("WETH/USDC · 1h · Historical chart data", { exact: true }).first()).toBeVisible();
+  await page.context().clearCookies();
+  await page.evaluate(() => localStorage.clear());
+  await login(page, process.env.DEV_USER_B_EMAIL!);
+  const other = await (await page.request.get("/api/mentor/conversations")).json();
+  expect(other.conversations.some((c: { id: string }) => [first, second].includes(c.id))).toBe(false);
+  expect((await page.request.get(`/api/mentor/conversations/${first}`)).status()).toBe(404);
+});

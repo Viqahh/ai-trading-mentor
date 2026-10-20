@@ -19,7 +19,7 @@ let pageErrors: string[];
 beforeAll(async()=>{
   dir=mkdtempSync(path.resolve('.ta2-ui-'));
   writeFileSync(path.join(dir,'index.html'),'<div id="root"></div><script type="module" src="./app.tsx"></script>');
-  writeFileSync(path.join(dir,'app.tsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import MentorApp from '../src/mentor/ui/MentorApp';import '../src/app/globals.css';createRoot(document.getElementById('root')!).render(<React.StrictMode><MentorApp testProvider={true} historicalEnabled={new URLSearchParams(location.search).get('historical') !== 'off'}/></React.StrictMode>);`);
+  writeFileSync(path.join(dir,'app.tsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import MentorApp from '../src/mentor/ui/MentorApp';import '../src/app/globals.css';createRoot(document.getElementById('root')!).render(<React.StrictMode><MentorApp testProvider={true} historicalEnabled={new URLSearchParams(location.search).get('historical') !== 'off'} liveScope={location.search.includes('production=1')?'production':null} liveAccess={location.search.includes('production=1')?{flows:['TEXT','CHART','IMAGE','CONFIRM'],conversationId:null,reason:null,production:true}:null}/></React.StrictMode>);`);
   const config: InlineConfig={configFile:false,root:process.cwd(),resolve:{alias:{'@':path.resolve('src')}},
     define:{'process.env.NEXT_PUBLIC_SUPABASE_URL':JSON.stringify('http://127.0.0.1:54321'),'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY':JSON.stringify('test-anon-key')},
     oxc:{jsx:{runtime:'automatic'}},server:{host:'127.0.0.1',port:0}};
@@ -37,6 +37,7 @@ beforeEach(async()=>{
     const reply=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
     const conversation=()=>({conversation_id:convId,state,state_version:version,turns,next_cursor:null});
     try{
+      if(p.endsWith('/live'))return reply({flows:['TEXT','CHART','IMAGE','CONFIRM'],conversationId:null,reason:null,production:true});
       if(p.endsWith('/preferences'))return reply({config:DEFAULT_PREFERENCES,revision:0});
       if(p.endsWith('/snapshots')&&req.method()==='POST'){captures++;return reply(snapshot);}
       if(p.includes('/snapshots/'))return reply(snapshot);
@@ -220,4 +221,14 @@ describe.each([{width:1440,height:900},{width:1024,height:768},{width:390,height
     await page.setViewportSize({width:size.width-20,height:size.height});await page.waitForTimeout(50);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   });
+});
+
+it('Production permits chart actions without the Preview hash-only instructions',async()=>{
+  await page.goto(`${url}?production=1`);
+  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await browserExpect(page.getByRole('button',{name:'Explain Chart',exact:true})).toBeEnabled();
+  await page.getByRole('button',{name:'Explain Chart',exact:true}).click();
+  await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();
+  await browserExpect(page.getByRole('link',{name:'Unduh gambar uji (clear.png)'})).toHaveCount(0);
+  expect(providerCalls).toBe(1);
 });

@@ -21,6 +21,7 @@ jobs:
       MENTOR_TEST_PROVIDER: "1"
       MENTOR_FALLBACK_ENABLED: "false"
       MENTOR_PREVIEW_LIVE: "off"
+      MENTOR_PRODUCTION_LIVE: "off"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -44,6 +45,8 @@ jobs:
       - run: npm test
       - name: Supabase database integration tests
         run: npm run test:db
+      - name: Real component UI with mocked HTTP
+        run: npm run test:ta2-ui
       - name: Keyboard upload regression (three fresh browser contexts)
         run: >-
           npm run test:e2e -- --grep "TA3 image: keyboard upload" --repeat-each=3 --reporter=line

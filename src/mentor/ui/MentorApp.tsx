@@ -11,7 +11,7 @@ import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 import type { Flow, LiveAccess } from "../core/local-live";
-import { PILOT_TERMS, TRIAL_TERMS } from "../contracts/pilot";
+import { PILOT_TERMS, TRIAL_TERMS, PRODUCTION_TERMS } from "../contracts/pilot";
 import { OBSERVER_INCOMPLETE, OBSERVER_TRUNCATED } from "../contracts/errors";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
@@ -79,10 +79,16 @@ const store = {
   },
 };
 
+// A document navigation intentionally remounts all chart/image/pending state for the selected conversation.
+const openConversation = (id: string) => {
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- SPA reuse would carry the previous chart and draft into another conversation
+  window.location.assign(`/?c=${encodeURIComponent(id)}`);
+};
+
 const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c.source_type === "UPLOADED_IMAGE");
 
 /** Live-test flows in the person's words (no unit names). */
-const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar" };
+const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar", CHART: "chart historis" };
 
 
 /** M3 desktop split: mentor share of the workspace width (%), with limits so both panes stay readable. */
@@ -104,6 +110,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   // Keyboard users keep their place: focus moves to the control that undoes the collapse/expand.
   const toggleMentor = (open: boolean) => { setMentorOpen(open); setTimeout(() => (open ? closeMentorRef : openMentorRef).current?.focus()); };
   const [email, setEmail] = useState<string | null>(null);
+  const [recent, setRecent] = useState<{ id: string; title: string | null; created_at: string }[]>([]);
   useEffect(() => {
     createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!).auth.getUser()
       .then(({ data }) => setEmail(data.user?.email ?? null)).catch(() => {});
@@ -390,7 +397,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   // Only approved images go to OpenAI (server-checked hashes); another image would be refused, so it is not offered.
   const sendImage = draftAtt ?? activeImage?.attachment;
   const foreignImage = Boolean(liveAccess?.imageSha256s && (nextFlow === "IMAGE" || nextFlow === "CONFIRM") && !liveAccess.imageSha256s.includes(sendImage?.sha256 ?? ""));
-  const liveBlocked = Boolean(liveAccess) && (nextFlow === "CHART" || !liveAccess!.flows.includes(nextFlow) || foreignImage);
+  const liveBlocked = Boolean(liveAccess) && (!liveAccess!.flows.includes(nextFlow) || foreignImage);
   const canUpload = imageEnabled && (!liveAccess || liveAccess.flows.includes("IMAGE"));
   const testConv = liveAccess?.conversationId ?? null;
   const pendingBinding=s?.pending?.context_binding;
@@ -417,11 +424,28 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
           <Link href="/learn" aria-current={view === "hub" ? "page" : undefined}>Learning Hub</Link>
         </nav>
         {testProvider && <span className="badge warn">TEST PROVIDER · bukan AI nyata</span>}
-        {liveScope && <span className="badge warn">{liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
-        <details className="account">
+        {liveScope && <span className="badge warn">{liveScope === "production" ? "Akses owner · OpenAI" : liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
+        <details className="account" onToggle={(e) => {
+          if (e.currentTarget.open) api<{ conversations: typeof recent }>("/api/mentor/conversations")
+            .then(r => setRecent(r.conversations ?? [])).catch(() => {});
+        }}>
           <summary aria-label="Menu akun">{(email ?? "?").slice(0, 2).toUpperCase()}</summary>
           <div className="menu">
             {email && <p className="small muted">{email}</p>}
+            <button type="button" disabled={blocked || Boolean(testConv)} onClick={async () => {
+              try {
+                const c = await api<{ conversation_id: string }>("/api/mentor/conversations", { method: "POST", body: "{}" });
+                openConversation(c.conversation_id);
+              } catch (e) { setNotice((e as ApiErr).message); }
+            }}>Percakapan baru</button>
+            {recent.length > 0 && <label className="small">Riwayat · 25 percakapan terbaru
+              <select aria-label="Buka percakapan" disabled={blocked || Boolean(testConv)} value="" onChange={e => {
+                if (e.target.value) openConversation(e.target.value);
+              }}>
+                <option value="">Pilih percakapan</option>
+                {recent.map(c => <option key={c.id} value={c.id}>{c.title || `${new Date(c.created_at).toLocaleString("id-ID")} · ${c.id.slice(0, 6)}`}</option>)}
+              </select>
+            </label>}
             <Link href="/forgot">Ganti password</Link>
             <button
               type="button"
@@ -575,27 +599,27 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             onDrop={(e) => { e.preventDefault(); setDragging(false); if (canUpload && !blocked && !metadata) upload(e.dataTransfer.files[0]); }}
           >
             {liveAccess && (
-              <div className="guide" role="status" aria-label="Status uji AI nyata">
+              <div className="guide" role="status" aria-label={liveAccess.production ? "Status AI" : "Status uji AI nyata"}>
                 {liveAccess.consentRequired && (
                   <div>
-                    <span className="step">{liveAccess.trial ? "Ketentuan uji owner" : "Ketentuan pilot"}</span>
-                    <ul className="small">{(liveAccess.trial ? TRIAL_TERMS : PILOT_TERMS).map((t) => <li key={t}>{t}</li>)}</ul>
+                    <span className="step">{liveAccess.production ? "Ketentuan penggunaan AI" : liveAccess.trial ? "Ketentuan uji owner" : "Ketentuan pilot"}</span>
+                    <ul className="small">{(liveAccess.production ? PRODUCTION_TERMS : liveAccess.trial ? TRIAL_TERMS : PILOT_TERMS).map((t) => <li key={t}>{t}</li>)}</ul>
                     <button type="button" className="primary" disabled={blocked}
                       onClick={() => api<LiveAccess>("/api/mentor/live", { method: "POST", body: "{}" }).then(setLiveAccess).catch((e: ApiErr) => setNotice(e.message))}>
-                      {liveAccess.trial ? "Saya setuju dengan ketentuan uji" : "Saya setuju dengan ketentuan pilot"}</button>
+                      {liveAccess.production ? "Saya setuju dengan ketentuan penggunaan AI" : liveAccess.trial ? "Saya setuju dengan ketentuan uji" : "Saya setuju dengan ketentuan pilot"}</button>
                   </div>
                 )}
                 {liveAccess.left && liveAccess.flows.length > 0 && (
                   <p className="small">Tersedia: {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(", ")}. Sisa jatah bersama: {liveAccess.left.http} request API ·{" "}
                     {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Gagal dan perbaikan otomatis ikut mengurangi jatah.
-                    {liveAccess.flows.includes("IMAGE") && <> <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a></>}</p>
+                    {!liveAccess.production && liveAccess.flows.includes("IMAGE") && <> <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a></>}</p>
                 )}
                 {foreignImage ? (
                   <p>{liveAccess.trial
                     ? "Uji ini hanya menganalisis clear.png dan gambar dataset yang disetujui (dicocokkan dari isi gambar); gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar yang disetujui."
                     : "Preview ini hanya menganalisis gambar uji clear.png; gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar uji."}</p>
                 ) : liveAccess.consentRequired ? null : liveAccess.flows.length === 0 ? (
-                  <p>Uji AI nyata sedang tidak tersedia: {liveAccess.reason ?? "tidak ada izin aktif."} Pesan tidak dikirim ke AI dan tidak diganti jawaban tiruan.</p>
+                  <p>{liveAccess.production ? "AI nyata sedang tidak tersedia:" : "Uji AI nyata sedang tidak tersedia:"} {liveAccess.reason ?? "tidak ada izin aktif."} Pesan tidak dikirim ke AI dan tidak diganti jawaban tiruan.</p>
                 ) : liveAccess.flows.length === 1 && liveAccess.flows[0] === "CONFIRM" ? (
                   <>
                     <span className="step">Uji konfirmasi label</span>

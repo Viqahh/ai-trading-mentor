@@ -1,0 +1,47 @@
+{
+  "scope": "OWNER_PRODUCTION",
+  "provider": "openai",
+  "approved_by": "viqah (owner)",
+  "approved_at": "2026-10-20",
+  "account_tier": "paid",
+  "synthetic_inputs_only": false,
+  "duration_days": 14,
+  "data_terms_decision": "Owner approved the D-74 Production MVP package on 20 October 2026: 'ok next kerjain aku setuju'. One owner account, 14 days from activation, USD5 / 250 HTTP / 125 generation, including smoke USD1 / 40 HTTP. Production target must be verified separately; app consent is required before any chart/image/text is sent. No automatic renewal or infrastructure spending approval.",
+  "data_permissions": {
+    "historical_chart": true,
+    "owner_uploads_qualitative": true,
+    "send_to_openai": true,
+    "retention_terms": "Production database only. Draft images 24 hours, sent images 30 days with hourly cleanup. Conversations until owner deletion; provider retention policy and database backups apply. In-app consent must be recorded before processing."
+  },
+  "model": "gpt-6-luna",
+  "observer_model": "gpt-6-sol",
+  "reasoning_effort": "low",
+  "fixtures_manifest_sha256": "6bbbc31e939686e63079fb33d60c6a58961a450da809c939842d356e60fcb190",
+  "allowed_units": [
+    "OWNER-PRODUCTION-TEXT#1",
+    "OWNER-PRODUCTION-CHART#1",
+    "OWNER-PRODUCTION-IMAGE#1",
+    "OWNER-PRODUCTION-CONFIRM#1"
+  ],
+  "max_requests": 250,
+  "max_generations": 125,
+  "max_cost_usd": 5,
+  "smoke_max_requests": 40,
+  "smoke_max_cost_usd": 1,
+  "price_per_1m_input_usd": 0.1,
+  "price_per_1m_output_usd": 0.5,
+  "worst_input_tokens_per_request": 12000,
+  "input_token_count_usd_per_request": 0.024,
+  "models": [
+    {
+      "model": "gpt-6-luna",
+      "price_per_1m_input_usd": 0.1,
+      "price_per_1m_output_usd": 0.5
+    },
+    {
+      "model": "gpt-6-sol",
+      "price_per_1m_input_usd": 2,
+      "price_per_1m_output_usd": 10
+    }
+  ]
+}

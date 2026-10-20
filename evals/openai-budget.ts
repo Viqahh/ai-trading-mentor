@@ -81,10 +81,26 @@ export const AppTrialApproval = z.object({
   ...approvalFields,
 }).strict().refine(modelsOk, MODELS_MSG);
 export type AppTrialApproval = z.infer<typeof AppTrialApproval>;
+/** D-75: separate owner Production grant; never accepted by an eval or Preview loader. */
+export const ProductionApproval = z.object({
+  ...approvalFields,
+  scope: z.literal("OWNER_PRODUCTION"), synthetic_inputs_only: z.literal(false),
+  observer_model: z.string().min(1),
+  duration_days: z.literal(14), max_generations: z.number().int().positive().max(125),
+  smoke_max_requests: z.number().int().positive().max(40), smoke_max_cost_usd: z.number().positive().max(1),
+  max_requests: z.number().int().positive().max(250), max_cost_usd: z.number().positive().max(5),
+  data_permissions: z.object({ historical_chart: z.literal(true), owner_uploads_qualitative: z.literal(true),
+    send_to_openai: z.literal(true), retention_terms: z.string().min(20) }).strict(),
+}).strict().refine(modelsOk, MODELS_MSG);
+export type ProductionApproval = z.infer<typeof ProductionApproval>;
+export function loadProductionApproval(path: string): { approval: ProductionApproval | null; reason: string | null } {
+  try { return load(ProductionApproval, path); }
+  catch { return { approval: null, reason: "Approval Production tidak dapat dibaca." }; }
+}
 /** What an app permit may run on: a synthetic approval (clear only) or an owner app trial; never an eval-only approval. */
 export type AppApproval = OpenAIApproval | AppTrialApproval;
 /** Either approval kind, for the shared budget/pricing code (callers decide which kind they load). */
-export type BudgetApproval = OpenAIApproval | RealImageApproval | AppTrialApproval;
+export type BudgetApproval = OpenAIApproval | RealImageApproval | AppTrialApproval | ProductionApproval;
 type Prices = Pick<OpenAIApproval, "price_per_1m_input_usd" | "price_per_1m_output_usd">;
 /** Explicit approved prices of exactly this model, or null (unapproved model: never priced by fallback). */
 export const pricesFor = (a: BudgetApproval, model: string): Prices | null =>

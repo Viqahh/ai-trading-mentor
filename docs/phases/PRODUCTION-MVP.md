@@ -1,10 +1,10 @@
 # Production MVP — paket persiapan rilis
 
-20 Oktober 2026 · D-74 · Status: audit selesai; implementasi dan rilis Production BELUM SELESAI.
+20 Oktober 2026 · D-74 · Status: implementasi offline selesai; CI penuh dan target/rilis Production belum selesai.
 
 ## Tujuan dan batas pekerjaan
 
-Owner meminta menyelesaikan produk agar nyaman dipakai di Production. Target kerja yang disarankan adalah **MVP Production terbatas, akun owner dahulu**, lalu akses undangan setelah fase ini stabil. Permintaan ini mengizinkan persiapan dan perubahan yang diperlukan; bukan bukti persetujuan nominal biaya, data terms baru, atau penerimaan hasil yang belum diuji.
+Owner meminta menyelesaikan produk agar nyaman dipakai di Production. Target kerja yang disarankan adalah **MVP Production terbatas, akun owner dahulu**, lalu akses undangan setelah fase ini stabil. Owner menyetujui paket awal pada 20 Oktober dengan jawaban “ok next kerjain aku setuju”: USD5 / 250 HTTP / 125 generation selama 14 hari, termasuk smoke 40 HTTP / USD1. Consent konteks tetap diwajibkan di app. Biaya infra tambahan dan penerimaan hasil yang belum diuji tidak dianggap disetujui.
 
 Alur yang harus utuh: login → percakapan → pilih konteks teks/chart historis/upload satu chart → respons nyata tervalidasi → riwayat/reload/retry → hapus gambar. Guide, Check dan Custom Rules memakai kontrak yang sudah ada.
 
@@ -22,7 +22,7 @@ Chart live, broker, multi-chart/compare TA4, perubahan merek dan penyimpanan pil
 
 ## Gap nyata, bukan daftar fitur tambahan
 
-| Jalur | Kondisi source sekarang | Syarat selesai untuk rilis |
+| Jalur | Kondisi source saat audit sebelum D-75 | Syarat selesai untuk rilis |
 | --- | --- | --- |
 | Display chart historis | `historicalAccess` hanya mengizinkan lokal atau akun terdaftar pada project Preview; Production ditolak | Izin Production terpisah, default off, terikat project + akun sesi. Ownership/hash/attribution/source historis tetap diperiksa. Review asal fixture tidak ditulis ulang. |
 | Chart historis → AI | `runTurn` menolak PLATFORM_DATA pada provider nyata sebelum claim/kuota | Flow budget chart yang eksplisit, izin data dan evaluasi isi E17/E18 serta grounding; tidak sekadar menghapus guard. |
@@ -43,11 +43,11 @@ Tidak ada klaim bahwa hanya chart yang tersisa. Dasar engineering sudah ada; bat
 
 Tidak perlu menambah dependency, framework, provider baru, semantic cache atau rewrite UI.
 
-## Proposal batas aktivasi awal — BELUM DISETUJUI
+## Batas aktivasi awal — DISETUJUI 20 Oktober 2026
 
-Ini proposal konkret untuk keputusan owner sebelum aktivasi, bukan approval file dan bukan perubahan ledger:
+Keputusan owner dicatat pada D-75 dan evals/openai-approval-production.json; aktivasi belum dilakukan, ledger belum berubah:
 
-| Batas | Proposal |
+| Batas | Keputusan |
 | --- | --- |
 | Pengguna | Satu akun owner terverifikasi pada Supabase Production baru |
 | Periode | 14 hari sejak aktivasi, tanpa perpanjangan otomatis |
@@ -55,7 +55,7 @@ Ini proposal konkret untuk keputusan owner sebelum aktivasi, bukan approval file
 | Smoke rilis | Maksimum **40 HTTP / USD1**, bagian dari jatah di atas, bukan tambahan |
 | Per user per hari | Pertahankan baseline 30 turn, 20 upload, 10 analisis gambar |
 | Request | COUNT dan GENERATE, gagal serta repair tetap dihitung; reservasi atomik sebelum HTTP; tidak ada retry/rerun berbayar otomatis |
-| Model | Pertahankan profil peran yang telah dievaluasi; validasi akses dan tarif aktual sebelum mengisi approval Production. Tidak menyalin tarif historis sebagai harga yang sudah diverifikasi hari ini. |
+| Model | Pertahankan profil peran yang telah dievaluasi; tarif Standard telah diperiksa 20 Oktober; akses key Production belum diuji. Detail reservasi COUNT dan sumber tarif ada di laporan implementasi. |
 | Biaya infra | Terpisah dari USD5 AI; plan/harga aktual Vercel dan Supabase belum diverifikasi dan belum diizinkan bila berbayar |
 | Pengaman | Flag env + DB kill switch, batas agregat lintas percakapan, origin tepat, ownership, retensi, fallback off |
 
@@ -66,8 +66,8 @@ Budget awal ini hanya jatah validasi dan penggunaan owner, bukan biaya bulanan o
 - [x] Source/merge, konfigurasi Vercel yang tersedia, dan guard runtime diperiksa.
 - [x] Catat scope, gap, urutan perubahan, batas aktivasi usulan dan rollback.
 - [ ] Konfirmasi target Production dan biaya provisioning; credential dimasukkan langsung oleh owner lewat sarana aman, tidak ditempel ke chat/log.
-- [ ] Putuskan nominal/periode AI dan izin pemrosesan/penyimpanan konteks Production; approval baru diberi identitas keputusan sebenarnya.
-- [ ] Implementasi runtime Production + budget lintas percakapan, chart dan izin upload/consent.
+- [x] Catat keputusan nominal/periode AI dan approval Production terpisah; consent sebelum pemrosesan diberlakukan di app (belum dicatat oleh akun Production).
+- [x] Implementasi offline runtime Production + budget lintas percakapan, chart dan izin upload/consent.
 - [ ] Regression: salah environment/project/origin/akun/consent/approval/budget ditolak sebelum claim/kuota/HTTP; Preview flags tidak membuka Production.
 - [ ] Regression: dua percakapan dan request paralel tetap tunduk pada satu jatah; replay/retry/version/lease fencing tetap benar.
 - [ ] Regression: chart memakai snapshot/evidence yang sama; image tetap kualitatif dan ownership/retensi tidak turun.
@@ -85,4 +85,4 @@ Pada rilis pertama belum ada deployment Production sehat sebelumnya: rollback be
 
 ## Hasil pekerjaan ini
 
-Audit read-only dan paket dokumentasi saja. Tidak ada implementasi runtime Production, deploy, provisioning, migration, email, call model, perubahan Auth/env/approval/budget/ledger atau aktivasi AI. Tidak ada tes aplikasi baru yang dijalankan karena source aplikasi tidak diubah. Paket ini menutup ketidakjelasan rencana; **tidak menutup gate Production**.
+Implementasi dan hasil aktual: [PRODUCTION-MVP-IMPLEMENTATION](../reviews/PRODUCTION-MVP-IMPLEMENTATION.md). Migration baru diuji di PGlite, belum diterapkan ke cloud. CI penuh belum selesai. Tidak ada deploy/provisioning, perubahan Auth/env/cloud, email, call model atau aktivasi AI. Approval merekam keputusan owner; saldo ledger historis tidak diubah. **Gate Production belum ditutup.**

@@ -57,6 +57,7 @@ a { color: var(--gold); }
 .account > summary { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 50%; font-size: 13px; background: var(--ai); }
 .account > summary::after { content: none; }
 .account .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 220px; display: grid; gap: var(--s2); padding: var(--s3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
+.account .menu select { width: 100%; min-width: 0; max-width: 260px; }
 .account .menu p { margin: 0; overflow-wrap: anywhere; }
 .account .menu a { min-height: 44px; display: flex; align-items: center; }
 

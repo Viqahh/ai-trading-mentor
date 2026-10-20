@@ -1,3 +1,6 @@
+## Antrean aktif — implementasi Production owner menuju CI dan provisioning (20 Oktober 2026)
+Paket awal sudah disetujui; jangan meminta budget yang sama lagi. Source implementation: [hasil D-75](reviews/PRODUCTION-MVP-IMPLEMENTATION.md), [fase](phases/PRODUCTION-MVP.md). Berikutnya baca hasil CI penuh (DB 100 termasuk kasus baru, UI 14, E2E 63 adalah jumlah yang direncanakan, belum PASS), perbaiki failure nyata, lalu verifikasi plan/biaya dan provision target Production terpisah setelah operasi Supabase tersedia pada sesi. Plugin terpasang; tidak perlu instalasi ulang. Belum ada resource/secret Production baru. Aktivasi 14 hari dimulai saat scope DB pertama kali diaktifkan, bukan dari tanggal approval. Smoke maksimal 40 HTTP/USD1 adalah bagian 250 HTTP/USD5. UAT identik owner, M1–M3, TA5 dan D-68 yang diterima tidak diulang; chart baru tetap perlu smoke terarah dan review isi.
+
 ## Antrean aktif — Production MVP (20 Oktober 2026)
 Owner meminta menyelesaikan produk untuk Production. PR #1 sudah merged (`35ae6d8`) dan gate CI source terakhir PASS; jangan mengikuti antrean merge/tes yang sudah selesai pada catatan historis di bawah. UAT owner telah diterima.
 

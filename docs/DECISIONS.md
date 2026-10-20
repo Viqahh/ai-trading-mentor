@@ -1,3 +1,8 @@
+## D-75 — implementasi Production owner, disetujui 20 Oktober 2026
+Owner menjawab “ok next kerjain aku setuju” atas paket D-74: satu akun, 14 hari sejak aktivasi, maksimum USD5 / 250 HTTP / 125 generation, smoke bagian jatah 40 HTTP / USD1, tanpa perpanjangan otomatis. Biaya infra tambahan belum disetujui. Consent pemrosesan konteks Production tetap ditampilkan di app sebelum AI. Aktivasi memerlukan target/credential Production terverifikasi; bukan menyalin data/approval Preview.
+Implementasi memakai adapter/validator/ledger existing. RPC Production baru terpisah dari semantics RPC Preview: satu scope lintas percakapan, cek owner/consent/aktivasi/expiry/kill switch serta cap smoke/total atomik sebelum setiap HTTP. Migration additive tidak membuat akun/scope aktif. Izin display dan AI chart terpisah; review sumber fixture tetap asli. Izin upload Production tetap satu chart kualitatif; harga gambar nyata tidak disahkan.
+Hasil aktual dicatat setelah checks; belum klaim deploy/PASS.
+
 ## D-74 — persiapan Production MVP setelah merge chart Preview (20 Oktober 2026)
 - Owner meminta “kelarin aja dlu … mau productionnya enak”. Target kerja yang disarankan: Production terbatas untuk akun owner, alur teks/chart historis/upload satu chart yang utuh, beberapa percakapan, batas biaya agregat dan rollback. Ini scope persiapan, bukan klaim Production selesai atau persetujuan nominal biaya.
 - PR #1 merged `35ae6d8`; run source terakhir [39357682211](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39357682211) PASS. UAT manual owner tidak diulang.

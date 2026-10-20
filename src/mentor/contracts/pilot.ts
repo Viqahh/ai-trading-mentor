@@ -15,3 +15,13 @@ export const TRIAL_TERMS = [
   "Gambar disimpan di database Preview: draft kedaluwarsa setelah 24 jam, gambar terkirim setelah 30 hari, lalu dibersihkan job berkala (tiap jam). Teks percakapan disimpan sampai dihapus; cadangan database mengikuti Supabase.",
   "Jatah uji terbatas; gagal dan perbaikan otomatis ikut mengurangi jatah. App tidak beralih ke jawaban tiruan.",
 ];
+
+// D-75: Production consent is independent of historical Preview/pilot consents.
+export const PRODUCTION_TERMS = [
+  "Ini mentor pembelajaran trading. Jawaban bisa salah; bukan saran investasi atau sinyal jual/beli.",
+  "Pertanyaan, konteks chart historis, dan gambar yang kamu kirim diproses oleh OpenAI. App memakai store=false; kebijakan retensi provider tetap berlaku.",
+  "Unggah satu panel chart yang kamu berhak gunakan. Jangan kirim password, identitas pribadi, atau rincian akun trading. Gambar baru dikirim ke AI setelah Kirim.",
+  "Gambar nyata dijelaskan secara kualitatif. Angka pada gambar tidak dapat dikonfirmasi sebagai harga; symbol dan timeframe dapat dikonfirmasi. Chart historis tetap diberi sumber dan waktu; bukan harga live.",
+  "Penyimpanan memakai database Production terpisah: draft gambar 24 jam, gambar terkirim 30 hari dengan pembersihan tiap jam. Percakapan disimpan sampai dihapus; cadangan mengikuti penyedia database.",
+  "Jatah penggunaan bersama berlaku lintas percakapan dan berhenti saat batas biaya, request, atau masa aktif tercapai. Gagal dan perbaikan otomatis ikut dihitung; tidak ada perpanjangan otomatis atau jawaban tiruan.",
+];

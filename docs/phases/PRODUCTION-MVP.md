@@ -1,6 +1,6 @@
 # Production MVP — paket persiapan rilis
 
-20 Oktober 2026 · D-74 · Status: implementasi offline selesai; CI penuh dan target/rilis Production belum selesai.
+20 Oktober 2026 · D-74 · Status: implementasi dan CI penuh PASS pada d70a7d5; target/rilis Production belum selesai.
 
 ## Tujuan dan batas pekerjaan
 
@@ -85,4 +85,4 @@ Pada rilis pertama belum ada deployment Production sehat sebelumnya: rollback be
 
 ## Hasil pekerjaan ini
 
-Implementasi dan hasil aktual: [PRODUCTION-MVP-IMPLEMENTATION](../reviews/PRODUCTION-MVP-IMPLEMENTATION.md). Migration baru diuji di PGlite, belum diterapkan ke cloud. CI penuh belum selesai. Tidak ada deploy/provisioning, perubahan Auth/env/cloud, email, call model atau aktivasi AI. Approval merekam keputusan owner; saldo ledger historis tidak diubah. **Gate Production belum ditutup.**
+Implementasi dan hasil aktual: [PRODUCTION-MVP-IMPLEMENTATION](../reviews/PRODUCTION-MVP-IMPLEMENTATION.md). Migration baru diuji di PGlite, belum diterapkan ke cloud. CI penuh [39453864429](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39453864429) PASS pada d70a7d5: 529 unit, 100 DB, 14 UI, 3 keyboard, 63 E2E; build enam trace dan audit 2/1196 nihil. Tidak ada deploy/provisioning, perubahan Auth/env/cloud, email, call model atau aktivasi AI. Approval merekam keputusan owner; saldo ledger historis tidak diubah. **Gate Production belum ditutup.**

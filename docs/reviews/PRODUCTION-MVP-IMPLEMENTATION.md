@@ -28,6 +28,12 @@
 
 Tes provider menggunakan SDK dengan HTTP mock; tes SQL PGlite adalah database in-process. Keduanya tidak diklaim sebagai call model nyata atau hasil Supabase cloud. Tes DB baru menyiapkan scope hanya pada stack loopback yang kosong; menolak overwrite scope existing, menguji 25 reservasi paralel dari dua percakapan lalu jalur service → permit → SDK mock → DB budget/claim/finish untuk chart.
 
+## CI penuh — PASS
+
+Run [39453864429](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39453864429) pada source `d70a7d5f86c475f59bffc43f01270753000850c8` selesai sukses pada 20 Oktober 2026. Lint/typecheck, unit **529/529**, Supabase DB lokal **100/100**, UI komponen dengan HTTP mock **14/14**, keyboard upload **3/3** konteks baru, dan browser E2E **63/63** PASS. Build PASS: enam trace sesuai dan audit bundle **2 nilai secret / 1196 file, nihil**. Artifact kegagalan dilewati karena tidak ada tes gagal.
+
+Bukti lokal di atas tetap berlaku sebagai catatan sebelum CI; keterbatasan unduhan browser lokal ditutup oleh eksekusi Chromium aktual di CI. Stack Supabase CI bersifat lokal terisolasi dan provider menggunakan mock; hasil ini bukan bukti kesiapan resource Production atau call model nyata. Commit pencatatan hasil berikutnya hanya mengubah dokumentasi; hasil run ini merujuk tepat ke source d70a7d5.
+
 ## Tarif dan batas bukti
 
 Diperiksa 20 Oktober, sumber primer: https://developers.openai.com/api/docs/pricing dan https://developers.openai.com/api/docs/models/gpt-6-sol . Standard short-context Luna input/output USD0.10/0.50 per juta token, Sol USD2/10; profil tetap Luna tutor + Sol observer, reasoning low, cap tutor 2400/observer 2000, maksimum input resmi 12000. Tidak mengklaim akses key Production sudah diuji.

@@ -53,3 +53,20 @@ Rollback: matikan `MENTOR_HISTORICAL_PREVIEW_ENABLED` pada Preview lalu redeploy
 - Cloud ledger/scope tidak dibaca ulang; checkpoint lama bukan hasil rekonsiliasi baru. Tidak ada call model atau pengiriman email oleh agent. AI tidak diaktifkan oleh pekerjaan ini.
 
 Antrean uji manual owner selesai berdasarkan konfirmasi 20 Oktober; tidak perlu meminta owner mengulang langkah yang sama. Berikutnya menyelesaikan DB/full-stack E2E pada stack lokal yang tersedia sebelum merge. Pada HEAD ef1dbd4, GitHub tidak memiliki check runs atau commit statuses; status agregat pending tanpa bukti CI berjalan. Runtime shell lokal Codex tidak tersedia pada sesi pencatatan ini, sehingga tidak menjalankan suite baru atau mengklaim checkout lokal bersih. Draft PR tetap terbuka, belum merge/CLOSED. Tidak ada kode/deploy/cloud baru dalam pencatatan ini. Pilihan ringkas/buka yang persisten dan merek tidak termasuk perubahan ini.
+
+## Gate otomatis DB/E2E (20 Oktober 2026, D-73)
+
+| Run | SHA | Hasil |
+| --- | --- | --- |
+| [39352350960](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39352350960) | awal | Lint/typecheck, unit 487, DB 99 PASS. E2E 61/62: "TA3 image: keyboard upload" timeout menunggu filechooser (tes ke-46). Build dilewati. |
+| [39354163261](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39354163261) | 0e9aea5 | Unit/DB PASS. Pengulangan upload 1/3: dua tes pertama pada server baru gagal sebelum upload (masih di `/login`; tombol chart masih disabled). Baseline/build belum jalan. |
+| [39354689861](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39354689861) | 73349c0 | Upload 3/3 PASS. Baseline 61/62: tes pertama (signup) masih menunggu navigasi `/` setelah 5 s. Build dilewati. |
+| [39356324276](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39356324276) | **b4a4f2f** | **PASS seluruhnya:** lint, typecheck, unit 487/487, DB 99/99, upload 3/3, baseline **62/62**, build + 5 trace PASS, audit bundle 2 nilai / 1196 file nihil (credential CI lokal sementara). |
+
+**Penyebab terbukti** (log server pada run 39356324276): `GET /` pertama pada `next dev` baru 3,8 s dan 4,3 s, dengan kompilasi Next 3,5 s dan 4,0 s. Saat hangat 84–92 ms (kompilasi 3 ms). Login sampai percakapan siap 5108 ms, melewati jendela `expect` 5 s. Itulah pola kegagalan tes pertama pada run 39354163261 dan 39354689861. Lokal (lebih cepat) tidak mereproduksi: versi tes lama lolos 5/5 hangat dan 3/3 dengan `.next` dihapus.
+
+**Perubahan:** global setup `e2e/warmup.ts` mengunjungi setiap halaman dan route handler sekali lewat request nyata (GET tanpa sesi → 401/405 tanpa data; login dev user A → `/`, `/learn`, `/auth/password`) dan mencetak durasinya. `playwright.config.ts` menampilkan log request server dan menyimpan trace untuk tes gagal; workflow mengunggah `test-results` bila gagal. Tidak ada timeout dinaikkan, sleep, retry, tes dinonaktifkan atau assertion dikurangi; jalur keyboard tetap menunggu filechooser nyata.
+
+**Belum terbukti:** timeout filechooser run 39352350960 terjadi saat server sudah hangat, dan artifact tidak tersimpan waktu itu. Perubahan 73349c0 (tombol enabled + `press("Enter")` pada locator) lolos pada semua run berikutnya (3 pengulangan + 2 baseline), tetapi bukan bukti penyebab. Artifact baru akan menangkapnya bila muncul lagi.
+
+Uji manual owner tidak diulang. Tidak ada deploy, cloud, Auth, AI, approval, budget atau ledger yang berubah. PR #1 tetap draft dan tidak di-merge otomatis.

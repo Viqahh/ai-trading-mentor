@@ -1,3 +1,8 @@
+## D-73 — DB/E2E pada runner CI terisolasi (20 Oktober 2026)
+- Owner meminta melanjutkan gate DB/full-stack E2E sebelum merge chart Preview.
+- Runtime Codex tidak memiliki Docker CLI/daemon. Gunakan GitHub Actions Ubuntu dengan Supabase lokal ephemeral, CLI dari package-lock, migration up --local, akun dev, Playwright Chromium dan provider simulasi. Tidak memakai secret repo/cloud, reset data existing, eval/provider nyata atau deployment.
+- Workflow hanya pull_request, checkout HEAD PR, token contents:read, actions dipin ke commit, tanpa pull_request_target. Env AI dikosongkan dan preview live off. Hasil aktual dicatat di TA6-HISTORICAL-PREVIEW; menambahkan workflow bukan bukti tes lulus.
+
 ## D-72 — display chart historis pada Preview privat (19 Oktober 2026)
 - Owner meminta melanjutkan chart historis Preview setelah M3 CLOSED.
 - Izin display dipisahkan dari izin AI: Preview target cocok + flag khusus + allowlist UUID sesi; create/read tetap memeriksa ownership. Production ditolak.

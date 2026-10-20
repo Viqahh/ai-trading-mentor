@@ -1,3 +1,8 @@
+## Antrean aktif — Production MVP (20 Oktober 2026)
+Owner meminta menyelesaikan produk untuk Production. PR #1 sudah merged (`35ae6d8`) dan gate CI source terakhir PASS; jangan mengikuti antrean merge/tes yang sudah selesai pada catatan historis di bawah. UAT owner telah diterima.
+
+Kerjakan [PRODUCTION-MVP](phases/PRODUCTION-MVP.md): runtime/budget Production lintas percakapan → chart historis ke AI dan izin upload/consent yang sesuai → target data terpisah → checks + build Production bertahap + smoke + promosi. Permintaan ini tidak berarti nominal biaya atau data terms baru sudah diputuskan. Paket proposal 14 hari / USD5 / 250 HTTP / 125 generation (smoke bagian jatah: 40 HTTP / USD1) **belum approval**; biaya infra terpisah dan target DB Production belum ada. Jangan menyalin credential/data Preview, memakai approval trial lama untuk gambar arbitrer, atau menghapus guard chart tanpa izin dan evaluasi. Tidak mengulang M1–M3/pilot/D-68 atau menambah chart live/TA4 untuk menyelesaikan MVP.
+
 ## Chart historis Preview — gate otomatis PASS, menunggu review/merge owner (20 Oktober 2026)
 Run [39356324276](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39356324276) PASS seluruhnya pada b4a4f2f ([detail](phases/TA6-HISTORICAL-PREVIEW.md)). Berikutnya: review PR #1 oleh owner, lalu merge oleh owner. Tidak ada merge otomatis. Pantau bila timeout filechooser muncul lagi (artifact `playwright-test-results`).
 

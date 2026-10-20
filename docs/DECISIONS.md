@@ -1,3 +1,11 @@
+## D-74 — persiapan Production MVP setelah merge chart Preview (20 Oktober 2026)
+- Owner meminta “kelarin aja dlu … mau productionnya enak”. Target kerja yang disarankan: Production terbatas untuk akun owner, alur teks/chart historis/upload satu chart yang utuh, beberapa percakapan, batas biaya agregat dan rollback. Ini scope persiapan, bukan klaim Production selesai atau persetujuan nominal biaya.
+- PR #1 merged `35ae6d8`; run source terakhir [39357682211](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39357682211) PASS. UAT manual owner tidak diulang.
+- Audit read-only menemukan env yang terdaftar hanya Preview pada project mentor yang ditemukan; belum ada target/env Production terverifikasi. Permit AI Preview, binding satu percakapan, hash gambar uji, serta guard chart perlu pekerjaan Production eksplisit. Tidak cukup memindah deployment atau membuka display saja.
+- Pisahkan Production dari Preview; pertahankan limiter/ownership/provenance/kebijakan kualitatif. Chart live/TA4, merek dan collapse persisten tidak menjadi syarat MVP ini. Undangan/SMTP menjadi fase akses pengguna lain.
+- [Paket konkret](phases/PRODUCTION-MVP.md) memuat urutan, gate dan proposal 14 hari / USD5 / 250 HTTP / 125 generation, termasuk smoke 40 HTTP / USD1. **Proposal belum disetujui**; biaya infra/credential target dan izin konteks Production belum diputuskan. Tidak membuat approval fiktif, memanggil model atau provisioning berbayar.
+- Hasil saat pencatatan: dokumentasi/audit saja, tanpa perubahan source aplikasi, deploy, cloud/Auth/env, migration, approval, ledger atau budget. Gate Production tetap terbuka.
+
 ## D-73 — DB/E2E pada runner CI terisolasi (20 Oktober 2026)
 - Owner meminta melanjutkan gate DB/full-stack E2E sebelum merge chart Preview.
 - Runtime Codex tidak memiliki Docker CLI/daemon. Gunakan GitHub Actions Ubuntu dengan Supabase lokal ephemeral, CLI dari package-lock, migration up --local, akun dev, Playwright Chromium dan provider simulasi. Tidak memakai secret repo/cloud, reset data existing, eval/provider nyata atau deployment.

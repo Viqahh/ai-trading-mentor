@@ -1,3 +1,31 @@
+## Checkpoint aktual — 21 Oktober 2026, 18.22 ICT (UTC+7)
+
+Production owner sedang fase **smoke**, belum dinyatakan lulus rilis. Source app yang dibangun: `1281a195b3b48d00b6882dca23c57015c11135b9`; CI [39533875517](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39533875517) PASS: lint/typecheck, 531 unit, 100 DB, 14 UI, 3 keyboard, 63 E2E dan enam trace.
+
+- Target tetap terpisah: Supabase `mpimwcjehdbgzlpbwgbo`, Vercel `prj_FlqVtjqellFMSOeptE6GAGa3OYgl`. Server credentials dimasukkan owner sebagai Sensitive; nilainya tidak dibaca. Vercel Hobby dan Supabase Free; tidak upgrade.
+- Owner akhirnya memilih email pribadi Supabase, menggantikan alamat Smartin. Auth memverifikasi email/password/login nyata; satu percakapan sudah dibuat. UUID owner terikat server. Allowlist pendaftaran dikosongkan kembali; public Supabase signup sebelumnya ditutup dan diverifikasi. Tidak memalsukan email verification atau consent.
+- Screenshot owner `image(20261021-111842).png` memperlihatkan chart WETH/USDC 1h sudah dimuat, label historical/non-live dan konteks aktif. Ini bukti tampilan pada browser owner, bukan bukti kualitas respons AI.
+- Penyebab chart sebelumnya tidak tersedia adalah origin mismatch: alias bersufiks team berbeda dari `VERCEL_PROJECT_PRODUCTION_URL`. Canonical sekarang **https://ai-trading-mentor-production.vercel.app**. Domain terverifikasi milik project; guard tidak dilonggarkan. Diagnostic build sengaja berhenti sesudah metadata platform non-secret; bukan regresi app. Build baru memeriksa kecocokan project dan origin, keduanya true.
+- Deployment smoke **`dpl_G2d3GdkVnNFLADNCzDjo98Dhcz34`** READY dan canonical alias diarahkan ke sana. Enam trace dan audit secret **7 nilai /737 file, nihil** PASS. Env live/image aktif, tutor Luna + observer Sol sesuai approval, fallback tetap off. SSO diperketat ke **all deployments** setelah canonical domain tidak tercakup oleh all_except_custom_domains; pemeriksaan tanpa sesi pada /login dan API sebelumnya mengarah302 ke SSO. Tidak memakai bypass link atau membuka secret.
+- Scope `OWNER-PRODUCTION` diaktifkan sekali pada **2026-10-21T11:22:37.268472Z**, expiry **2026-11-04T11:22:37.268472Z** (4 Nov 18.22 ICT), tanpa renewal. Maksimum USD5 /250 HTTP /125 generation agregat lintas percakapan; fase smoke dibatasi USD1 /40 HTTP di dalam total. Consent tetap **null**, usage 0 saat aktivasi. Pemeriksaan UUID lain menghasilkan null. Perubahan fase/redeploy tidak boleh mereset waktu atau ledger.
+- Tarif Standard diverifikasi ulang pada halaman model resmi OpenAI 21 Okt: Luna input/output0.10/0.50, Sol2/10 USD per1M; COUNT0.024 tetap **reservasi konservatif**, bukan klaim tarif publik atau biaya aktual. Tidak melakukan call model saat persiapan ini.
+
+**Masih terbuka:** owner klik consent di aplikasi, smoke teks/chart/image nyata dan review isi/error/ledger; uji kill switch pada target hosted; update Auth Site URL/redirect canonical oleh owner (connector tidak menyediakan Auth-config); verifikasi penghapusan dua credential target Production yang keliru di project Preview (original target Preview tetap dipertahankan). SMTP sendiri belum disiapkan: onboarding pribadi memakai email anggota organisasi. Belum merge PR#2, belum fase penggunaan owner umum, belum ada klaim Production diterima. Auto-review menolak enable autoExposeSystemEnvs dan protected fetch yang membuat bypass23jam; kedua tindakan tidak dilakukan.
+
+### Gate pada checkpoint ini
+
+- [x] Target, migrations/RLS/cron, CI dan build source aktual diverifikasi.
+- [x] Owner signup/login nyata, signup ditutup kembali, historical display dilihat owner.
+- [x] Guard origin diperbaiki melalui konfigurasi canonical; identitas project/origin diperiksa saat build.
+- [x] Aktivasi pertama fase smoke dengan batas/periode yang sudah disetujui; consent belum dicatat.
+- [ ] Consent owner dan smoke respons nyata dengan review kualitas, pemakaian dan kill switch.
+- [ ] Auth canonical URLs dan cleanup env salah di Preview diverifikasi.
+- [ ] Penerimaan rilis owner, perubahan fase tanpa reset ledger, review/merge PR#2.
+
+---
+
+**Bagian di bawah adalah riwayat sebelum checkpoint di atas; status belum deploy/signup terbuka di sana tidak lagi menggambarkan kondisi aktual.**
+
 # Production owner — pemisahan target dan pemeriksaan cloud
 
 21 Oktober 2026 · D-76 · source dasar 7b6e9d5 · belum deploy/rilis.

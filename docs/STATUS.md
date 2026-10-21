@@ -1,4 +1,7 @@
-## Guide: bingung/belum tahu dan jawaban belum tepat tetap di langkah — offline (22 Oktober 2026, D-78)
+## Release Guide D-79 — CI PASS, deploy disetujui (22 Oktober 2026)
+Source `26bee810161fe6b0cc1dd2919d25de016471de73` lolos [CI 39642379464](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39642379464). Review independen suite guide-continuity 28/28 PASS. Owner menyetujui perapihan dokumen lalu deploy untuk uji ulang; deployment masih disiapkan pada checkpoint ini. D-79 dibedakan dari amendment kuota D-78, kontrak data disinkronkan ke schema 3. Kepatuhan model nyata terhadap intent bantuan tetap perlu uji hosted; tidak ada panggilan model, perubahan budget/ledger/expiry/fase dalam review ini. Bagian di bawah mencatat checkpoint sebelumnya.
+
+## Guide: bingung/belum tahu dan jawaban belum tepat tetap di langkah — offline (22 Oktober 2026, D-79)
 Source dasar 11d12dd. `HELP_WITH_PENDING` + PARTIAL/INCORRECT tidak menaikkan langkah. Regression di `tests/unit/guide-continuity.test.ts`: 9 kasus baru, 7 gagal di 11d12dd. Lokal: lint/typecheck, unit 565, UI 14, E2E 63, build + trace + audit secret PASS. DB 99/100: `production-budget` menolak sisa scope lokal dari run sebelumnya (guard tes sejak d70a7d5; tes hanya men-disable, tidak menghapus); diuji ulang di CI dengan DB baru. Tidak deploy, tidak call model, budget/ledger tidak disentuh.
 
 ## Smoke extension disetujui owner — implementasi, belum tersedia sampai deploy (21 Oktober 2026)

@@ -1,3 +1,6 @@
+## Kontrak aktif D-79 — 22 Oktober 2026
+`response_schema_version=3`, prompt teks/chart `ta2-p9`, tutor gambar `ta3-p14`; enum draft menambah `HELP_WITH_PENDING`. Catatan versi pada checkpoint TA1/TA3 di bawah bersifat historis. Pergantian topik dan action mode eksplisit mempertahankan kontraknya.
+
 ## D-75 — batas tambahan Production owner (20 Oktober 2026)
 Izin Production terpisah dari Preview: env/project/origin/DB ref/UUID sesi tepat, consent scope Production dan approval OWNER_PRODUCTION. Flow CHART tetap memakai PLATFORM_DATA historis existing dengan snapshot/evidence yang sama. Harga gambar nyata tetap ditolak untuk konfirmasi; output kualitatif existing tidak dilonggarkan. GET /api/mentor/conversations mengembalikan {conversations:[{id,title,created_at}]} dari 25 row terbaru milik sesi, tanpa data user lain. LiveAccess menambah production? dan expiresAt?, flows boleh CHART; conversationId=null pada Production karena jatah agregat lintas percakapan. RPC mentor_production_state/reserve menegakkan cap/expiry/owner/consent/kill/smoke atomik sebelum HTTP. Kontrak RPC Preview lama tidak berubah. Detail [hasil](reviews/PRODUCTION-MVP-IMPLEMENTATION.md).
 
@@ -35,7 +38,8 @@ Jika tidak terbaca: null/uncertainty, bukan false atau nol.
 Draft model:
 {turn_intent, assessment, sections[], follow_up: string|null, evidence_refs[], annotation_proposals[], uncertainties[]}.
 Model **tidak** mengirim `mode`: backend menentukan mode akhir dari action eksplisit + intent yang sudah divalidasi, lalu menaruhnya di `content.mode` envelope (D-25).
-- turn_intent: ANSWER_TO_PENDING / NEW_QUESTION / OUT_OF_SCOPE / NEEDS_CLARIFICATION.
+- turn_intent: ANSWER_TO_PENDING / HELP_WITH_PENDING / NEW_QUESTION / OUT_OF_SCOPE / NEEDS_CLARIFICATION.
+- D-79: HELP_WITH_PENDING hanya untuk ASK saat soal menunggu: tanpa assessment, mode/langkah/binding tetap; follow_up wajib satu pertanyaan dengan tujuan yang sama dan menjadi soal aktif. Guide PARTIAL/INCORRECT tetap di langkah yang sama dengan satu pertanyaan pelengkap; hanya CORRECT maju atau selesai.
 - assessment: CORRECT / PARTIAL / INCORRECT / null. Wajib non-null hanya bila turn_intent=ANSWER_TO_PENDING dan ada pending question; selain itu wajib null.
 - Kedua field adalah **usulan model**, bukan keputusan. Backend memvalidasi terhadap learning state tersimpan, action eksplisit dan allowlist transition (MENTOR-CONTRACT); kombinasi tidak valid → draft invalid (repair/FAILED), bukan state baru. Backend sendiri yang menulis state dan state_version. (D-19)
 Section: {kind, text, context_ids[], evidence_refs[]}.

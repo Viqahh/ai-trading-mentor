@@ -1,4 +1,4 @@
-## D-78 — Guide tetap di langkah saat user bingung atau jawaban belum tepat (22 Oktober 2026, offline)
+## D-79 — Guide tetap di langkah saat user bingung atau jawaban belum tepat (22 Oktober 2026, offline)
 - **Bukti (read-only, Production `3764127a`, ta2-p8):** saat langkah 1 Guide menunggu, "bagaimana menilai struktur sy blm paham" dan "aku masih bingung" menjadi `NEW_QUESTION`: mode QUESTION, Guide tersuspend, dan pertanyaan petunjuknya tidak bisa dinilai.
 - **Akar masalah:** untuk `ASK` saat soal menunggu, kontrak hanya menawarkan jawaban yang dinilai (assessment wajib), `NEW_QUESTION` (keluar dari pelajaran) atau `NEEDS_CLARIFICATION` (pesan ambigu). Tidak ada intent "minta bantuan atas soal aktif". Selain itu `applyDraft` menaikkan langkah setelah jawaban apa pun, termasuk PARTIAL/INCORRECT.
 - **Keputusan:**

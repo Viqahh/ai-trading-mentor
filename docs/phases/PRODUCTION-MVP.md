@@ -1,3 +1,5 @@
+> **D-81, 22 Oktober 2026 — owner menyetujui alokasi uji Guide:** smoke HTTP60→80, biayaUSD1 dan totalUSD5/250/125 tetap; tidak reset ledger/expiry atau pindah fase. Skenario teks maksimal5 respons, worst20 HTTP/USD0.264, lihat WORK-NEXT. Unit SQL16 PASS, CI/deploy/migration cloud masih pending pada checkpoint ini. Penerimaan kualitas tetap menunggu hasil uji nyata.
+
 > **D-80 release, 22 Oktober 2026:** app source816f7c7 lolos CI39647736638 (572 unit/100 DB/15 UI/3 upload/63 E2E, build dan audit bersih), build Production READY, canonical diverifikasi. Checklist kontrak/pipeline/UI selesai; kualitas semantik model nyata tetap pending uji owner. Tidak mengubah budget/ledger/expiry atau fase.
 
 > **D-80, 22 Oktober 2026 — implementasi offline:** pilihan tingkat materi opsional pada Custom Rules dan aturan Guide bertahap. [Paket review kualitas](../reviews/D80-GUIDE-CLARITY.md). Checklist aktif: unit regression6 PASS baru/FAIL lama; UI/pipeline/CI penuh pending; kualitas model nyata pending. Belum deploy perubahan D-80 atau mengubah budget/ledger.

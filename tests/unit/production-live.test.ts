@@ -44,21 +44,22 @@ function setup(change = {}, reservation = "OK") {
 }
 
 describe("Production permit", () => {
-  it("loads the explicitly extended 60-HTTP smoke grant but rejects larger HTTP or cost grants", () => {
+  it("loads the explicitly extended 80-HTTP smoke grant but rejects larger HTTP or cost grants", () => {
     const a = JSON.parse(readFileSync(approvalPath, "utf8"));
-    expect(a).toMatchObject({ smoke_max_requests: 60, smoke_max_cost_usd: 1, max_requests: 250, max_cost_usd: 5, max_generations: 125, duration_days: 14 });
-    for (const change of [{ smoke_max_requests: 61 }, { smoke_max_cost_usd: 1.01 }]) {
+    expect(a).toMatchObject({ smoke_max_requests: 80, smoke_max_cost_usd: 1, max_requests: 250, max_cost_usd: 5, max_generations: 125, duration_days: 14 });
+    for (const change of [{ smoke_max_requests: 81 }, { smoke_max_cost_usd: 1.01 }]) {
       writeFileSync(approvalPath, JSON.stringify({ ...a, ...change }));
       expect(loadProductionApproval(approvalPath).approval).toBeNull();
     }
   });
-  it("allows smoke at 38/60, enforces worst-case room at 58/60, and forwards the same cap to the DB", async () => {
-    const { live, state, providerFetch, dbFetch } = setup({ phase: "smoke", smoke_http: 38, http: 38, generations: 19, committed: 0.4857825, smoke_committed: 0.4857825 });
+  it("allows smoke at 58/80, enforces worst-case room at 78/80, and forwards the same cap to the DB", async () => {
+    const { live, state, providerFetch, dbFetch } = setup({ phase: "smoke", smoke_http: 58, http: 58, generations: 29, committed: 0.7299376, smoke_committed: 0.7299376 });
     expect((await live.access(owner)).flows).toContain("TEXT");
     await (await live.provider(owner, conv, "TEXT", null))(request());
     const bodies = dbFetch.mock.calls.filter(([u]) => String(u).endsWith("/mentor_production_reserve")).map(([, o]) => JSON.parse(String(o?.body)));
-    expect(bodies.every(b => b.p_smoke_requests === 60 && b.p_smoke_cost === 1 && b.p_max_requests === 250 && b.p_max_cost === 5)).toBe(true);
-    state.smoke_http = 58;
+    expect(bodies.every(b => b.p_smoke_requests === 80 && b.p_smoke_cost === 1 && b.p_max_requests === 250 && b.p_max_cost === 5)).toBe(true);
+    state.smoke_http = 78;
+    state.http = 78;
     providerFetch.mockClear();
     await expect(live.provider(owner, conv, "TEXT", null)).rejects.toThrow(/jatah/);
     expect(providerFetch).not.toHaveBeenCalled();
@@ -107,7 +108,7 @@ describe("Production permit", () => {
     await expect(provider(request())).rejects.toThrow(/DISABLED/);
     expect(providerFetch).not.toHaveBeenCalled(); expect(order).toEqual(["reserve:COUNT"]);
   });
-  it.each([{ http: 249 }, { committed: 4.999 }, { generations: 124 }, { phase: "smoke", smoke_http: 59 },
+  it.each([{ http: 249 }, { committed: 4.999 }, { generations: 124 }, { phase: "smoke", smoke_http: 79 },
     { phase: "smoke", smoke_committed: 0.999 }])("refuses an insufficient aggregate or smoke budget %j", async change => {
     const { live, providerFetch } = setup(change);
     await expect(live.provider(owner, conv, "TEXT", null)).rejects.toThrow(/jatah/);

@@ -1,3 +1,8 @@
+## D-81 — alokasi satu skenario Guide yang utuh (22 Oktober 2026)
+Owner meminta menyiapkan dan menerapkan alokasi request agar dapat langsung menguji. Smoke HTTP60→80; biaya smoke tetapUSD1 dan totalUSD5/250 HTTP/125 generation tetap. Fase, ledger, owner, consent, aktivasi dan expiry tidak diubah/reset.
+Skenario teks maksimal5 respons model: mulai/pilih topik, bantuan, jawaban belum tepat, lalu jawaban tepat; Guide start tambahan dihitung bila perlu. Setiap respons normal2 HTTP, worst-case4 HTTP/2 generation/USD0.0528 pada profil existing. Jadi maksimal20 HTTP/10 generation/USD0.264; pra-cek ledger read-only membuktikan ruang biaya cukup. Tidak memakai gambar/observer untuk skenario ini.
+Approval/schema dan migration additive menyamakan ceiling80. SQL regression gagal di ceiling60 (INVALID saat meminta80), suite PGlite16 PASS setelah migration. Tidak ada pemanggilan model untuk debugging; SDK/DB/UI/E2E/build diverifikasi lewat CI sebelum canonical berpindah. Panduan operator ada di WORK-NEXT. Penerimaan kualitas Guide menunggu hasil owner, bukan hasil tes simulasi.
+
 ## D-80 — Tingkat materi dan Guide yang ramah pemula (22 Oktober 2026)
 - Owner meminta penjelasan/pertanyaan lebih jelas untuk pemula, serta penyesuaian Beginner/Intermediate/Expert dan Custom Rules.
 - Pilihan tingkat materi opsional dan terpisah dari explanation_style. learning_level=beginner/intermediate/expert; revisi lama tanpa field tetap valid dan mendapat dukungan beginner tanpa ditulis ulang. Default baru beginner. Ini titik awal kedalaman, bukan sertifikasi atau kenaikan level otomatis.

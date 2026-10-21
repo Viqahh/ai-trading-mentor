@@ -29,22 +29,22 @@ afterEach(async () => { await pg.exec("rollback"); });
 afterAll(async () => { await pg.close(); });
 
 describe("Production budget with real additive SQL", () => {
-  it("continues the same smoke ledger past 40 HTTP, stops at 60, and preserves activation", async () => {
+  it("continues the same smoke ledger past 60 HTTP, stops at 80, and preserves activation", async () => {
     await pg.exec("update mentor_ai_scopes set production_phase='smoke' where prefix='OWNER-PRODUCTION'");
     const before = (await pg.query("select production_activated_at,production_expires_at,consented_at from mentor_ai_scopes where prefix='OWNER-PRODUCTION'")).rows[0];
-    for (let i = 0; i < 38; i++) expect(await reserve({ 5: "smoke" })).toBe("OK");
-    expect((await state()).smoke_http).toBe(38);
+    for (let i = 0; i < 58; i++) expect(await reserve({ 5: "smoke", 13: 60 })).toBe("OK");
+    expect((await state()).smoke_http).toBe(58);
     for (let i = 0; i < 11; i++) {
-      expect(await reserve({ 5: "smoke", 13: 60 })).toBe("OK");
-      expect(await reserve({ 2: "GENERATE", 5: "smoke", 8: 1, 13: 60 })).toBe("OK");
+      expect(await reserve({ 5: "smoke", 13: 80 })).toBe("OK");
+      expect(await reserve({ 2: "GENERATE", 5: "smoke", 8: 1, 13: 80 })).toBe("OK");
     }
-    expect(await reserve({ 5: "smoke", 13: 60 })).toBe("SMOKE");
-    expect(await state()).toMatchObject({ http: 60, smoke_http: 60 });
+    expect(await reserve({ 5: "smoke", 13: 80 })).toBe("SMOKE");
+    expect(await state()).toMatchObject({ http: 80, smoke_http: 80 });
     expect((await pg.query("select production_activated_at,production_expires_at,consented_at from mentor_ai_scopes where prefix='OWNER-PRODUCTION'")).rows[0]).toEqual(before);
   });
-  it("rejects smoke limits above 60 HTTP or USD1 without a ledger write", async () => {
-    expect(await reserve({ 5: "smoke", 13: 61 })).toBe("INVALID");
-    expect(await reserve({ 5: "smoke", 13: 60, 14: 1.01 })).toBe("INVALID");
+  it("rejects smoke limits above 80 HTTP or USD1 without a ledger write", async () => {
+    expect(await reserve({ 5: "smoke", 13: 81 })).toBe("INVALID");
+    expect(await reserve({ 5: "smoke", 13: 80, 14: 1.01 })).toBe("INVALID");
     expect((await state()).http).toBe(0);
   });
   it("pins mentor function lookup without elevating privileges", async () => {

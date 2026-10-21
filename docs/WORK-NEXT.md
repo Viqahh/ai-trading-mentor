@@ -1,3 +1,17 @@
+## D-81 — satu uji Guide terarah setelah release80 HTTP (22 Oktober 2026)
+Aktifkan hanya setelah CI source final hijau, migration additive terverifikasi dan canonical build baru READY. Pra-cek request dan biaya harus cukup; jangan mengubah expiry, reset ledger, menaikkan fase atau menambah biaya.
+- Pilih Beginner + Sederhana di Custom Rules, simpan. Gunakan konteks belajar teks. Saving rules tidak memanggil model.
+- Gunakan percakapan klarifikasi Guide yang sudah terbuka: kirim topik di langkah1 di bawah. Jika belum ada Guide, mulai sekali saja; respons awal ini termasuk batas5 respons.
+- Maksimal5 respons model untuk seluruh uji, termasuk mulai Guide. Per respons normal2/worst4 HTTP, worst2 generation dan USD0.0528. Seluruhnya worst20 HTTP/10 generation/USD0.264, masih di dalam alokasi80 HTTP dan USD1 smoke berdasarkan pra-cek ledger; totalUSD5/250/125 tidak berubah.
+| Urutan | Tindakan owner | Bukti yang dinilai |
+| --- | --- | --- |
+| 1 | Balas klarifikasi: "Saya pemula. Ajari cara mengenali puncak dan lembah harga dari nol dengan contoh sederhana." | GUIDE langkah1; istilah dijelaskan, contoh konkret, satu pertanyaan yang menyebut objek dan pembanding |
+| 2 | "Aku belum paham. Beri satu contoh yang lebih sederhana, lalu satu pertanyaan mudah." | Tetap GUIDE dan langkah sama; tanpa assessment; petunjuk/contoh lebih mudah, bukan pengulangan kata |
+| 3 | Coba jawab dengan pemahamanmu meski baru sebagian; tidak perlu berpura-pura tahu atau menulis label penilaian | Penilaian berdasarkan isi nyata. Jika PARTIAL/INCORRECT, langkah tetap dan bantuan sesuai tujuan |
+| 4 | Perbaiki jawaban berdasarkan penjelasan mentor | CORRECT hanya jika isi memenuhi tujuan; boleh maju atau selesai. Jika belum benar, catat bukti, jangan paksa label CORRECT |
+Sesudahnya berhenti dan kirim hasil untuk review. Jangan memulai ulang Guide setiap membalas, mengunggah gambar, atau memperpanjang uji di luar lima respons tanpa membaca ulang saldo. Keluar/Lanjutkan panduan existing tidak memakai model. Jangan menganggap satu skenario ini menuntaskan semua topik atau semua level.
+Catatan berikut checkpoint historis.
+
 ## D-80 — uji kualitas satu respons setelah refresh (22 Oktober 2026)
 Source816f7c7 sudah lolos CI39647736638 dan di-deploy ke canonical. Owner memilih Beginner dan gaya Sederhana di Custom Rules, menyimpan, lalu melanjutkan Guide existing dan meminta contoh/penjelasan sederhana. Saving rules/resume tidak memakai model. Saldo smoke dibaca sebelum uji; berhenti jika preflight tidak cukup. Jangan menambah budget otomatis, memulai ulang course berulang, atau menganggap UI/CI membuktikan kualitas mengajar. Paket review tetap pending hasil model nyata.
 

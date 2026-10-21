@@ -29,6 +29,22 @@ afterEach(async () => { await pg.exec("rollback"); });
 afterAll(async () => { await pg.close(); });
 
 describe("Production budget with real additive SQL", () => {
+  it("pins mentor function lookup without elevating privileges", async () => {
+    const { rows } = await pg.query<{ name: string; config: string[] | null; elevated: boolean }>(`select p.proname as name, p.proconfig as config, p.prosecdef as elevated
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'mentor_%'`);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.config, row.name).toContain('search_path=""');
+      expect(row.elevated, row.name).toBe(false);
+    }
+  });
+  it("does not resolve budget helpers through the caller's schema", async () => {
+    await pg.exec(`create schema caller;
+      create function caller.hashtext(text) returns integer language plpgsql as $$begin raise exception 'caller helper executed'; end$$;
+      set local search_path=caller,pg_catalog,public;`);
+    expect(await reserve()).toBe("OK");
+    expect((await state()).http).toBe(1);
+  });
   it("shares one budget across conversations and never resets it on a new conversation", async () => {
     expect(await reserve()).toBe("OK");
     expect(await reserve({ 4: second })).toBe("OK");

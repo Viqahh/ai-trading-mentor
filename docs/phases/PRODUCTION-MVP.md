@@ -1,3 +1,5 @@
+> **Update 21 Oktober 2026 — belum dirilis.** Target Supabase/Vercel Production sudah dibuat terpisah; schema/RLS/cron diverifikasi. Migration lock search_path baru lolos 14 SQL tests, CI penuh perubahan ini belum selesai. Signup Supabase masih default terbuka: konfigurasi Auth/credential/akun owner melalui dashboard adalah blocker sebelum deploy. [Bukti dan langkah berikutnya](../reviews/PRODUCTION-CLOUD-SETUP.md). Catatan di bawah merekam kondisi sebelumnya.
+
 # Production MVP — paket persiapan rilis
 
 20 Oktober 2026 · D-74 · Status: implementasi dan CI penuh PASS pada d70a7d5; target/rilis Production belum selesai.

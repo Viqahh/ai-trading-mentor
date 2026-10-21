@@ -1,3 +1,5 @@
+> **Update cloud 21 Oktober 2026:** target Production terpisah + schema telah dibuat. Advisor search_path ditutup lewat migration baru; regression lokal 14 PASS, CI baru belum selesai. Auth signup masih terbuka secara default dan harus ditutup sebelum deploy. [Bukti provisioning dan blocker](PRODUCTION-CLOUD-SETUP.md). Laporan offline di bawah historis.
+
 # Production owner MVP — implementasi D-75
 
 20 Oktober 2026 · source dasar cc53a00 (persiapan), default branch 35ae6d8 · belum dirilis.

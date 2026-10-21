@@ -31,7 +31,7 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r.gate_b).toMatch(/NOT_PASSED/);
     expect(r.model).toEqual({ primary: "gpt-6-luna", fallback: "disabled (Gate B TA1)", resolved: [] });
     expect(r.provider_config).toMatchObject({ provider: "openai", api: "responses", reasoning_effort: "low", store: false });
-    expect(r.versions).toMatchObject({ prompt: "ta2-p7", schema: 2 });
+    expect(r.versions).toMatchObject({ prompt: "ta2-p8", schema: 2 });
     expect(r.summary).toMatchObject({ cases: 14, deterministic_fail: [], repeats_planned: 41, repeats_run: 0 });
     const e07 = r.cases.find((c) => c.id === "E07")!;
     expect(e07.stages_planned.map((s) => s.action)).toEqual(["GUIDE_ME", "ASK"]);
@@ -67,7 +67,7 @@ describe("TA1 Gate B runner (no network)", () => {
     const data = (i: number) => JSON.parse(inputs[i]).DATA;
     expect(data(0).history).toEqual([]);
     expect(data(1).history).toEqual([toHistoryItem("candle close", s1.content)]);
-    expect(data(1).history[0].mentor).toContain(s1.content!.follow_up!);
+    expect(data(1).history[0].follow_up).toBe(s1.content!.follow_up!); // ta2-p8: the follow-up is its own field
     expect(data(1).pending_question).toBe(s1.next_state!.pending!.question);
   });
 

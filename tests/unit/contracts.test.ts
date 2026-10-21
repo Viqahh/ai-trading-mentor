@@ -108,7 +108,7 @@ describe("E04/E11 evidence split (D-61 Gate B review)", () => {
 describe("prompt ta2-p6 (ta2-p4 rules kept) concept and assessment rules", () => {
   const sys = buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa itu leverage?", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system;
   it("RSI: average gains vs losses; oversold is not fast drop, cheap or reversal, and not a signal", () => {
-    expect(PROMPT_VERSION).toBe("ta2-p7");
+    expect(PROMPT_VERSION).toBe("ta2-p8");
     expect(sys).toMatch(/RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan/);
     expect(sys).toMatch(/bukan otomatis berarti harga turun cepat, sudah murah, atau akan berbalik/);
     expect(sys).toMatch(/bukan sinyal beli\/jual/);
@@ -155,10 +155,10 @@ describe("prompt ta2-p6 (ta2-p4 rules kept) concept and assessment rules", () =>
     expect(sys).toMatch(/Candle close dapat menjadi bagian dari konfirmasi .* bukan jaminan breakout bertahan atau transaksi berhasil/);
     expect(sys).toMatch(/Wick bukan bukti otomatis rejection, liquidity sweep atau fakeout; interpretasinya memerlukan konteks/);
   });
-  it("history item format: sections + follow-up, 600 chars, at most 8 turns", () => {
+  it("history item format: sections up to 600 chars, follow-up kept whole in its own field (ta2-p8), at most 8 turns", () => {
     const content = { mode: "QUESTION" as const, assessment: null, sections: [{ kind: "SUMMARY" as const, text: "a".repeat(700), context_ids: [], evidence_refs: [] }], follow_up: "x?", evidence_refs: [], uncertainties: [] };
-    expect(toHistoryItem("u", content)).toEqual({ user: "u", mentor: "a".repeat(600) });
-    expect(toHistoryItem("u", null)).toEqual({ user: "u", mentor: "" });
+    expect(toHistoryItem("u", content)).toEqual({ user: "u", mentor: "a".repeat(600), follow_up: "x?" });
+    expect(toHistoryItem("u", null)).toEqual({ user: "u", mentor: "", follow_up: null });
     expect(HISTORY_TURNS).toBe(8);
   });
   it("simple + concise preferences avoid unneeded jargon (E05 setup); other styles unchanged", () => {

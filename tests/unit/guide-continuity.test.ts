@@ -1,0 +1,94 @@
+// Owner Production Guide (conversation 2dd56709, 21 Oct 2026) replayed with mocked tutor drafts. Mechanics only: the mock
+// stands in for the model's proposals, so these tests prove what the backend and the prompt contract do with them, not how
+// a real model behaves.
+import { describe, expect, it } from "vitest";
+import { INITIAL_STATE, type Content, type LearningState, type TutorDraft } from "@/mentor/contracts/turn";
+import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
+import { buildPrompt, toHistoryItem } from "@/mentor/core/compile";
+import { allowedIntents, applyDraft, deterministicOutcome } from "@/mentor/core/state";
+
+const draft = (o: Partial<TutorDraft>): TutorDraft => ({
+  turn_intent: "NEW_QUESTION", assessment: null, sections: [{ kind: "SUMMARY", text: "x", context_ids: [], evidence_refs: [] }],
+  follow_up: null, evidence_refs: [], annotation_proposals: [], uncertainties: [], ...o,
+});
+const step = (s: LearningState, action: Parameters<typeof applyDraft>[1], d: TutorDraft) => {
+  const r = applyDraft(s, action, d);
+  if (!r.ok) throw new Error(r.errors.join("; "));
+  return r.outcome;
+};
+const prompt = (state: LearningState, message: string, history: ReturnType<typeof toHistoryItem>[] = []) =>
+  buildPrompt({ state, action: "ASK", message, prefs: DEFAULT_PREFERENCES, lessons: [], history });
+const data = (p: { input: string }) => JSON.parse(p.input).DATA;
+
+const PICK = "Topik trading apa yang ingin kamu pelajari terlebih dahulu?";
+const MENU = "Dari topik-topik itu, mana yang ingin kamu pelajari terlebih dahulu?";
+const LESSON_1 = "Menurutmu, mengapa ukuran posisi sebaiknya disesuaikan dengan jarak ke titik yang membatalkan skenario?";
+const OFFER = "Mau kita bahas dengan contoh hipotetis yang sederhana?";
+
+describe("Guide continuity — clarification, topic choice, lesson (owner sequence)", () => {
+  const asked = step(INITIAL_STATE, "GUIDE_ME", draft({ turn_intent: "NEEDS_CLARIFICATION", follow_up: PICK })).next;
+
+  it("the topic question is a clarification (step 0), not lesson step 1", () =>
+    expect(asked).toMatchObject({ mode: "GUIDE", learning_state: "NEEDS_CONTEXT", pending: { kind: "CLARIFICATION", step: 0, question: PICK } }));
+
+  it("prompt: a reply to the clarification carries the clarification-reply rule (the Guide start rule alone made the topic menu step 1)", () => {
+    const p = prompt(asked, "saya kurang tau ada apa saja bisa jelasin?");
+    expect(p.system).toContain("MODE SAAT INI (GUIDE_ME)");
+    expect(p.system).toContain("BALASAN KLARIFIKASI");
+    expect(p.system).toMatch(/belum memilih[^]*NEEDS_CLARIFICATION/);
+    expect(data(p)).toMatchObject({ pending_kind: "CLARIFICATION", allowed_turn_intents: ["NEW_QUESTION", "OUT_OF_SCOPE", "NEEDS_CLARIFICATION"] });
+  });
+
+  it("asking for the options keeps preparing; choosing a topic (written as a question) starts the lesson at step 1", () => {
+    const still = step(asked, "ASK", draft({ turn_intent: "NEEDS_CLARIFICATION", follow_up: MENU })).next;
+    expect(still).toMatchObject({ mode: "GUIDE", learning_state: "NEEDS_CONTEXT", pending: { kind: "CLARIFICATION", step: 0, question: MENU } });
+    const started = step(still, "ASK", draft({ turn_intent: "NEW_QUESTION", follow_up: LESSON_1 }));
+    expect(started.content.mode).toBe("GUIDE");
+    expect(started.next).toMatchObject({ mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { step: 1, question: LESSON_1 }, suspended_pending: null });
+    expect(started.next.pending!.kind).toBeUndefined(); // a lesson question, graded on reply
+    // The rule is only for clarification replies: a lesson question never gets it.
+    expect(prompt(started.next, "karena risikonya tetap").system).not.toContain("BALASAN KLARIFIKASI");
+  });
+
+  it("a real interruption is answered as QUESTION and the lesson waits; Resume brings back that lesson question; Jelaskan saja leaves explicitly", () => {
+    const lesson: LearningState = { mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { mode: "GUIDE", question: LESSON_1, step: 1 }, suspended_pending: null };
+    const asideOut = step(lesson, "ASK", draft({ turn_intent: "NEW_QUESTION" }));
+    expect(asideOut.content.mode).toBe("QUESTION");
+    expect(asideOut.next).toMatchObject({ mode: "QUESTION", pending: null, suspended_pending: { step: 1, question: LESSON_1 } });
+    const resumed = deterministicOutcome(asideOut.next, "RESUME_GUIDE");
+    expect(resumed.next).toMatchObject({ mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { step: 1, question: LESSON_1 }, suspended_pending: null });
+    expect(resumed.content.follow_up).toBe(LESSON_1);
+    const direct = step(resumed.next, "EXPLAIN_DIRECTLY", draft({}));
+    expect(direct.next).toMatchObject({ mode: "QUESTION", learning_state: "READY", pending: null });
+  });
+});
+
+describe("Ask mode — a short reply accepts the mentor's offer (owner \"iya\")", () => {
+  const offerContent = (text: string): Content => ({ mode: "QUESTION", assessment: null, sections: [{ kind: "SUMMARY", text, context_ids: [], evidence_refs: [] }],
+    follow_up: OFFER, evidence_refs: [], uncertainties: [] });
+  const ready: LearningState = { mode: "QUESTION", learning_state: "READY", pending: null, suspended_pending: null };
+
+  it("history keeps the offer even after a long answer (the old 600-character cut dropped the follow_up at the end)", () => {
+    const long = "Manajemen risiko adalah cara membatasi dampak kerugian. ".repeat(20); // ≈ 1100 characters, like the 11:51 answer
+    const h = toHistoryItem("boleh dri sederhana dlu", offerContent(long));
+    expect(JSON.stringify(h)).toContain(OFFER); // the model must still see the offer somewhere
+    expect(h.follow_up).toBe(OFFER);
+    expect(h.mentor.length).toBeLessThanOrEqual(600);
+  });
+
+  it("prompt: with no pending question the offer is visible and the rule says to carry it out, ungraded", () => {
+    const p = prompt(ready, "iya", [toHistoryItem("boleh dri sederhana dlu", offerContent("Kita mulai dari yang paling sederhana."))]);
+    expect(data(p)).toMatchObject({ pending_question: null, allowed_turn_intents: ["NEW_QUESTION", "OUT_OF_SCOPE", "NEEDS_CLARIFICATION"] });
+    expect(data(p).history.at(-1).follow_up).toBe(OFFER);
+    expect(p.system).toMatch(/pending_question null, follow_up mentor di history adalah tawaran/);
+    expect(p.system).toContain("Jangan menyebut bahwa tidak ada pertanyaan yang menunggu jawaban");
+  });
+
+  it("the backend accepts the continuation as an ungraded NEW_QUESTION and never grades it", () => {
+    expect(allowedIntents(ready, "ASK")).not.toContain("ANSWER_TO_PENDING");
+    const o = step(ready, "ASK", draft({ turn_intent: "NEW_QUESTION" }));
+    expect(o.next).toMatchObject({ mode: "QUESTION", pending: null });
+    expect(o.content.assessment).toBeNull();
+    expect(applyDraft(ready, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "CORRECT" })).ok).toBe(false);
+  });
+});

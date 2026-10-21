@@ -1,3 +1,6 @@
+## Antrean aktif — smoke hosted Guide continuity (21 Oktober 2026, D-77)
+Perbaikan offline ada di PR #2 (draft). Sebelum smoke: CI hijau pada SHA final, lalu deploy ke Production oleh owner/keputusan terpisah (tanpa merge otomatis). Smoke ulang singkat, dalam sisa jatah smoke 12 HTTP: Guide Me → minta daftar topik → pilih topik lewat pertanyaan → jawab langkah 1; satu interupsi → Lanjutkan panduan; tawaran di mode Tanya → "iya". Catat intent/state per turn dari DB. Sukses respons bukan penerimaan rilis.
+
 ## Antrean aktif — konfigurasi Auth Production via dashboard (21 Oktober 2026)
 Target terpisah dan schema baru sudah dibuat; [bukti D-76](reviews/PRODUCTION-CLOUD-SETUP.md). Supabase signup masih terbuka secara default; **jangan deploy** sampai disable_signup=true, akun owner/config Auth/origin/server credential siap dan diperiksa. Konektor tersedia untuk SQL/proyek tetapi tidak punya operasi Auth config/secret key; lanjut dashboard hanya dengan izin fallback Browser sesuai tool. Jangan membuat auth user/consent/verifikasi email lewat SQL atau menyalin secret/data Preview. Pantau CI migration search_path baru, lalu exact staged Production build/smoke dan promosi. Budget USD5 sudah disetujui, belum aktif/terpakai; tidak meminta ulang. Catatan di bawah historis.
 

@@ -1,3 +1,6 @@
+## Antrean aktif — deploy amendment smoke60 HTTP, lalu uji Guide terarah (D-78)
+Owner sudah menyetujui perubahan40→60 HTTP, tanpa kenaikanUSD1 smoke/totalUSD5/250 HTTP/125 generation, reset ledger/expiry atau perubahan fase. CI source perubahan harus hijau, migration additive ke Production terpisah dan deploy exactSHA/canonical/SSO diverifikasi. Setelah READY, owner refresh link yang sama, mulai satu Guide lalu jawab melalui composer; jangan klik GUIDE_ME berulang untuk setiap jawaban. Baca ledger sebelum turn; stop bila ruang worst-case tidak cukup. Jangan klaim seluruh Guide lulus dari pertanyaan awal saja. Rencana lama berbasis sisa12 HTTP di bawah adalah checkpoint historis.
+
 ## Antrean aktif — smoke hosted Guide continuity (21 Oktober 2026, D-77)
 Perbaikan offline ada di PR #2 (draft). Sebelum smoke: CI hijau pada SHA final, lalu deploy ke Production berdasarkan keputusan owner (tanpa merge otomatis). Sukses respons bukan penerimaan rilis.
 

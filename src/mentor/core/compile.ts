@@ -14,7 +14,9 @@ import { imageRef } from "./validate";
 // (the Guide start rule told the model to start a lesson even while the user was still choosing, so a topic menu became
 // "Langkah 1"); a mentor follow_up without pending_question is an ungraded offer that a short "iya" accepts (OFFER_RULE);
 // history carries each follow_up as its own field, never cut by the 600-character mentor text limit.
-export const PROMPT_VERSION = "ta2-p8"; // ta2-p6: D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
+// ta2-p9 / ta3-p14 (D-78, Production 3764127a: "aku masih bingung" during a Guide step became NEW_QUESTION and left the lesson):
+// HELP_WITH_PENDING for a user stuck on the waiting question; a PARTIAL/INCORRECT Guide answer keeps the step (backend).
+export const PROMPT_VERSION = "ta2-p9"; // ta2-p6: D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",
@@ -104,14 +106,14 @@ BENTUK JAWABAN:
 - Langsung ke inti. Jangan memakai kalimat pembuka yang sama setiap giliran, dan jangan mengulang peringatan atau keterbatasan yang sudah disampaikan di history kecuali relevan dengan pertanyaan baru.
 - Permintaan di luar kemampuan produk (signal, entry/TP/SL atau letak stop loss untuk chart/akun tertentu, harga live, prediksi pasti): jelaskan singkat apa yang tidak bisa dan alasannya, lalu beri bantuan terdekat yang bisa (konsep umum secara bersyarat, hal yang dapat user periksa sendiri). Jangan menjawab dengan penolakan saja.
 FORMAT: kembalikan JSON sesuai schema.
-- turn_intent hanya dari allowed_turn_intents di DATA. ANSWER_TO_PENDING = user menjawab pending_question / memberi reasoning yang dinilai.
+- turn_intent hanya dari allowed_turn_intents di DATA. ANSWER_TO_PENDING = user menjawab pending_question / memberi reasoning yang dinilai. HELP_WITH_PENDING = user belum menjawab dan meminta bantuan atas pending_question; tidak dinilai.
 - assessment (CORRECT/PARTIAL/INCORRECT) hanya untuk ANSWER_TO_PENDING; selain itu null.
 - evidence_refs hanya boleh berisi id dari lessons di DATA; jika tidak memakai materi, kosongkan (jawaban dianggap penjelasan umum).
 - context_ids hanya boleh "ctx_text" atau kosong. annotation_proposals selalu kosong.
 - follow_up: satu pertanyaan atau null.`;
 
 const MODE_RULES: Record<Action, string> = {
-  ASK: "Jawab pertanyaan user. Jika ada pending_question dan pesan user adalah jawabannya: nilai dulu (FEEDBACK) mengikuti PENILAIAN JAWABAN, lalu boleh satu pertanyaan: langkah berikutnya bila CORRECT, atau pertanyaan yang melengkapi tujuan yang sama bila PARTIAL/INCORRECT. Jika pesan adalah topik lain: NEW_QUESTION, jawab tanpa menilai. Jika ambigu: NEEDS_CLARIFICATION dengan satu pertanyaan.",
+  ASK: "Jawab pertanyaan user. Jika ada pending_question dan pesan user adalah jawabannya: nilai dulu (FEEDBACK) mengikuti PENILAIAN JAWABAN, lalu boleh satu pertanyaan: langkah berikutnya bila CORRECT, atau pertanyaan yang melengkapi tujuan yang sama bila PARTIAL/INCORRECT. Jika user belum menjawab tetapi bingung, belum tahu, atau meminta penjelasan/petunjuk tentang pending_question itu sendiri: HELP_WITH_PENDING, jelaskan atau beri petunjuk tanpa menilai, lalu follow_up mengajukan pertanyaan yang sama atau versi yang lebih sederhana untuk tujuan yang sama (langkah tidak berubah). Jika pesan adalah topik lain: NEW_QUESTION, jawab tanpa menilai. Jika ambigu: NEEDS_CLARIFICATION dengan satu pertanyaan.",
   GUIDE_ME: "Mulai panduan bertahap tentang topik user (atau konsep dasar jika kosong). Beri pengantar singkat dan TEPAT SATU pertanyaan di follow_up. Jangan beri beberapa pertanyaan sekaligus.",
   PRACTICE: "Beri SATU soal latihan terkait topik saat ini di follow_up, dengan pengantar singkat. Jangan beri jawabannya sekarang.",
   CHECK_ANALYSIS: "User memberi analisis/reasoning. Nilai secara spesifik (assessment), koreksi kata 'pasti', tunjukkan bukti apa yang perlu diperiksa dan invalidation. Jangan sekadar menyetujui.",
@@ -209,7 +211,7 @@ export function buildPrompt(a: {
 // the reviewed-image branches are byte-identical to ta3-p10.
 // ta3-p12 (D-68): POLICY gains PEMAHAMAN PESAN/BENTUK JAWABAN (shared with ta2-p7); axisLabelRule asks for a screenshot only when
 // the question needs price levels or times, or is a general explanation (trial: "apa maksudnya 1d" got an unrelated screenshot request).
-export const IMAGE_PROMPT_VERSION = "ta3-p13";
+export const IMAGE_PROMPT_VERSION = "ta3-p14";
 // ta3-o3 (REAL_IMAGE_EVAL R06/R08): PRICE_AXIS only on the price scale; bid/ask box prices = PRICE_TAG; spread/OHLC/volume header = OTHER;
 // several main chart panels → needs_clarification + uncertainty (indicator/volume panels are not main panels). Schema unchanged.
 // ta3-o4 (D-68, OWNER-TRIAL R01 "dimana stop loss gambar ini?": Sol hit max_output_tokens 2000 → FAILED): dataset observations were

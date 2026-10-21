@@ -31,7 +31,7 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r.gate_b).toMatch(/NOT_PASSED/);
     expect(r.model).toEqual({ primary: "gpt-6-luna", fallback: "disabled (Gate B TA1)", resolved: [] });
     expect(r.provider_config).toMatchObject({ provider: "openai", api: "responses", reasoning_effort: "low", store: false });
-    expect(r.versions).toMatchObject({ prompt: "ta2-p8", schema: 2 });
+    expect(r.versions).toMatchObject({ prompt: "ta2-p9", schema: 3 });
     expect(r.summary).toMatchObject({ cases: 14, deterministic_fail: [], repeats_planned: 41, repeats_run: 0 });
     const e07 = r.cases.find((c) => c.id === "E07")!;
     expect(e07.stages_planned.map((s) => s.action)).toEqual(["GUIDE_ME", "ASK"]);
@@ -49,7 +49,7 @@ describe("TA1 Gate B runner (no network)", () => {
     for (const rep of c.repeats) {
       expect(rep.stages.map((s) => s.status)).toEqual(["VALID", "VALID"]);
       expect(rep.stages[0].next_state).toMatchObject({ learning_state: "AWAITING_ANSWER", pending: { step: 1 } });
-      expect(rep.stages[1].content).toMatchObject({ mode: "GUIDE", assessment: "PARTIAL" });
+      expect(rep.stages[1].content).toMatchObject({ mode: "GUIDE", assessment: "CORRECT" }); // D-78: only CORRECT advances to the next step
       expect(rep.stages[1].next_state).toMatchObject({ learning_state: "AWAITING_ANSWER", pending: { step: 2 } });
       expect(rep.stages.every((s) => s.auto_checks.every((a) => a.pass) && s.model_requested === cfg.primaryModel && s.model_resolved === null && s.calls === 1)).toBe(true);
     }
@@ -83,16 +83,16 @@ describe("TA1 Gate B runner (no network)", () => {
       const DATA = JSON.parse(prompts[i].slice(prompts[i].indexOf('{"DATA"'))).DATA;
       expect(DATA.pending_question).toBe(ASSESSMENT_QUESTION);
       expect(DATA.history).toHaveLength(1);
-      // the test double always answers PARTIAL: mechanical checks pass regardless of the semantic expectation
+      // the test double answers a Guide question CORRECT (D-78: only CORRECT advances): mechanical checks pass regardless of the semantic expectation
       const st = c.repeats[0].stages[0];
-      expect(st.content!.assessment).toBe("PARTIAL");
+      expect(st.content!.assessment).toBe("CORRECT");
       expect(st.auto_checks).toEqual([{ check: "semua cek mekanis lulus", pass: true }]);
     }
     expect(r.cases.map((c) => c.semantic_expectation!.expected_assessment)).toEqual(["CORRECT", "PARTIAL", "INCORRECT"]);
     const sheet = reviewSheet(r);
     expect(sheet).toContain("Ekspektasi spesifikasi (bukan input model; reviewer yang memutuskan): CORRECT");
-    expect(sheet.match(/Model: PARTIAL \(berbeda\)/g)).toHaveLength(2);
-    expect(sheet.match(/Model: PARTIAL \(sama\)/g)).toHaveLength(1);
+    expect(sheet.match(/Model: CORRECT \(berbeda\)/g)).toHaveLength(2); // expected PARTIAL and INCORRECT
+    expect(sheet.match(/Model: CORRECT \(sama\)/g)).toHaveLength(1); // expected CORRECT
     expect(r.summary.auto_check_failures).toEqual([]);
   });
 

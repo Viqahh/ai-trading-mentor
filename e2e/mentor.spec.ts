@@ -46,7 +46,7 @@ test("guide: one question, assessed answer, explain directly; refresh restores h
   await expect(guide.locator("p")).toHaveText(/\?$/);
   await page.getByLabel("Pesan").fill("Wick tidak bertahan sampai close");
   await page.getByRole("button", { name: "Kirim" }).click();
-  await expect(page.getByText("Sebagian tepat", { exact: true })).toBeVisible();
+  await expect(page.getByText("Tepat", { exact: true })).toBeVisible(); // test double: CORRECT (D-78: only CORRECT advances)
   await expect(guide.getByText("Langkah 2")).toBeVisible();
   await guide.getByRole("button", { name: "Jelaskan saja" }).click();
   await expect(page.getByLabel("Pertanyaan aktif")).toHaveCount(0);

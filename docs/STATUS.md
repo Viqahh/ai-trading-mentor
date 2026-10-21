@@ -1,3 +1,6 @@
+## Guide: bingung/belum tahu dan jawaban belum tepat tetap di langkah — offline (22 Oktober 2026, D-78)
+Source dasar 11d12dd. `HELP_WITH_PENDING` + PARTIAL/INCORRECT tidak menaikkan langkah. Regression di `tests/unit/guide-continuity.test.ts`: 9 kasus baru, 7 gagal di 11d12dd. Lokal: lint/typecheck, unit 565, UI 14, E2E 63, build + trace + audit secret PASS. DB 99/100: `production-budget` menolak sisa scope lokal dari run sebelumnya (guard tes sejak d70a7d5; tes hanya men-disable, tidak menghapus); diuji ulang di CI dengan DB baru. Tidak deploy, tidak call model, budget/ledger tidak disentuh.
+
 ## Smoke extension disetujui owner — implementasi, belum tersedia sampai deploy (21 Oktober 2026)
 Owner menyetujui batas smoke60 HTTP (sebelumnya40), tetapUSD1 di dalam totalUSD5/250 HTTP/125 generation; ledger/expiry/consent/owner/fase tidak diubah. Approval dan RPC memakai ceiling yang sama. PGlite16 PASS; regression melewati40 gagal di SQL lama. CI/deploy source baru masih pending pada pencatatan ini. Guide belum diterima; uji hanya setelah build baru READY. Detail D-78; catatan di bawah historis.
 

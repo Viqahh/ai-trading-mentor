@@ -1,3 +1,15 @@
+## D-78 — Guide tetap di langkah saat user bingung atau jawaban belum tepat (22 Oktober 2026, offline)
+- **Bukti (read-only, Production `3764127a`, ta2-p8):** saat langkah 1 Guide menunggu, "bagaimana menilai struktur sy blm paham" dan "aku masih bingung" menjadi `NEW_QUESTION`: mode QUESTION, Guide tersuspend, dan pertanyaan petunjuknya tidak bisa dinilai.
+- **Akar masalah:** untuk `ASK` saat soal menunggu, kontrak hanya menawarkan jawaban yang dinilai (assessment wajib), `NEW_QUESTION` (keluar dari pelajaran) atau `NEEDS_CLARIFICATION` (pesan ambigu). Tidak ada intent "minta bantuan atas soal aktif". Selain itu `applyDraft` menaikkan langkah setelah jawaban apa pun, termasuk PARTIAL/INCORRECT.
+- **Keputusan:**
+  - intent baru `HELP_WITH_PENDING`, hanya saat soal menunggu: mode dan langkah sama, tanpa assessment, tepat satu pertanyaan (soal yang sama atau versi lebih sederhana) yang menjadi soal aktif, binding dan Guide yang tersuspend tetap;
+  - Guide PARTIAL/INCORRECT tetap di langkah yang sama dengan satu pertanyaan pelengkap; tanpa pertanyaan ditolak;
+  - hanya CORRECT yang maju atau menyelesaikan;
+  - topik baru (`NEW_QUESTION`) dan pilihan mode eksplisit tidak berubah.
+- **Versi:** ta2-p9 / ta3-p14; `RESPONSE_SCHEMA_VERSION` 3 (enum draft berubah; hanya dipakai untuk pencocokan retry).
+- **Mock:** provider simulasi kini menandai jawaban Guide yang maju sebagai CORRECT ("Feedback simulasi" tetap).
+- **Batas:** bukti offline dengan draf mock. Kepatuhan model nyata belum diuji; tidak ada deploy atau call model.
+
 ## D-78 — owner menambah alokasi smoke HTTP, tanpa menambah jatah total (21 Oktober 2026)
 Owner menyetujui tambahan20 HTTP untuk menyelesaikan Guide, lalu meminta penerapan sekarang: batas smoke40→60 HTTP, biaya smoke tetapUSD1 di dalam totalUSD5/250 HTTP/125 generation. Tetap fase smoke; ledger, owner, consent, aktivasi21 Okt11:22:37.268472Z dan expiry4 Nov11:22:37.268472Z tidak diubah/reset. Approval/schema dan RPC dibatasi60; migration additive hanya mengganti ceiling parameter smoke, tetap invoker/search_path kosong dan privilege existing. Bukan perubahan prompt/model atau penerimaan Guide. Regression SQL gagal pada ceiling lama (INVALID untuk60); suite SQL baru16 PASS. Checks CI penuh dan deployment exact source wajib sebelum owner melanjutkan uji. Snapshot terakhir38 HTTP/19 generation/USD0.4857825 committed: alokasi baru menyisakan22 HTTP, tetapi preflight TEXT/CHART tetap perlu ruang4 HTTP; fase owner tidak dipakai untuk melewati smoke.
 

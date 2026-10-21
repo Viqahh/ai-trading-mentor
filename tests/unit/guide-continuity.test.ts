@@ -2,7 +2,7 @@
 // stands in for the model's proposals, so these tests prove what the backend and the prompt contract do with them, not how
 // a real model behaves.
 import { describe, expect, it } from "vitest";
-import { INITIAL_STATE, type Content, type LearningState, type TutorDraft } from "@/mentor/contracts/turn";
+import { DRAFT_JSON_SCHEMA, INITIAL_STATE, type Content, type LearningState, type TutorDraft } from "@/mentor/contracts/turn";
 import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
 import { buildImagePrompt, buildPrompt, toHistoryItem } from "@/mentor/core/compile";
 import type { ImageObservation } from "@/mentor/contracts/context";
@@ -126,4 +126,63 @@ describe("clarification-reply rule is tied to the reply action, in both prompt b
         expect(p.system).not.toContain("BALASAN KLARIFIKASI");
       });
   }
+});
+
+// D-78 (Production 3764127a, ta2-p8): "bagaimana menilai struktur sy blm paham" and "aku masih bingung" during Guide step 1
+// became NEW_QUESTION — QUESTION mode, lesson suspended, the hint question ungradable. A stuck user stays on the step, ungraded;
+// a PARTIAL/INCORRECT answer stays on the step too (it used to advance).
+describe("stuck on the active Guide question, and non-CORRECT answers, keep the step", () => {
+  const STRUCT = "Dalam situasi hipotetis, harga menembus ke bawah lembah ayunan sebelumnya tetapi lalu kembali naik. Apa yang perlu diperiksa sebelum menyimpulkan struktur berubah?";
+  const SIMPLER = "Kalau lembah baru lebih rendah dari lembah sebelumnya, apa artinya bagi rangkaian lembah?";
+  const binding = { snapshot_id: "11111111-1111-4111-8111-111111111111", context_id: "ctx_hist_x" } as never;
+  const lesson: LearningState = { mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { mode: "GUIDE", question: STRUCT, step: 1, context_binding: binding },
+    suspended_pending: { mode: "PRACTICE", question: "Soal lama?", step: 1 } };
+
+  it("the reply intents include HELP_WITH_PENDING only while a question waits, and the draft schema offers it", () => {
+    expect(allowedIntents(lesson, "ASK")).toContain("HELP_WITH_PENDING");
+    expect(allowedIntents({ ...lesson, learning_state: "READY", pending: null }, "ASK")).not.toContain("HELP_WITH_PENDING");
+    expect(JSON.stringify(DRAFT_JSON_SCHEMA)).toContain("HELP_WITH_PENDING");
+  });
+
+  for (const msg of ["aku masih bingung", "belum tahu", "bagaimana menilai struktur sy blm paham"])
+    it(`"${msg}": same mode and step, ungraded, the simpler question becomes the active one; binding and suspended lesson kept`, () => {
+      const o = step(lesson, "ASK", draft({ turn_intent: "HELP_WITH_PENDING", follow_up: SIMPLER }));
+      expect(o.content).toMatchObject({ mode: "GUIDE", assessment: null, follow_up: SIMPLER });
+      expect(o.next).toEqual({ ...lesson, pending: { ...lesson.pending!, question: SIMPLER } });
+    });
+
+  it("HELP_WITH_PENDING is never graded and must ask exactly one question", () => {
+    expect(applyDraft(lesson, "ASK", draft({ turn_intent: "HELP_WITH_PENDING", assessment: "INCORRECT", follow_up: SIMPLER })).ok).toBe(false);
+    expect(applyDraft(lesson, "ASK", draft({ turn_intent: "HELP_WITH_PENDING", follow_up: null })).ok).toBe(false);
+  });
+
+  for (const assessment of ["PARTIAL", "INCORRECT"] as const)
+    it(`${assessment}: stays on step 1 with the completing question (it used to become step 2)`, () => {
+      const o = step(lesson, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment, follow_up: SIMPLER }));
+      expect(o.content).toMatchObject({ mode: "GUIDE", assessment });
+      expect(o.next).toMatchObject({ mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { step: 1, question: SIMPLER, context_binding: binding } });
+      expect(applyDraft(lesson, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment, follow_up: null })).ok).toBe(false); // never "complete" on a miss
+    });
+
+  it("CORRECT still advances (or completes); a new topic and an explicit mode still leave the step as before", () => {
+    expect(step(lesson, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "CORRECT", follow_up: SIMPLER })).next.pending).toMatchObject({ step: 2 });
+    expect(step(lesson, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "CORRECT", follow_up: null })).next).toMatchObject({ learning_state: "COMPLETE", pending: null });
+    expect(step(lesson, "ASK", draft({ turn_intent: "NEW_QUESTION" })).next).toMatchObject({ mode: "QUESTION", pending: null, suspended_pending: { step: 1, question: STRUCT } });
+    expect(step(lesson, "PRACTICE", draft({ turn_intent: "NEW_QUESTION", follow_up: "Soal latihan?" })).next).toMatchObject({ mode: "PRACTICE", pending: { step: 1 }, suspended_pending: { mode: "GUIDE", question: STRUCT } });
+  });
+
+  it("prompts (text and image) define HELP_WITH_PENDING for a stuck user and offer it while the question waits", () => {
+    const text = buildPrompt({ state: lesson, action: "ASK", message: "aku masih bingung", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] });
+    expect(data(text).allowed_turn_intents).toContain("HELP_WITH_PENDING");
+    expect(text.system).toMatch(/bingung, belum tahu, atau meminta penjelasan[^]*HELP_WITH_PENDING/);
+    expect(text.system).toContain("HELP_WITH_PENDING = user belum menjawab");
+    const image = buildImagePrompt({ state: lesson, action: "ASK", message: "aku masih bingung", prefs: DEFAULT_PREFERENCES, lessons: [], history: [],
+      context: { context_id: "ctx_img_aaaaaaaa", source_type: "UPLOADED_IMAGE", snapshot_id: "aaaaaaaa-0000-4000-8000-000000000000", symbol: null, timeframe: null,
+        market_time: null, captured_at: "2026-10-16T05:00:00.000Z", timezone: null, data_status: "UNKNOWN" } as never,
+      userClaimed: { symbol: null, timeframe: null }, observationId: "obs", confirmedLabelIds: [], resolutions: [], qualitative: true,
+      observation: { quality: "PARTIAL", symbol_label: null, timeframe_label: null, needs_clarification: false, uncertainties: [],
+        observations: [{ id: "obs-1", description: "Candle naik lalu turun.", region: null }], readable_labels: [] } });
+    expect(data(image).allowed_turn_intents).toContain("HELP_WITH_PENDING");
+    expect(image.system).toContain("HELP_WITH_PENDING = user belum menjawab");
+  });
 });

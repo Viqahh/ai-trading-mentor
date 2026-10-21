@@ -118,7 +118,9 @@ export const TurnRequest = z
   .strict();
 export type TurnRequest = z.infer<typeof TurnRequest>;
 
-export const TURN_INTENTS = ["ANSWER_TO_PENDING", "NEW_QUESTION", "OUT_OF_SCOPE", "NEEDS_CLARIFICATION"] as const;
+// HELP_WITH_PENDING (D-78): the user is stuck on the waiting question ("aku masih bingung", asks what it means); stay on that
+// step, ungraded, instead of leaving the lesson (NEW_QUESTION) or forcing an assessment.
+export const TURN_INTENTS = ["ANSWER_TO_PENDING", "NEW_QUESTION", "OUT_OF_SCOPE", "NEEDS_CLARIFICATION", "HELP_WITH_PENDING"] as const;
 export type TurnIntent = (typeof TURN_INTENTS)[number];
 export const ASSESSMENTS = ["CORRECT", "PARTIAL", "INCORRECT"] as const;
 export const SECTION_KINDS = [
@@ -189,7 +191,7 @@ export type Envelope = {
   error: null | { code: string; message: string; retryable: boolean };
 };
 
-export const RESPONSE_SCHEMA_VERSION = 2;
+export const RESPONSE_SCHEMA_VERSION = 3; // 3: HELP_WITH_PENDING in the draft schema (D-78)
 
 const ALLOWED_KEYWORDS = new Set([
   "type", "title", "description", "properties", "required", "additionalProperties",

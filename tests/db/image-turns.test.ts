@@ -454,7 +454,8 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
   it.each([
     { name: "Guide", start: { action: "GUIDE_ME", message: "" }, startDraft: textDraft("NEW_QUESTION", "Apa bedanya wick dan close?"), answer: { action: "ASK", message: "Wick tidak bertahan sampai close" },
       reply: tutor({ intent: "ANSWER_TO_PENDING", assessment: "PARTIAL", follow_up: "Kapan breakout perlu ditinjau ulang?" }),
-      expected: { mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { mode: "GUIDE", step: 2, question: "Kapan breakout perlu ditinjau ulang?" } } },
+      // D-78: a PARTIAL answer stays on step 1 with the completing question
+      expected: { mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { mode: "GUIDE", step: 1, question: "Kapan breakout perlu ditinjau ulang?" } } },
     { name: "Practice", start: { action: "PRACTICE", message: "" }, startDraft: textDraft("NEW_QUESTION", "Jika close kembali di bawah area, apa artinya?"), answer: { action: "ASK", message: "Breakout gagal bertahan" },
       reply: tutor({ intent: "ANSWER_TO_PENDING", assessment: "CORRECT" }), expected: { mode: "PRACTICE", learning_state: "COMPLETE", pending: null } },
     { name: "Check", start: { action: "CHECK_ANALYSIS", message: "" }, startDraft: textDraft("NEW_QUESTION", null), answer: { action: "CHECK_ANALYSIS", message: "Pasti naik karena candle hijau" },

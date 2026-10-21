@@ -97,12 +97,12 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs, image, mo
     if (DATA.pending_mode === "GUIDE") {
       // Repeated text remains an explicit regression fixture, never the default preview.
       if (msg.includes("[repeat-question]") && !msg.includes("[last]"))
-        return out(draft("ANSWER_TO_PENDING", "Feedback simulasi; bukan penilaian isi jawabanmu.", GUIDE_QUESTIONS[1], "PARTIAL"));
+        return out(draft("ANSWER_TO_PENDING", "Feedback simulasi; bukan penilaian isi jawabanmu.", GUIDE_QUESTIONS[1], "CORRECT"));
       const current = GUIDE_QUESTIONS.indexOf(DATA.pending_question);
       const next = msg.includes("[last]") || current < 0 ? null : GUIDE_QUESTIONS[current + 1] ?? null;
       return out(draft("ANSWER_TO_PENDING", next
         ? "Feedback simulasi; bukan penilaian isi jawabanmu. Kita lanjutkan ke pertanyaan demo berikutnya."
-        : "Panduan demo selesai: bedakan wick dan close, tinjau invalidation, periksa bukti tambahan, dan batasi risiko. Ini ringkasan simulasi, bukan bukti penguasaan materi.", next, "PARTIAL"));
+        : "Panduan demo selesai: bedakan wick dan close, tinjau invalidation, periksa bukti tambahan, dan batasi risiko. Ini ringkasan simulasi, bukan bukti penguasaan materi.", next, "CORRECT")); // D-78: only CORRECT advances
     }
     return out(
       draft("ANSWER_TO_PENDING", "Jawabanmu sebagian tepat.", null, "PARTIAL"),

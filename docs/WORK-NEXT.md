@@ -1,5 +1,5 @@
-## D-81 — satu uji Guide terarah setelah release80 HTTP (22 Oktober 2026)
-Aktifkan hanya setelah CI source final hijau, migration additive terverifikasi dan canonical build baru READY. Pra-cek request dan biaya harus cukup; jangan mengubah expiry, reset ledger, menaikkan fase atau menambah biaya.
+## D-81 — jalankan satu uji Guide; alokasi80 HTTP sudah aktif (22 Oktober 2026)
+CI source76c2ab2 sudah hijau, migration additive terverifikasi, canonical build baru READY dan pemetaan alias diperiksa. Owner refresh link yang sama sebelum mulai. Pra-cek request dan biaya harus cukup; jangan mengubah expiry, reset ledger, menaikkan fase atau menambah biaya.
 - Pilih Beginner + Sederhana di Custom Rules, simpan. Gunakan konteks belajar teks. Saving rules tidak memanggil model.
 - Gunakan percakapan klarifikasi Guide yang sudah terbuka: kirim topik di langkah1 di bawah. Jika belum ada Guide, mulai sekali saja; respons awal ini termasuk batas5 respons.
 - Maksimal5 respons model untuk seluruh uji, termasuk mulai Guide. Per respons normal2/worst4 HTTP, worst2 generation dan USD0.0528. Seluruhnya worst20 HTTP/10 generation/USD0.264, masih di dalam alokasi80 HTTP dan USD1 smoke berdasarkan pra-cek ledger; totalUSD5/250/125 tidak berubah.

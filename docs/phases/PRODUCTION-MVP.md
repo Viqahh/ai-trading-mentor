@@ -1,4 +1,4 @@
-> **D-81, 22 Oktober 2026 — owner menyetujui alokasi uji Guide:** smoke HTTP60→80, biayaUSD1 dan totalUSD5/250/125 tetap; tidak reset ledger/expiry atau pindah fase. Skenario teks maksimal5 respons, worst20 HTTP/USD0.264, lihat WORK-NEXT. Unit SQL16 PASS, CI/deploy/migration cloud masih pending pada checkpoint ini. Penerimaan kualitas tetap menunggu hasil uji nyata.
+> **D-81 release, 22 Oktober 2026:** source76c2ab2 CI39652270390 PASS (572 unit/100 DB/15 UI/3 upload/63 E2E, build/trace/audit bersih); migration80 diterapkan/hash cocok, build exact source READY dan canonical diverifikasi. Alokasi smoke80 HTTP aktif, tetapUSD1 dalam totalUSD5/250/125; ledger/expiry/fase tidak berubah. Owner refresh dan menjalankan skenario teks maksimal5 respons dari WORK-NEXT. Kualitas Guide tetap menunggu hasil uji nyata.
 
 > **D-80 release, 22 Oktober 2026:** app source816f7c7 lolos CI39647736638 (572 unit/100 DB/15 UI/3 upload/63 E2E, build dan audit bersih), build Production READY, canonical diverifikasi. Checklist kontrak/pipeline/UI selesai; kualitas semantik model nyata tetap pending uji owner. Tidak mengubah budget/ledger/expiry atau fase.
 

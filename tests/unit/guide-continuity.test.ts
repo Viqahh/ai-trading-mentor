@@ -4,7 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { INITIAL_STATE, type Content, type LearningState, type TutorDraft } from "@/mentor/contracts/turn";
 import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
-import { buildPrompt, toHistoryItem } from "@/mentor/core/compile";
+import { buildImagePrompt, buildPrompt, toHistoryItem } from "@/mentor/core/compile";
+import type { ImageObservation } from "@/mentor/contracts/context";
+import type { Action } from "@/mentor/contracts/turn";
 import { allowedIntents, applyDraft, deterministicOutcome } from "@/mentor/core/state";
 
 const draft = (o: Partial<TutorDraft>): TutorDraft => ({
@@ -91,4 +93,37 @@ describe("Ask mode — a short reply accepts the mentor's offer (owner \"iya\")"
     expect(o.content.assessment).toBeNull();
     expect(applyDraft(ready, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "CORRECT" })).ok).toBe(false);
   });
+});
+
+// Review of 8cdc642: the rule follows the action contract — only an ASK replying to a clarification is remapped by
+// effectiveAction; an explicit action taken while the clarification waits keeps its own contract.
+describe("clarification-reply rule is tied to the reply action, in both prompt builders", () => {
+  const waiting: LearningState = { mode: "GUIDE", learning_state: "NEEDS_CONTEXT", pending: { mode: "GUIDE", question: PICK, step: 0, kind: "CLARIFICATION" }, suspended_pending: null };
+  const obs: ImageObservation = { quality: "PARTIAL", symbol_label: null, timeframe_label: null, needs_clarification: false, uncertainties: [],
+    observations: [{ id: "obs-1", description: "Candle naik lalu turun.", region: null }], readable_labels: [] };
+  const ctx = { context_id: "ctx_img_aaaaaaaa", source_type: "UPLOADED_IMAGE", snapshot_id: "aaaaaaaa-0000-4000-8000-000000000000", symbol: null, timeframe: null,
+    market_time: null, captured_at: "2026-10-16T05:00:00.000Z", timezone: null, data_status: "UNKNOWN" } as never;
+  const builders = {
+    text: (action: Action, message: string) => buildPrompt({ state: waiting, action, message, prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }),
+    image: (action: Action, message: string) => buildImagePrompt({ state: waiting, action, message, prefs: DEFAULT_PREFERENCES, lessons: [], history: [],
+      context: ctx, userClaimed: { symbol: null, timeframe: null }, observationId: "obs", observation: obs, confirmedLabelIds: [], resolutions: [], qualitative: true }),
+  };
+  for (const [name, build] of Object.entries(builders)) {
+    it(`${name}: an ASK replying to the clarification gets the rule and runs as the asking mode`, () => {
+      const p = build("ASK", "saya kurang tau ada apa saja bisa jelasin?");
+      expect(p.system).toContain("MODE SAAT INI (GUIDE_ME)");
+      expect(p.system).toContain("BALASAN KLARIFIKASI");
+    });
+    it(`${name}: Jelaskan saja while the clarification waits explains directly, without the clarification instruction`, () => {
+      const p = build("EXPLAIN_DIRECTLY", "");
+      expect(p.system).toContain("MODE SAAT INI (EXPLAIN_DIRECTLY)");
+      expect(p.system).not.toContain("BALASAN KLARIFIKASI");
+    });
+    for (const action of ["GUIDE_ME", "PRACTICE", "CHECK_ANALYSIS", "EXPLAIN_CHART"] as const)
+      it(`${name}: an explicit ${action} follows its own contract and does not inherit the old clarification`, () => {
+        const p = build(action, "apa itu RSI?");
+        expect(p.system).toContain(`MODE SAAT INI (${action})`);
+        expect(p.system).not.toContain("BALASAN KLARIFIKASI");
+      });
+  }
 });

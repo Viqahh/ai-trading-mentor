@@ -1,5 +1,19 @@
 ## Antrean aktif — smoke hosted Guide continuity (21 Oktober 2026, D-77)
-Perbaikan offline ada di PR #2 (draft). Sebelum smoke: CI hijau pada SHA final, lalu deploy ke Production oleh owner/keputusan terpisah (tanpa merge otomatis). Smoke ulang singkat, dalam sisa jatah smoke 12 HTTP: Guide Me → minta daftar topik → pilih topik lewat pertanyaan → jawab langkah 1; satu interupsi → Lanjutkan panduan; tawaran di mode Tanya → "iya". Catat intent/state per turn dari DB. Sukses respons bukan penerimaan rilis.
+Perbaikan offline ada di PR #2 (draft). Sebelum smoke: CI hijau pada SHA final, lalu deploy ke Production berdasarkan keputusan owner (tanpa merge otomatis). Sukses respons bukan penerimaan rilis.
+
+**Smoke bertahap dalam jatah yang ada.** Ledger 21 Okt: smoke 28/40 HTTP (sisa **12**), 14 generation, USD0.3634/1 (sisa USD0.6366).
+- **Biaya per respons TEXT/CHART:** normal 2 HTTP (COUNT + GENERATE); dengan satu repair 4 HTTP.
+- **Preflight sebelum setiap turn** (`production-live.ts`): sisa ≥ 4 HTTP, ≥ 2 generation, dan USD ≥ 0.0528. Hitungan USD: dua generation × (12k input × 0.10 + 2,4k output × 0.50 per 1M + COUNT 0.024). HTTP yang membatasi, bukan USD.
+- **Aksi tanpa biaya:** RESUME_GUIDE dan EXIT_GUIDE tidak memanggil model (0 HTTP).
+- **Aturan berhenti:** tidak menambah budget, mereset ledger/expiry, atau memindahkan fase smoke ke owner. Sebelum tiap tahap, baca ledger (`smoke_http`, `smoke_committed`) dan hitung sisa. Berhenti bila sisa < kebutuhan tahap.
+
+| Tahap (prioritas) | Turn bermodel | HTTP normal / terburuk | Syarat mulai | Yang diverifikasi dari DB |
+| --- | --- | --- | --- | --- |
+| A. Inti Guide | 3: Guide Me; "saya kurang tau ada apa saja bisa jelasin?"; "cara atur manajemen risiko bagaimana?" | 6 / 12 | sisa 12 (cukup juga untuk terburuk) | turn 1–2: pending CLARIFICATION step 0, label "Klarifikasi sebelum Guide Me"; turn 3: GUIDE step 1 dengan pertanyaan pemahaman, tanpa suspend |
+| B. Interupsi → resume | 1 pertanyaan di luar langkah, lalu "Lanjutkan panduan" (0 HTTP) | 2 / 4 | sisa ≥ 4 setelah A | mode QUESTION, suspended step 1, resume mengembalikan pertanyaan yang sama |
+| C. Satu dari: jawab langkah 1 (dinilai) **atau** "iya" atas tawaran B | 1 | 2 / 4 | sisa ≥ 4 setelah B | jawaban dinilai lalu step 2, **atau** "iya" mengerjakan tawaran sebagai NEW_QUESTION tanpa assessment |
+
+Kemungkinan hasil: normal 10 HTTP (A+B+C); bila A memakai repair, B atau C bisa tidak muat dan smoke berhenti. Tahap C hanya menguji "iya" bila respons B kebetulan berakhir dengan tawaran; bila tidak, C menguji jawaban langkah 1. Jalur yang tidak muat tercatat **belum diuji pada model nyata**, bukan lolos. Gunakan percakapan teks baru agar flow TEXT dan history bersih.
 
 ## Antrean aktif — konfigurasi Auth Production via dashboard (21 Oktober 2026)
 Target terpisah dan schema baru sudah dibuat; [bukti D-76](reviews/PRODUCTION-CLOUD-SETUP.md). Supabase signup masih terbuka secara default; **jangan deploy** sampai disable_signup=true, akun owner/config Auth/origin/server credential siap dan diperiksa. Konektor tersedia untuk SQL/proyek tetapi tidak punya operasi Auth config/secret key; lanjut dashboard hanya dengan izin fallback Browser sesuai tool. Jangan membuat auth user/consent/verifikasi email lewat SQL atau menyalin secret/data Preview. Pantau CI migration search_path baru, lalu exact staged Production build/smoke dan promosi. Budget USD5 sudah disetujui, belum aktif/terpakai; tidak meminta ulang. Catatan di bawah historis.

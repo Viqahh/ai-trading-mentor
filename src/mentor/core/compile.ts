@@ -125,10 +125,11 @@ const MODE_RULES: Record<Action, string> = {
 // Text/chart Guide only (ta2-p5). Appended in buildPrompt, not in MODE_RULES, so the image tutor prompt (ta3-p3) is unchanged.
 const GUIDE_QUESTION_RULE = "PERTANYAAN PANDUAN: bila topik jelas, setiap pertanyaan panduan di follow_up adalah satu pertanyaan pemahaman tentang topik itu yang jawabannya dapat dinilai (mis. meminta murid menjelaskan perbedaan, alasan, atau menerapkan konsep pada situasi hipotetis). Jangan memakai menu topik (\"mau membahas A atau B?\") atau permintaan izin (\"mau lanjut?\") sebagai pertanyaan panduan. Bila topik user benar-benar tidak jelas, gunakan NEEDS_CLARIFICATION dengan satu pertanyaan klarifikasi; klarifikasi atau pilihan preferensi bukan jawaban yang dinilai. Bila tujuan panduan sudah terpenuhi, panduan boleh selesai tanpa pertanyaan lanjutan.";
 
-// Reply to a Guide/Practice/Check clarification (pending kind CLARIFICATION): the reply runs as the asking mode (effectiveAction),
-// whose start rule alone ("mulai panduan…") made the model start a lesson while the user was still choosing.
+// Reply to a Guide/Practice/Check clarification: only an ASK is remapped to the asking mode (effectiveAction), whose start rule
+// alone ("mulai panduan…") made the model start a lesson while the user was still choosing. Explicit actions taken while a
+// clarification waits (Jelaskan saja, a mode button, Explain Chart) follow their own contract and never get this rule.
 const CLARIFICATION_REPLY_RULE = "\nBALASAN KLARIFIKASI: pending_question adalah pertanyaan persiapan (pending_kind CLARIFICATION), bukan pertanyaan yang dinilai. Bila pesan user sudah menyebut atau memilih topik/tujuan, termasuk bila ditulis sebagai pertanyaan, mulai MODE SAAT INI dengan topik itu (NEW_QUESTION; follow_up adalah pertanyaan pertama mode itu). Bila user belum memilih (mis. meminta daftar pilihan atau penjelasan pilihan), jawab permintaannya singkat lalu gunakan NEEDS_CLARIFICATION dengan satu pertanyaan pilihan; jangan memulai langkah dengan pertanyaan pilihan topik.";
-const clarificationReply = (s: LearningState) => (s.pending?.kind === "CLARIFICATION" ? CLARIFICATION_REPLY_RULE : "");
+const clarificationReply = (s: LearningState, action: Action) => (effectiveAction(s, action) !== action ? CLARIFICATION_REPLY_RULE : "");
 
 /** follow_up is kept apart from the mentor text: an offer must survive the text limit (owner Production "iya", ta2-p8). */
 export type HistoryItem = { user: string; mentor: string; follow_up?: string | null; annotations?: Annotation[] };
@@ -163,7 +164,7 @@ export function buildPrompt(a: {
       "- context_ids chart harus context.context_id snapshot yang sama. annotation_proposals maksimal 3, label teks biasa, hanya anchor ref open/high/low/close/level. Backend menentukan nomor/time/price. Untuk 'yang nomor 1', gunakan shown_annotations; jika nomor belum ada, minta klarifikasi, jangan pilih candle sendiri.");
   // Guide start and answers to a Guide question only; never when the user leaves the Guide (EXPLAIN_DIRECTLY etc., ta2-p5 bug).
   const guide = mode === "GUIDE_ME" || (mode === "ASK" && a.state.pending?.mode === "GUIDE" && a.state.pending.kind === undefined);
-  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${guide ? `\n${GUIDE_QUESTION_RULE}` : ""}${clarificationReply(a.state)}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
+  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${guide ? `\n${GUIDE_QUESTION_RULE}` : ""}${clarificationReply(a.state, a.action)}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const input = JSON.stringify({
     DATA: {
       action: a.action,
@@ -279,7 +280,7 @@ export function buildImagePrompt(a: {
     : "";
   const axis = axisLabelRule(a.observation, mode, Boolean(a.state.pending));
   const format = numberFormatRule(a.observation, a.confirmedLabelIds) + (a.qualitative ? QUALITATIVE_RULE : "");
-  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${clarify}${clarificationReply(a.state)}${axis}${format}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
+  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${clarify}${clarificationReply(a.state, a.action)}${axis}${format}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const confirmed = new Set(a.confirmedLabelIds);
   const o = a.observation;
   const input = JSON.stringify({

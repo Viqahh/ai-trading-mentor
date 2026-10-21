@@ -1,3 +1,11 @@
+## D-80 — Tingkat materi dan Guide yang ramah pemula (22 Oktober 2026)
+- Owner meminta penjelasan/pertanyaan lebih jelas untuk pemula, serta penyesuaian Beginner/Intermediate/Expert dan Custom Rules.
+- Pilihan tingkat materi opsional dan terpisah dari explanation_style. learning_level=beginner/intermediate/expert; revisi lama tanpa field tetap valid dan mendapat dukungan beginner tanpa ditulis ulang. Default baru beginner. Ini titik awal kedalaman, bukan sertifikasi atau kenaikan level otomatis.
+- Guide mengajar satu konsep/hubungan per langkah, menjelaskan istilah dan contoh sebelum menguji. Pertanyaan menyebut objek, pembanding dan satu tujuan. Saat bingung atau belum tepat, gunakan petunjuk/contoh lebih sederhana untuk tujuan yang sama; kontrak HELP_WITH_PENDING dan penilaian D-79 tetap.
+- Instruksi tambahan tetap data tidak tepercaya, hanya gaya/permintaan pendidikan yang aman. Kebijakan bukti chart/gambar dan batas produk tetap lebih tinggi. Tidak menambah engine kurikulum, soal tetap, model call, migration, budget atau ledger.
+- Prompt teks/chart ta2-p10, tutor gambar ta3-p15; response schema tetap3, preference schema1 mendapat field opsional backward-compatible. Rollback ke kode sebelum field ini: preferensi tersimpan dengan learning_level harus ditangani oleh rilis yang memahami field tersebut saat disimpan ulang.
+- Bukti offline: enam kasus unit baru gagal pada kode lama dan PASS pada kode baru. Tambah UI save/reload tiga level dan Custom Rules; CI penuh wajib sebelum rilis. Ini membuktikan wiring/kontrak, bukan mutu semantik model nyata. Review kualitas mengikuti paket D-80.
+
 ## D-79 — Guide tetap di langkah saat user bingung atau jawaban belum tepat (22 Oktober 2026, offline)
 - **Bukti (read-only, Production `3764127a`, ta2-p8):** saat langkah 1 Guide menunggu, "bagaimana menilai struktur sy blm paham" dan "aku masih bingung" menjadi `NEW_QUESTION`: mode QUESTION, Guide tersuspend, dan pertanyaan petunjuknya tidak bisa dinilai.
 - **Akar masalah:** untuk `ASK` saat soal menunggu, kontrak hanya menawarkan jawaban yang dinilai (assessment wajib), `NEW_QUESTION` (keluar dari pelajaran) atau `NEEDS_CLARIFICATION` (pesan ambigu). Tidak ada intent "minta bantuan atas soal aktif". Selain itu `applyDraft` menaikkan langkah setelah jawaban apa pun, termasuk PARTIAL/INCORRECT.

@@ -14,6 +14,7 @@ Version 0.1 · Otoritas: perilaku mentor dan preferensi
 ```json
 {
   "schema_version": 1,
+  "learning_level": "beginner",
   "explanation_style": "balanced",
   "response_length": "concise",
   "step_by_step": true,
@@ -25,6 +26,8 @@ Version 0.1 · Otoritas: perilaku mentor dan preferensi
   "additional_instruction": ""
 }
 ```
+Tingkat materi opsional: beginner/intermediate/expert (D-80), default beginner bila field tidak ada pada revision lama. Terpisah dari gaya bahasa; user bebas memilih dan tidak naik otomatis. Beginner: istilah dan satu konsep dasar → contoh konkret → satu pertanyaan tentang yang sudah dijelaskan. Intermediate: hubungan konsep dan penerapan. Expert: asumsi, keterbatasan dan interpretasi alternatif. Saat user bingung, bantu dari prasyarat yang belum dipahami pada level mana pun; jangan mengasumsikan penguasaan dari label level.
+
 Enum styles: simple/balanced/technical. Length: concise/standard/detailed. Allowed focus_topics: market_structure, support_resistance, indicators, risk_management, psychology, price_action; unik, 0–6 pilihan. Additional instruction ≤500 karakter, plain text; bukan system prompt.
 
 Default concise: sasaran 80–160 kata, standard 160–280, detailed 280–450. Ini panduan gaya, bukan kewajiban mengisi teks. Klarifikasi atau satu pertanyaan bisa jauh lebih pendek. Hard cap server pada teks akhir: 600 kata; truncate tidak boleh menghilangkan uncertainty.

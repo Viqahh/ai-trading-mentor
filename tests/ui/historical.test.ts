@@ -6,7 +6,7 @@ import { chromium, expect as browserExpect, type Browser, type Page } from "@pla
 import { beforeAll, afterAll, beforeEach, afterEach, it, describe, expect } from "vitest";
 import { INITIAL_STATE, TEXT_ONLY_CONTEXT, RESPONSE_SCHEMA_VERSION, TurnRequest, type Envelope, type LearningState } from "@/mentor/contracts/turn";
 import { makeSnapshot, checkContextBinding, bindOutcomeState } from "@/mentor/context/historical";
-import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
+import { DEFAULT_PREFERENCES, PreferencesPut } from "@/mentor/contracts/preferences";
 import { buildPrompt } from "@/mentor/core/compile";
 import { checkDraft } from "@/mentor/core/validate";
 import { needsProvider, deterministicOutcome } from "@/mentor/core/state";
@@ -231,4 +231,31 @@ it('Production permits chart actions without the Preview hash-only instructions'
   await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();
   await browserExpect(page.getByRole('link',{name:'Unduh gambar uji (clear.png)'})).toHaveCount(0);
   expect(providerCalls).toBe(1);
+});
+
+it('learning level saves with Custom Rules, survives reload, and does not call the model',async()=>{
+  let saved={config:{...DEFAULT_PREFERENCES},revision:0};
+  await page.route('**/api/mentor/preferences',async route=>{
+    if(route.request().method()==='PUT'){
+      const input=PreferencesPut.parse(route.request().postDataJSON());
+      expect(input.expected_revision).toBe(saved.revision);
+      saved={config:input.config,revision:saved.revision+1};
+    }
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(saved)});
+  });
+  for(const [value,label] of [['intermediate','Intermediate — Menengah'],['expert','Expert — Lanjutan'],['beginner','Beginner — Pemula']] as const){
+    await page.getByRole('button',{name:'Custom Rules',exact:true}).click();
+    await page.getByRole('radio',{name:label,exact:true}).check();
+    await page.getByRole('textbox',{name:'Instruksi tambahan (opsional)'}).fill('Gunakan analogi dan contoh crypto.');
+    await page.getByRole('button',{name:'Simpan',exact:true}).click();
+    await browserExpect(page.getByRole('dialog')).toHaveCount(0);
+    expect(saved.config.learning_level).toBe(value);
+    expect(saved.config.additional_instruction).toBe('Gunakan analogi dan contoh crypto.');
+    await page.reload();
+    await page.getByRole('button',{name:'Custom Rules',exact:true}).click();
+    await browserExpect(page.getByRole('radio',{name:label,exact:true})).toBeChecked();
+    await browserExpect(page.getByRole('textbox',{name:'Instruksi tambahan (opsional)'})).toHaveValue('Gunakan analogi dan contoh crypto.');
+    await page.getByRole('button',{name:'Batal',exact:true}).click();
+  }
+  expect(providerCalls).toBe(0);
 });

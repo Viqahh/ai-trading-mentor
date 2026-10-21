@@ -1,3 +1,6 @@
+## D-80 — selesaikan CI dan review kualitas Guide sebelum uji ulang (22 Oktober 2026)
+Validasi lint/typecheck, unit, DB lokal terisolasi, UI save/reload tiga level+Custom Rules, E2E, build/trace/audit. Setelah source final hijau dan release terverifikasi, owner dapat memilih tingkat materi di Custom Rules lalu menguji satu respons. Jangan menganggap tes prompt string membuktikan bahasa model bagus atau membelanjakan kuota untuk debugging. Gunakan paket review D-80; jatah dan expiry tetap, jangan menambah otomatis.
+
 ## Antrean aktif — release D-79 yang disetujui owner (22 Oktober 2026)
 PR #2 draft. CI source 26bee81 PASS; koreksi dokumentasi selesai dan aplikasi 26bee81 sudah di-deploy ke canonical setelah build READY, enam trace dan audit secret bersih. Pemetaan alias diverifikasi. Berikutnya owner refresh lalu menguji Guide. Smoke nyata yang relevan: di langkah Guide kirim "aku masih bingung" (harus tetap di langkah yang sama, tanpa label penilaian), lalu satu jawaban sebagian benar (langkah tidak naik). Hitung saldo sebelum tiap turn seperti rencana bertahap. Catatan kebersihan tes: `tests/db/production-budget.test.ts` hanya men-disable scope di `finally`, sehingga tidak bisa diulang pada DB lokal yang sama.
 

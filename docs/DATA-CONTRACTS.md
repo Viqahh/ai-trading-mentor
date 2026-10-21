@@ -1,3 +1,6 @@
+## D-80 — tingkat materi opsional (22 Oktober 2026)
+Preferences schema1 menambah `learning_level?: beginner|intermediate|expert`; default baru beginner dan revision lama tanpa field dipahami sebagai beginner tanpa dimutasi. Field lain/expected_revision/snapshot preferensi tetap. Pilihan level bukan progress atau sertifikat; tambahan instruksi tetap untrusted data. Response schema tetap3; prompt aktif teks/chart ta2-p10 dan tutor gambar ta3-p15. Catatan versi berikut checkpoint historis.
+
 ## Kontrak aktif D-79 — 22 Oktober 2026
 `response_schema_version=3`, prompt teks/chart `ta2-p9`, tutor gambar `ta3-p14`; enum draft menambah `HELP_WITH_PENDING`. Catatan versi pada checkpoint TA1/TA3 di bawah bersifat historis. Pergantian topik dan action mode eksplisit mempertahankan kontraknya.
 

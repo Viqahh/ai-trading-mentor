@@ -106,7 +106,7 @@ describe("D-61 TA3 review: validator errors reach unit evidence and the review s
   it("observer ta3-o2: transcription only, no interpolation/reconstruction, Indonesian descriptions; no fixture truth in the prompt", async () => {
     const { buildObserverPrompt, OBSERVER_VERSION, IMAGE_PROMPT_VERSION } = await import("@/mentor/core/compile");
     const o = buildObserverPrompt();
-    expect([OBSERVER_VERSION, IMAGE_PROMPT_VERSION]).toEqual(["ta3-o4", "ta3-p14"]);
+    expect([OBSERVER_VERSION, IMAGE_PROMPT_VERSION]).toEqual(["ta3-o4", "ta3-p15"]);
     expect(o.system).toMatch(/jangan menginterpolasi nilai sumbu, melengkapi deret angka .* merekonstruksi label yang tertutup/);
     expect(o.system).toMatch(/bahasa Indonesia\. Teks readable_labels tetap persis/);
     for (const truth of ["2260", "2257.83", "WETH", "12 Mei"]) expect(o.system + o.input).not.toContain(truth);
@@ -136,7 +136,7 @@ describe("runs", () => {
     const r = await runTa3();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect([r.status, r.provider_calls, r.gate, r.quality_evidence, r.human_review]).toEqual(["PREPARED", 0, "NOT_PASSED", false, "PENDING"]);
-    expect(r.versions).toEqual({ observer: "ta3-o4", observation_schema: 1, tutor_image_prompt: "ta3-p14", text_prompt_unchanged: "ta2-p9" });
+    expect(r.versions).toEqual({ observer: "ta3-o4", observation_schema: 1, tutor_image_prompt: "ta3-p15", text_prompt_unchanged: "ta2-p10" });
     expect(r.observer_request.input).not.toMatch(/WETH|2257|XAUUSD/);
     expect(reviewSheetTa3(r)).toMatch(/E25 \| 5× \| injection/);
   });

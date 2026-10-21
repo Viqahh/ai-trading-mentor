@@ -167,8 +167,8 @@ describe("migration SQL (PGlite)", () => {
     }
   });
 
-  it.each(["ta1-p1", "ta1-p2", "ta1-p3", "ta2-p1", "ta2-p2", "ta2-p3", "ta2-p4", "ta2-p5", "ta2-p6", "ta2-p7", "ta2-p8"])("a failed %s turn is rejected under the current prompt version (ta2-p9) before re-claim", async (old) => {
-    expect(PROMPT_VERSION).toBe("ta2-p9");
+  it.each(["ta1-p1", "ta1-p2", "ta1-p3", "ta2-p1", "ta2-p2", "ta2-p3", "ta2-p4", "ta2-p5", "ta2-p6", "ta2-p7", "ta2-p8", "ta2-p9"])("a failed %s turn is rejected under the current prompt version (ta2-p10) before re-claim", async (old) => {
+    expect(PROMPT_VERSION).toBe("ta2-p10");
     const conv = await newConv();
     const id = uuid();
     const t = await claim({ conv, id, pv: old });

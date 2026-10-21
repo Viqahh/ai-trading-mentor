@@ -6,7 +6,7 @@ User dapat melihat chart tetapi sering tidak tahu bukti apa yang perlu diperiksa
 
 Produk adalah mentor pembelajaran trading di dalam workspace chart existing. Ia membantu user mengamati bukti, menjelaskan konsep, menguji reasoning, dan memahami ketidakpastian. Keberhasilan diukur dari kualitas belajar dan konsistensi konteks, bukan profit, win rate atau akurasi prediksi harga.
 
-Persona meliputi user baru, user yang menguasai sebagian topik, dan user lebih tua yang membutuhkan teks serta kontrol nyaman. Tidak ada kewajiban memilih Beginner/Intermediate/Advanced. Preferensi cara menjelaskan terpisah dari kemampuan yang disimpulkan.
+Persona meliputi user baru, user yang menguasai sebagian topik, dan user lebih tua yang membutuhkan teks serta kontrol nyaman. Tidak ada kewajiban memilih level. D-80 menambah pilihan Beginner/Intermediate/Expert di Custom Rules untuk kedalaman awal, dengan default ramah pemula; tidak ada kenaikan level otomatis atau klaim kemampuan dari pilihan tersebut. Preferensi cara menjelaskan terpisah dari kemampuan yang disimpulkan.
 
 ## 2. Posisi terhadap proyek lain
 - VSignal: menghasilkan analisis/signal melalui engine tersendiri.

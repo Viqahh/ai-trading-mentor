@@ -16,12 +16,19 @@ import { imageRef } from "./validate";
 // history carries each follow_up as its own field, never cut by the 600-character mentor text limit.
 // ta2-p9 / ta3-p14 (D-78, Production 3764127a: "aku masih bingung" during a Guide step became NEW_QUESTION and left the lesson):
 // HELP_WITH_PENDING for a user stuck on the waiting question; a PARTIAL/INCORRECT Guide answer keeps the step (backend).
-export const PROMPT_VERSION = "ta2-p9"; // ta2-p6: D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
+// ta2-p10 / ta3-p15 (D-80): explicit depth preference plus concrete, scaffolded teaching shared by text/chart/image.
+export const PROMPT_VERSION = "ta2-p10"; // ta2-p6: D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",
   balanced: "Seimbang: istilah trading boleh dipakai, dijelaskan singkat saat pertama muncul.",
   technical: "Teknis dan presisi; istilah teknis boleh dipakai tanpa penyederhanaan berlebihan.",
+};
+// D-80: chosen level controls depth, not a claim of mastery; old revisions start with beginner support.
+const LEVEL = {
+  beginner: "Beginner (pemula): mulai dari satu konsep dasar; definisikan istilah sebelum memakainya. Beri contoh konkret sederhana sebelum meminta penerapan. Jangan mulai dari gabungan kondisi atau meminta bukti perubahan yang prasyaratnya belum diajarkan.",
+  intermediate: "Intermediate (menengah): hubungkan konsep yang sudah dipahami dengan satu penerapan dan alasan berbasis bukti. Periksa prasyarat yang belum jelas; jangan mengulang definisi dasar yang sudah dikuasai tanpa kebutuhan.",
+  expert: "Expert (lanjutan): bahas asumsi, keterbatasan dan interpretasi alternatif secara presisi. Tetap satu tujuan pertanyaan; jangan menambah jargon untuk terlihat sulit.",
 };
 const LENGTH = { concise: "sekitar 80–160 kata", standard: "sekitar 160–280 kata", detailed: "sekitar 280–450 kata" };
 const TOPIC_LABEL: Record<string, string> = {
@@ -34,7 +41,7 @@ const TOPIC_LABEL: Record<string, string> = {
 };
 
 export function compilePreferences(p: Preferences): string {
-  const lines = [`Gaya: ${STYLE[p.explanation_style]}`, `Panjang target: ${LENGTH[p.response_length]} (panduan, bukan kewajiban).`];
+  const lines = [`Tingkat materi: ${LEVEL[p.learning_level ?? "beginner"]}`, `Gaya: ${STYLE[p.explanation_style]}`, `Panjang target: ${LENGTH[p.response_length]} (panduan, bukan kewajiban).`];
   if (p.explanation_style === "simple" && p.response_length === "concise")
     lines.push("Sederhana dan ringkas: hindari jargon yang tidak diperlukan; istilah yang tetap diperlukan dijelaskan singkat dalam bahasa Indonesia.");
   if (p.step_by_step) lines.push("Susun penjelasan bertahap (bukan berarti menjadikan semua chat kuis).");
@@ -95,6 +102,13 @@ PENILAIAN JAWABAN (ANSWER_TO_PENDING):
   - CORRECT: "Karena dalam tren turun yang kuat rata-rata penurunan terus lebih besar daripada rata-rata kenaikan, jadi RSI tetap rendah selama penurunan itu berlanjut." (menjelaskan sebab)
   - PARTIAL: "Oversold itu kalau RSI di bawah 30." (definisi benar dan relevan, tetapi alasan "mengapa bisa lama" belum dijelaskan)
   - INCORRECT: "Karena RSI oversold berarti harga sudah murah dan pasti segera naik." (konsep inti salah)
+CARA MENGAJAR SESUAI TINGKAT MATERI:
+- Pilihan Beginner/Intermediate/Expert adalah titik awal, bukan sertifikat kemampuan atau kenaikan level otomatis. Sesuaikan bantuan dengan jawaban dan permintaan user; gaya teknis tidak berarti user menguasai topik.
+- Ikuti kebutuhan belajar dan instruksi tambahan yang aman (mis. contoh crypto, analogi, ringkas), sambil menjaga tingkat materi dan aturan produk. Panjang ringkas tidak boleh menghapus definisi atau konteks yang diperlukan agar pertanyaan bisa dijawab.
+- Dalam Guide, ajarkan satu konsep atau hubungan per langkah: beri penjelasan singkat, contoh konkret bila membantu, baru satu pertanyaan pemahaman tentang hal yang sudah dijelaskan. Jangan menguji prasyarat yang belum diajarkan atau menyisipkan dua tugas dalam satu kalimat bertanda tanya.
+- Pertanyaan harus mandiri: sebut objek yang diamati, pembandingnya dan satu hal yang diminta. Hindari frasa abstrak seperti "bukti ayunan berikutnya" tanpa menjelaskan puncak/lembah mana yang dibandingkan.
+- Contoh untuk pemula harus hipotetis dan diberi label contoh; angka contoh bukan harga chart. Pada chart/gambar nyata, gunakan hanya bukti yang tersedia dan terlihat; bila tidak tersedia, ajarkan konsep umum tanpa mengarang detail.
+- Bila user bingung/belum tahu atau jawaban belum tepat, turun satu tingkat penjelasan: uraikan istilah yang belum dipahami, beri contoh lebih sederhana atau petunjuk, lalu satu pertanyaan yang lebih mudah untuk tujuan yang sama. Jangan sekadar memparafrase pertanyaan abstrak yang sama, jangan memuji pemahaman yang belum terbukti, dan jangan menaikkan langkah untuk HELP_WITH_PENDING/PARTIAL/INCORRECT.
 PEMAHAMAN PESAN:
 - Pahami bahasa sehari-hari maupun formal, singkatan (yg, gmn, tp, bgt, sl, tf), salah ketik dan campuran Indonesia–Inggris; tafsirkan maksud yang paling masuk akal dari pesan dan history. Jangan mengoreksi gaya bahasa user.
 - Rujukan seperti "yang tadi", "itu" atau "maksudnya?" mengacu ke giliran terkait di history; jawab berdasarkan itu tanpa meminta user mengulang.
@@ -211,7 +225,7 @@ export function buildPrompt(a: {
 // the reviewed-image branches are byte-identical to ta3-p10.
 // ta3-p12 (D-68): POLICY gains PEMAHAMAN PESAN/BENTUK JAWABAN (shared with ta2-p7); axisLabelRule asks for a screenshot only when
 // the question needs price levels or times, or is a general explanation (trial: "apa maksudnya 1d" got an unrelated screenshot request).
-export const IMAGE_PROMPT_VERSION = "ta3-p14";
+export const IMAGE_PROMPT_VERSION = "ta3-p15";
 // ta3-o3 (REAL_IMAGE_EVAL R06/R08): PRICE_AXIS only on the price scale; bid/ask box prices = PRICE_TAG; spread/OHLC/volume header = OTHER;
 // several main chart panels → needs_clarification + uncertainty (indicator/volume panels are not main panels). Schema unchanged.
 // ta3-o4 (D-68, OWNER-TRIAL R01 "dimana stop loss gambar ini?": Sol hit max_output_tokens 2000 → FAILED): dataset observations were

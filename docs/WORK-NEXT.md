@@ -1,3 +1,6 @@
+## D-80 — uji kualitas satu respons setelah refresh (22 Oktober 2026)
+Source816f7c7 sudah lolos CI39647736638 dan di-deploy ke canonical. Owner memilih Beginner dan gaya Sederhana di Custom Rules, menyimpan, lalu melanjutkan Guide existing dan meminta contoh/penjelasan sederhana. Saving rules/resume tidak memakai model. Saldo smoke dibaca sebelum uji; berhenti jika preflight tidak cukup. Jangan menambah budget otomatis, memulai ulang course berulang, atau menganggap UI/CI membuktikan kualitas mengajar. Paket review tetap pending hasil model nyata.
+
 ## D-80 — selesaikan CI dan review kualitas Guide sebelum uji ulang (22 Oktober 2026)
 Validasi lint/typecheck, unit, DB lokal terisolasi, UI save/reload tiga level+Custom Rules, E2E, build/trace/audit. Setelah source final hijau dan release terverifikasi, owner dapat memilih tingkat materi di Custom Rules lalu menguji satu respons. Jangan menganggap tes prompt string membuktikan bahasa model bagus atau membelanjakan kuota untuk debugging. Gunakan paket review D-80; jatah dan expiry tetap, jangan menambah otomatis.
 

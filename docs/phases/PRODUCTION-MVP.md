@@ -1,3 +1,5 @@
+> **D-80 release, 22 Oktober 2026:** app source816f7c7 lolos CI39647736638 (572 unit/100 DB/15 UI/3 upload/63 E2E, build dan audit bersih), build Production READY, canonical diverifikasi. Checklist kontrak/pipeline/UI selesai; kualitas semantik model nyata tetap pending uji owner. Tidak mengubah budget/ledger/expiry atau fase.
+
 > **D-80, 22 Oktober 2026 — implementasi offline:** pilihan tingkat materi opsional pada Custom Rules dan aturan Guide bertahap. [Paket review kualitas](../reviews/D80-GUIDE-CLARITY.md). Checklist aktif: unit regression6 PASS baru/FAIL lama; UI/pipeline/CI penuh pending; kualitas model nyata pending. Belum deploy perubahan D-80 atau mengubah budget/ledger.
 
 > **D-79, 22 Oktober 2026:** perbaikan Guide `26bee81` lolos CI39642379464 dan review independen28/28. Deploy exact source 26bee81 sudah READY; canonical mengarah ke build baru, enam trace/audit secret bersih. Owner dapat refresh untuk uji ulang. HELP_WITH_PENDING tanpa grading menjaga langkah dan soal aktif; PARTIAL/INCORRECT tidak maju. Bukti model nyata masih pending. Amendment smoke60 D-78 sudah dirilis sebelumnya; cap, ledger, expiry dan fase tidak berubah dalam perbaikan Guide.

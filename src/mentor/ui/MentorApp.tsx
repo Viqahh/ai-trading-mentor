@@ -622,10 +622,10 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                   <details className="ai-budget">
                     <summary>AI tersedia · {liveAccess.left.http} request API tersisa</summary>
                   <p className="small">Tersedia: {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(", ")}. Sisa jatah bersama: {liveAccess.left.http} request API ·{" "}
-                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Gagal dan perbaikan otomatis ikut mengurangi jatah.
-                    {!liveAccess.production && liveAccess.flows.includes("IMAGE") && <> <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a></>}</p>
+                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Gagal dan perbaikan otomatis ikut mengurangi jatah.</p>
                   </details>
                 )}
+                {liveAccess.left && !liveAccess.production && liveAccess.flows.includes("IMAGE") && <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a>}
                 {foreignImage ? (
                   <p>{liveAccess.trial
                     ? "Uji ini hanya menganalisis clear.png dan gambar dataset yang disetujui (dicocokkan dari isi gambar); gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar yang disetujui."

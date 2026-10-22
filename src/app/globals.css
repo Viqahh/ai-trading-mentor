@@ -200,7 +200,8 @@ details[open] > summary { margin-bottom: 6px; }
   .disclosure.chart-toggle { display: inline-flex; align-items: center; margin-left: auto; white-space: nowrap; }
   .chart-collapsed .chart-body { display: none; }
   .chart-collapsed { padding-bottom: var(--s2); }
-  .historical { margin: var(--s2) var(--s3); padding: var(--s2); gap: var(--s1); overflow: visible; }
+  .historical { margin: var(--s2) var(--s3); padding: var(--s2); gap: var(--s1); overflow: visible; grid-template-columns: minmax(0, 1fr); }
+  .historical > * { min-width: 0; }
   .historical header { font-size: 13px; }
   .historical header br { display: none; } /* symbol · tf · UTC, Historical chart data and time on one line */
   .historical header .chip { margin-left: 4px; font-size: 12px; padding: 1px 8px; }

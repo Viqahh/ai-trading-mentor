@@ -56,7 +56,9 @@ export function productionLive(env: Record<string, string | undefined>, db: Supa
       left.http = Math.min(left.http, Math.max(0, a.smoke_max_requests - s.smoke_http));
       left.usd = Math.min(left.usd, Math.max(0, a.smoke_max_cost_usd - s.smoke_committed));
     }
-    if (left.http < 2 * FLOW_GENERATIONS[flow] || left.generations < FLOW_GENERATIONS[flow] || left.usd < need)
+    if (left.usd < need)
+      refuse(`Sisa anggaran biaya AI tidak cukup${flow === "IMAGE" ? " untuk analisis gambar baru" : " untuk permintaan ini"}. Ganti percakapan tidak menambah jatah.`);
+    if (left.http < 2 * FLOW_GENERATIONS[flow] || left.generations < FLOW_GENERATIONS[flow])
       refuse("Sisa jatah AI tidak cukup. Ganti percakapan tidak menambah jatah.");
     return { a, s, left };
   };

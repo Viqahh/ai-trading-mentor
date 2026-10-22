@@ -614,9 +614,10 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                   <details className="ai-budget">
                     <summary>AI tersedia · {liveAccess.left.http} request API tersisa</summary>
                   <p className="small">Tersedia: {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(", ")}. Sisa jatah bersama: {liveAccess.left.http} request API ·{" "}
-                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Gagal dan perbaikan otomatis ikut mengurangi jatah.</p>
+                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Semua batas berlaku bersamaan; sisa panggilan model bukan jumlah jawaban yang dijamin. Gagal dan perbaikan otomatis ikut mengurangi jatah.</p>
                   </details>
                 )}
+                {liveAccess.flows.length > 0 && liveAccess.reason && !liveBlocked && <p className="small">{liveAccess.reason}</p>}
                 {liveAccess.left && !liveAccess.production && liveAccess.flows.includes("IMAGE") && <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a>}
                 {foreignImage ? (
                   <p>{liveAccess.trial
@@ -641,7 +642,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                     )}
                   </>
                 ) : liveBlocked ? (
-                  <p>{nextFlow === "CHART" ? "Chart historis tidak memakai AI nyata di preview ini. Pilih Belajar tanpa chart." : `Pesan seperti ini (${FLOW_TEXT[nextFlow]}) sedang tidak tersedia${liveAccess.reason ? `: ${liveAccess.reason}` : "."}`}</p>
+                  <p>{nextFlow === "CHART" && !liveAccess.production ? "Chart historis tidak memakai AI nyata di preview ini. Pilih Belajar tanpa chart." : `Pesan seperti ini (${FLOW_TEXT[nextFlow]}) sedang tidak tersedia${liveAccess.reason ? `: ${liveAccess.reason}` : "."}`}</p>
                 ) : null}
               </div>
             )}
@@ -680,8 +681,8 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                 </>
               ) : (
                 <>
-                  <button type="button" disabled aria-describedby="upload-reason" title={imageEnabled ? "Uji AI nyata saat ini tidak mencakup analisis gambar baru." : "Upload gambar belum diaktifkan."}>Upload image</button>
-                  <span id="upload-reason" className="sr-only">{imageEnabled ? "Uji AI nyata saat ini tidak mencakup analisis gambar baru." : "Upload gambar belum diaktifkan di server ini."}</span>
+                  <button type="button" disabled aria-describedby="upload-reason" title={imageEnabled ? liveAccess?.reason ?? "Analisis gambar baru sedang tidak tersedia." : "Upload gambar belum diaktifkan."}>Upload image</button>
+                  <span id="upload-reason" className="sr-only">{imageEnabled ? liveAccess?.reason ?? "Analisis gambar baru sedang tidak tersedia." : "Upload gambar belum diaktifkan di server ini."}</span>
                 </>
               )}
               {hasTurns && <Toggle open={modeOpen} onToggle={() => setPanel(modeOpen ? null : "mode")} controls="mode-panel" disabled={metadata} label={`Pilih mode, aktif: ${MODE_NAME[s!.mode]}`}>

@@ -19,7 +19,7 @@ let pageErrors: string[];
 beforeAll(async()=>{
   dir=mkdtempSync(path.resolve('.ta2-ui-'));
   writeFileSync(path.join(dir,'index.html'),'<div id="root"></div><script type="module" src="./app.tsx"></script>');
-  writeFileSync(path.join(dir,'app.tsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import MentorApp from '../src/mentor/ui/MentorApp';import '../src/app/globals.css';createRoot(document.getElementById('root')!).render(<React.StrictMode><MentorApp testProvider={true} historicalEnabled={new URLSearchParams(location.search).get('historical') !== 'off'} liveScope={location.search.includes('production=1')?'production':null} liveAccess={location.search.includes('production=1')?{flows:['TEXT','CHART','IMAGE','CONFIRM'],conversationId:null,reason:null,production:true}:null}/></React.StrictMode>);`);
+  writeFileSync(path.join(dir,'app.tsx'),`import React from 'react';import {createRoot} from 'react-dom/client';import MentorApp from '../src/mentor/ui/MentorApp';import '../src/app/globals.css';createRoot(document.getElementById('root')!).render(<React.StrictMode><MentorApp testProvider={true} imageEnabled={location.search.includes('production=1')} historicalEnabled={new URLSearchParams(location.search).get('historical') !== 'off'} liveScope={location.search.includes('production=1')?'production':null} liveAccess={location.search.includes('production=1')?{flows:['TEXT','CHART','IMAGE','CONFIRM'],conversationId:null,reason:null,production:true}:null}/></React.StrictMode>);`);
   const config: InlineConfig={configFile:false,root:process.cwd(),resolve:{alias:{'@':path.resolve('src')}},
     define:{'process.env.NEXT_PUBLIC_SUPABASE_URL':JSON.stringify('http://127.0.0.1:54321'),'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY':JSON.stringify('test-anon-key')},
     oxc:{jsx:{runtime:'automatic'}},server:{host:'127.0.0.1',port:0}};
@@ -66,6 +66,27 @@ beforeEach(async()=>{
 });
 afterEach(async()=>{expect(pageErrors).toEqual([]);await page?.close();});
 async function explain(){await page.getByRole('button',{name:'Muat chart historis'}).click();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();await page.getByRole('button',{name:'Explain Chart'}).click();await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();}
+it('shows the actual Production image restriction while text remains available',async()=>{
+  const reason='Sisa anggaran biaya AI tidak cukup untuk analisis gambar baru. Ganti percakapan tidak menambah jatah.';
+  await page.route('**/api/mentor/live',route=>route.fulfill({json:{flows:['TEXT','CHART','CONFIRM'],conversationId:null,reason,production:true,left:{http:12,generations:91,usd:0.1478566}}}));
+  await page.goto(`${url}?production=1`);
+  await browserExpect(page.getByText(reason,{exact:true})).toBeVisible();
+  await page.getByText('AI tersedia · 12 request API tersisa',{exact:true}).click();
+  await browserExpect(page.getByText(/Semua batas berlaku bersamaan/)).toBeVisible();
+  await browserExpect(page.getByRole('button',{name:'Upload image',exact:true})).toBeDisabled();
+  await browserExpect(page.getByRole('button',{name:'Upload image',exact:true})).toHaveAttribute('title',reason);
+  await browserExpect(page.getByRole('button',{name:'Guide Me',exact:true})).toBeEnabled();
+  expect(providerCalls).toBe(0);
+});
+it('does not describe a Production chart budget refusal as a Preview restriction',async()=>{
+  const reason='Sisa jatah AI tidak cukup. Ganti percakapan tidak menambah jatah.';
+  await page.route('**/api/mentor/live',route=>route.fulfill({json:{flows:['TEXT'],conversationId:null,reason,production:true}}));
+  await page.goto(`${url}?production=1`);
+  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await browserExpect(page.getByText(/Pesan seperti ini \(chart historis\) sedang tidak tersedia/)).toBeVisible();
+  await browserExpect(page.getByText(/Chart historis tidak memakai AI nyata di preview ini/)).toHaveCount(0);
+  expect(providerCalls).toBe(0);
+});
 it('does not offer an unavailable historical chart when the server denies display access',async()=>{
   await page.goto(`${url}?historical=off`);
   await browserExpect(page.getByRole('button',{name:'Muat chart historis'})).toHaveCount(0);

@@ -44,6 +44,25 @@ function setup(change = {}, reservation = "OK") {
 }
 
 describe("Production permit", () => {
+  it("explains an image-only cost block while text and chart remain usable, without reserving or calling AI", async () => {
+    const { live, providerFetch, order } = setup({ phase: "smoke", http: 68, smoke_http: 68,
+      generations: 34, committed: 0.8521434, smoke_committed: 0.8521434 });
+    const access = await live.access(owner);
+    expect(access.flows).toEqual(["TEXT", "CHART", "CONFIRM"]);
+    expect(access.reason).toMatch(/anggaran biaya.*analisis gambar baru/);
+    expect(access.left).toMatchObject({ http: 12, generations: 91 });
+    await expect(live.provider(owner, conv, "IMAGE", { sha256: "f".repeat(64) })).rejects.toThrow(/anggaran biaya.*analisis gambar baru/);
+    expect(providerFetch).not.toHaveBeenCalled(); expect(order).toEqual([]);
+  });
+  it("reflects off/on access without spending quota", async () => {
+    const { live, state, providerFetch, order } = setup();
+    expect((await live.access(owner)).flows).toContain("TEXT");
+    state.enabled = false;
+    expect(await live.access(owner)).toMatchObject({ flows: [], reason: expect.stringMatching(/dimatikan/) });
+    state.enabled = true;
+    expect((await live.access(owner)).flows).toContain("TEXT");
+    expect(providerFetch).not.toHaveBeenCalled(); expect(order).toEqual([]);
+  });
   it("loads the explicitly extended 80-HTTP smoke grant but rejects larger HTTP or cost grants", () => {
     const a = JSON.parse(readFileSync(approvalPath, "utf8"));
     expect(a).toMatchObject({ smoke_max_requests: 80, smoke_max_cost_usd: 1, max_requests: 250, max_cost_usd: 5, max_generations: 125, duration_days: 14 });

@@ -284,6 +284,8 @@ describe.each([{width:390,height:844},{width:375,height:560}])('mobile reading $
     await page.getByRole('button',{name:'Kirim',exact:true}).scrollIntoViewIfNeeded();
     await browserExpect(page.getByLabel('Pesan',{exact:true})).toBeInViewport();
     await browserExpect(page.getByRole('button',{name:'Kirim',exact:true})).toBeInViewport();
+    mkdirSync('.scratch/mobile-reading',{recursive:true});
+    await page.screenshot({path:`.scratch/mobile-reading/${size.width}x${size.height}.png`,fullPage:true});
     expect(pageErrors).toEqual([]);
   });
 });

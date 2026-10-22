@@ -181,7 +181,7 @@ details[open] > summary { margin-bottom: 6px; }
   .conversation { contain: none; overflow: visible; min-height: 160px; font-size: 17px; line-height: 1.65; }
   .msg { width: 100%; padding: 16px; }
   .msg p { margin: 0 0 12px; }
-  .msg p:last-child { margin-bottom: 0; }
+  .msg > div + div { margin-top: 12px; }
   .conversation .guide { font-size: 17px; line-height: 1.65; }
   .splitter, .close-mentor, .open-mentor { display: none; }
   .hub { grid-template-columns: minmax(0, 1fr); }

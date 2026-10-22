@@ -231,7 +231,8 @@ test("U08 regression 390x844: long history, reload while PENDING, long polled an
   await page.waitForTimeout(400); // request reached the server (test provider takes 5 s)
   await page.reload();
   await expect(page.getByText("Sedang diproses…")).toBeVisible();
-  // Page offset after reload (Playwright action scrolling + browser restore); the app must not change it.
+  // Read earlier history while polling: the app must not jump away from the reader's position.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const pageY = await page.evaluate(() => window.scrollY);
   const end = page.getByText(/AKHIR JAWABAN PANJANG/);
   await expect(end).toBeVisible({ timeout: 10_000 }); // PENDING → COMPLETED via polling, turns.length unchanged

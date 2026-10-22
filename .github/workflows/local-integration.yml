@@ -47,6 +47,14 @@ jobs:
         run: npm run test:db
       - name: Real component UI with mocked HTTP
         run: npm run test:ta2-ui
+      - name: Keep mobile reading screenshots (mock data only)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-reading-screenshots
+          path: .scratch/mobile-reading/*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Keyboard upload regression (three fresh browser contexts)
         run: >-
           npm run test:e2e -- --grep "TA3 image: keyboard upload" --repeat-each=3 --reporter=line

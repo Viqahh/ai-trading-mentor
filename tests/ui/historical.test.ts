@@ -270,6 +270,7 @@ describe.each([{width:390,height:844},{width:375,height:560}])('mobile reading $
     if(await page.getByRole('button',{name:'Tampilkan chart'}).isVisible()) await page.getByRole('button',{name:'Tampilkan chart'}).click();
     await page.getByRole('button',{name:'Explain Chart',exact:true}).click();
     await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();
+    await browserExpect(page.locator('.msg.ai').last()).toBeInViewport();
     const reading=await page.locator('.conversation').evaluate(e=>({height:e.clientHeight,content:e.scrollHeight,font:parseFloat(getComputedStyle(e).fontSize),line:parseFloat(getComputedStyle(e).lineHeight)}));
     expect(reading.content).toBeLessThanOrEqual(reading.height+1);
     expect(reading.font).toBeGreaterThanOrEqual(17);
@@ -281,6 +282,13 @@ describe.each([{width:390,height:844},{width:375,height:560}])('mobile reading $
     await page.locator('.ai-budget summary').click();
     await browserExpect(page.locator('.ai-budget p')).toContainText('USD 0.1479');
     await page.locator('.ai-budget summary').click();
+    await page.getByRole('button',{name:/Pilih mode/}).click();
+    await page.getByRole('button',{name:'Guide Me',exact:true}).click();
+    const active=page.getByLabel('Pertanyaan aktif');
+    await browserExpect(active).toContainText('Langkah 1');
+    expect(await active.locator('p').evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(17);
+    await active.scrollIntoViewIfNeeded();
+    await browserExpect(active).toBeInViewport();
     await page.getByRole('button',{name:'Kirim',exact:true}).scrollIntoViewIfNeeded();
     await browserExpect(page.getByLabel('Pesan',{exact:true})).toBeInViewport();
     await browserExpect(page.getByRole('button',{name:'Kirim',exact:true})).toBeInViewport();

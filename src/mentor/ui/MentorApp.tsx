@@ -222,10 +222,18 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
 
   // Statuses, not just length: PENDING → COMPLETED via polling adds the answer without a new turn.
   const turnsKey = conv?.turns.map((t) => t.status).join() ?? "";
+  const revealReply = useRef(false);
   useEffect(() => {
-    // Desktop follows new turns inside its pane. Mobile keeps the reader's position in the scrolling page.
+    // Desktop follows its pane. On mobile, a successful send opens the answer at its beginning;
+    // background polling/reload never jumps away from earlier history the person is reading.
     const c = convRef.current;
-    if (c && window.matchMedia("(min-width: 1024px)").matches) c.scrollTop = c.scrollHeight;
+    if (!c) return;
+    if (window.matchMedia("(min-width: 1024px)").matches) c.scrollTop = c.scrollHeight;
+    else if (!busy && revealReply.current) {
+      const replies = c.querySelectorAll(".msg.ai");
+      replies.item(replies.length - 1)?.scrollIntoView({ block: "start" });
+    }
+    if (!busy) revealReply.current = false;
   }, [turnsKey, busy]);
 
   // Refresh while a turn is PENDING (after Cancel or a reload mid-turn). Bounded; transient fetch errors
@@ -285,6 +293,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
       }
       setMetaChoices({});
       setPanel(null); // the answer gets the room; open panels collapse after a successful send
+      revealReply.current = true;
       await loadConv(conv.conversation_id);
     } catch (e) {
       if (ctrl.signal.aborted) {

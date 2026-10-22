@@ -1,3 +1,5 @@
+> **Readiness reconciliation, 22 October 2026:** [current evidence and exact gaps](PRODUCTION-READINESS-20261022.md). Canonical D83 build/CI verified; beginner Guide and owner mobile layout accepted within documented coverage. Actual smoke balance:12 HTTP/USD0.1478566; IMAGE preflight needs USD0.1624 and is blocked. Hosted kill-switch off/on and current-prompt chart/image acceptance remain unproven. No new model calls, budget changes or release promotion.
+
 ## Checkpoint aktual — 21 Oktober 2026, 18.22 ICT (UTC+7)
 
 Production owner sedang fase **smoke**, belum dinyatakan lulus rilis. Source app yang dibangun: `1281a195b3b48d00b6882dca23c57015c11135b9`; CI [39533875517](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39533875517) PASS: lint/typecheck, 531 unit, 100 DB, 14 UI, 3 keyboard, 63 E2E dan enam trace.

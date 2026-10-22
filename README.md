@@ -3,7 +3,7 @@ Bahasa Indonesia · status aktif 20 Oktober 2026
 
 MVP pembelajaran mencakup mentor teks, Custom Rules, Guide/Check/latihan, chart historis terstruktur dan upload gambar. M1 keamanan/biaya, M2 akun dan M3 UI telah dirilis ke Preview privat; M2/M3 CLOSED. PR [#1](https://github.com/Viqahh/ai-trading-mentor/pull/1) sudah merged ke default branch `feat/ta1-text-mentor` pada `35ae6d8`. CI source PR terakhir [39357682211](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39357682211) PASS: unit 487, DB 99, E2E 62, build/trace/audit secret.
 
-**Preview privat sudah tersedia; Production belum dirilis.** Display historis Preview dan izin AI adalah hal terpisah. Chart historis → model nyata masih diblokir; upload nyata masih berpagar gambar yang disetujui. AI tidak diaktifkan oleh merge. Baca [STATUS](docs/STATUS.md), [WORK-NEXT](docs/WORK-NEXT.md), [paket Production MVP](docs/phases/PRODUCTION-MVP.md), dan [catatan chart Preview](docs/phases/TA6-HISTORICAL-PREVIEW.md).
+**Production privat untuk akun owner sudah terpasang dan masih fase smoke.** Preview tetap terpisah. Teks, chart historis dan upload telah berjalan pada Production; penerimaan kualitas harus dibedakan menurut versi prompt. Guide pemula terbaru dan layout HP sudah ditinjau. Sisa smoke USD saat ini tidak cukup untuk analisis gambar baru; hosted kill-switch drill dan coverage chart/gambar versi terbaru belum lengkap. [Status kesiapan dan gap aktual](docs/reviews/PRODUCTION-READINESS-20261022.md), [STATUS](docs/STATUS.md), [WORK-NEXT](docs/WORK-NEXT.md). Signup tidak dibuka oleh audit atau merge.
 
 Nama kerja tetap **AI Trading Mentor**; A/URUM belum menjadi keputusan merek. Produk mengajar reasoning trading, bukan signal/eksekusi broker. VSignal dan VMax tetap proyek terpisah.
 

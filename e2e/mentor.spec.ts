@@ -218,7 +218,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { 
   });
 }
 
-test("U08 regression 390x844: long history, reload while PENDING, long polled answer stays readable in page flow", async ({ page }) => {
+test("U08 regression 390x844: long history, reload while PENDING, long polled answer stays readable inside its scrolling card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   for (let i = 1; i <= 6; i++) {
@@ -237,12 +237,14 @@ test("U08 regression 390x844: long history, reload while PENDING, long polled an
   const end = page.getByText(/AKHIR JAWABAN PANJANG/);
   await expect(end).toBeVisible({ timeout: 10_000 }); // PENDING → COMPLETED via polling, turns.length unchanged
   await page.waitForTimeout(300);
-  // D-82: the app preserves the reader's position, then the user scrolls the document to read the answer.
+  // D-83: page and chat scrolling are independent; a long answer stays inside the chat card.
   expect(await page.evaluate(() => window.scrollY)).toBe(pageY);
   const pane = await page.locator(".conversation").evaluate(c => ({
     height: c.clientHeight, content: c.scrollHeight, font: parseFloat(getComputedStyle(c).fontSize),
   }));
-  expect(pane.content).toBeLessThanOrEqual(pane.height + 1);
+  expect(pane.content).toBeGreaterThan(pane.height);
+  expect(pane.height).toBeGreaterThanOrEqual(360);
+  expect(pane.height).toBeLessThanOrEqual(600);
   expect(pane.font).toBeGreaterThanOrEqual(17);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(844);
   await end.scrollIntoViewIfNeeded();
@@ -645,9 +647,10 @@ test("TA3 image: reload mid-turn → bounded polling shows the image answer; 390
   await page.reload();
   await expect(page.getByText("Sedang diproses…")).toBeVisible();
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible({ timeout: 15_000 });
-  // D-82: a restored image answer stays in document flow; the input is reached by scrolling the page.
+  // D-83: a restored image answer stays inside the chat card; page scroll reaches its composer.
   const reading = await page.locator(".conversation").evaluate(e => ({ height: e.clientHeight, content: e.scrollHeight, font: parseFloat(getComputedStyle(e).fontSize) }));
-  expect(reading.content).toBeLessThanOrEqual(reading.height + 1);
+  expect(reading.height).toBeGreaterThanOrEqual(360);
+  expect(reading.height).toBeLessThanOrEqual(600);
   expect(reading.font).toBeGreaterThanOrEqual(17);
   await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Pesan")).toBeInViewport();

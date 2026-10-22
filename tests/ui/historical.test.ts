@@ -260,39 +260,73 @@ it('learning level saves with Custom Rules, survives reload, and does not call t
   expect(providerCalls).toBe(0);
 });
 
-// D-82: the phone uses document scroll, never a tiny nested history viewport.
-describe.each([{width:390,height:844},{width:375,height:560}])('mobile reading $width×$height',size=>{
-  it('keeps complete answers in page flow and quota details optional',async()=>{
+// D-83: page scroll moves between two cards; the bounded history scrolls independently.
+describe.each([{width:390,height:844},{width:375,height:560}])('mobile cards $width×$height',size=>{
+  it('keeps a large chart, bounded readable history, and independent page/history scrolling',async()=>{
     await page.setViewportSize(size);
     await page.route('**/api/mentor/live',route=>route.fulfill({json:{flows:['TEXT','CHART','IMAGE','CONFIRM'],conversationId:null,reason:null,production:true,left:{http:12,generations:91,usd:0.1479}}}));
     await page.goto(`${url}?production=1`);
-    await page.getByRole('button',{name:'Muat chart historis'}).click();
-    if(await page.getByRole('button',{name:'Tampilkan chart'}).isVisible()) await page.getByRole('button',{name:'Tampilkan chart'}).click();
-    await page.getByRole('button',{name:'Explain Chart',exact:true}).click();
-    await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();
+    await explain();
+    const seed=turns[0] as {envelope:Envelope};
+    const historySize=(count:number)=>{
+      turns=Array.from({length:count},(_,i)=>{
+        const id=crypto.randomUUID();
+        return {...seed,turn_id:id,client_turn_id:crypto.randomUUID(),user_message:`Riwayat mobile ${i+1}`,
+          envelope:{...seed.envelope,turn_id:id,state_version:i+1}};
+      });
+      version=count;
+    };
+    historySize(2);await page.reload();
+    await browserExpect(page.locator('.msg.ai')).toHaveCount(2);
+    await browserExpect(page.locator('.historical-canvas')).toBeVisible();
+    const dimensions=()=>page.evaluate(()=>({page:document.documentElement.scrollHeight,
+      chat:document.querySelector('.conversation')!.getBoundingClientRect().height,
+      canvas:document.querySelector('.historical-canvas')!.getBoundingClientRect().height}));
+    const before=await dimensions();
+    historySize(12);await page.reload();
+    await browserExpect(page.locator('.msg.ai')).toHaveCount(12);
+    await browserExpect(page.locator('.historical-canvas')).toBeVisible();
+    const after=await dimensions();
+    expect(Math.abs(after.page-before.page)).toBeLessThanOrEqual(2); // history must not lengthen the page
+    expect(after.chat).toBeGreaterThanOrEqual(360);expect(after.chat).toBeLessThanOrEqual(600);
+    expect(after.canvas).toBeGreaterThanOrEqual(320);
+    expect(after.page).toBeGreaterThan(size.height);
+    const history=page.getByRole('region',{name:'Riwayat percakapan'});
+    const reading=await history.evaluate(e=>({height:e.clientHeight,content:e.scrollHeight,font:parseFloat(getComputedStyle(e).fontSize),line:parseFloat(getComputedStyle(e).lineHeight)}));
+    expect(reading.content).toBeGreaterThan(reading.height+100);
+    expect(reading.font).toBeGreaterThanOrEqual(17);expect(reading.line).toBeGreaterThanOrEqual(27);
+    await history.scrollIntoViewIfNeeded();await history.focus();await history.press('Home');
+    await browserExpect.poll(()=>history.evaluate(e=>e.scrollTop)).toBe(0);
+    await browserExpect(page.getByText('Riwayat mobile 1',{exact:true})).toBeInViewport();
+    const pageY=await page.evaluate(()=>scrollY),box=(await history.boundingBox())!;
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,240);
+    await browserExpect.poll(()=>history.evaluate(e=>e.scrollTop)).toBeGreaterThan(100);
+    expect(await page.evaluate(()=>scrollY)).toBe(pageY); // wheel inside chat moves history, not the page
+    await history.press('Home');await browserExpect.poll(()=>history.evaluate(e=>e.scrollTop)).toBe(0);
+    mkdirSync('.scratch/mobile-reading',{recursive:true});
+    await page.screenshot({path:`.scratch/mobile-reading/${size.width}x${size.height}-older.png`});
+    await page.mouse.move(2,size.height/2);await page.mouse.wheel(0,-240);
+    await browserExpect.poll(()=>page.evaluate(()=>scrollY)).toBeLessThan(pageY);
+    expect(await history.evaluate(e=>e.scrollTop)).toBe(0); // page scroll leaves the history position alone
+    await page.locator('.chart').scrollIntoViewIfNeeded();
+    await browserExpect(page.getByRole('button',{name:'Sembunyikan chart'})).toBeVisible();
+    await page.screenshot({path:`.scratch/mobile-reading/${size.width}x${size.height}-chart.png`});
+    await history.scrollIntoViewIfNeeded();await history.focus();await history.press('End');
+    await browserExpect.poll(()=>history.evaluate(e=>e.scrollTop+e.clientHeight>=e.scrollHeight-2)).toBe(true);
     await browserExpect(page.locator('.msg.ai').last()).toBeInViewport();
-    const reading=await page.locator('.conversation').evaluate(e=>({height:e.clientHeight,content:e.scrollHeight,font:parseFloat(getComputedStyle(e).fontSize),line:parseFloat(getComputedStyle(e).lineHeight)}));
-    expect(reading.content).toBeLessThanOrEqual(reading.height+1);
-    expect(reading.font).toBeGreaterThanOrEqual(17);
-    expect(reading.line).toBeGreaterThanOrEqual(27);
-    expect(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight)).toBe(true);
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await browserExpect(page.locator('.ai-budget summary')).toHaveText('AI tersedia · 12 request API tersisa');
-    await browserExpect(page.locator('.ai-budget p')).toBeHidden();
-    await page.locator('.ai-budget summary').click();
-    await browserExpect(page.locator('.ai-budget p')).toContainText('USD 0.1479');
-    await page.locator('.ai-budget summary').click();
+    await browserExpect(page.locator('.ai-budget p')).toBeHidden();await page.locator('.ai-budget summary').click();
+    await browserExpect(page.locator('.ai-budget p')).toContainText('USD 0.1479');await page.locator('.ai-budget summary').click();
     await page.getByRole('button',{name:/Pilih mode/}).click();
+    await browserExpect(page.locator('.chart')).toBeVisible();
     await page.getByRole('button',{name:'Guide Me',exact:true}).click();
-    const active=page.getByLabel('Pertanyaan aktif');
-    await browserExpect(active).toContainText('Langkah 1');
+    const active=page.getByLabel('Pertanyaan aktif');await browserExpect(active).toContainText('Langkah 1');
     expect(await active.locator('p').evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(17);
-    await active.scrollIntoViewIfNeeded();
-    await browserExpect(active).toBeInViewport();
+    await active.scrollIntoViewIfNeeded();await browserExpect(active).toBeInViewport();
     await page.getByRole('button',{name:'Kirim',exact:true}).scrollIntoViewIfNeeded();
     await browserExpect(page.getByLabel('Pesan',{exact:true})).toBeInViewport();
     await browserExpect(page.getByRole('button',{name:'Kirim',exact:true})).toBeInViewport();
-    mkdirSync('.scratch/mobile-reading',{recursive:true});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:`.scratch/mobile-reading/${size.width}x${size.height}.png`,fullPage:true});
     expect(pageErrors).toEqual([]);
   });

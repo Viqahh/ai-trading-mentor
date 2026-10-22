@@ -1,7 +1,7 @@
 "use client";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
 import type { Action, Envelope, LearningState } from "../contracts/turn";
 import { activeQuestionTurnId } from "./pending";
@@ -99,9 +99,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number; historicalEnabled?: boolean }) {
   const [mentorPct, setMentorPct] = useState(SPLIT.start);
   const [mentorOpen, setMentorOpen] = useState(true);
-  // Mobile chart collapse: the user's choice wins; until then the chart is open only while it is the context in use
-  // and the screen is tall enough (a short phone or an open keyboard collapses it).
-  const short = useSyncExternalStore(onShortChange, () => matchMedia(SHORT).matches, () => false);
+  // Separate mobile cards have their own room; only context or an explicit toggle collapses the chart.
   const [chartPick, setChartPick] = useState<boolean | null>(null);
   const [ctxOpen, setCtxOpen] = useState(false); // mobile: snapshot details behind "Detail"
   const mainRef = useRef<HTMLElement>(null);
@@ -222,18 +220,11 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
 
   // Statuses, not just length: PENDING → COMPLETED via polling adds the answer without a new turn.
   const turnsKey = conv?.turns.map((t) => t.status).join() ?? "";
-  const revealReply = useRef(false);
+  const followLatest = useRef(true);
   useEffect(() => {
-    // Desktop follows its pane. On mobile, a successful send opens the answer at its beginning;
-    // background polling/reload never jumps away from earlier history the person is reading.
+    // Scroll history inside its card, never the page. Preserve an older message being read during polling.
     const c = convRef.current;
-    if (!c) return;
-    if (window.matchMedia("(min-width: 1024px)").matches) c.scrollTop = c.scrollHeight;
-    else if (!busy && revealReply.current) {
-      const replies = c.querySelectorAll(".msg.ai");
-      replies.item(replies.length - 1)?.scrollIntoView({ block: "start" });
-    }
-    if (!busy) revealReply.current = false;
+    if (c && (window.matchMedia("(min-width: 1024px)").matches || busy || followLatest.current)) c.scrollTop = c.scrollHeight;
   }, [turnsKey, busy]);
 
   // Refresh while a turn is PENDING (after Cancel or a reload mid-turn). Bounded; transient fetch errors
@@ -267,6 +258,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
         : null;
     req = { ...req, contexts: req.contexts ?? (req.action === "EXIT_GUIDE" ? [] : imageCtx ?? (useChart && snapshot ? selectors([snapshot.context]) : [])) };
     const sentImage = req.contexts?.[0]?.source_type === "UPLOADED_IMAGE" ? req.contexts[0].attachment_id : null;
+    followLatest.current = true;
     setBusy(req);
     setFailed(null);
     setNotice(null);
@@ -293,7 +285,6 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
       }
       setMetaChoices({});
       setPanel(null); // the answer gets the room; open panels collapse after a successful send
-      revealReply.current = true;
       await loadConv(conv.conversation_id);
     } catch (e) {
       if (ctrl.signal.aborted) {
@@ -387,7 +378,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   const metadata = s?.pending?.kind === "METADATA"; // only RESOLVE or Keluar until answered
   const draftAtt = conv?.draft ?? null;
   const activeImage = !draftAtt && imageId ? conv?.images?.find((i) => i.snapshot_id === imageId) ?? null : null;
-  const chartOpen = chartPick ?? (!short && useChart && !draftAtt && !activeImage);
+  const chartOpen = chartPick ?? (useChart && !draftAtt && !activeImage);
   // The reading used by the latest answer on this image = the compatible observation the server reuses.
   const activeObsId = activeImage ? [...(conv?.turns ?? [])].reverse().find((t) => imageOf(t)?.snapshot_id === activeImage.snapshot_id && t.envelope?.image?.observation_id)?.envelope?.image?.observation_id : null;
   const activeObservation = activeImage?.observations.find((o) => o.id === activeObsId) ?? null;
@@ -528,7 +519,8 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             </div>
           </div>
 
-          <div className="conversation" aria-live="polite" ref={convRef}>
+          <div className="conversation" aria-live="polite" role="region" aria-label="Riwayat percakapan" tabIndex={0} ref={convRef}
+            onScroll={(e) => { const c = e.currentTarget; followLatest.current = c.scrollHeight - c.scrollTop - c.clientHeight < 48; }}>
             {!hasTurns && (
               <div className="welcome">
                 {!conv && !notice && <p className="muted" role="status">Memuat percakapan…</p>}
@@ -715,8 +707,6 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   );
 }
 
-const SHORT = "(max-width: 1023px) and (max-height: 719px)";
-const onShortChange = (cb: () => void) => { const q = matchMedia(SHORT); q.addEventListener("change", cb); return () => q.removeEventListener("change", cb); };
 
 function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, image }: { t: Turn; hub: boolean; retry: TurnReq | null; onRetry: (r: TurnReq) => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean; image?: ImageView }) {
   const c = t.envelope?.content;

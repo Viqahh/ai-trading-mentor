@@ -70,7 +70,7 @@ it('shows the actual Production image restriction while text remains available',
   const reason='Sisa anggaran biaya AI tidak cukup untuk analisis gambar baru. Ganti percakapan tidak menambah jatah.';
   await page.route('**/api/mentor/live',route=>route.fulfill({json:{flows:['TEXT','CHART','CONFIRM'],conversationId:null,reason,production:true,left:{http:12,generations:91,usd:0.1478566}}}));
   await page.goto(`${url}?production=1`);
-  await browserExpect(page.getByText(reason,{exact:true})).toBeVisible();
+  await browserExpect(page.getByRole('status',{name:'Status AI'}).getByText(reason,{exact:true})).toBeVisible();
   await page.getByText('AI tersedia · 12 request API tersisa',{exact:true}).click();
   await browserExpect(page.getByText(/Semua batas berlaku bersamaan/)).toBeVisible();
   await browserExpect(page.getByRole('button',{name:'Upload image',exact:true})).toBeDisabled();

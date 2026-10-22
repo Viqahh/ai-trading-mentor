@@ -645,6 +645,11 @@ test("TA3 image: reload mid-turn → bounded polling shows the image answer; 390
   await page.reload();
   await expect(page.getByText("Sedang diproses…")).toBeVisible();
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible({ timeout: 15_000 });
+  // D-82: a restored image answer stays in document flow; the input is reached by scrolling the page.
+  const reading = await page.locator(".conversation").evaluate(e => ({ height: e.clientHeight, content: e.scrollHeight, font: parseFloat(getComputedStyle(e).fontSize) }));
+  expect(reading.content).toBeLessThanOrEqual(reading.height + 1);
+  expect(reading.font).toBeGreaterThanOrEqual(17);
+  await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Pesan")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

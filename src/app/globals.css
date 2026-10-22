@@ -166,9 +166,7 @@ details[open] > summary { margin-bottom: 6px; }
 .login label { display: grid; gap: 4px; }
 .login input { min-height: 44px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; }
 
-/* ---------------------------------------------------------------- tablet/mobile: chart on top (collapsible), mentor below
-   Budget at 390×844: compact mentor chrome (one-row head, one-row context) so the conversation is the largest region;
-   the chart can collapse to its header (symbol · timeframe · Historical chart data · time). */
+/* ---------------------------------------------------------------- tablet/mobile: collapsible chart, document-scrolling chat */
 @media (max-width: 1023px) {
   .topbar { padding: var(--s1) var(--s3); gap: var(--s2); min-height: 52px; }
   .nav a { padding: 0 var(--s2); font-size: 14px; }
@@ -176,25 +174,27 @@ details[open] > summary { margin-bottom: 6px; }
   .logo i { display: none; } /* "AI Mentor": logo, Workspace, Learning Hub and the account fit one row (sketch) */
   .account > summary { width: 40px; height: 40px; min-height: 40px; }
   .badge.warn { font-size: 11px; padding: 2px 8px; order: 5; }
-  /* One viewport normally; only when an open chart (min 200 px: tabs + header + canvas) and the mentor (chrome + 100 px)
-     cannot both fit does the page scroll, by exactly the overflow — neither the chart nor the chat is crushed. */
-  .workspace { display: flex; flex-direction: column; }
-  .workspace > .chart { flex: 0 1 auto; min-height: 0; }
-  .workspace > .chart.has-chart:not(.chart-collapsed) { min-height: 200px; }
-  .workspace > .panel { flex: 1 1 0; min-height: auto; } /* min-content = head + context + 100 px + composer */
-  .panel { grid-template-rows: auto auto minmax(100px, 1fr) auto; }
-  .conversation { contain: size; } /* its history never inflates the panel's minimum; it scrolls inside its row */
-  .workspace.mentor-closed .panel { display: grid; } /* collapse is a desktop control; the mentor always stays on mobile */
+  /* D-82: mobile reads as a document. History grows the page rather than sharing a fixed viewport with the chart. */
+  .app { display: block; height: auto; min-height: 100dvh; }
+  .workspace, .hub { display: block; }
+  .panel, .workspace.mentor-closed .panel { display: flex; flex-direction: column; min-height: 0; }
+  .conversation { contain: none; overflow: visible; min-height: 160px; font-size: 17px; line-height: 1.65; }
+  .msg { width: 100%; padding: 16px; }
+  .msg p { margin: 0 0 12px; }
+  .msg p:last-child { margin-bottom: 0; }
+  .conversation .guide { font-size: 17px; line-height: 1.65; }
   .splitter, .close-mentor, .open-mentor { display: none; }
   .hub { grid-template-columns: minmax(0, 1fr); }
 
-  /* Chart: capped, scrolls inside itself (never the page); collapsible to its header. */
-  .chart { max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--line); grid-template-rows: auto auto auto; }
+  /* The complete chart stays in page flow; collapse remains available. */
+  .chart { max-height: none; overflow: visible; border-bottom: 1px solid var(--line); grid-template-rows: auto auto auto; }
+  .chart-body { overflow: visible; }
   .greeting { padding: var(--s3) var(--s3) 0; }
   .greeting .eyebrow { display: none; }
   .greeting h2 { font-size: 15px; }
   .has-chart .greeting { display: none; } /* the chart header names what is shown */
-  .tabs { padding: var(--s2) var(--s3) 0; }
+  .tabs { padding: var(--s2) var(--s3) 0; flex-wrap: wrap; overflow: visible; }
+  .tabs button { flex-shrink: 0; max-width: 100%; }
   .chart-empty { display: none; } /* no chart yet: greeting + chart picker only, the mentor gets the room */
   .has-chart .tabs button[aria-pressed="true"] { display: none; } /* already loaded: the row holds the switch + collapse */
   .disclosure.chart-toggle { display: inline-flex; align-items: center; margin-left: auto; white-space: nowrap; }
@@ -205,7 +205,7 @@ details[open] > summary { margin-bottom: 6px; }
   .historical header br { display: none; } /* symbol · tf · UTC, Historical chart data and time on one line */
   .historical header .chip { margin-left: 4px; font-size: 12px; padding: 1px 8px; }
   .historical header .small { white-space: nowrap; }
-  .historical-canvas { height: clamp(120px, 18dvh, 170px); min-height: 0; }
+  .historical-canvas { height: 200px; min-height: 200px; }
   /* While a composer panel (Mode / Detail gambar / Periksa label) is open, it gets the chart's room; closing it brings the chart back. */
   .workspace.composer-open .chart { display: none; }
 
@@ -225,17 +225,14 @@ details[open] > summary { margin-bottom: 6px; }
   .context-card:not(.open) .ctx-more { display: none; }
   .ctx-foot .ta4 { font-size: 12px; }
   .ctx-foot .chip.gold { font-size: 11px; padding: 1px 6px; }
-  .composer { padding: var(--s2) var(--s3); }
-  .composer textarea { height: 48px; min-height: 44px; }
+  .composer { padding: var(--s3) var(--s3) calc(var(--s4) + env(safe-area-inset-bottom, 0px)); }
+  .composer textarea { height: 72px; min-height: 56px; font-size: 16px; }
+  .ai-budget { margin: 0; }
+  .ai-budget summary { min-height: 44px; padding: 8px 12px; cursor: pointer; }
   .welcome h2 { font-size: 19px; }
 }
 /* Short viewports (small phones, or a phone with the keyboard open: interactive-widget=resizes-content):
    while typing, the chart yields its room to the conversation and comes back on blur. */
-@media (max-width: 1023px) and (max-height: 719px) {
-  .chart { max-height: 34dvh; } /* opened by choice on a short screen; the mentor keeps chrome + 100 px (see .workspace) */
-  .historical-canvas { height: clamp(90px, 16dvh, 170px); }
-}
 @media (max-width: 1023px) and (max-height: 560px) {
   .workspace:has(.composer textarea:focus) .chart { display: none; }
-  .composer textarea { height: 44px; }
 }

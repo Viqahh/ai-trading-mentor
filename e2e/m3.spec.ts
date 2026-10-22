@@ -1,5 +1,5 @@
 // TA6 M3 workspace UI (test provider): navigation + shared history, desktop split (keyboard, drag, limits, collapse),
-// mobile stacked layout without page scroll, account menu, AI-off and loading states. Mechanics only, not mentor quality.
+// mobile document scrolling, account menu, AI-off and loading states. Mechanics only, not mentor quality.
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -82,7 +82,7 @@ test("desktop split: starts at 30%, keyboard and pointer move it within 24–50%
   await expect(panel(page).getByRole("button", { name: "Tutup mentor" })).toBeFocused();
 });
 
-test("mobile 390x844: chart on top (capped), mentor below, one viewport (no page scroll), composer reachable; a composer panel takes the chart's room", async ({ page }) => {
+test("mobile 390x844: chart on top, readable mentor below, page scroll reaches composer; a composer panel takes the chart's room", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
@@ -93,10 +93,11 @@ test("mobile 390x844: chart on top (capped), mentor below, one viewport (no page
     chartTop: document.querySelector(".chart")!.getBoundingClientRect().top, chartH: document.querySelector(".chart")!.getBoundingClientRect().height,
     panelTop: document.querySelector(".panel")!.getBoundingClientRect().top,
   }));
-  expect(m.page).toBeLessThanOrEqual(m.vh); // no long page
+  expect(m.page).toBeGreaterThan(m.vh); // D-82: history grows the page
   expect(m.overflowX).toBe(false);
   expect(m.chartTop).toBeLessThan(m.panelTop); // chart above the mentor
-  expect(m.chartH).toBeLessThanOrEqual(844 * 0.4 + 1);
+  expect(m.chartH).toBeGreaterThanOrEqual(200);
+  await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Pesan")).toBeInViewport();
   await expect(page.getByRole("separator")).toHaveCount(0);
   await panel(page).getByRole("button", { name: /Pilih mode/ }).click();
@@ -140,7 +141,7 @@ test("mobile comfort: the chart collapses (automatically on short screens), the 
   await expect(page.locator(".historical")).toBeVisible();
   for (let i = 1; i <= 3; i++) await ask(page, `Ruang ${i}: apa itu support?`);
   const conv = () => page.locator(".conversation").evaluate((e) => e.getBoundingClientRect().height);
-  const fits = () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
   const hide = page.getByRole("button", { name: "Sembunyikan chart" });
   await expect(hide).toHaveAttribute("aria-expanded", "true");
   expect(await conv()).toBeGreaterThanOrEqual(200);
@@ -162,6 +163,7 @@ test("mobile comfort: the chart collapses (automatically on short screens), the 
   await page.reload();
   await expect(page.getByRole("button", { name: "Tampilkan chart" })).toHaveAttribute("aria-expanded", "false"); // auto-collapsed
   expect(await fits()).toBe(true);
+  await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Pesan")).toBeInViewport();
   expect(await conv()).toBeGreaterThanOrEqual(120);
   await page.getByLabel("Pesan").fill("Pesan panjang ".repeat(60));
@@ -180,7 +182,7 @@ test("mobile comfort: the chart collapses (automatically on short screens), the 
 });
 
 // e28b5ff review: a chart opened on purpose on a short screen left the conversation ~24 px. The user's choice keeps a usable
-// chart (canvas visible) and a conversation of ≥ 100 px; if both cannot fit, the page scrolls by the overflow only.
+// chart and readable chat remain accessible. D-82 replaces the old bounded-overflow rule with natural page scroll.
 test("short screen, chart opened on purpose: the conversation keeps ≥ 100 px (manual open, resize without reload, focus/blur, Detail)", async ({ page }) => {
   const room = () => page.evaluate(() => {
     const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
@@ -192,13 +194,17 @@ test("short screen, chart opened on purpose: the conversation keeps ≥ 100 px (
     const m = await room();
     expect.soft(m.conv, `${label}: conversation`).toBeGreaterThanOrEqual(100);
     expect.soft(m.canvas, `${label}: chart canvas`).toBeGreaterThanOrEqual(90);
-    expect.soft(m.pageOverflow, `${label}: page scroll is bounded`).toBeLessThanOrEqual(120);
+    expect.soft(m.pageOverflow, `${label}: history grows the page`).toBeGreaterThan(0);
+    const natural = await page.locator(".conversation").evaluate(e => ({height:e.clientHeight, content:e.scrollHeight, font:parseFloat(getComputedStyle(e).fontSize)}));
+    expect.soft(natural.content, label).toBeLessThanOrEqual(natural.height + 1);
+    expect.soft(natural.font, label).toBeGreaterThanOrEqual(17);
     expect.soft(m.overflowX, label).toBe(false);
     await expect(panel(page).getByText("Untuk belajar, bukan rekomendasi jual atau beli.")).toBeVisible();
     await expect(panel(page).getByLabel("Konteks aktif")).toContainText("Historical chart data");
     await expect(page.getByRole("button", { name: "Sembunyikan chart" })).toBeVisible();
     await panel(page).getByRole("button", { name: "Kirim" }).scrollIntoViewIfNeeded(); // the bounded page scroll reaches the composer
-    await expect(page.getByLabel("Pesan")).toBeInViewport();
+    await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
     await expect(panel(page).getByRole("button", { name: "Kirim" })).toBeInViewport();
     await page.evaluate(() => scrollTo(0, 0));
   };
@@ -212,7 +218,7 @@ test("short screen, chart opened on purpose: the conversation keeps ≥ 100 px (
   await usable("375×560 manual open");
   // 3. Focus then blur the textarea; open the context Detail.
   await page.getByLabel("Pesan").focus();
-  expect.soft((await room()).pageOverflow, "typing: the chart yields, one viewport").toBeLessThanOrEqual(0);
+  await expect(page.locator(".chart")).toBeHidden();
   await page.getByLabel("Pesan").blur();
   await usable("after focus/blur");
   await panel(page).getByLabel("Konteks aktif").getByRole("button", { name: "Detail" }).click();
@@ -222,11 +228,11 @@ test("short screen, chart opened on purpose: the conversation keeps ≥ 100 px (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Sembunyikan chart" }).click();
   await page.getByRole("button", { name: "Tampilkan chart" }).click();
-  expect.soft((await room()).pageOverflow, "390×844: one viewport").toBeLessThanOrEqual(0);
+  expect.soft((await room()).overflowX, "390×844").toBe(false);
   await page.setViewportSize({ width: 375, height: 560 });
   await expect(page.getByRole("button", { name: "Sembunyikan chart" })).toHaveAttribute("aria-expanded", "true");
   await usable("844 → 560 without reload");
   await page.setViewportSize({ width: 390, height: 667 });
   await usable("390×667");
-  expect.soft((await room()).pageOverflow, "390×667: one viewport").toBeLessThanOrEqual(0);
+  expect.soft((await room()).overflowX, "390×667").toBe(false);
 });

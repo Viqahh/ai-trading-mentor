@@ -223,9 +223,9 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   // Statuses, not just length: PENDING → COMPLETED via polling adds the answer without a new turn.
   const turnsKey = conv?.turns.map((t) => t.status).join() ?? "";
   useEffect(() => {
-    // Scroll only the conversation pane; scrolling the page would push the composer off-screen on small viewports.
+    // Desktop follows new turns inside its pane. Mobile keeps the reader's position in the scrolling page.
     const c = convRef.current;
-    if (c) c.scrollTop = c.scrollHeight;
+    if (c && window.matchMedia("(min-width: 1024px)").matches) c.scrollTop = c.scrollHeight;
   }, [turnsKey, busy]);
 
   // Refresh while a turn is PENDING (after Cancel or a reload mid-turn). Bounded; transient fetch errors
@@ -610,9 +610,12 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                   </div>
                 )}
                 {liveAccess.left && liveAccess.flows.length > 0 && (
+                  <details className="ai-budget">
+                    <summary>AI tersedia · {liveAccess.left.http} request API tersisa</summary>
                   <p className="small">Tersedia: {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(", ")}. Sisa jatah bersama: {liveAccess.left.http} request API ·{" "}
                     {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Gagal dan perbaikan otomatis ikut mengurangi jatah.
                     {!liveAccess.production && liveAccess.flows.includes("IMAGE") && <> <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a></>}</p>
+                  </details>
                 )}
                 {foreignImage ? (
                   <p>{liveAccess.trial

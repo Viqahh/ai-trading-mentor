@@ -218,7 +218,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { 
   });
 }
 
-test("U08 regression 390x844: long history, reload while PENDING, long polled answer stays reachable in the pane", async ({ page }) => {
+test("U08 regression 390x844: long history, reload while PENDING, long polled answer stays readable in page flow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   for (let i = 1; i <= 6; i++) {
@@ -236,15 +236,18 @@ test("U08 regression 390x844: long history, reload while PENDING, long polled an
   const end = page.getByText(/AKHIR JAWABAN PANJANG/);
   await expect(end).toBeVisible({ timeout: 10_000 }); // PENDING → COMPLETED via polling, turns.length unchanged
   await page.waitForTimeout(300);
-  // The test never scrolls the page: the composer must already be visible and the answer's end reachable inside the pane.
+  // D-82: the app preserves the reader's position, then the user scrolls the document to read the answer.
   expect(await page.evaluate(() => window.scrollY)).toBe(pageY);
-  await expect(page.getByLabel("Pesan")).toBeInViewport();
-  const pane = await page.evaluate(() => {
-    const c = document.querySelector(".conversation")!;
-    return { atBottom: c.scrollTop + c.clientHeight >= c.scrollHeight - 2, scrollable: c.scrollHeight > c.clientHeight };
-  });
-  expect(pane).toEqual({ atBottom: true, scrollable: true });
+  const pane = await page.locator(".conversation").evaluate(c => ({
+    height: c.clientHeight, content: c.scrollHeight, font: parseFloat(getComputedStyle(c).fontSize),
+  }));
+  expect(pane.content).toBeLessThanOrEqual(pane.height + 1);
+  expect(pane.font).toBeGreaterThanOrEqual(17);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(844);
+  await end.scrollIntoViewIfNeeded();
   await expect(end).toBeInViewport();
+  await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
 });
 
 test("active guide and quota error: chat retains space at 1024x768", async ({ page }) => {

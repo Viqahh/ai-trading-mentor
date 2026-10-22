@@ -215,7 +215,7 @@ describe.each([{width:1440,height:900},{width:1024,height:768},{width:390,height
     await browserExpect(page.locator('.candle-table table')).toBeVisible();await browserExpect(page.getByRole('link',{name:'TradingView Lightweight Charts™'})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     await page.keyboard.press('Enter'); // collapse before viewport measurement/screenshot
-    await page.locator('.panel').scrollIntoViewIfNeeded();await browserExpect(page.getByLabel('Pesan',{exact:true})).toBeInViewport();
+    await page.getByLabel('Pesan',{exact:true}).scrollIntoViewIfNeeded();await browserExpect(page.getByLabel('Pesan',{exact:true})).toBeInViewport();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     mkdirSync('docs/uat/ta2',{recursive:true});await page.screenshot({path:`docs/uat/ta2/${size.width}x${size.height}.png`,fullPage:true});
     await page.setViewportSize({width:size.width-20,height:size.height});await page.waitForTimeout(50);
@@ -258,4 +258,32 @@ it('learning level saves with Custom Rules, survives reload, and does not call t
     await page.getByRole('button',{name:'Batal',exact:true}).click();
   }
   expect(providerCalls).toBe(0);
+});
+
+// D-82: the phone uses document scroll, never a tiny nested history viewport.
+describe.each([{width:390,height:844},{width:375,height:560}])('mobile reading $width×$height',size=>{
+  it('keeps complete answers in page flow and quota details optional',async()=>{
+    await page.setViewportSize(size);
+    await page.route('**/api/mentor/live',route=>route.fulfill({json:{flows:['TEXT','CHART','IMAGE','CONFIRM'],conversationId:null,reason:null,production:true,left:{http:12,generations:91,usd:0.1479}}}));
+    await page.goto(`${url}?production=1`);
+    await page.getByRole('button',{name:'Muat chart historis'}).click();
+    if(await page.getByRole('button',{name:'Tampilkan chart'}).isVisible()) await page.getByRole('button',{name:'Tampilkan chart'}).click();
+    await page.getByRole('button',{name:'Explain Chart',exact:true}).click();
+    await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();
+    const reading=await page.locator('.conversation').evaluate(e=>({height:e.clientHeight,content:e.scrollHeight,font:parseFloat(getComputedStyle(e).fontSize),line:parseFloat(getComputedStyle(e).lineHeight)}));
+    expect(reading.content).toBeLessThanOrEqual(reading.height+1);
+    expect(reading.font).toBeGreaterThanOrEqual(17);
+    expect(reading.line).toBeGreaterThanOrEqual(27);
+    expect(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await browserExpect(page.locator('.ai-budget summary')).toHaveText('AI tersedia · 12 request API tersisa');
+    await browserExpect(page.locator('.ai-budget p')).toBeHidden();
+    await page.locator('.ai-budget summary').click();
+    await browserExpect(page.locator('.ai-budget p')).toContainText('USD 0.1479');
+    await page.locator('.ai-budget summary').click();
+    await page.getByRole('button',{name:'Kirim',exact:true}).scrollIntoViewIfNeeded();
+    await browserExpect(page.getByLabel('Pesan',{exact:true})).toBeInViewport();
+    await browserExpect(page.getByRole('button',{name:'Kirim',exact:true})).toBeInViewport();
+    expect(pageErrors).toEqual([]);
+  });
 });

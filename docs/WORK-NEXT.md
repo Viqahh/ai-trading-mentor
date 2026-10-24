@@ -3,7 +3,7 @@ Menggantikan antrean smoke lama.
 
 **Rilis kode: SELESAI 24 Okt** — canonical di `dpl_8iZ8o6ZRKxN8ar6Df3ZvYBjApsv2` (source `6666e5e`); rollback alias ke `dpl_39j6deKg…` (572d93d, layanan owner). Detail di STATUS.
 
-**Onboarding supervisor:** butuh SMTP kustom di Supabase Auth Production, diisi owner lewat dashboard:
+**Onboarding supervisor:** SMTP dan akses canonical siap (24 Okt, lihat STATUS); menunggu supervisor mendaftar di /signup. Kebutuhan awal: SMTP kustom di Supabase Auth Production, diisi owner lewat dashboard:
 - host, port, username dan password/app password SMTP;
 - alamat dan nama pengirim yang terverifikasi di penyedia SMTP; layanan gratis boleh, tidak ada pembelian.
 

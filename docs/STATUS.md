@@ -7,6 +7,13 @@
 - Staged tanpa sesi app: login tampil, `/api/mentor/live` 401, `/` → login, `/signup` "Pendaftaran belum dibuka".
 - Canonical https://ai-trading-mentor-production.vercel.app dialihkan ke `dpl_8iZ8o6ZR…`; SSO tetap aktif (302 tanpa sesi). Deployment CLI tanpa metadata git; bukti SHA = tree bersih saat deploy.
 - Rollback: alias canonical ke `dpl_39j6deKg36LsGaUoN4F3JjJd1EbZ` (572d93d). Ini memulihkan layanan owner pada DB yang sama, bukan akses supervisor.
+- **Onboarding supervisor, tahap akses (24 Okt):**
+  - SMTP kustom Gmail (`smtp.gmail.com:465`, pengirim `sa…@gmail.com`, nama "AI Trading Mentor", 30 email/jam; password tidak dibaca).
+  - Email uji reset ke owner diproses Supabase (`recovery_sent_at` 12:20:12 UTC); penerimaan dan tautan menunggu konfirmasi owner.
+  - `MENTOR_SIGNUP_ALLOWLIST` Production = hanya email supervisor. Build `dpl_AE1ZJLmTP347oEdGqWFxU54M6PCH` (source sama dengan 6666e5e; 6 trace, audit nihil) menjadi canonical.
+  - Guard canonical sebelum SSO diubah: tanpa sesi `/` dan `/learn` → login; live/preferences/conversations/snapshots 401; signup alamat lain → jawaban generik, Auth tetap 1 akun.
+  - Vercel `ssoProtection` diubah dari `all` ke `all_except_custom_domains`: canonical `/login` dan `/signup` 200, `/` → `/login`, API 401; URL deployment, alias team dan Preview tetap 302 SSO. Rollback proteksi: `deploymentType: all`.
+  - Akun supervisor belum ada; tidak ada password, verifikasi atau consent yang dibuat atas namanya.
 - **Belum terbukti hosted:** perilaku runtime baru dengan sesi akun (sesi app owner di browser uji sudah habis), dua akun, kill switch, dan respons nyata. Tidak ada call model.
 
 > **D-85 — beta dua akun, 24 Oktober 2026 (implementasi + tes mock; belum deploy saat dicatat).** Satu scope/ledger Production untuk owner + supervisor; smoke sub-cap dihapus; consent per akun. Lokal: lint/typecheck, unit 576, UI 19, DB 100 (Postgres nyata: 25 reservasi paralel dua akun berhenti tepat di total, pemakaian sebelumnya ikut dihitung, isolasi percakapan), E2E 63, build + 6 trace + audit secret PASS. Regression utama gagal pada e5172f3 (supervisor ditolak, owner berhenti di 80 HTTP smoke walau total tersisa 170). Ledger Production sebelum perubahan: 68 HTTP / 34 generation / USD0.8521434.

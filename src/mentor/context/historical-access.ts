@@ -6,7 +6,7 @@ import { productionTarget } from "../core/production-target";
 export function historicalAccess(userId?: string | null, env: Record<string, string | undefined> = process.env): boolean {
   if (!env.VERCEL_ENV && env.NODE_ENV !== "production") return true;
   if (env.VERCEL_ENV === "production") return env.MENTOR_HISTORICAL_PRODUCTION_ENABLED === "true"
-    && !!userId && productionTarget(env)?.ownerId === userId;
+    && !!userId && !!productionTarget(env)?.memberIds.includes(userId.toLowerCase());
   if (env.VERCEL_ENV !== "preview" || env.MENTOR_HISTORICAL_PREVIEW_ENABLED !== "true"
     || !env.VERCEL_PROJECT_ID || env.VERCEL_PROJECT_ID !== env.MENTOR_PREVIEW_PROJECT_ID) return false;
   const users = z.array(z.uuid()).min(1).safeParse(env.MENTOR_HISTORICAL_PREVIEW_USERS?.split(",").map((id) => id.trim().toLowerCase()));

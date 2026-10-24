@@ -6,13 +6,14 @@ import { loadAppApproval, loadProductionApproval, loadRealImageApproval } from "
 import type { ProviderRequest } from "@/mentor/providers/gemini";
 
 const owner = "11111111-1111-4111-8111-111111111111", conv = "33333333-3333-4333-8333-333333333333";
+const sup = "44444444-4444-4444-8444-444444444444", third = "55555555-5555-4555-8555-555555555555";
 const env = { NODE_ENV: "production", VERCEL_ENV: "production", VERCEL_PROJECT_ID: "prod", VERCEL_URL: "mentor.vercel.app",
-  MENTOR_PRODUCTION_PROJECT_ID: "prod", MENTOR_PRODUCTION_OWNER_ID: owner, MENTOR_PRODUCTION_SUPABASE_REF: "abcdefghijklmnopqrst",
+  MENTOR_PRODUCTION_PROJECT_ID: "prod", MENTOR_PRODUCTION_OWNER_ID: owner, MENTOR_PRODUCTION_MEMBER_IDS: sup, MENTOR_PRODUCTION_SUPABASE_REF: "abcdefghijklmnopqrst",
   NEXT_PUBLIC_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co", MENTOR_APP_ORIGIN: "https://mentor.vercel.app",
   MENTOR_PRODUCTION_LIVE: "on", MENTOR_PRIMARY_MODEL: "gpt-6-luna", MENTOR_OBSERVER_MODEL: "gpt-6-sol",
   MENTOR_HISTORICAL_PRODUCTION_ENABLED: "true", MENTOR_IMAGE_ENABLED: "true", OPENAI_API_KEY: "sk-test-not-real" };
-const initial = () => ({ enabled: true, consented_at: "2026-10-20T00:00:00Z", expires_at: "2026-11-03T00:00:00Z", phase: "owner",
-  max_http: 250, max_generations: 125, max_usd: 5, http: 0, generations: 0, committed: 0, smoke_http: 0, smoke_committed: 0 });
+const initial = () => ({ enabled: true, consented_at: "2026-10-20T00:00:00Z" as string | null, expires_at: "2026-11-03T00:00:00Z",
+  max_http: 250, max_generations: 125, max_usd: 5, http: 0, generations: 0, committed: 0 });
 let dir: string, approvalPath: string;
 beforeEach(() => { mkdirSync(".scratch", { recursive: true }); dir = mkdtempSync(".scratch/production-live-"); approvalPath = `${dir}/approval.json`;
   writeFileSync(approvalPath, readFileSync("evals/openai-approval-production.json")); });
@@ -21,13 +22,15 @@ const request = (): ProviderRequest => ({ model: "gpt-6-luna", system: "system",
   jsonSchema: { type: "object", properties: {}, required: [], additionalProperties: false } });
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 function setup(change = {}, reservation = "OK") {
+  // Shared totals in `state`; consent per account (D-85), like mentor_production_state(p_owner).
   const state = { ...initial(), ...change }, order: string[] = [];
+  const consents: Record<string, string | null> = { [owner]: state.consented_at, [sup]: null };
   const dbFetch = vi.fn(async (url: RequestInfo | URL, opts?: RequestInit) => {
     const path = new URL(String(url)).pathname, body = JSON.parse(String(opts?.body || "{}"));
-    if (path.endsWith("/mentor_production_state")) return json(state);
+    if (path.endsWith("/mentor_production_state")) return json({ ...state, consented_at: body.p_owner === owner ? state.consented_at : consents[body.p_owner] ?? null });
+    if (path.endsWith("/mentor_production_consent")) { consents[body.p_owner] = "2026-10-24T00:00:00Z"; return json("OK"); }
     if (path.endsWith("/mentor_production_reserve")) { order.push(`reserve:${body.p_http}`); return json(reservation); }
     if (path.endsWith("/mentor_ai_record_usage")) return json(null);
-    if (path.endsWith("/mentor_ai_scopes")) return json(null);
     throw new Error(`Unexpected DB request ${path}`);
   });
   const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, "test-service-key", { global: { fetch: dbFetch }, auth: { persistSession: false } });
@@ -40,17 +43,16 @@ function setup(change = {}, reservation = "OK") {
       usage: { input_tokens: 100, output_tokens: 20, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 120 } });
   });
   vi.stubGlobal("fetch", providerFetch);
-  return { db, state, dbFetch, providerFetch, order, live: productionLive(env, db, { approvalPath })! };
+  return { db, state, consents, dbFetch, providerFetch, order, live: productionLive(env, db, { approvalPath })! };
 }
 
 describe("Production permit", () => {
   it("explains an image-only cost block while text and chart remain usable, without reserving or calling AI", async () => {
-    const { live, providerFetch, order } = setup({ phase: "smoke", http: 68, smoke_http: 68,
-      generations: 34, committed: 0.8521434, smoke_committed: 0.8521434 });
+    const { live, providerFetch, order } = setup({ http: 68, generations: 34, committed: 4.9 });
     const access = await live.access(owner);
     expect(access.flows).toEqual(["TEXT", "CHART", "CONFIRM"]);
     expect(access.reason).toMatch(/anggaran biaya.*analisis gambar baru/);
-    expect(access.left).toMatchObject({ http: 12, generations: 91 });
+    expect(access.left).toMatchObject({ http: 182, generations: 91 });
     await expect(live.provider(owner, conv, "IMAGE", { sha256: "f".repeat(64) })).rejects.toThrow(/anggaran biaya.*analisis gambar baru/);
     expect(providerFetch).not.toHaveBeenCalled(); expect(order).toEqual([]);
   });
@@ -63,25 +65,45 @@ describe("Production permit", () => {
     expect((await live.access(owner)).flows).toContain("TEXT");
     expect(providerFetch).not.toHaveBeenCalled(); expect(order).toEqual([]);
   });
-  it("loads the explicitly extended 80-HTTP smoke grant but rejects larger HTTP or cost grants", () => {
+  it("loads the two-member grant without a smoke sub-cap; a leftover smoke field, another member count or larger totals fail closed", () => {
     const a = JSON.parse(readFileSync(approvalPath, "utf8"));
-    expect(a).toMatchObject({ smoke_max_requests: 80, smoke_max_cost_usd: 1, max_requests: 250, max_cost_usd: 5, max_generations: 125, duration_days: 14 });
-    for (const change of [{ smoke_max_requests: 81 }, { smoke_max_cost_usd: 1.01 }]) {
+    expect(a).toMatchObject({ production_members: 2, max_requests: 250, max_cost_usd: 5, max_generations: 125, duration_days: 14 });
+    expect(a).not.toHaveProperty("smoke_max_requests");
+    for (const change of [{ smoke_max_requests: 80 }, { production_members: 3 }, { max_requests: 251 }, { max_generations: 126 }]) {
       writeFileSync(approvalPath, JSON.stringify({ ...a, ...change }));
       expect(loadProductionApproval(approvalPath).approval).toBeNull();
     }
   });
-  it("allows smoke at 58/80, enforces worst-case room at 78/80, and forwards the same cap to the DB", async () => {
-    const { live, state, providerFetch, dbFetch } = setup({ phase: "smoke", smoke_http: 58, http: 58, generations: 29, committed: 0.7299376, smoke_committed: 0.7299376 });
+  it("past the old 80-HTTP smoke ceiling both accounts keep the total room; worst case at 247/250 is refused; no smoke/phase sent to the DB", async () => {
+    const { live, state, providerFetch, dbFetch } = setup({ http: 100, generations: 50, committed: 1.3 });
     expect((await live.access(owner)).flows).toContain("TEXT");
     await (await live.provider(owner, conv, "TEXT", null))(request());
     const bodies = dbFetch.mock.calls.filter(([u]) => String(u).endsWith("/mentor_production_reserve")).map(([, o]) => JSON.parse(String(o?.body)));
-    expect(bodies.every(b => b.p_smoke_requests === 80 && b.p_smoke_cost === 1 && b.p_max_requests === 250 && b.p_max_cost === 5)).toBe(true);
-    state.smoke_http = 78;
-    state.http = 78;
+    expect(bodies.length).toBe(2);
+    for (const b of bodies) {
+      expect(b).toMatchObject({ p_owner: owner, p_max_requests: 250, p_max_generations: 125, p_max_cost: 5 });
+      expect(Object.keys(b).filter((k) => /smoke|phase/.test(k))).toEqual([]);
+    }
+    state.http = 247;
     providerFetch.mockClear();
     await expect(live.provider(owner, conv, "TEXT", null)).rejects.toThrow(/jatah/);
     expect(providerFetch).not.toHaveBeenCalled();
+  });
+  it("the supervisor gets access with its own consent; the owner's consent is not inherited; a third account is refused before any DB call", async () => {
+    const { live, consents, dbFetch, providerFetch } = setup({ http: 68, generations: 34, committed: 0.8521434 });
+    expect(await live.access(sup)).toMatchObject({ flows: [], consentRequired: true, production: true });
+    await expect(live.provider(sup, conv, "TEXT", null)).rejects.toThrow(/Setujui/);
+    await live.consent!(sup);
+    expect(consents[sup]).not.toBeNull();
+    const access = await live.access(sup);
+    expect(access.flows).toEqual(["TEXT", "CHART", "IMAGE", "CONFIRM"]);
+    expect(access.left).toMatchObject({ http: 182, generations: 91 }); // the same shared remainder as the owner
+    expect((await live.access(owner)).left).toEqual(access.left);
+    const before = dbFetch.mock.calls.length;
+    await expect(live.access(third)).resolves.toMatchObject({ flows: [], reason: expect.stringMatching(/akun yang diizinkan/) });
+    await expect(live.provider(third, conv, "TEXT", null)).rejects.toThrow(/akun yang diizinkan/);
+    await expect(live.consent!(third)).rejects.toThrow(/akun yang diizinkan/);
+    expect(dbFetch.mock.calls.length).toBe(before); expect(providerFetch).not.toHaveBeenCalled();
   });
   it.each([{ VERCEL_ENV: "preview" }, { MENTOR_PRODUCTION_LIVE: "off" }, { MENTOR_PRODUCTION_PROJECT_ID: "other" },
     { MENTOR_TEST_PROVIDER: "1" }, { MENTOR_FALLBACK_ENABLED: "true" }, { OPENAI_API_KEY: "" }])("never activates on unsafe config %j", change => {
@@ -105,7 +127,7 @@ describe("Production permit", () => {
     expect(await live.access(owner)).toMatchObject({ flows: [], consentRequired: true, production: true, conversationId: null });
     await expect(live.provider(owner, conv, "TEXT", null)).rejects.toThrow(/Setujui/);
     const before = dbFetch.mock.calls.length;
-    await expect(live.provider("other", conv, "TEXT", null)).rejects.toThrow(/akun owner/);
+    await expect(live.provider(third, conv, "TEXT", null)).rejects.toThrow(/akun yang diizinkan/);
     expect(dbFetch.mock.calls.length).toBe(before); expect(providerFetch).not.toHaveBeenCalled();
     state.consented_at = initial().consented_at;
     expect((await live.access(owner)).flows).toEqual(["TEXT", "CHART", "IMAGE", "CONFIRM"]);
@@ -121,14 +143,13 @@ describe("Production permit", () => {
     expect(bodies.map(b => b.p_run_id)).toEqual([conv, conv, second, second]);
     expect(bodies.every(b => b.p_max_requests === 250 && b.p_max_cost === 5)).toBe(true);
   });
-  it("a provider constructed earlier cannot send after a DB kill switch or phase change", async () => {
+  it("a provider constructed earlier cannot send after a DB kill switch", async () => {
     const { live, providerFetch, order } = setup({}, "DISABLED");
     const provider = await live.provider(owner, conv, "TEXT", null);
     await expect(provider(request())).rejects.toThrow(/DISABLED/);
     expect(providerFetch).not.toHaveBeenCalled(); expect(order).toEqual(["reserve:COUNT"]);
   });
-  it.each([{ http: 249 }, { committed: 4.999 }, { generations: 124 }, { phase: "smoke", smoke_http: 79 },
-    { phase: "smoke", smoke_committed: 0.999 }])("refuses an insufficient aggregate or smoke budget %j", async change => {
+  it.each([{ http: 249 }, { committed: 4.999 }, { generations: 124 }])("refuses an insufficient shared total %j", async change => {
     const { live, providerFetch } = setup(change);
     await expect(live.provider(owner, conv, "TEXT", null)).rejects.toThrow(/jatah/);
     expect(providerFetch).not.toHaveBeenCalled();

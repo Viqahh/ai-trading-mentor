@@ -2,51 +2,98 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+// Real additive SQL on PGlite (all migrations in order). D-85: owner + supervisor share one Production scope and ledger;
+// consent per account; the smoke sub-cap is retired.
 const pg = new PGlite();
 const owner = "11111111-1111-4111-8111-111111111111", other = "22222222-2222-4222-8222-222222222222";
-const first = crypto.randomUUID(), second = crypto.randomUUID(), foreign = crypto.randomUUID();
-const defaults = () => [owner, crypto.randomUUID(), "COUNT", "OWNER-PRODUCTION-TEXT#1", first, "owner", "gpt-6-luna", 0.01, 2, 0.02, 250, 125, 5, 40, 1, "{}"];
+const sup = "33333333-3333-4333-8333-333333333333";
+const first = crypto.randomUUID(), second = crypto.randomUUID(), foreign = crypto.randomUUID(), supConv = crypto.randomUUID();
+// p_owner, p_id, p_http, p_unit, p_run_id, p_model, p_reserved, p_need_requests, p_need_usd, p_max_requests, p_max_generations, p_max_cost, p_detail
+const defaults = () => [owner, crypto.randomUUID(), "COUNT", "OWNER-PRODUCTION-TEXT#1", first, "gpt-6-luna", 0.01, 2, 0.02, 250, 125, 5, "{}"];
 async function reserve(changes: Record<number, unknown> = {}) {
   const values = defaults(); for (const [k, v] of Object.entries(changes)) values[Number(k)] = v as string;
   return (await pg.query<{ r: string }>(`select mentor_production_reserve(${values.map((_, i) => "$" + (i + 1)).join(",")}) r`, values)).rows[0].r;
 }
-const state = async () => (await pg.query<{ s: { http: number; committed: number; smoke_http: number } }>("select mentor_production_state($1) s", [owner])).rows[0].s;
+const asSup = (changes: Record<number, unknown> = {}) => reserve({ 0: sup, 4: supConv, ...changes });
+type St = { http: number; generations: number; committed: number; consented_at: string | null } | null;
+const state = async (u = owner) => (await pg.query<{ s: St }>("select mentor_production_state($1) s", [u])).rows[0].s;
+const consent = async (u: string) => (await pg.query<{ r: string }>("select mentor_production_consent($1) r", [u])).rows[0].r;
+const http = async () => Number((await pg.query<{ n: number }>("select count(*)::int n from mentor_ai_requests")).rows[0].n);
+const BASE = `create role anon; create role authenticated; create role service_role; create schema auth;
+  create table auth.users(id uuid primary key); grant usage on schema public to anon, authenticated, service_role;`;
+const migrations = readdirSync("supabase/migrations").sort();
 
 beforeAll(async () => {
-  await pg.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
-    create table auth.users(id uuid primary key); insert into auth.users values ('${owner}'), ('${other}');
-    grant usage on schema public to anon, authenticated, service_role;`);
-  for (const f of readdirSync("supabase/migrations").sort()) await pg.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
-  await pg.query("insert into mentor_conversations(id,owner_id,state) values ($1,$2,'{}'),($3,$2,'{}'),($4,$5,'{}')", [first, owner, second, foreign, other]);
+  await pg.exec(BASE + `insert into auth.users values ('${owner}'), ('${other}'), ('${sup}');`);
+  for (const f of migrations) await pg.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+  await pg.query("insert into mentor_conversations(id,owner_id,state) values ($1,$2,'{}'),($3,$2,'{}'),($4,$5,'{}'),($6,$7,'{}')",
+    [first, owner, second, foreign, other, supConv, sup]);
 }, 40000);
 beforeEach(async () => {
   await pg.exec("begin");
   await pg.query(`insert into mentor_ai_scopes(prefix,enabled,scope_http,scope_generations,flow_http,max_usd,consented_at,
-    production_owner_id,production_activated_at,production_expires_at,production_phase)
-    values('OWNER-PRODUCTION',true,250,125,'{}',5,now(),$1,now(),now()+interval '14 days','owner')`, [owner]);
+    production_owner_id,production_activated_at,production_expires_at,production_phase,production_member_ids)
+    values('OWNER-PRODUCTION',true,250,125,'{}',5,now(),$1,now(),now()+interval '14 days','smoke',array[$2]::uuid[])`, [owner, sup]);
+  await pg.query("insert into mentor_production_consents(user_id) values ($1)", [owner]);
 });
 afterEach(async () => { await pg.exec("rollback"); });
 afterAll(async () => { await pg.close(); });
 
 describe("Production budget with real additive SQL", () => {
-  it("continues the same smoke ledger past 60 HTTP, stops at 80, and preserves activation", async () => {
-    await pg.exec("update mentor_ai_scopes set production_phase='smoke' where prefix='OWNER-PRODUCTION'");
-    const before = (await pg.query("select production_activated_at,production_expires_at,consented_at from mentor_ai_scopes where prefix='OWNER-PRODUCTION'")).rows[0];
-    for (let i = 0; i < 58; i++) expect(await reserve({ 5: "smoke", 13: 60 })).toBe("OK");
-    expect((await state()).smoke_http).toBe(58);
-    for (let i = 0; i < 11; i++) {
-      expect(await reserve({ 5: "smoke", 13: 80 })).toBe("OK");
-      expect(await reserve({ 2: "GENERATE", 5: "smoke", 8: 1, 13: 80 })).toBe("OK");
-    }
-    expect(await reserve({ 5: "smoke", 13: 80 })).toBe("SMOKE");
-    expect(await state()).toMatchObject({ http: 80, smoke_http: 80 });
-    expect((await pg.query("select production_activated_at,production_expires_at,consented_at from mentor_ai_scopes where prefix='OWNER-PRODUCTION'")).rows[0]).toEqual(before);
+  it("owner and supervisor share one total, including usage from before the change; a new conversation adds nothing", async () => {
+    for (let i = 0; i < 3; i++) expect(await reserve()).toBe("OK"); // earlier owner usage
+    expect(await consent(sup)).toBe("OK");
+    expect(await state(sup)).toMatchObject({ http: 3, committed: 0.03 }); // the supervisor sees the same spent total
+    expect(await asSup()).toBe("OK");
+    expect(await reserve({ 4: second })).toBe("OK");
+    expect(await state(owner)).toMatchObject({ http: 5, committed: 0.05 });
+    await pg.exec("update mentor_ai_scopes set scope_http=6 where prefix='OWNER-PRODUCTION'");
+    expect(await asSup({ 7: 1 })).toBe("OK");
+    expect(await reserve({ 4: second, 7: 1 })).toBe("REQUESTS"); // the shared total is exhausted for both
+    expect(await asSup({ 7: 1 })).toBe("REQUESTS");
+    expect(await http()).toBe(6);
   });
-  it("rejects smoke limits above 80 HTTP or USD1 without a ledger write", async () => {
-    expect(await reserve({ 5: "smoke", 13: 81 })).toBe("INVALID");
-    expect(await reserve({ 5: "smoke", 13: 80, 14: 1.01 })).toBe("INVALID");
-    expect((await state()).http).toBe(0);
+  it("the retired smoke sub-cap no longer stops either account; the smoke overload is gone; new lines are runner production", async () => {
+    await pg.exec("insert into mentor_ai_requests(id,http,unit,run_id,runner,model,reserved_usd) select gen_random_uuid(),'COUNT','OWNER-PRODUCTION-TEXT#1',$$x$$,'production-smoke','gpt-6-luna',0.001 from generate_series(1,80)");
+    expect(await consent(sup)).toBe("OK");
+    expect(await reserve({ 6: 0.001, 8: 0.001 })).toBe("OK"); // past the old 80-HTTP smoke ceiling
+    expect(await asSup({ 6: 0.001, 8: 0.001 })).toBe("OK");
+    expect((await pg.query("select distinct runner from mentor_ai_requests where runner <> 'production-smoke'")).rows).toEqual([{ runner: "production" }]);
+    await expect(pg.query("select mentor_production_reserve($1,gen_random_uuid(),'COUNT','OWNER-PRODUCTION-TEXT#1',$2,'smoke','gpt-6-luna',0.01,2,0.02,250,125,5,80,1,'{}')",
+      [owner, first])).rejects.toThrow(/does not exist/);
   });
+  it("consent is per account: the owner's consent is not inherited; a supervisor consent records only the supervisor", async () => {
+    expect((await state(sup))!.consented_at).toBeNull();
+    expect(await asSup()).toBe("CONSENT");
+    expect(await consent(sup)).toBe("OK");
+    expect(await consent(sup)).toBe("OK"); // idempotent, timestamp kept
+    expect((await pg.query("select user_id from mentor_production_consents order by user_id")).rows).toEqual([{ user_id: owner }, { user_id: sup }]);
+    expect(await asSup()).toBe("OK");
+  });
+  it("a third account (no membership) is refused before any ledger line, and cannot consent", async () => {
+    expect(await state(other)).toBeNull();
+    expect(await reserve({ 0: other, 4: foreign })).toBe("MEMBER");
+    expect(await consent(other)).toBe("MEMBER");
+    expect((await pg.query("select count(*)::int n from mentor_production_consents where user_id=$1", [other])).rows[0]).toEqual({ n: 0 });
+    await pg.exec("update mentor_ai_scopes set production_member_ids='{}' where prefix='OWNER-PRODUCTION'");
+    expect(await consent(sup)).toBe("MEMBER"); // removing the member closes access at once
+    expect(await http()).toBe(0);
+  });
+  it("migration keeps the owner's earlier consent as the owner's own record and grants no one else", async () => {
+    const pre = new PGlite();
+    try {
+      await pre.exec(BASE + `insert into auth.users values ('${owner}'), ('${sup}');`);
+      const at = migrations.indexOf("20261024000001_production_two_accounts.sql");
+      for (const f of migrations.slice(0, at)) await pre.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+      await pre.query(`insert into mentor_ai_scopes(prefix,enabled,scope_http,scope_generations,flow_http,max_usd,consented_at,
+        production_owner_id,production_activated_at,production_expires_at,production_phase)
+        values('OWNER-PRODUCTION',true,250,125,'{}',5,'2026-10-21T11:27:22.34Z',$1,now(),now()+interval '14 days','smoke')`, [owner]);
+      for (const f of migrations.slice(at)) await pre.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+      expect((await pre.query("select user_id, consented_at from mentor_production_consents")).rows)
+        .toEqual([{ user_id: owner, consented_at: new Date("2026-10-21T11:27:22.34Z") }]);
+      expect((await pre.query("select production_member_ids from mentor_ai_scopes")).rows).toEqual([{ production_member_ids: [] }]);
+    } finally { await pre.close(); }
+  }, 40000);
   it("pins mentor function lookup without elevating privileges", async () => {
     const { rows } = await pg.query<{ name: string; config: string[] | null; elevated: boolean }>(`select p.proname as name, p.proconfig as config, p.prosecdef as elevated
       from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'mentor_%'`);
@@ -61,72 +108,59 @@ describe("Production budget with real additive SQL", () => {
       create function caller.hashtext(text) returns integer language plpgsql as $$begin raise exception 'caller helper executed'; end$$;
       set local search_path=caller,pg_catalog,public;`);
     expect(await reserve()).toBe("OK");
-    expect((await state()).http).toBe(1);
-  });
-  it("shares one budget across conversations and never resets it on a new conversation", async () => {
-    expect(await reserve()).toBe("OK");
-    expect(await reserve({ 4: second })).toBe("OK");
-    expect(await state()).toMatchObject({ http: 2, committed: 0.02 });
-    await pg.exec("update mentor_ai_scopes set scope_http=2 where prefix='OWNER-PRODUCTION'");
-    expect(await reserve({ 4: second })).toBe("REQUESTS");
-    expect((await state()).http).toBe(2);
+    expect((await state())!.http).toBe(1);
   });
   it.each([
     ["kill switch", "enabled=false", "DISABLED"],
     ["expired", "production_expires_at=now()-interval '1 second'", "DISABLED"],
     ["not started", "production_activated_at=now()+interval '1 hour'", "DISABLED"],
     ["over 14 days", "production_expires_at=now()+interval '15 days'", "DISABLED"],
-    ["no consent", "consented_at=null", "CONSENT"],
-    ["smoke phase changed after provider creation", "production_phase='smoke'", "PHASE"],
-  ])("rechecks %s before every HTTP, with no ledger line", async (_label, change, result) => {
+  ])("rechecks %s before every HTTP of both accounts, with no ledger line", async (_label, change, result) => {
+    await consent(sup);
     await pg.exec(`update mentor_ai_scopes set ${change} where prefix='OWNER-PRODUCTION'`);
     expect(await reserve()).toBe(result);
-    expect((await state()).http).toBe(0);
+    expect(await asSup()).toBe(result);
+    expect(await consent(other)).toBe("MEMBER");
+    expect(await http()).toBe(0);
   });
-  it("rejects another account, foreign conversation, unknown unit and invalid limits", async () => {
-    expect(await reserve({ 0: other })).toBe("OWNER");
+  it("rejects a foreign conversation, unknown unit and invalid limits", async () => {
     expect(await reserve({ 4: foreign })).toBe("OWNER");
+    expect(await reserve({ 4: supConv })).toBe("OWNER"); // the owner cannot spend through the supervisor's conversation
     expect(await reserve({ 3: "CLOUD-PREVIEW-TEXT#1" })).toBe("UNIT");
-    expect(await reserve({ 10: 251 })).toBe("INVALID");
-    expect(await reserve({ 7: -1 })).toBe("INVALID");
-    expect((await state()).http).toBe(0);
+    expect(await reserve({ 9: 251 })).toBe("INVALID");
+    expect(await reserve({ 6: -1 })).toBe("INVALID");
+    expect(await reserve({ 11: 5.01 })).toBe("INVALID");
+    expect(await http()).toBe(0);
   });
   it("checks room for COUNT plus GENERATE, actual generations and unknown-usage reservations", async () => {
     await pg.exec("update mentor_ai_scopes set scope_http=1 where prefix='OWNER-PRODUCTION'");
     expect(await reserve()).toBe("REQUESTS");
     await pg.exec("update mentor_ai_scopes set scope_http=250,scope_generations=1 where prefix='OWNER-PRODUCTION'");
-    expect(await reserve({ 2: "GENERATE", 8: 1 })).toBe("OK");
+    expect(await reserve({ 2: "GENERATE", 7: 1 })).toBe("OK");
     expect(await reserve()).toBe("GENERATIONS");
-    expect((await state()).committed).toBe(0.01);
+    expect((await state())!.committed).toBe(0.01);
     await pg.exec("update mentor_ai_scopes set scope_generations=125,max_usd=0.02 where prefix='OWNER-PRODUCTION'");
     expect(await reserve()).toBe("COST");
   });
-  it("enforces smoke caps inside the total and retains smoke spending after promotion", async () => {
-    await pg.exec("update mentor_ai_scopes set production_phase='smoke' where prefix='OWNER-PRODUCTION'");
-    expect(await reserve({ 5: "smoke", 13: 2 })).toBe("OK");
-    expect(await reserve({ 5: "smoke", 13: 2 })).toBe("SMOKE");
-    expect(await reserve({ 5: "smoke", 14: 0.015 })).toBe("SMOKE");
-    await pg.exec("update mentor_ai_scopes set production_phase='owner' where prefix='OWNER-PRODUCTION'");
-    expect(await reserve({ 4: second })).toBe("OK");
-    expect(await state()).toMatchObject({ http: 2, smoke_http: 1, committed: 0.02 });
-  });
   it("duplicate request ids do not send again; recorded usage is immutable and replaces only its reservation", async () => {
     const id = crypto.randomUUID();
-    expect(await reserve({ 1: id, 7: 0.5, 9: 0.5 })).toBe("OK");
+    expect(await reserve({ 1: id, 6: 0.5, 8: 0.5 })).toBe("OK");
     expect(await reserve({ 1: id })).toBe("DUPLICATE");
     await pg.query("select mentor_ai_record_usage($1,'OK',0.1,'{}')", [id]);
     await pg.query("select mentor_ai_record_usage($1,'OK',0,'{}')", [id]);
     expect(await state()).toMatchObject({ http: 1, committed: 0.1 });
   });
-  it("keeps old Preview conversation binding and denies browser roles access to new RPCs", async () => {
+  it("keeps old Preview conversation binding and denies browser roles the Production RPCs and consents", async () => {
     await pg.exec("insert into mentor_ai_scopes(prefix,enabled,scope_http,scope_generations,flow_http) values('OLD',true,14,7,'{\"TEXT\":4}')");
     const q = `select mentor_ai_reserve($1,'COUNT','OLD-TEXT#1','OLD',$2,'test','gpt-6-luna',0.01,1,0.01,10000,10000,'{}') r`;
     expect((await pg.query<{ r: string }>(q, [crypto.randomUUID(), first])).rows[0].r).toBe("OK");
     expect((await pg.query<{ r: string }>(q, [crypto.randomUUID(), second])).rows[0].r).toBe("BOUND");
     for (const role of ["anon", "authenticated"]) {
-      await pg.exec("savepoint browser_role"); await pg.exec(`set local role ${role}`);
-      await expect(pg.query("select mentor_production_state($1)", [owner])).rejects.toThrow(/permission denied/);
-      await pg.exec("rollback to savepoint browser_role");
+      for (const sql of ["select mentor_production_state($1)", "select mentor_production_consent($1)", "select * from mentor_production_consents where user_id=$1"]) {
+        await pg.exec("savepoint browser_role"); await pg.exec(`set local role ${role}`);
+        await expect(pg.query(sql, [owner])).rejects.toThrow(/permission denied/);
+        await pg.exec("rollback to savepoint browser_role");
+      }
     }
   });
 });

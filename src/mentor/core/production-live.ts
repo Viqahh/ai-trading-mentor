@@ -9,12 +9,12 @@ import { FLOW_GENERATIONS, modelGuard, type Flow, type LiveAccess, type LivePerm
 import { productionTarget } from "./production-target";
 
 export const PRODUCTION_APPROVAL_PATH = "evals/openai-approval-production.json";
-type State = { enabled: boolean; consented_at: string | null; expires_at: string; phase: "smoke" | "owner";
-  max_http: number; max_generations: number; max_usd: number; http: number; generations: number; committed: number;
-  smoke_http: number; smoke_committed: number };
+type State = { enabled: boolean; consented_at: string | null; expires_at: string;
+  max_http: number; max_generations: number; max_usd: number; http: number; generations: number; committed: number };
 function refuse(message: string): never { throw new MentorError("FEATURE_UNAVAILABLE", message); }
 
-/** Owner-only Production. Preview grants, bare keys and a caller-provided identity cannot activate it. */
+/** Production for the owner and configured members (D-85): one shared scope/ledger, consent per account. Preview grants,
+ * bare keys and a caller-provided identity cannot activate it. */
 export function productionLive(env: Record<string, string | undefined>, db: SupabaseClient,
   o: { approvalPath?: string } = {}): LivePermit | null {
   const target = productionTarget(env);
@@ -22,10 +22,9 @@ export function productionLive(env: Record<string, string | undefined>, db: Supa
     || env.MENTOR_TEST_PROVIDER === "1" || env.MENTOR_FALLBACK_ENABLED === "true") return null;
   const key = env.OPENAI_API_KEY;
   const state = async (userId: string): Promise<State> => {
-    if (userId !== target.ownerId) refuse("AI Production hanya tersedia untuk akun owner yang diizinkan.");
+    if (!target.memberIds.includes(userId.toLowerCase())) refuse("AI Production hanya tersedia untuk akun yang diizinkan.");
     const { data, error } = await db.rpc("mentor_production_state", { p_owner: userId });
-    if (error || !data || data.enabled !== true || !["smoke", "owner"].includes(data.phase))
-      refuse("AI Production belum aktif, telah kedaluwarsa, atau sedang dimatikan.");
+    if (error || !data || data.enabled !== true) refuse("AI Production belum aktif, telah kedaluwarsa, atau sedang dimatikan.");
     return data;
   };
   const room = async (userId: string, flow: Flow, displayState?: State) => {
@@ -52,10 +51,6 @@ export function productionLive(env: Record<string, string | undefined>, db: Supa
     const left = { http: Math.max(0, Math.min(a.max_requests, s.max_http) - s.http),
       generations: Math.max(0, Math.min(a.max_generations, s.max_generations) - s.generations),
       usd: Math.max(0, Math.min(a.max_cost_usd, s.max_usd) - s.committed) };
-    if (s.phase === "smoke") {
-      left.http = Math.min(left.http, Math.max(0, a.smoke_max_requests - s.smoke_http));
-      left.usd = Math.min(left.usd, Math.max(0, a.smoke_max_cost_usd - s.smoke_committed));
-    }
     if (left.usd < need)
       refuse(`Sisa anggaran biaya AI tidak cukup${flow === "IMAGE" ? " untuk analisis gambar baru" : " untuk permintaan ini"}. Ganti percakapan tidak menambah jatah.`);
     if (left.http < 2 * FLOW_GENERATIONS[flow] || left.generations < FLOW_GENERATIONS[flow])
@@ -79,20 +74,19 @@ export function productionLive(env: Record<string, string | undefined>, db: Supa
     },
     async consent(userId) {
       await state(userId);
-      const { error } = await db.from("mentor_ai_scopes").update({ consented_at: new Date().toISOString() })
-        .eq("prefix", "OWNER-PRODUCTION").eq("production_owner_id", userId).is("consented_at", null);
-      if (error) throw new Error("Persetujuan penggunaan AI tidak dapat disimpan.");
+      const { data, error } = await db.rpc("mentor_production_consent", { p_owner: userId }); // this account only
+      if (error || data !== "OK") throw new Error("Persetujuan penggunaan AI tidak dapat disimpan.");
     },
     async provider(userId, conversationId, flow, image) {
-      const { a, s } = await room(userId, flow);
+      const { a } = await room(userId, flow);
       if (["IMAGE", "CONFIRM"].includes(flow) && (!image || !/^[a-f0-9]{64}$/.test(image.sha256)))
         refuse("Gambar milik percakapan ini tidak tersedia.");
       const store: BudgetStore = {
         async reserve({ line, needRequests, needUsd }) {
           const { data, error } = await db.rpc("mentor_production_reserve", { p_owner: userId, p_id: line.id, p_http: line.http,
-            p_unit: line.unit, p_run_id: conversationId, p_phase: s.phase, p_model: line.model, p_reserved: line.reserved_usd,
+            p_unit: line.unit, p_run_id: conversationId, p_model: line.model, p_reserved: line.reserved_usd,
             p_need_requests: needRequests, p_need_usd: needUsd, p_max_requests: a.max_requests, p_max_generations: a.max_generations,
-            p_max_cost: a.max_cost_usd, p_smoke_requests: a.smoke_max_requests, p_smoke_cost: a.smoke_max_cost_usd, p_detail: line });
+            p_max_cost: a.max_cost_usd, p_detail: line });
           if (error || data !== "OK") throw new BudgetRefusal(error ? "UNAVAILABLE" : String(data));
         },
         async usage(line) {
@@ -102,7 +96,7 @@ export function productionLive(env: Record<string, string | undefined>, db: Supa
         },
       };
       return budgetedProvider(modelGuard(openaiProvider(key)), { approval: a, count: openaiInputCounter(key),
-        runId: conversationId, runner: s.phase === "smoke" ? "production-smoke" : "production", unit: () => `OWNER-PRODUCTION-${flow}#1`,
+        runId: conversationId, runner: "production", unit: () => `OWNER-PRODUCTION-${flow}#1`,
         maxCalls: FLOW_GENERATIONS[flow], store }).provider;
     },
   };

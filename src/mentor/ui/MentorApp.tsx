@@ -424,7 +424,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
           <Link href="/learn" aria-current={view === "hub" ? "page" : undefined}>Learning Hub</Link>
         </nav>
         {testProvider && <span className="badge warn">TEST PROVIDER · bukan AI nyata</span>}
-        {liveScope && <span className="badge warn">{liveScope === "production" ? "Akses owner · OpenAI" : liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
+        {liveScope && <span className="badge warn">{liveScope === "production" ? "Akses beta · OpenAI" : liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
         <details className="account" onToggle={(e) => {
           if (e.currentTarget.open) api<{ conversations: typeof recent }>("/api/mentor/conversations")
             .then(r => setRecent(r.conversations ?? [])).catch(() => {});
@@ -614,7 +614,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                   <details className="ai-budget">
                     <summary>AI tersedia · {liveAccess.left.http} request API tersisa</summary>
                   <p className="small">Tersedia: {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(", ")}. Sisa jatah bersama: {liveAccess.left.http} request API ·{" "}
-                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Semua batas berlaku bersamaan; sisa panggilan model bukan jumlah jawaban yang dijamin. Gagal dan perbaikan otomatis ikut mengurangi jatah.</p>
+                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Batas ini dipakai bersama oleh semua akun beta dan berlaku bersamaan; AI berhenti saat salah satunya tidak cukup, meskipun saldo provider masih ada. Sisa panggilan model bukan jumlah jawaban yang dijamin. Gagal dan perbaikan otomatis ikut mengurangi jatah.</p>
                   </details>
                 )}
                 {liveAccess.flows.length > 0 && liveAccess.reason && !liveBlocked && <p className="small">{liveAccess.reason}</p>}

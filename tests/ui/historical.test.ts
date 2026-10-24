@@ -72,7 +72,7 @@ it('shows the actual Production image restriction while text remains available',
   await page.goto(`${url}?production=1`);
   await browserExpect(page.getByRole('status',{name:'Status AI'}).getByText(reason,{exact:true})).toBeVisible();
   await page.getByText('AI tersedia · 12 request API tersisa',{exact:true}).click();
-  await browserExpect(page.getByText(/Semua batas berlaku bersamaan/)).toBeVisible();
+  await browserExpect(page.getByText(/dipakai bersama oleh semua akun beta dan berlaku bersamaan; AI berhenti saat salah satunya tidak cukup, meskipun saldo provider masih ada/)).toBeVisible(); // D-85
   await browserExpect(page.getByRole('button',{name:'Upload image',exact:true})).toBeDisabled();
   await browserExpect(page.getByRole('button',{name:'Upload image',exact:true})).toHaveAttribute('title',reason);
   await browserExpect(page.getByRole('button',{name:'Guide Me',exact:true})).toBeEnabled();

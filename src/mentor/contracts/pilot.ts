@@ -23,5 +23,5 @@ export const PRODUCTION_TERMS = [
   "Unggah satu panel chart yang kamu berhak gunakan. Jangan kirim password, identitas pribadi, atau rincian akun trading. Gambar baru dikirim ke AI setelah Kirim.",
   "Gambar nyata dijelaskan secara kualitatif. Angka pada gambar tidak dapat dikonfirmasi sebagai harga; symbol dan timeframe dapat dikonfirmasi. Chart historis tetap diberi sumber dan waktu; bukan harga live.",
   "Penyimpanan memakai database Production terpisah: draft gambar 24 jam, gambar terkirim 30 hari dengan pembersihan tiap jam. Percakapan disimpan sampai dihapus; cadangan mengikuti penyedia database.",
-  "Jatah penggunaan bersama berlaku lintas percakapan dan berhenti saat batas biaya, request, atau masa aktif tercapai. Gagal dan perbaikan otomatis ikut dihitung; tidak ada perpanjangan otomatis atau jawaban tiruan.",
+  "Batas biaya (USD), request dan panggilan model dipakai bersama oleh owner dan supervisor, lintas percakapan, termasuk pemakaian sebelumnya. AI berhenti saat salah satu batas atau masa aktif habis, meskipun saldo provider masih ada. Gagal dan perbaikan otomatis ikut dihitung; tidak ada perpanjangan otomatis atau jawaban tiruan.",
 ];

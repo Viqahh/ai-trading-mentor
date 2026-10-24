@@ -87,7 +87,7 @@ export const ProductionApproval = z.object({
   scope: z.literal("OWNER_PRODUCTION"), synthetic_inputs_only: z.literal(false),
   observer_model: z.string().min(1),
   duration_days: z.literal(14), max_generations: z.number().int().positive().max(125),
-  smoke_max_requests: z.number().int().positive().max(80), smoke_max_cost_usd: z.number().positive().max(1),
+  production_members: z.literal(2), // D-85: owner + one supervisor share this grant; the smoke sub-cap is retired
   max_requests: z.number().int().positive().max(250), max_cost_usd: z.number().positive().max(5),
   data_permissions: z.object({ historical_chart: z.literal(true), owner_uploads_qualitative: z.literal(true),
     send_to_openai: z.literal(true), retention_terms: z.string().min(20) }).strict(),

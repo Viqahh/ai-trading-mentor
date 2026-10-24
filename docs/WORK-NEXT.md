@@ -1,7 +1,7 @@
 ## Antrean aktif — beta dua akun (24 Oktober 2026, D-85)
 Menggantikan antrean smoke lama.
 
-**Rilis kode:** CI hijau pada SHA final → migration Production (kompatibel dengan 572d93d) → staged build `--skip-domain` → verifikasi → alias canonical → verifikasi. Rollback: alias ke `dpl_39j6deKg…`.
+**Rilis kode: SELESAI 24 Okt** — canonical di `dpl_8iZ8o6ZRKxN8ar6Df3ZvYBjApsv2` (source `6666e5e`); rollback alias ke `dpl_39j6deKg…` (572d93d, layanan owner). Detail di STATUS.
 
 **Onboarding supervisor:** butuh SMTP kustom di Supabase Auth Production, diisi owner lewat dashboard:
 - host, port, username dan password/app password SMTP;

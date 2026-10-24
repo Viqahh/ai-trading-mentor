@@ -1,13 +1,17 @@
 -- D-85 (owner decision 24 October 2026): owner + supervisor share the existing Production scope and its whole ledger
 -- (USD5 / 250 HTTP / 125 generation, activation, expiry, kill switch, earlier usage included). The smoke sub-cap
 -- (40/60/80 HTTP, USD1) is retired; no amendment to 86 HTTP/USD1.20. Additive: no ledger row, activation or expiry changes.
+-- Rollout-compatible (review of 726c9a0): the deployment built before this change (572d93d) keeps working against this
+-- schema during rollout and after a rollback — its reserve signature stays as a wrapper over the same total-only policy,
+-- and state still carries `phase`, reported as 'owner' so that client no longer applies the retired smoke sub-cap.
+-- Re-runnable (if not exists / create or replace) so an environment that saw an earlier draft converges.
 
 -- Members besides production_owner_id, by verified Auth UUID. The app checks the same list from server env; a mismatch
 -- between the two denies (both must name an account).
-alter table public.mentor_ai_scopes add column production_member_ids uuid[] not null default '{}';
+alter table public.mentor_ai_scopes add column if not exists production_member_ids uuid[] not null default '{}';
 
 -- Consent is per account: the owner's earlier consent is the owner's own record and is not inherited by anyone else.
-create table public.mentor_production_consents (
+create table if not exists public.mentor_production_consents (
   user_id uuid primary key references auth.users(id) on delete cascade,
   consented_at timestamptz not null default now()
 );
@@ -27,6 +31,9 @@ language sql stable security invoker set search_path = '' as $$
       and s.production_expires_at <= s.production_activated_at + interval '14 days',
     'consented_at', (select c.consented_at from public.mentor_production_consents c where c.user_id = p_owner),
     'expires_at', s.production_expires_at,
+    -- compatibility for the pre-D-85 client: it requires phase in (smoke, owner) and applies its smoke sub-cap only for
+    -- 'smoke'; 'owner' means "totals only", which is now the single policy (production_phase is no longer read)
+    'phase', 'owner',
     'max_http', least(s.scope_http, 250), 'max_generations', least(s.scope_generations, 125), 'max_usd', least(s.max_usd, 5),
     'http', count(r.id), 'generations', count(r.id) filter (where r.http = 'GENERATE'),
     'committed', coalesce(sum(coalesce(u.cost_usd, r.reserved_usd)), 0)
@@ -38,9 +45,8 @@ language sql stable security invoker set search_path = '' as $$
   group by s.prefix;
 $$;
 
--- One reservation policy: totals only. The smoke overload is dropped so no caller can keep using the retired sub-cap.
-drop function public.mentor_production_reserve(uuid, uuid, text, text, uuid, text, text, numeric, int, numeric, int, int, numeric, int, numeric, jsonb);
-create function public.mentor_production_reserve(p_owner uuid, p_id uuid, p_http text, p_unit text,
+-- One reservation policy: totals only.
+create or replace function public.mentor_production_reserve(p_owner uuid, p_id uuid, p_http text, p_unit text,
   p_run_id uuid, p_model text, p_reserved numeric, p_need_requests int, p_need_usd numeric,
   p_max_requests int, p_max_generations int, p_max_cost numeric, p_detail jsonb)
 returns text language plpgsql security invoker set search_path = '' as $$
@@ -70,8 +76,19 @@ begin
   return 'OK';
 end $$;
 
+-- Pre-D-85 client signature (572d93d): same call shape, delegated to the total-only policy above. p_phase and the smoke
+-- limits are accepted and ignored, so neither a rollout nor a rollback revives the retired sub-cap; membership, consent,
+-- activation/expiry/kill switch, totals, duplicate ids and the advisory lock all come from the delegate.
+create or replace function public.mentor_production_reserve(p_owner uuid, p_id uuid, p_http text, p_unit text,
+  p_run_id uuid, p_phase text, p_model text, p_reserved numeric, p_need_requests int, p_need_usd numeric,
+  p_max_requests int, p_max_generations int, p_max_cost numeric, p_smoke_requests int, p_smoke_cost numeric, p_detail jsonb)
+returns text language sql security invoker set search_path = '' as $$
+  select public.mentor_production_reserve(p_owner, p_id, p_http, p_unit, p_run_id, p_model, p_reserved, p_need_requests,
+    p_need_usd, p_max_requests, p_max_generations, p_max_cost, p_detail);
+$$;
+
 -- Consent of one member: only a member of an enabled scope; never on behalf of another account.
-create function public.mentor_production_consent(p_owner uuid) returns text
+create or replace function public.mentor_production_consent(p_owner uuid) returns text
 language plpgsql security invoker set search_path = '' as $$
 declare st jsonb;
 begin
@@ -82,7 +99,12 @@ begin
   return 'OK';
 end $$;
 
-revoke execute on function public.mentor_production_state, public.mentor_production_reserve, public.mentor_production_consent
+-- Overloaded name: every signature is listed explicitly (a bare name is ambiguous with two overloads).
+revoke execute on function public.mentor_production_state(uuid), public.mentor_production_consent(uuid),
+  public.mentor_production_reserve(uuid, uuid, text, text, uuid, text, numeric, int, numeric, int, int, numeric, jsonb),
+  public.mentor_production_reserve(uuid, uuid, text, text, uuid, text, text, numeric, int, numeric, int, int, numeric, int, numeric, jsonb)
   from public, anon, authenticated;
-grant execute on function public.mentor_production_state, public.mentor_production_reserve, public.mentor_production_consent
+grant execute on function public.mentor_production_state(uuid), public.mentor_production_consent(uuid),
+  public.mentor_production_reserve(uuid, uuid, text, text, uuid, text, numeric, int, numeric, int, int, numeric, jsonb),
+  public.mentor_production_reserve(uuid, uuid, text, text, uuid, text, text, numeric, int, numeric, int, int, numeric, int, numeric, jsonb)
   to service_role;

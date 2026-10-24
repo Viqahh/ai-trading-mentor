@@ -1,5 +1,15 @@
 ## Antrean aktif — beta dua akun (24 Oktober 2026, D-85)
-Menggantikan antrean smoke lama. Urutan: CI hijau → deploy exact SHA → migration Production → verifikasi → akun supervisor via signup allowlist (bila email terkirim) → UUID supervisor ke env + `production_member_ids` → proteksi Vercel → kill switch hosted → empat respons nyata (chart Explain, Guide, Check, satu gambar).
+Menggantikan antrean smoke lama.
+
+**Rilis kode:** CI hijau pada SHA final → migration Production (kompatibel dengan 572d93d) → staged build `--skip-domain` → verifikasi → alias canonical → verifikasi. Rollback: alias ke `dpl_39j6deKg…`.
+
+**Onboarding supervisor:** butuh SMTP kustom di Supabase Auth Production, diisi owner lewat dashboard:
+- host, port, username dan password/app password SMTP;
+- alamat dan nama pengirim yang terverifikasi di penyedia SMTP; layanan gratis boleh, tidak ada pembelian.
+
+Lalu: allowlist signup = email supervisor → Vercel SSO disesuaikan → supervisor mendaftar sendiri → UUID terverifikasi ke `MENTOR_PRODUCTION_MEMBER_IDS` + `production_member_ids` → redeploy.
+
+**Setelah itu:** kill switch hosted, lalu empat respons nyata (chart Explain, Guide, Check, satu gambar).
 
 > **D-84 CI PASS, 22 Oktober 2026 — belum deploy.** Source aplikasi `572d93d47302e9261233d61b658a9a4fb8725404` lolos [CI39813787550](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39813787550): lint/typecheck,574 unit,100 DB,19 UI mock,upload3/3,E2E63/63,build,enam trace,audit secret2 nilai/1196 file nihil. Alasan biaya gambar, pesan pembatasan parsial dan identitas Production/Preview telah dikunci tes. Regression server FAIL pada bd7c203/PASS baru; tes off/on baru memakai mock, bukan bukti hosted. Login SSO Vercel masih menghalangi browser pengujian; permintaan login aman tidak selesai, scope belum ditoggle. Tidak ada panggilan model, perubahan budget/ledger/approval/expiry/Auth/env/migration, merge atau deploy. Langkah tersisa: login pada sesi browser pengujian untuk drill hosted tanpa AI; rilis perbaikan kode harus dibedakan dari penerimaan seluruh Production.
 

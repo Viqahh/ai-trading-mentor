@@ -53,14 +53,37 @@ describe("Production budget with real additive SQL", () => {
     expect(await asSup({ 7: 1 })).toBe("REQUESTS");
     expect(await http()).toBe(6);
   });
-  it("the retired smoke sub-cap no longer stops either account; the smoke overload is gone; new lines are runner production", async () => {
+  it("the retired smoke sub-cap no longer stops either account; new lines are runner production", async () => {
     await pg.exec("insert into mentor_ai_requests(id,http,unit,run_id,runner,model,reserved_usd) select gen_random_uuid(),'COUNT','OWNER-PRODUCTION-TEXT#1',$$x$$,'production-smoke','gpt-6-luna',0.001 from generate_series(1,80)");
     expect(await consent(sup)).toBe("OK");
     expect(await reserve({ 6: 0.001, 8: 0.001 })).toBe("OK"); // past the old 80-HTTP smoke ceiling
     expect(await asSup({ 6: 0.001, 8: 0.001 })).toBe("OK");
     expect((await pg.query("select distinct runner from mentor_ai_requests where runner <> 'production-smoke'")).rows).toEqual([{ runner: "production" }]);
-    await expect(pg.query("select mentor_production_reserve($1,gen_random_uuid(),'COUNT','OWNER-PRODUCTION-TEXT#1',$2,'smoke','gpt-6-luna',0.01,2,0.02,250,125,5,80,1,'{}')",
-      [owner, first])).rejects.toThrow(/does not exist/);
+  });
+  // Review of 726c9a0: the deployment built before D-85 (572d93d) must keep working during rollout and after a rollback.
+  const oldReserve = (who: string, conv: string, phase = "smoke", smoke: [number, number] = [80, 1], http = "COUNT", id = crypto.randomUUID()) =>
+    pg.query<{ r: string }>("select mentor_production_reserve($1,$2,$3,'OWNER-PRODUCTION-TEXT#1',$4,$5,'gpt-6-luna',0.001,2,0.002,250,125,5,$6,$7,'{}') r",
+      [who, id, http, conv, phase, smoke[0], smoke[1]]).then((q) => q.rows[0].r);
+  it("the pre-D-85 client payload still works after migration, through the same total-only policy (no smoke revival)", async () => {
+    const s = await state(owner);
+    expect(s).toMatchObject({ phase: "owner", enabled: true }); // the old client requires phase in (smoke, owner); 'owner' skips its smoke cap
+    expect(s!.consented_at).not.toBeNull(); // the owner's own consent, as the old client reads it
+    await pg.exec("insert into mentor_ai_requests(id,http,unit,run_id,runner,model,reserved_usd) select gen_random_uuid(),'COUNT','OWNER-PRODUCTION-TEXT#1',$$x$$,'production-smoke','gpt-6-luna',0.001 from generate_series(1,80)");
+    expect(await oldReserve(owner, first)).toBe("OK"); // p_phase 'smoke' + smoke cap 80 are ignored: 80 earlier smoke HTTP do not stop it
+    expect(await oldReserve(owner, first, "owner", [1, 0.001])).toBe("OK"); // any smoke figures are ignored
+    expect(await reserve({ 6: 0.001, 8: 0.002 })).toBe("OK"); // the new client shares the same ledger
+    expect(await state(owner)).toMatchObject({ http: 83 }); // 80 earlier + 3, nothing added or reset
+    await pg.exec("update mentor_ai_scopes set scope_http=83 where prefix='OWNER-PRODUCTION'");
+    expect([await oldReserve(owner, first), await reserve()]).toEqual(["REQUESTS", "REQUESTS"]); // one total for both clients
+    await pg.exec("update mentor_ai_scopes set scope_http=250 where prefix='OWNER-PRODUCTION'");
+    const dup = crypto.randomUUID();
+    expect(await oldReserve(owner, first, "smoke", [80, 1], "COUNT", dup)).toBe("OK");
+    expect(await oldReserve(owner, first, "smoke", [80, 1], "COUNT", dup)).toBe("DUPLICATE");
+    expect(await oldReserve(sup, supConv)).toBe("CONSENT"); // membership and per-account consent come from the delegate
+    expect(await oldReserve(other, foreign)).toBe("MEMBER");
+    await pg.exec("update mentor_ai_scopes set enabled=false where prefix='OWNER-PRODUCTION'");
+    expect(await oldReserve(owner, first)).toBe("DISABLED");
+    expect(await http()).toBe(84);
   });
   it("consent is per account: the owner's consent is not inherited; a supervisor consent records only the supervisor", async () => {
     expect((await state(sup))!.consented_at).toBeNull();
@@ -156,7 +179,9 @@ describe("Production budget with real additive SQL", () => {
     expect((await pg.query<{ r: string }>(q, [crypto.randomUUID(), first])).rows[0].r).toBe("OK");
     expect((await pg.query<{ r: string }>(q, [crypto.randomUUID(), second])).rows[0].r).toBe("BOUND");
     for (const role of ["anon", "authenticated"]) {
-      for (const sql of ["select mentor_production_state($1)", "select mentor_production_consent($1)", "select * from mentor_production_consents where user_id=$1"]) {
+      for (const sql of ["select mentor_production_state($1)", "select mentor_production_consent($1)", "select * from mentor_production_consents where user_id=$1",
+        "select mentor_production_reserve($1,gen_random_uuid(),'COUNT','OWNER-PRODUCTION-TEXT#1',gen_random_uuid(),'gpt-6-luna',0.01,2,0.02,250,125,5,'{}')",
+        "select mentor_production_reserve($1,gen_random_uuid(),'COUNT','OWNER-PRODUCTION-TEXT#1',gen_random_uuid(),'owner','gpt-6-luna',0.01,2,0.02,250,125,5,40,1,'{}')"]) {
         await pg.exec("savepoint browser_role"); await pg.exec(`set local role ${role}`);
         await expect(pg.query(sql, [owner])).rejects.toThrow(/permission denied/);
         await pg.exec("rollback to savepoint browser_role");

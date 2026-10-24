@@ -30,6 +30,10 @@ it("owner and supervisor share one durable Production total in parallel; consent
   const reserve = (who: string, conv: string) => db.rpc("mentor_production_reserve", { p_owner: who, p_id: crypto.randomUUID(), p_http: "COUNT",
     p_unit: "OWNER-PRODUCTION-TEXT#1", p_run_id: conv, p_model: "gpt-6-luna", p_reserved: 0.001, p_need_requests: 1, p_need_usd: 0.001,
     p_max_requests: 250, p_max_generations: 125, p_max_cost: 5, p_detail: {} });
+  // The exact named payload of the pre-D-85 client (572d93d), resolved by PostgREST to the compatibility signature.
+  const oldReserve = (who: string, conv: string) => db.rpc("mentor_production_reserve", { p_owner: who, p_id: crypto.randomUUID(), p_http: "COUNT",
+    p_unit: "OWNER-PRODUCTION-TEXT#1", p_run_id: conv, p_phase: "smoke", p_model: "gpt-6-luna", p_reserved: 0.001, p_need_requests: 1,
+    p_need_usd: 0.001, p_max_requests: 250, p_max_generations: 125, p_max_cost: 5, p_smoke_requests: 1, p_smoke_cost: 0.001, p_detail: {} });
   const read = (who: string) => db.rpc("mentor_production_state", { p_owner: who });
   const consent = (who: string) => db.rpc("mentor_production_consent", { p_owner: who });
   try {
@@ -38,7 +42,9 @@ it("owner and supervisor share one durable Production total in parallel; consent
     expect((await reserve(owner, convs[0])).data).toBe("OK");
     expect((await reserve(owner, convs[1])).data).toBe("OK"); // usage from before the supervisor joined
     expect((await consent(sup)).data).toBe("OK");
-    const results = await Promise.all(Array.from({ length: 25 }, (_, i) => i % 3 === 2 ? reserve(sup, convs[2]) : reserve(owner, convs[i % 3])));
+    expect((await read(owner)).data).toMatchObject({ phase: "owner", enabled: true }); // what the old client checks
+    // Parallel: supervisor, owner (new payload) and owner through the old client payload with a smoke cap of 1 (ignored).
+    const results = await Promise.all(Array.from({ length: 25 }, (_, i) => i % 3 === 2 ? reserve(sup, convs[2]) : i % 3 === 1 ? oldReserve(owner, convs[1]) : reserve(owner, convs[0])));
     expect(results.every(r => r.error === null)).toBe(true);
     expect(results.filter(r => r.data === "OK")).toHaveLength(10); // 12 total − 2 earlier, across both accounts
     expect(results.filter(r => r.data === "REQUESTS")).toHaveLength(15);

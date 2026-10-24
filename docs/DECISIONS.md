@@ -6,6 +6,19 @@
   - overload reserve smoke dihapus, reserve baru hanya memeriksa total (runner `production`); RPC `mentor_production_consent` untuk akun itu saja.
 - **Runtime:** anggota = `MENTOR_PRODUCTION_OWNER_ID` ditambah `MENTOR_PRODUCTION_MEMBER_IDS` (maks. satu UUID). Daftar yang tidak valid menutup target. DB juga harus mencantumkan anggota; bila tidak cocok, akses ditolak. Akun ketiga ditolak sebelum DB/provider.
 - **Approval** (`production_members: 2`, tanpa field smoke) dan teks UI menyebut batas bersama yang berhenti saat salah satu batas habis, walau saldo provider masih ada.
+- **Kompatibilitas rilis (review Codex atas 726c9a0):** deployment aktif 572d93d memanggil reserve 16-argumen dan mensyaratkan `phase ∈ {smoke, owner}`.
+  - Signature lama tetap ada sebagai wrapper yang mendelegasikan ke kebijakan total-only yang sama; `p_phase` dan angka smoke diabaikan, jadi smoke tidak hidup lagi saat rollout maupun rollback.
+  - State mengembalikan `phase: 'owner'`, sehingga client lama tidak menerapkan sub-cap smoke.
+  - EXECUTE kedua signature dicabut eksplisit dari `anon`/`authenticated`; nama overload tanpa signature akan ambigu.
+  - Migration aman dijalankan ulang (`if not exists` / `create or replace`).
+- **Urutan rilis:**
+  1. apply migration (deployment lama tetap jalan);
+  2. `vercel deploy --prod --skip-domain` (staged, canonical tetap di deployment lama);
+  3. verifikasi target/env/build/trace/audit dan halaman read-only di URL staged (POST dari URL staged ditolak guard origin, sesuai desain);
+  4. alias canonical ke deployment baru;
+  5. verifikasi canonical.
+- **Rollback:** alias canonical kembali ke `dpl_39j6deKg36LsGaUoN4F3JjJd1EbZ` (572d93d). DB tidak di-rollback karena additive dan kompatibel.
+- **Onboarding supervisor terpisah dari rilis kode:** SMTP bawaan Supabase (`smtp_host` null) hanya mengirim ke anggota tim organisasi, dengan batas 2 email/jam. Supervisor **tidak** diberi akses organisasi sebagai jalan pintas. Tidak ada undangan sebelum instruksi owner.
 
 > **D-84 CI PASS, 22 Oktober 2026 — belum deploy.** Source aplikasi `572d93d47302e9261233d61b658a9a4fb8725404` lolos [CI39813787550](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39813787550): lint/typecheck,574 unit,100 DB,19 UI mock,upload3/3,E2E63/63,build,enam trace,audit secret2 nilai/1196 file nihil. Alasan biaya gambar, pesan pembatasan parsial dan identitas Production/Preview telah dikunci tes. Regression server FAIL pada bd7c203/PASS baru; tes off/on baru memakai mock, bukan bukti hosted. Login SSO Vercel masih menghalangi browser pengujian; permintaan login aman tidak selesai, scope belum ditoggle. Tidak ada panggilan model, perubahan budget/ledger/approval/expiry/Auth/env/migration, merge atau deploy. Langkah tersisa: login pada sesi browser pengujian untuk drill hosted tanpa AI; rilis perbaikan kode harus dibedakan dari penerimaan seluruh Production.
 

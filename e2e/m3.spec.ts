@@ -1,6 +1,6 @@
 // TA6 M3 workspace UI (test provider): navigation + shared history, desktop split (keyboard, drag, limits, collapse),
 // separate mobile cards with page and history scrolling, account menu, AI-off and loading states. Mechanics only, not mentor quality.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { readFileSync } from "node:fs";
 
 process.loadEnvFile(".env.local");
@@ -29,7 +29,7 @@ test("navigation: Workspace ↔ Learning Hub share one conversation and its hist
   const nav = page.getByRole("navigation", { name: "Navigasi utama" });
   await expect(nav.getByRole("link", { name: "Workspace" })).toHaveAttribute("aria-current", "page");
   await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
-  await expect(page.getByLabel("Chart historis").locator(".historical")).toBeVisible();
+  await expect(page.getByLabel("Area chart").locator(".historical")).toBeVisible();
   await ask(page, "Apa itu candle close?");
   await nav.getByRole("link", { name: "Learning Hub" }).click();
   await expect(page).toHaveURL(/\/learn$/);
@@ -237,4 +237,65 @@ test("short screen, chart opened on purpose: the conversation keeps ≥ 360 px (
   await page.setViewportSize({ width: 390, height: 667 });
   await usable("390×667");
   expect.soft((await room()).overflowX, "390×667").toBe(false);
+});
+
+// D-86: official TradingView widget for viewing only (stubbed here: see e2e/fixtures.ts). The mentor's context never comes from it.
+const tvCreated = (page: Page) => page.evaluate(() => (window as unknown as { __tvCreated?: number }).__tvCreated ?? 0);
+test("TradingView widget: view only, symbol/timeframe change the same widget, typing never recreates it; context and image stay; historical example separate", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  const tv = page.getByRole("region", { name: "Chart TradingView" });
+  await expect(page.getByRole("button", { name: "Chart TradingView" })).toHaveAttribute("aria-pressed", "true"); // default view
+  await expect(tv.getByText("Untuk dibahas dengan mentor, unggah screenshot chart.")).toBeVisible();
+  await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("symbol", "BINANCE:BTCUSDT");
+  await expect.poll(() => tvCreated(page)).toBe(1);
+  const card = panel(page).getByLabel("Konteks aktif");
+  await expect(card).toContainText("Belajar konsep · tanpa chart");
+  await page.locator('input[type="file"]').setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: readFileSync("fixtures/ta3/clear.png") });
+  await expect(card).toContainText("Uploaded image · belum dikirim");
+  await tv.getByLabel("Simbol").selectOption("OANDA:XAUUSD");
+  await tv.getByLabel("Timeframe").selectOption("1D");
+  await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("symbol", "OANDA:XAUUSD");
+  await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("interval", "1D");
+  await page.getByLabel("Pesan").pressSequentially("apa itu support?");
+  expect(await tvCreated(page)).toBe(1); // same element through symbol, timeframe and every keystroke
+  await expect(card).toContainText("Uploaded image · belum dikirim"); // the widget never touches the mentor's context or the image
+  await expect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toBeVisible();
+  await panel(page).getByRole("button", { name: "Hapus gambar" }).click();
+  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await expect(page.locator(".historical")).toBeVisible(); // the historical example is separate and labelled
+  await expect(page.locator(".historical").getByText("Historical chart data")).toBeVisible();
+  await expect(tv).toBeHidden();
+  await expect(card).toContainText("Historical chart data");
+  await page.getByRole("button", { name: "Chart TradingView" }).click();
+  await expect(tv).toBeVisible();
+  expect(await tvCreated(page)).toBe(1); // switching back shows the same widget
+  await expect(card).toContainText("Historical chart data"); // viewing the widget does not change the mentor's context
+});
+
+test("TradingView widget that cannot load says so clearly; chat and upload keep working", async ({ page }) => {
+  await page.route(/^https:\/\/(widgets|www)\.tradingview-widget\.com\//, (r) => r.abort());
+  await login(page);
+  await expect(page.getByRole("region", { name: "Chart TradingView" }).getByRole("status")).toContainText("Chart TradingView gagal dimuat");
+  await expect(panel(page).getByRole("button", { name: "Upload image" })).toBeEnabled();
+  await ask(page, "Apa itu wick?");
+});
+
+test("mobile 390x844 and the hub: a large widget card above the mentor, page scroll, own chat scroll, reachable composer; no chart in the hub", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  const m = await page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const c = document.querySelector(".conversation")!;
+    return { frame: Math.round(r(".tv-frame").height), chartTop: r(".chart").top, panelTop: r(".panel").top, ownScroll: getComputedStyle(c).overflowY,
+      overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+  });
+  expect(m.frame).toBeGreaterThanOrEqual(360);
+  expect(m.chartTop).toBeLessThan(m.panelTop);
+  expect([m.ownScroll, m.overflowX]).toEqual(["auto", false]);
+  await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
+  await page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Learning Hub" }).click();
+  await expect(page).toHaveURL(/\/learn$/);
+  await expect(page.locator(".chart, tv-advanced-chart")).toHaveCount(0);
 });

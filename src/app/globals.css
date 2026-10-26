@@ -80,6 +80,17 @@ a { color: var(--gold); }
 .chart-empty h2 { color: var(--text); font-size: 18px; }
 .historical { margin: var(--s2) var(--s5) var(--s5); padding: var(--s3); min-width: 0; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; display: grid; gap: var(--s2); align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .historical header { font-size: 15px; }
+/* D-86 TradingView widget (view only): fills the chart column on desktop; its own attribution stays visible. */
+.tv-body { display: flex; min-height: 0; margin: var(--s2) var(--s5) var(--s5); }
+.tv-body[hidden] { display: none; }
+.tv { display: flex; flex-direction: column; gap: var(--s2); flex: 1; min-width: 0; min-height: 0; }
+.tv-controls { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+.tv-controls label { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.tv-controls select { min-height: 44px; min-width: 9em; padding: 0 var(--s2); background: var(--ai); border: 1px solid var(--border); border-radius: 8px; }
+.tv-note { margin: 0; color: var(--muted); }
+.tv-frame { flex: 1; min-height: 420px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface); }
+.tv-frame tv-advanced-chart { display: block; width: 100%; height: 100%; }
+.tv-failed { margin: 0; padding: var(--s4); border: 1px dashed var(--border); border-radius: var(--r); }
 .chart-body { display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; }
 .disclosure.chart-toggle, .disclosure.ctx-toggle { display: none; } /* mobile-only controls; desktop has the splitter and close/open mentor */
 .historical-canvas { height: clamp(240px, 52vh, 560px); min-height: 220px; min-width: 0; }
@@ -196,9 +207,11 @@ details[open] > summary { margin-bottom: 6px; }
   .tabs { padding: var(--s2) var(--s3) 0; flex-wrap: wrap; overflow: visible; }
   .tabs button { flex-shrink: 0; max-width: 100%; }
   .chart-empty { display: none; } /* no chart yet: greeting + chart picker only, the mentor gets the room */
-  .has-chart .tabs button[aria-pressed="true"] { display: none; } /* already loaded: the row holds the switch + collapse */
+  .has-chart .tabs .load-historical[aria-pressed="true"] { display: none; } /* already loaded: the row holds the switch + collapse */
   .disclosure.chart-toggle { display: inline-flex; align-items: center; margin-left: auto; white-space: nowrap; }
   .chart-collapsed .chart-body { display: none; }
+  .tv-body { margin: var(--s2) var(--s3) var(--s3); }
+  .tv-frame { flex: 0 0 auto; height: clamp(360px, 62svh, 560px); min-height: 0; }
   .chart-collapsed { padding-bottom: var(--s2); }
   .historical { margin: var(--s2) 0; padding: var(--s3); border: 0; border-radius: 0; background: transparent; gap: var(--s1); overflow: visible; grid-template-columns: minmax(0, 1fr); }
   .historical > * { min-width: 0; }

@@ -15,6 +15,11 @@ const nextConfig: NextConfig = {
     // D-66: GET conversation computes price_confirmable from the reviewed clear hash
     "/api/mentor/conversations/*": ["./fixtures/ta3/clear.png", "./fixtures/ta3/manifest.json"],
   },
+  // D-86: the only frame the app embeds is the official TradingView widget (its iframe origin, observed with the real widget).
+  // frame-src only: no wildcard, and no script-src, which would need per-request nonces for Next's inline scripts.
+  async headers() {
+    return [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-src https://www.tradingview-widget.com" }] }];
+  },
 };
 
 export default nextConfig;

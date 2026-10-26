@@ -1,3 +1,6 @@
+## Antrean aktif — review D-86 lalu rilis (26 Oktober 2026)
+Widget TradingView tampilan saja menunggu review Codex sebelum rilis Production (urutan rilis sama dengan D-85: staged `--skip-domain` → verifikasi → canonical). Onboarding supervisor D-85 **PENDING** sampai owner memegang email supervisor; jalur /signup, SMTP dan allowlist sudah siap.
+
 ## Antrean aktif — beta dua akun (24 Oktober 2026, D-85)
 Menggantikan antrean smoke lama.
 

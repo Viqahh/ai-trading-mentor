@@ -3,7 +3,7 @@
 // (Mailpit, port 54324) — nothing is sent for real. Server allowlist on this test server: "@m2.example.test".
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "./fixtures";
 
 process.loadEnvFile(".env.local");
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });

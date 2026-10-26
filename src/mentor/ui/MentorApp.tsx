@@ -9,6 +9,7 @@ import { IMAGE_MAX_POLLS, MAX_POLLS, POLL_MS, startPolling } from "./poll";
 import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, Toggle, UnavailableNote, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
+import TradingViewChart from "./TradingViewChart";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 import type { Flow, LiveAccess } from "../core/local-live";
 import { PILOT_TERMS, TRIAL_TERMS, PRODUCTION_TERMS } from "../contracts/pilot";
@@ -129,6 +130,8 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   const [rulesOpen, setRulesOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<HistoricalSnapshot | null>(null);
   const [useChart, setUseChart] = useState(false);
+  // D-86: what the chart card shows. Viewing never changes the mentor's context; only the historical example can be used by it.
+  const [chartSource, setChartSource] = useState<"tradingview" | "historical">("tradingview");
   const [contextLoading, setContextLoading] = useState(false);
   // Guard submissions immediately, before React commits the disabled controls.
   const contextLoadRef = useRef(false);
@@ -159,6 +162,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
       const selected = await api<HistoricalSnapshot>(path, init);
       setSnapshot(selected);
       setUseChart(true);
+      setChartSource("historical"); // a loaded/restored historical context is shown where the mentor's context is
       return selected;
     } catch (e) {
       setNotice((e as ApiErr).message ?? "Gagal memuat chart.");
@@ -460,7 +464,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
         </details>
       </header>
       <main ref={mainRef} className={view === "hub" ? "hub" : `workspace${mentorOpen ? "" : " mentor-closed"}${panel ? " composer-open" : ""}`} style={{ "--mentor-w": `${mentorPct}%` } as React.CSSProperties}>
-        {view === "workspace" && <section className={`chart${snapshot ? " has-chart" : ""}${chartOpen ? "" : " chart-collapsed"}`} aria-label="Chart historis">
+        {view === "workspace" && <section className={`chart chart-${chartSource}${snapshot ? " has-chart" : ""}${chartOpen ? "" : " chart-collapsed"}`} aria-label="Area chart">
           <div className="greeting">
             <div>
               <p className="eyebrow">Workspace belajar</p>
@@ -469,14 +473,19 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             {!mentorOpen && <button type="button" ref={openMentorRef} className="open-mentor" onClick={() => toggleMentor(true)}>Buka mentor</button>}
           </div>
           <div className="tabs" role="group" aria-label="Pilih chart">
-            {historicalEnabled && <button type="button" aria-pressed={Boolean(snapshot && useChart && !draftAtt && !activeImage)} onClick={() => { setImageId(null); loadChart(); }} disabled={blocked}>Muat chart historis</button>}
-            {snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
-            {snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
+            {/* View only: the widget never becomes the mentor's context. */}
+            <button type="button" className="show-tradingview" aria-pressed={chartSource === "tradingview"} onClick={() => setChartSource("tradingview")}>Chart TradingView</button>
+            {historicalEnabled && <button type="button" className="load-historical" aria-pressed={chartSource === "historical" && Boolean(snapshot && useChart && !draftAtt && !activeImage)} onClick={() => { setImageId(null); setChartSource("historical"); loadChart(); }} disabled={blocked}>Muat chart historis</button>}
+            {!historicalEnabled && <span className="small muted">Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor.</span>}
+            {chartSource === "historical" && snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
+            {chartSource === "historical" && snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
           </div>
-          {snapshot ? <div id="chart-body" className="chart-body"><HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /></div> : <div className="chart-empty">
+          {/* Kept mounted while the historical example is shown: switching back never recreates the widget. */}
+          <div className="tv-body" hidden={chartSource !== "tradingview"}><TradingViewChart /></div>
+          {chartSource === "historical" && (snapshot ? <div id="chart-body" className="chart-body"><HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /></div> : <div className="chart-empty">
             <h2 id="chart-title">Chart historis untuk belajar</h2>
-            <p>{historicalEnabled ? "Muat 16 candle WETH/USDC historis, atau unggah screenshot chart lewat mentor." : "Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor."}</p>
-          </div>}
+            <p>{historicalEnabled ? "Contoh belajar: 16 candle WETH/USDC historis yang bisa dipakai mentor sebagai konteks. Untuk chart lain, unggah screenshot lewat mentor." : "Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor."}</p>
+          </div>)}
         </section>}
         {view === "workspace" && mentorOpen && (
           // WAI-ARIA window splitter: value = mentor share of the width; arrows/Home/End move it; pointer drag on desktop.

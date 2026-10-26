@@ -1,5 +1,5 @@
 "use client";
-import { memo, useEffect, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 
 // D-86: the official free TradingView Advanced Chart web component, for viewing only. The mentor never reads it: no candles,
 // indicators, DOM or automatic screenshots are taken from the widget; the user uploads a screenshot through the image flow.
@@ -28,7 +28,8 @@ declare module "react" {
   }
 }
 
-/** One module load per page; every mount shares it. Resolves once the element is defined, rejects on error/timeout. */
+/** One module load per page; every mount shares it. Resolves once the element is defined, rejects if the script fails.
+ *  Defined is not ready: readiness comes only from the widget's own lifecycle events (see the component). */
 let loading: Promise<void> | null = null;
 function loadModule(): Promise<void> {
   if (customElements.get("tv-advanced-chart")) return Promise.resolve();
@@ -37,8 +38,7 @@ function loadModule(): Promise<void> {
     s.type = "module"; s.src = TRADINGVIEW_MODULE;
     s.onerror = () => reject(new Error("module"));
     document.head.appendChild(s);
-    const t = setTimeout(() => reject(new Error("timeout")), LOAD_TIMEOUT_MS);
-    customElements.whenDefined("tv-advanced-chart").then(() => { clearTimeout(t); resolve(); });
+    customElements.whenDefined("tv-advanced-chart").then(() => resolve());
   }).catch((e) => { loading = null; throw e; }); // a later mount may retry
   return loading;
 }
@@ -47,10 +47,20 @@ function TradingViewChart() {
   const [symbol, setSymbol] = useState<string>(TV_SYMBOLS[0].value);
   const [interval, setTf] = useState<string>("60");
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  useEffect(() => {
+  const frame = useRef<HTMLDivElement>(null);
+  // The official module dispatches tv-widget-ready / tv-widget-error (bubbling, composed) on the element, also after a symbol or
+  // timeframe change. Only the event names are used; the chart's data never leaves the widget. Listeners go on before the module
+  // loads; no event within the timeout counts as failed, and a later ready (e.g. switching to a symbol with data) recovers.
+  useLayoutEffect(() => {
+    const el = frame.current!;
     let live = true;
-    loadModule().then(() => live && setStatus("ready"), () => live && setStatus("failed"));
-    return () => { live = false; };
+    const t = setTimeout(() => setStatus((s) => (s === "loading" ? "failed" : s)), LOAD_TIMEOUT_MS);
+    const ready = () => { clearTimeout(t); setStatus("ready"); };
+    const failed = () => { clearTimeout(t); if (live) setStatus("failed"); };
+    el.addEventListener("tv-widget-ready", ready);
+    el.addEventListener("tv-widget-error", failed);
+    loadModule().catch(failed);
+    return () => { live = false; clearTimeout(t); el.removeEventListener("tv-widget-ready", ready); el.removeEventListener("tv-widget-error", failed); };
   }, []);
   return (
     <section className="tv" aria-label="Chart TradingView">
@@ -67,16 +77,17 @@ function TradingViewChart() {
         </label>
       </div>
       <p className="tv-note small">Hanya tampilan; mentor tidak membaca widget ini. Untuk dibahas dengan mentor, unggah screenshot chart.</p>
-      {status === "failed" ? (
-        <p className="tv-failed" role="status">Chart TradingView gagal dimuat (jaringan atau pemblokir konten). Chat dan upload screenshot tetap bisa dipakai.</p>
-      ) : (
-        <div className="tv-frame">
-          {/* Attribute changes switch the same widget; it is never recreated while the page re-renders. */}
-          <tv-advanced-chart symbol={symbol} interval={interval} timezone="Etc/UTC" theme="dark" chart-type="candles">
-            <p className="small muted">{status === "loading" ? "Memuat chart TradingView…" : ""}</p>
-          </tv-advanced-chart>
-        </div>
+      {status !== "ready" && (
+        <p className={status === "failed" ? "tv-failed" : "small muted"} role="status">
+          {status === "failed"
+            ? "Chart TradingView gagal dimuat (jaringan, pemblokir konten, atau data simbol tidak tersedia). Chat dan upload screenshot tetap bisa dipakai."
+            : "Menyiapkan widget TradingView…"}
+        </p>
       )}
+      <div className="tv-frame" ref={frame}>
+        {/* Attribute changes switch the same widget; it is never recreated while the page re-renders, nor removed on error. */}
+        <tv-advanced-chart symbol={symbol} interval={interval} timezone="Etc/UTC" theme="dark" chart-type="candles" />
+      </div>
     </section>
   );
 }

@@ -249,6 +249,7 @@ test("TradingView widget: view only, symbol/timeframe change the same widget, ty
   await expect(tv.getByText("Untuk dibahas dengan mentor, unggah screenshot chart.")).toBeVisible();
   await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("symbol", "BINANCE:BTCUSDT");
   await expect.poll(() => tvCreated(page)).toBe(1);
+  await expect(tv.getByRole("status")).toHaveCount(0); // loading cleared by the ready event
   const card = panel(page).getByLabel("Konteks aktif");
   await expect(card).toContainText("Belajar konsep · tanpa chart");
   await page.locator('input[type="file"]').setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: readFileSync("fixtures/ta3/clear.png") });
@@ -279,6 +280,50 @@ test("TradingView widget that cannot load says so clearly; chat and upload keep 
   await expect(page.getByRole("region", { name: "Chart TradingView" }).getByRole("status")).toContainText("Chart TradingView gagal dimuat");
   await expect(panel(page).getByRole("button", { name: "Upload image" })).toBeEnabled();
   await ask(page, "Apa itu wick?");
+});
+
+// Lifecycle (review of fcb6b26): a defined element is not a ready chart; only the widget's own ready/error events decide.
+const tvMode = (page: Page, mode: "ready" | "error" | "pending") => page.evaluate((m) => { (window as unknown as { __tvMode: string }).__tvMode = m; }, mode);
+const LOADING = "Menyiapkan widget TradingView…";
+const FAILED = "Chart TradingView gagal dimuat";
+test("TradingView lifecycle: defined but not ready keeps loading until the timeout, then fails; a later ready recovers on the same element", async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => { (window as unknown as { __tvMode: string }).__tvMode = "pending"; });
+  await login(page);
+  const tv = page.getByRole("region", { name: "Chart TradingView" });
+  await expect.poll(() => page.evaluate(() => !!customElements.get("tv-advanced-chart"))).toBe(true);
+  await page.clock.fastForward(5000);
+  await expect(tv.getByRole("status")).toHaveText(LOADING); // registered, still no ready event
+  await page.clock.fastForward(11000);
+  await expect(tv.getByRole("status")).toContainText(FAILED);
+  await tvMode(page, "ready");
+  await tv.getByLabel("Simbol").selectOption("FX:EURUSD");
+  await expect(tv.getByRole("status")).toHaveCount(0);
+  expect(await tvCreated(page)).toBe(1);
+});
+
+test("TradingView lifecycle: ready clears loading; an error after ready shows the message, keeps the element, chat and upload", async ({ page }) => {
+  await login(page);
+  const tv = page.getByRole("region", { name: "Chart TradingView" });
+  await expect(tv.getByRole("status")).toHaveCount(0); // ready event received
+  await tvMode(page, "error");
+  await tv.getByLabel("Simbol").selectOption("OANDA:XAUUSD"); // e.g. no data for a symbol after the chart was ready
+  await expect(tv.getByRole("status")).toContainText(FAILED);
+  await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("symbol", "OANDA:XAUUSD");
+  expect(await tvCreated(page)).toBe(1);
+  await expect(panel(page).getByRole("button", { name: "Upload image" })).toBeEnabled();
+  await ask(page, "Apa itu wick?");
+});
+
+test("TradingView lifecycle: a module request that never finishes shows loading, then the timeout message; chat stays usable", async ({ page }) => {
+  await page.clock.install();
+  await page.route(/^https:\/\/(widgets|www)\.tradingview-widget\.com\//, () => {}); // never answered
+  await login(page);
+  const tv = page.getByRole("region", { name: "Chart TradingView" });
+  await expect(tv.getByRole("status")).toHaveText(LOADING);
+  await page.clock.fastForward(16000);
+  await expect(tv.getByRole("status")).toContainText(FAILED);
+  await expect(panel(page).getByRole("button", { name: "Upload image" })).toBeEnabled();
 });
 
 test("mobile 390x844 and the hub: a large widget card above the mentor, page scroll, own chat scroll, reachable composer; no chart in the hub", async ({ page }) => {

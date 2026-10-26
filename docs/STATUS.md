@@ -1,3 +1,5 @@
+> **D-86 koreksi lifecycle widget (review Codex atas fcb6b26), 26 Oktober 2026 — HOLD rilis sampai review koreksi.** Status widget dari event resmi `tv-widget-ready`/`tv-widget-error`, bukan `whenDefined`; E2E 69 (3 regression lifecycle baru, gagal pada fcb6b26). Tanpa deploy, cloud atau panggilan model.
+
 > **D-86 widget TradingView — implementasi offline, 26 Oktober 2026 (belum rilis Production).** Lokal: lint/typecheck, unit 577, UI 19, E2E 66 (3 baru, jaringan TradingView di-stub), build + 6 trace + audit secret PASS. Widget nyata dicek di browser (screenshot `docs/reviews/d86-screens/`). Tanpa perubahan Auth/SMTP/membership/budget/ledger/expiry/prompt/model. **Onboarding supervisor D-85: PENDING** — owner belum memegang email supervisor; tidak menghalangi pekerjaan chart.
 
 > **D-85 dirilis ke Production (kode + migration), 24 Oktober 2026 — supervisor belum onboarding.** CI [40089612728](https://github.com/Viqahh/ai-trading-mentor/actions/runs/40089612728) PASS pada `6666e5e` (unit 577, DB 100, UI 19, upload 3/3, E2E 63, build/audit).

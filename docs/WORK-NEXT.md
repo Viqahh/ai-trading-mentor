@@ -1,5 +1,5 @@
-## Antrean aktif — review D-86 lalu rilis (26 Oktober 2026)
-Widget TradingView tampilan saja: HOLD dari review fcb6b26 sudah dikoreksi (lifecycle event); menunggu review koreksi Codex sebelum rilis Production (urutan rilis sama dengan D-85: staged `--skip-domain` → verifikasi → canonical). Onboarding supervisor D-85 **PENDING** sampai owner memegang email supervisor; jalur /signup, SMTP dan allowlist sudah siap.
+## Antrean aktif — setelah rilis D-86 (26 Oktober 2026)
+D-86 dirilis ke canonical (`dpl_4DxVYUzn…`, source 64daceb; detail dan rollback di STATUS). Sisa: owner membuka canonical setelah login dan memastikan widget tampil (ready, ganti simbol/timeframe) — tanpa memakai AI. Onboarding supervisor D-85 **PENDING** sampai owner memegang email supervisor; jalur /signup, SMTP dan allowlist sudah siap. Flake CI 40344465348 belum terjelaskan; bila muncul lagi, log container tersimpan di artifact `playwright-test-results/supabase-logs/`.
 
 ## Antrean aktif — beta dua akun (24 Oktober 2026, D-85)
 Menggantikan antrean smoke lama.

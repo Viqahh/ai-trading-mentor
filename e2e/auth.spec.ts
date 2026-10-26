@@ -31,7 +31,12 @@ async function link(to: string, count = 1): Promise<string> {
 async function submitEmail(page: Page, path: string, email: string, button: RegExp) {
   await page.goto(path);
   await page.getByLabel("Email").fill(email);
+  // Wait for the app's answer like a user would (the page shows it): CI run 40279156545 opened the e-mail link while
+  // POST /api/auth/signup was still in flight (verify 44.614 s, POST done ~44.65 s) and local Auth refused the token.
+  // A request the test drops on purpose (F2) settles too: response() is then null.
+  const sent = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname.startsWith("/api/auth/"));
   await page.getByRole("button", { name: button }).click();
+  await (await sent).response();
 }
 async function setPassword(page: Page, pw: string) {
   await page.locator("input[name=password]").fill(pw);

@@ -108,7 +108,7 @@ describe("E04/E11 evidence split (D-61 Gate B review)", () => {
 describe("prompt ta2-p6 (ta2-p4 rules kept) concept and assessment rules", () => {
   const sys = buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa itu leverage?", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system;
   it("RSI: average gains vs losses; oversold is not fast drop, cheap or reversal, and not a signal", () => {
-    expect(PROMPT_VERSION).toBe("ta2-p10");
+    expect(PROMPT_VERSION).toBe("ta2-p11");
     expect(sys).toMatch(/RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan/);
     expect(sys).toMatch(/bukan otomatis berarti harga turun cepat, sudah murah, atau akan berbalik/);
     expect(sys).toMatch(/bukan sinyal beli\/jual/);

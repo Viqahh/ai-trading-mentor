@@ -84,7 +84,7 @@ export function deterministicOutcome(state: LearningState, action: Action): Outc
         status: "NEEDS_CONTEXT",
         content: note(
           "EXPLAIN_CHART",
-          "Belum ada snapshot chart yang dipilih. Buka “Contoh chart untuk belajar”, atau tanyakan konsep yang ingin kamu pahami.",
+          "Belum ada chart untuk dijelaskan. Mentor tidak membaca widget TradingView; unggah screenshot chart, buka “Contoh chart untuk belajar”, atau tanyakan konsep yang ingin kamu pahami.",
         ),
         next: {
           mode: "EXPLAIN_CHART",
@@ -117,7 +117,10 @@ export function allowedIntents(state: LearningState, rawAction: Action): TurnInt
   const base: TurnIntent[] = ["OUT_OF_SCOPE", "NEEDS_CLARIFICATION"];
   if (action === "ASK") return isAwaiting(state) ? ["ANSWER_TO_PENDING", "HELP_WITH_PENDING", "NEW_QUESTION", ...base] : ["NEW_QUESTION", ...base];
   if (action === "CHECK_ANALYSIS") return ["ANSWER_TO_PENDING", ...base];
-  return ["NEW_QUESTION", ...base]; // GUIDE_ME, PRACTICE, EXPLAIN_DIRECTLY
+  // "Jelaskan saja" on a waiting question answers it; a clarification there kept the question and withheld the answer
+  // (D-88, Production ba42a2e8: two presses only repeated "belum ada data").
+  if (action === "EXPLAIN_DIRECTLY" && state.pending) return ["NEW_QUESTION", "OUT_OF_SCOPE"];
+  return ["NEW_QUESTION", ...base]; // GUIDE_ME, PRACTICE, EXPLAIN_DIRECTLY without a waiting question
 }
 
 const countQuestions = (s: string | null) => (s ? (s.match(/\?/g) ?? []).length : 0);

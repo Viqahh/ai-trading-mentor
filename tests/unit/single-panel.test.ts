@@ -24,7 +24,7 @@ const PANEL_RULE = "Bila uncertainties menyebut beberapa panel chart utama: jang
 
 describe("ta3-o3 observer rules", () => {
   const sys = buildObserverPrompt().system;
-  it("versions bumped for the changed prompts only", () => expect([OBSERVER_VERSION, IMAGE_PROMPT_VERSION]).toEqual(["ta3-o4", "ta3-p15"]));
+  it("versions bumped for the changed prompts only", () => expect([OBSERVER_VERSION, IMAGE_PROMPT_VERSION]).toEqual(["ta3-o4", "ta3-p16"]));
   it("several main chart panels → needs_clarification + uncertainty; indicator/volume panels are not main panels", () => {
     expect(sys).toContain("Bila gambar memuat lebih dari satu panel chart harga utama");
     expect(sys).toContain("needs_clarification true dan tulis di uncertainties bahwa gambar memuat beberapa panel chart utama");

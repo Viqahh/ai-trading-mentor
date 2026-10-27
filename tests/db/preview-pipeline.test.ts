@@ -116,7 +116,7 @@ describe("preview pipeline: free-form questions on clear.png (fetch-mocked OpenA
     expect(sent).toHaveLength(2);
 
     const turns = (await db.from("mentor_turns").select("prompt_version, provider_calls").eq("conversation_id", conv).order("created_at")).data!;
-    expect(turns.map((t) => t.prompt_version)).toEqual(["ta2-p12", "ta3-p17", "ta3-p17", "ta2-p12"]);
+    expect(turns.map((t) => t.prompt_version)).toEqual(["ta2-p13", "ta3-p18", "ta3-p18", "ta2-p13"]);
     const units = (await db.from("mentor_ai_requests").select("unit, http").like("unit", `${p}-%`).order("at")).data!.map((r) => r.unit);
     expect(units).toEqual([...Array(2).fill(`${p}-TEXT#2`), ...Array(4).fill(`${p}-IMAGE#2`), ...Array(2).fill(`${p}-CONFIRM#3`), ...Array(2).fill(`${p}-TEXT#2`)]);
     expect(await live.access(owner)).toMatchObject({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: conv, left: { http: 16, generations: 8 } });

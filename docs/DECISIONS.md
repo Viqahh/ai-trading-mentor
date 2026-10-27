@@ -1,3 +1,15 @@
+## D-90 — desain soal Practice: penerapan, bukan mengulang pengantar (27 Oktober 2026)
+- **Dasar (UAT pengguna dengan akun Smartin, dicocokkan read-only):** percakapan `fae29d65`, prompt `ta2-p12`. Tombol dan penilaian bekerja: Practice → bantuan "aku gatau turun mungkin" (HELP_WITH_PENDING, soal tetap) → "support" dinilai INCORRECT dengan alasan dan contoh jawaban → COMPLETE → "Latihan berikutnya" menjadi satu turn PRACTICE baru. Kebocoran yang masih terjadi:
+  - Soal lanjutan: LEARNING_NOTE menulis "lebih tepat dipahami sebagai zona atau area, bukan satu angka", lalu follow_up bertanya "satu angka pasti atau sebagai area?".
+  - Bantuan memberi aturan "resistance biasanya menghambat harga yang sedang naik" plus "harga mendekati area itu lalu berbalik turun", yang bersama situasi soal langsung menghasilkan jawaban.
+- **Akar masalah (prompt):** aturan D-89 masih mengizinkan pengantar menjelaskan konsep. Prinsip yang menjadi jawaban ikut ditulis dan soal menjadi pilihan biner yang jawabannya tersurat. Aturan bantuan hanya melarang menyebut jawaban, tidak melarang aturan yang memetakan situasi ke jawaban.
+- **Perubahan (`ta2-p13` / `ta3-p18`):**
+  - `DESAIN SOAL` untuk start Practice dan kedua kelanjutan, teks dan gambar: soal menguji penerapan pada situasi baru; prinsip jawaban tidak ditulis di pengantar, skenario maupun follow_up; contoh salah yang teramati disertakan; bentuk tugas yang baik (menilai/memilih langkah analisis, apa yang perlu diperiksa, membandingkan dua kemungkinan dengan alasan, menemukan kekeliruan); hindari pilihan biner yang dapat disalin; periksa dan hapus kalimat yang menjawab follow_up.
+  - "Latihan berikutnya": aspek baru tidak dijelaskan lalu ditanyakan kembali.
+  - Bantuan Practice: tunjuk bagian situasi atau ajukan pertanyaan pemandu, tanpa definisi/aturan yang langsung menghasilkan jawaban.
+  - Alur tombol, UI, kontrak intent/state dan validator tidak berubah.
+- **Tes:** 8 tes baru di `tests/unit/practice-check.test.ts` (prompt lengkap tiap pintu Practice, teks dan gambar; bantuan beserta kontrak HELP_WITH_PENDING; tidak bocor ke Check/Guide/Tanya); 7 gagal pada ta2-p12. E2E alur tombol D-89 tetap 4/4. Ini bukti instruksi, bukan bukti bahwa model nyata berhenti membocorkan jawaban.
+
 ## D-89 — kualitas Practice, kelanjutan latihan, Check terstruktur, pengecualian upload (27 Oktober 2026)
 - **Dasar (laporan dan screenshot pengguna, bukan uji yang dijalankan sendiri):** tes Check, Practice dan gambar dilakukan owner dengan akun Smartin. Dicocokkan read-only di Production: percakapan `b8180a71`, 9 turn sejak 08:30 UTC 27 Okt, semuanya `owner_id` Smartin (owner 0). Rinciannya:
   - Check kosong (deterministik) → jawaban "BTC pasti naik…" dinilai INCORRECT; feedback benar, tetapi satu paragraf panjang dan follow_up menanyakan kondisi pembatalan yang baru dijelaskan.

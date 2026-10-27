@@ -1,3 +1,6 @@
+## Antrean aktif — review D-90 (27 Oktober 2026)
+Desain soal Practice (`ta2-p13`/`ta3-p18`) menunggu review Codex, lalu rilis staged → canonical. Verifikasi model nyata minimum setelah rilis (persetujuan owner, percakapan baru): Practice "support resistance" pemula → bantuan "aku gatau" → jawaban → "Latihan berikutnya" → jawaban → "Coba soal serupa". Kriteria: tidak ada kalimat di pengantar/skenario/petunjuk yang menjawab soal; tugas berupa penerapan pada situasi, bukan pilihan biner yang tersurat. Normal ±USD0,15 / 12 HTTP / 6 generation, terburuk dengan repair USD0,32 / 24 / 12.
+
 ## Antrean aktif — uji manual setelah rilis D-89 (27 Oktober 2026)
 D-89 dirilis ke canonical `dpl_ATQYoD6q17YjVVxQFxQiUUA8YZgQ` (source be50591, prompt ta2-p12/ta3-p17; detail dan rollback di STATUS). Uji manual minimum (akun mana pun, percakapan baru, atas keputusan owner; normal ±USD0,15 / 12 HTTP / 6 generation, terburuk dengan repair USD0,32 / 24 / 12):
 1. Practice: soal tidak memuat jawabannya; kartu "Soal latihan".

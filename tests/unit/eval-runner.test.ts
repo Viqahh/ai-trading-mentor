@@ -31,7 +31,7 @@ describe("TA1 Gate B runner (no network)", () => {
     expect(r.gate_b).toMatch(/NOT_PASSED/);
     expect(r.model).toEqual({ primary: "gpt-6-luna", fallback: "disabled (Gate B TA1)", resolved: [] });
     expect(r.provider_config).toMatchObject({ provider: "openai", api: "responses", reasoning_effort: "low", store: false });
-    expect(r.versions).toMatchObject({ prompt: "ta2-p12", schema: 3 });
+    expect(r.versions).toMatchObject({ prompt: "ta2-p13", schema: 3 });
     expect(r.summary).toMatchObject({ cases: 14, deterministic_fail: [], repeats_planned: 41, repeats_run: 0 });
     const e07 = r.cases.find((c) => c.id === "E07")!;
     expect(e07.stages_planned.map((s) => s.action)).toEqual(["GUIDE_ME", "ASK"]);

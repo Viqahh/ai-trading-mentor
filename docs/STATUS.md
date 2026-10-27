@@ -1,3 +1,5 @@
+> **D-90 desain soal Practice — offline, 27 Oktober 2026 (belum rilis).** Prompt `ta2-p13`/`ta3-p18` dari UAT Smartin `fae29d65`: soal menguji penerapan, pengantar dan bantuan tanpa prinsip yang menjawab soal; alur tombol tidak berubah. Unit 625, DB 100, E2E D-89 4/4. Tanpa deploy/model.
+
 > **D-89 dirilis ke Production, 27 Oktober 2026.** Source `be50591` (Codex ACCEPT; CI [40510183274](https://github.com/Viqahh/ai-trading-mentor/actions/runs/40510183274) hijau).
 > - Staged `--skip-domain`: `dpl_ATQYoD6q17YjVVxQFxQiUUA8YZgQ` (`…-qpdmv7rs9-…`), target production, Ready, 6 trace, audit 8 nilai / 737 file nihil (sebelumnya 7 nilai; env project tidak berubah, nilai ke-8 dari env build yang cocok dengan pola audit — namanya tidak dicatat skrip, belum dipastikan), 0 path privat; canonical tidak berpindah saat deploy. Guard staged benar.
 > - Upload (Vercel files API): 153 file source, tanpa `.claude/` dan `supabase/.temp/`; `compile.ts` identik dengan be50591, `ta2-p12`/`ta3-p17`.

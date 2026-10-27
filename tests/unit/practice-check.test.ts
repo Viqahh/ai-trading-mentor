@@ -107,3 +107,34 @@ describe("D. deployment upload exclusions", () => {
     for (const r of [".claude", "supabase/.temp", ".env*", "docs", "tests", "e2e", ".scratch", "evals/runs", "evals/private", "fixtures/real"]) expect(rules).toContain(r);
   });
 });
+
+// D-90 (Smartin UAT fae29d65, ta2-p12): "Latihan berikutnya" intro said "area, bukan satu angka" and asked "angka atau area?";
+// a hint gave the rule that maps the situation to the answer. Full prompts for every Practice entry; contracts unchanged.
+describe("D-90 Practice design: apply the concept to a new situation; intro and hints never state the answering principle", () => {
+  const DESIGN = "DESAIN SOAL: soal menguji penerapan konsep pada situasi baru, bukan mengulang definisi atau pernyataan yang baru ditulis.";
+  const BAD = "Contoh yang salah: pengantar menulis 'support/resistance lebih tepat dipahami sebagai area, bukan satu angka' lalu soal bertanya 'angka pasti atau area?'";
+  it.each([
+    ["start, text", text(INITIAL_STATE, "PRACTICE", "support resistance")], ["start, image", image(INITIAL_STATE, "PRACTICE", "support resistance")],
+    ["Coba soal serupa", text(practiceDone, "PRACTICE", PRACTICE_NEXT.similar)], ["Latihan berikutnya, text", text(practiceDone, "PRACTICE", PRACTICE_NEXT.next)],
+    ["Latihan berikutnya, image", image(practiceDone, "PRACTICE", PRACTICE_NEXT.next)],
+  ])("%s carries the design rule and the observed bad example", (_, sys) => {
+    expect(sys).toContain(DESIGN);
+    expect(sys).toContain(BAD);
+    expect(sys).toContain("Prinsip atau aturan yang menjadi jawaban tidak boleh ditulis di pengantar, skenario maupun follow_up");
+    expect(sys).toContain("Hindari pilihan biner yang jawabannya dapat disalin dari teks di atasnya.");
+    expect(sys).toContain("bila ada kalimat di sections yang langsung menjawab follow_up, hapus kalimat itu");
+  });
+  it("Latihan berikutnya: the new aspect is applied, not explained then asked back", () =>
+    expect(text(practiceDone, "PRACTICE", PRACTICE_NEXT.next)).toContain("aspek baru itu jangan dijelaskan lebih dulu lalu ditanyakan kembali; minta user menerapkannya pada situasi"));
+  it("help before answering points at the situation; no rule that maps it to the answer; still HELP_WITH_PENDING, ungraded", () => {
+    const sys = text(practiceWaiting, "ASK", "aku gatau turun mungkin");
+    expect(sys).toContain("jangan menulis definisi atau aturan yang, digabung dengan situasi soal, langsung menghasilkan jawabannya");
+    expect(allowedIntents(practiceWaiting, "ASK")).toContain("HELP_WITH_PENDING");
+    const r = applyDraft(practiceWaiting, "ASK", draft({ turn_intent: "HELP_WITH_PENDING", follow_up: Q }));
+    expect(r.ok && [r.outcome.content.assessment, r.outcome.next.pending?.mode]).toEqual([null, "PRACTICE"]);
+  });
+  it("not in Check, Guide or plain questions", () => {
+    for (const sys of [text(INITIAL_STATE, "CHECK_ANALYSIS", "BTC pasti naik"), text(INITIAL_STATE, "GUIDE_ME", "support"), text(INITIAL_STATE, "ASK", "apa itu support")])
+      expect(sys).not.toContain(DESIGN);
+  });
+});

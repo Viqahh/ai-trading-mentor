@@ -7,11 +7,16 @@ type Answer = { ok?: boolean; message?: string; code?: string };
 async function post(path: string, body: object): Promise<Answer & { status: number }> {
   try {
     const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    return { ...(await r.json().catch(() => ({}))), status: r.status };
+    const a: Answer & { status: number } = { ...(await r.json().catch(() => ({}))), status: r.status };
+    const wait = Number(r.headers.get("retry-after"));
+    if (r.status === 429 && wait > 0) a.message = `Terlalu banyak permintaan. Coba lagi dalam ${waitText(wait)}.`;
+    return a;
   } catch {
     return { status: 0 };
   }
 }
+/** Retry-After seconds → "45 detik" / "12 menit" (rounded up, so the user never retries too early). */
+const waitText = (s: number) => (s < 90 ? `${Math.ceil(s)} detik` : `${Math.ceil(s / 60)} menit`);
 const OFFLINE = "Koneksi terputus. Periksa jaringan lalu coba lagi.";
 // A lost answer to a password change: it may or may not have been saved; never resend it automatically.
 const PASSWORD_UNKNOWN = "Koneksi terputus sebelum server menjawab, jadi belum pasti password baru tersimpan. Coba masuk dengan password baru; bila gagal, minta tautan baru.";

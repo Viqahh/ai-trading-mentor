@@ -84,10 +84,7 @@ a { color: var(--gold); }
 .tv-body { display: flex; min-height: 0; margin: var(--s2) var(--s5) var(--s5); }
 .tv-body[hidden] { display: none; }
 .tv { display: flex; flex-direction: column; gap: var(--s2); flex: 1; min-width: 0; min-height: 0; }
-.tv-controls { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
-.tv-controls label { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
-.tv-controls select { min-height: 44px; min-width: 9em; padding: 0 var(--s2); background: var(--ai); border: 1px solid var(--border); border-radius: 8px; }
-.tv-note { margin: 0; color: var(--muted); }
+.tv-note, .example-note { margin: 0; color: var(--muted); }
 .tv-frame { flex: 1; min-height: 420px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface); }
 .tv-frame tv-advanced-chart { display: block; width: 100%; height: 100%; }
 .tv-failed { margin: 0; padding: var(--s4); border: 1px dashed var(--border); border-radius: var(--r); }
@@ -122,7 +119,7 @@ details[open] > summary { margin-bottom: 6px; }
 .close-mentor { width: 44px; padding: 0; }
 .context { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
 .context-card { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--gold-soft); }
-.context-card > .small:not(.ta4) { flex-basis: 100%; }
+.context-card > .small { flex-basis: 100%; }
 .ctx-foot { display: contents; }
 .conversation { overflow-y: auto; padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: var(--s3); min-height: 0; overscroll-behavior: contain; }
 /* Keep long messages/active questions at their natural height inside the scroll pane. */
@@ -235,7 +232,6 @@ details[open] > summary { margin-bottom: 6px; }
   .disclosure.ctx-toggle { display: inline-flex; justify-self: end; }
   .ctx-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); }
   .context-card:not(.open) .ctx-more { display: none; }
-  .ctx-foot .ta4 { font-size: 12px; }
   .ctx-foot .chip.gold { font-size: 11px; padding: 1px 6px; }
   .composer { padding: var(--s3) var(--s3) calc(var(--s4) + env(safe-area-inset-bottom, 0px)); }
   .composer textarea { height: 72px; min-height: 56px; font-size: 16px; }

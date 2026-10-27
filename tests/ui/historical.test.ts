@@ -62,10 +62,10 @@ beforeEach(async()=>{
       return reply(conversation());
     }catch(e){const x=e as {code?:string;message:string};return reply({code:x.code??'INTERNAL',message:x.message,retryable:false},x.code==='CONTEXT_CHANGED'?409:500);}
   });
-  await page.goto(url);await browserExpect(page.getByRole('button',{name:'Muat chart historis'})).toBeEnabled();
+  await page.goto(url);await browserExpect(page.getByRole('button',{name:'Contoh chart untuk belajar'})).toBeEnabled();
 });
 afterEach(async()=>{expect(pageErrors).toEqual([]);await page?.close();});
-async function explain(){await page.getByRole('button',{name:'Muat chart historis'}).click();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();await page.getByRole('button',{name:'Explain Chart'}).click();await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();}
+async function explain(){await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();await page.getByRole('button',{name:'Explain Chart'}).click();await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();}
 it('shows the actual Production image restriction while text remains available',async()=>{
   const reason='Sisa anggaran biaya AI tidak cukup untuk analisis gambar baru. Ganti percakapan tidak menambah jatah.';
   await page.route('**/api/mentor/live',route=>route.fulfill({json:{flows:['TEXT','CHART','CONFIRM'],conversationId:null,reason,production:true,left:{http:12,generations:91,usd:0.1478566}}}));
@@ -82,14 +82,14 @@ it('does not describe a Production chart budget refusal as a Preview restriction
   const reason='Sisa jatah AI tidak cukup. Ganti percakapan tidak menambah jatah.';
   await page.route('**/api/mentor/live',route=>route.fulfill({json:{flows:['TEXT'],conversationId:null,reason,production:true}}));
   await page.goto(`${url}?production=1`);
-  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
   await browserExpect(page.getByText(/Pesan seperti ini \(chart historis\) sedang tidak tersedia/)).toBeVisible();
   await browserExpect(page.getByText(/Chart historis tidak memakai AI nyata di preview ini/)).toHaveCount(0);
   expect(providerCalls).toBe(0);
 });
 it('does not offer an unavailable historical chart when the server denies display access',async()=>{
   await page.goto(`${url}?historical=off`);
-  await browserExpect(page.getByRole('button',{name:'Muat chart historis'})).toHaveCount(0);
+  await browserExpect(page.getByRole('button',{name:'Contoh chart untuk belajar'})).toHaveCount(0);
   await browserExpect(page.getByText('Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor.')).toBeVisible();
   await browserExpect(page.getByRole('button',{name:'Guide Me',exact:true})).toBeEnabled();
   expect(captures).toBe(0);
@@ -127,7 +127,7 @@ it('refresh restores the same snapshot and validated history without recapture',
   expect(snapshot.context.snapshot_id).toBe(id);expect(captures).toBe(1);expect(providerCalls).toBe(1);
 });
 it('guide binding refuses text-only answer before provider, restores and exits',async()=>{
-  await page.getByRole('button',{name:'Muat chart historis'}).click();await page.getByRole('button',{name:'Guide Me',exact:true}).click();
+  await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();await page.getByRole('button',{name:'Guide Me',exact:true}).click();
   await browserExpect(page.getByLabel('Pertanyaan aktif')).toBeVisible();await page.getByRole('button',{name:'Belajar tanpa chart'}).click();
   await page.getByLabel('Pesan',{exact:true}).fill('Wick berbeda dari close');await page.getByRole('button',{name:'Kirim',exact:true}).click();
   await browserExpect(page.getByRole('alert').filter({hasText:'snapshot lama'}).first()).toBeVisible();expect(providerCalls).toBe(1);
@@ -151,7 +151,7 @@ it('delayed chart capture blocks button, Enter and direct submit without losing 
   page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/turns'))requests++;});
   const wait=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/api/mentor/snapshots',async route=>{await wait;await route.fallback();});
-  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
   await assertSendBlocked('Apa itu support?',()=>requests,0);
   expect(providerCalls).toBe(0);
   release();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();
@@ -161,7 +161,7 @@ it('delayed chart capture blocks button, Enter and direct submit without losing 
 it('delayed guide restore blocks sends, then assesses the preserved draft with the bound snapshot',async()=>{
   let requests=0,release!:()=>void;
   page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/turns'))requests++;});
-  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
   await browserExpect(page.getByRole('button',{name:'Belajar tanpa chart'})).toBeEnabled();
   await page.getByRole('button',{name:'Guide Me',exact:true}).click();
   await browserExpect(page.getByLabel('Pertanyaan aktif')).toBeVisible();
@@ -190,7 +190,7 @@ it('refresh waits for the bound snapshot before accepting a new message',async()
 it('resume waits for its snapshot, then submits exactly once without dropping the resume action',async()=>{
   let requests=0,release!:()=>void;
   page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/turns'))requests++;});
-  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
   await browserExpect(page.getByRole('button',{name:'Belajar tanpa chart'})).toBeEnabled();
   await page.getByRole('button',{name:'Guide Me',exact:true}).click();
   await browserExpect(page.getByLabel('Pertanyaan aktif')).toBeVisible();
@@ -209,7 +209,7 @@ it('resume waits for its snapshot, then submits exactly once without dropping th
   await browserExpect(page.getByText('Langkah 2',{exact:true})).toBeVisible();expect(providerCalls).toBe(3);
 });
 it('failed restore unlocks controls, keeps draft/pending, and permits a successful restore retry',async()=>{
-  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
   await browserExpect(page.getByRole('button',{name:'Belajar tanpa chart'})).toBeEnabled();
   await page.getByRole('button',{name:'Guide Me',exact:true}).click();
   await browserExpect(page.getByLabel('Pertanyaan aktif')).toBeVisible();
@@ -246,7 +246,7 @@ describe.each([{width:1440,height:900},{width:1024,height:768},{width:390,height
 
 it('Production permits chart actions without the Preview hash-only instructions',async()=>{
   await page.goto(`${url}?production=1`);
-  await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
   await browserExpect(page.getByRole('button',{name:'Explain Chart',exact:true})).toBeEnabled();
   await page.getByRole('button',{name:'Explain Chart',exact:true}).click();
   await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();

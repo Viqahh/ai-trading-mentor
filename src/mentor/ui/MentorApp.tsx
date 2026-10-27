@@ -475,11 +475,12 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
           <div className="tabs" role="group" aria-label="Pilih chart">
             {/* View only: the widget never becomes the mentor's context. */}
             <button type="button" className="show-tradingview" aria-pressed={chartSource === "tradingview"} onClick={() => setChartSource("tradingview")}>Chart TradingView</button>
-            {historicalEnabled && <button type="button" className="load-historical" aria-pressed={chartSource === "historical" && Boolean(snapshot && useChart && !draftAtt && !activeImage)} onClick={() => { setImageId(null); setChartSource("historical"); loadChart(); }} disabled={blocked}>Muat chart historis</button>}
+            {historicalEnabled && <button type="button" className="load-historical" aria-pressed={chartSource === "historical" && Boolean(snapshot && useChart && !draftAtt && !activeImage)} onClick={() => { setImageId(null); setChartSource("historical"); loadChart(); }} disabled={blocked}>Contoh chart untuk belajar</button>}
             {!historicalEnabled && <span className="small muted">Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor.</span>}
             {chartSource === "historical" && snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
             {chartSource === "historical" && snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
           </div>
+          {chartSource === "historical" && historicalEnabled && <p className="small muted example-note">Data lama yang tetap, bukan live. Mentor bisa membahas contoh ini langsung tanpa screenshot.</p>}
           {/* Kept mounted while the historical example is shown: switching back never recreates the widget. */}
           <div className="tv-body" hidden={chartSource !== "tradingview"}><TradingViewChart /></div>
           {chartSource === "historical" && (snapshot ? <div id="chart-body" className="chart-body"><HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /></div> : <div className="chart-empty">
@@ -522,7 +523,6 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
               {useChart && snapshot && !draftAtt && !activeImage && <button type="button" className="ctx-toggle disclosure" aria-expanded={ctxOpen} aria-controls="ctx-more" onClick={() => setCtxOpen((o) => !o)}>Detail<span className="chev" aria-hidden="true">▾</span></button>}
               {useChart && snapshot && !draftAtt && !activeImage && <span id="ctx-more" className="small muted ctx-more">Snapshot {snapshot.context.market_time} · bukan data live{view === "hub" && <> · <Link href="/">lihat di Workspace</Link> · <button type="button" className="inline" disabled={blocked} onClick={() => setUseChart(false)}>Belajar tanpa chart</button></>}</span>}
               <span className="ctx-foot">
-                <span className="small muted ta4">Pin &amp; Compare · belum tersedia (TA4)</span>
                 {rulesActive && <span className="chip gold">Custom rules active</span>}
               </span>
             </div>

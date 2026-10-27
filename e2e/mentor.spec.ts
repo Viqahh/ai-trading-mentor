@@ -17,7 +17,7 @@ async function login(page: Page, email = process.env.DEV_USER_A_EMAIL!) {
   await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
   await expect(page.getByRole("complementary", { name: "AI Trading Mentor" })).toBeVisible();
   // SSR visibility is not input readiness: wait for client initialization and any snapshot restore.
-  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeEnabled();
 }
 const panel = (page: Page) => page.getByRole("complementary", { name: "AI Trading Mentor" });
 
@@ -285,7 +285,7 @@ test("active guide and quota error: chat retains space at 1024x768", async ({ pa
 });
 
 test('TA2 historical chart: explain, refresh, guide binding restore and exit',async({page})=>{
-  await login(page);await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await login(page);await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
   await expect(page.locator('.historical-canvas canvas').first()).toBeVisible();
   await panel(page).getByRole('button',{name:'Explain Chart',exact:true}).click();
   await expect(panel(page).getByText('Observasi',{exact:true})).toBeVisible();
@@ -324,7 +324,7 @@ const openModes = async (page: Page) => {
 const freshConversation = async (page: Page) => {
   await page.evaluate(() => localStorage.removeItem("mentor.conversation"));
   await page.reload();
-  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeEnabled();
 };
 
 test("default demo Guide: five distinct questions, automatic completion, refresh and Keluar", async ({ page }) => {
@@ -838,8 +838,8 @@ test("UAT: Mode, Detail gambar and Periksa label are visible operable controls; 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Pesan")).toBeInViewport();
-  // Not-yet-available TA4 controls explain themselves visibly instead of looking usable.
-  await expect(panel(page).getByText("Pin & Compare · belum tersedia (TA4)")).toBeVisible();
+  // Internal roadmap labels (TA4) are not shown to users.
+  await expect(panel(page).getByText(/TA4/)).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------- Codex review c1a6c29: two confirmation guards
@@ -1135,13 +1135,13 @@ test("conversation menu: new conversation clears chart, history reopens it, anot
   await login(page);
   const first = await page.evaluate(() => localStorage.getItem("mentor.conversation"));
   expect(first).toBeTruthy();
-  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
   await page.getByRole("button", { name: "Explain Chart", exact: true }).click();
   await expect(page.getByText("Observasi", { exact: true }).first()).toBeVisible();
   await page.getByLabel("Menu akun").click();
   await page.getByRole("button", { name: "Percakapan baru", exact: true }).click();
   await expect(page).toHaveURL(/\/\?c=[0-9a-f-]+$/);
-  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeEnabled();
   const second = await page.evaluate(() => localStorage.getItem("mentor.conversation"));
   expect(second).not.toBe(first);
   await expect(page.getByText("Belajar konsep · tanpa chart", { exact: true }).first()).toBeVisible();

@@ -11,10 +11,10 @@ async function login(page: Page) {
   await page.getByLabel("Password").fill(process.env.DEV_USER_PASSWORD!);
   await page.getByRole("button", { name: "Masuk" }).click();
   await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
-  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeEnabled();
   await page.evaluate(() => localStorage.removeItem("mentor.conversation")); // a fresh conversation per test
   await page.reload();
-  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeEnabled();
 }
 const width = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().width));
 const ask = async (page: Page, q: string) => {
@@ -28,7 +28,7 @@ test("navigation: Workspace ↔ Learning Hub share one conversation and its hist
   await login(page);
   const nav = page.getByRole("navigation", { name: "Navigasi utama" });
   await expect(nav.getByRole("link", { name: "Workspace" })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
   await expect(page.getByLabel("Area chart").locator(".historical")).toBeVisible();
   await ask(page, "Apa itu candle close?");
   await nav.getByRole("link", { name: "Learning Hub" }).click();
@@ -48,7 +48,7 @@ test("navigation: Workspace ↔ Learning Hub share one conversation and its hist
 test("desktop split: starts at 30%, keyboard and pointer move it within 24–50%, the chart resizes, collapse/open keep focus", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
-  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
   const canvas = ".historical-canvas";
   await expect(page.locator(canvas)).toBeVisible();
   await expect(page.getByRole("button", { name: "Sembunyikan chart" })).toBeHidden(); // mobile-only controls (the desktop has the splitter)
@@ -85,7 +85,7 @@ test("desktop split: starts at 30%, keyboard and pointer move it within 24–50%
 test("mobile 390x844: chart on top, readable mentor below, page scroll reaches composer; chart and chat remain separate", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
   await expect(page.locator(".historical")).toBeVisible();
   for (let i = 1; i <= 3; i++) await ask(page, `Mobile ${i}: apa itu support?`);
   const m = await page.evaluate(() => ({
@@ -137,7 +137,7 @@ test("states: loading stage, AI off (no provider) and a retryable error are show
 test("mobile comfort: the chart collapses on request, the context is one row + Detail, the conversation keeps reading room", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
   await expect(page.locator(".historical")).toBeVisible();
   for (let i = 1; i <= 3; i++) await ask(page, `Ruang ${i}: apa itu support?`);
   const conv = () => page.locator(".conversation").evaluate((e) => e.getBoundingClientRect().height);
@@ -178,7 +178,7 @@ test("mobile comfort: the chart collapses on request, the context is one row + D
   await page.locator('input[type="file"]').setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: readFileSync("fixtures/ta3/clear.png") });
   await expect(panel(page).getByLabel("Konteks aktif")).toContainText("Uploaded image");
   await expect(page.getByRole("button", { name: "Tampilkan chart" })).toBeVisible(); // the image is the context: the chart steps aside
-  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeVisible(); // and the way back to it stays
+  await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeVisible(); // and the way back to it stays
 });
 
 // e28b5ff review: a chart opened on purpose on a short screen left the conversation ~24 px. The user's choice keeps a usable
@@ -212,7 +212,7 @@ test("short screen, chart opened on purpose: the conversation keeps ≥ 360 px (
   // 1. Manual open at 375×560 (auto mode collapsed it).
   await page.setViewportSize({ width: 375, height: 560 });
   await login(page);
-  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
   for (let i = 1; i <= 3; i++) await ask(page, `Pendek ${i}: apa itu support?`);
   await page.getByRole("button", { name: "Sembunyikan chart" }).click();
   await page.getByRole("button", { name: "Tampilkan chart" }).click();
@@ -240,31 +240,34 @@ test("short screen, chart opened on purpose: the conversation keeps ≥ 360 px (
 });
 
 // D-86: official TradingView widget for viewing only (stubbed here: see e2e/fixtures.ts). The mentor's context never comes from it.
+/** What the real widget emits after its own native symbol search / timeframe change (see e2e/fixtures.ts). */
+const tvEmit = (page: Page, k: "ready" | "error") => page.evaluate((x) => (window as unknown as { __tvEmit: (k: string) => void }).__tvEmit(x), k);
 const tvCreated = (page: Page) => page.evaluate(() => (window as unknown as { __tvCreated?: number }).__tvCreated ?? 0);
-test("TradingView widget: view only, symbol/timeframe change the same widget, typing never recreates it; context and image stay; historical example separate", async ({ page }) => {
+test("TradingView widget: native symbol search and timeframe only, typing never recreates it; context and image stay; learning example separate", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   const tv = page.getByRole("region", { name: "Chart TradingView" });
   await expect(page.getByRole("button", { name: "Chart TradingView" })).toHaveAttribute("aria-pressed", "true"); // default view
   await expect(tv.getByText("Untuk dibahas dengan mentor, unggah screenshot chart.")).toBeVisible();
   await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("symbol", "BINANCE:BTCUSDT");
+  await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("allow-symbol-change", ""); // the widget's own symbol search
+  await expect(tv.getByRole("combobox")).toHaveCount(0); // no outside symbol/timeframe list that could go stale
   await expect.poll(() => tvCreated(page)).toBe(1);
   await expect(tv.getByRole("status")).toHaveCount(0); // loading cleared by the ready event
   const card = panel(page).getByLabel("Konteks aktif");
   await expect(card).toContainText("Belajar konsep · tanpa chart");
+  await expect(card).not.toContainText("TA4"); // internal roadmap labels are not shown to users
   await page.locator('input[type="file"]').setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: readFileSync("fixtures/ta3/clear.png") });
   await expect(card).toContainText("Uploaded image · belum dikirim");
-  await tv.getByLabel("Simbol").selectOption("OANDA:XAUUSD");
-  await tv.getByLabel("Timeframe").selectOption("1D");
-  await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("symbol", "OANDA:XAUUSD");
-  await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("interval", "1D");
   await page.getByLabel("Pesan").pressSequentially("apa itu support?");
-  expect(await tvCreated(page)).toBe(1); // same element through symbol, timeframe and every keystroke
+  expect(await tvCreated(page)).toBe(1); // same element through every keystroke
   await expect(card).toContainText("Uploaded image · belum dikirim"); // the widget never touches the mentor's context or the image
+  await expect(page.getByLabel("Pesan")).toHaveValue("apa itu support?");
   await expect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toBeVisible();
   await panel(page).getByRole("button", { name: "Hapus gambar" }).click();
-  await page.getByRole("button", { name: "Muat chart historis", exact: true }).click();
-  await expect(page.locator(".historical")).toBeVisible(); // the historical example is separate and labelled
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
+  await expect(page.locator(".historical")).toBeVisible(); // the learning example is separate and labelled
+  await expect(page.getByText("Data lama yang tetap, bukan live. Mentor bisa membahas contoh ini langsung tanpa screenshot.")).toBeVisible();
   await expect(page.locator(".historical").getByText("Historical chart data")).toBeVisible();
   await expect(tv).toBeHidden();
   await expect(card).toContainText("Historical chart data");
@@ -283,7 +286,6 @@ test("TradingView widget that cannot load says so clearly; chat and upload keep 
 });
 
 // Lifecycle (review of fcb6b26): a defined element is not a ready chart; only the widget's own ready/error events decide.
-const tvMode = (page: Page, mode: "ready" | "error" | "pending") => page.evaluate((m) => { (window as unknown as { __tvMode: string }).__tvMode = m; }, mode);
 const LOADING = "Menyiapkan widget TradingView…";
 const FAILED = "Chart TradingView gagal dimuat";
 test("TradingView lifecycle: defined but not ready keeps loading until the timeout, then fails; a later ready recovers on the same element", async ({ page }) => {
@@ -296,22 +298,24 @@ test("TradingView lifecycle: defined but not ready keeps loading until the timeo
   await expect(tv.getByRole("status")).toHaveText(LOADING); // registered, still no ready event
   await page.clock.fastForward(11000);
   await expect(tv.getByRole("status")).toContainText(FAILED);
-  await tvMode(page, "ready");
-  await tv.getByLabel("Simbol").selectOption("FX:EURUSD");
+  await tvEmit(page, "ready");
   await expect(tv.getByRole("status")).toHaveCount(0);
   expect(await tvCreated(page)).toBe(1);
 });
 
-test("TradingView lifecycle: ready clears loading; an error after ready shows the message, keeps the element, chat and upload", async ({ page }) => {
+test("TradingView lifecycle: ready clears loading; an error after ready shows a dismissible note, keeps the element, chat and upload", async ({ page }) => {
   await login(page);
   const tv = page.getByRole("region", { name: "Chart TradingView" });
   await expect(tv.getByRole("status")).toHaveCount(0); // ready event received
-  await tvMode(page, "error");
-  await tv.getByLabel("Simbol").selectOption("OANDA:XAUUSD"); // e.g. no data for a symbol after the chart was ready
-  await expect(tv.getByRole("status")).toContainText(FAILED);
-  await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("symbol", "OANDA:XAUUSD");
+  await tvEmit(page, "error"); // an instrument without data picked in the widget's own search; the real widget sends no recovery event
+  await expect(tv.getByRole("status")).toContainText("Data instrumen ini tidak tersedia di widget TradingView. Pilih simbol lain");
   expect(await tvCreated(page)).toBe(1);
   await expect(panel(page).getByRole("button", { name: "Upload image" })).toBeEnabled();
+  await tv.getByRole("button", { name: "Tutup pesan" }).click();
+  await expect(tv.getByRole("status")).toHaveCount(0);
+  await tvEmit(page, "error"); // a later error shows the note again
+  await expect(tv.getByRole("status")).toContainText("Data instrumen ini tidak tersedia");
+  expect(await tvCreated(page)).toBe(1);
   await ask(page, "Apa itu wick?");
 });
 

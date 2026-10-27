@@ -84,7 +84,7 @@ export function deterministicOutcome(state: LearningState, action: Action): Outc
         status: "NEEDS_CONTEXT",
         content: note(
           "EXPLAIN_CHART",
-          "Belum ada snapshot chart yang dipilih. Muat chart historis, atau tanyakan konsep yang ingin kamu pahami.",
+          "Belum ada snapshot chart yang dipilih. Buka “Contoh chart untuk belajar”, atau tanyakan konsep yang ingin kamu pahami.",
         ),
         next: {
           mode: "EXPLAIN_CHART",

@@ -119,7 +119,7 @@ test("resend: works for an unverified account; the 4th request for one address w
   await new Promise((r) => setTimeout(r, 1500));
   expect((await mails(email)).length).toBe(before);
   await submitEmail(page, "/signup/resend", email, /Kirim ulang/);
-  await expect(page.locator("p.error")).toContainText("Terlalu banyak permintaan");
+  await expect(page.locator("p.error")).toHaveText(/^Terlalu banyak permintaan\. Coba lagi dalam \d+ (detik|menit)\.$/); // wait from Retry-After
 });
 
 test("links: a used verification link and a tampered one end on login with one neutral notice", async ({ page }) => {

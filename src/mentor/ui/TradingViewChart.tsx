@@ -6,15 +6,6 @@ import { memo, useLayoutEffect, useRef, useState } from "react";
 // Module and element as rendered by TradingView's own widget docs (Oct 2026): widgets.tradingview-widget.com/w/en/tv-advanced-chart.js
 // → <tv-advanced-chart>, which draws in an iframe on www.tradingview-widget.com (see the frame-src header in next.config.ts).
 export const TRADINGVIEW_MODULE = "https://widgets.tradingview-widget.com/w/en/tv-advanced-chart.js";
-export const TV_SYMBOLS = [
-  { value: "BINANCE:BTCUSDT", label: "BTC/USDT" },
-  { value: "BINANCE:ETHUSDT", label: "ETH/USDT" },
-  { value: "OANDA:XAUUSD", label: "XAU/USD (emas)" },
-  { value: "FX:EURUSD", label: "EUR/USD" },
-] as const;
-export const TV_INTERVALS = [
-  { value: "15", label: "15m" }, { value: "60", label: "1j" }, { value: "240", label: "4j" }, { value: "1D", label: "1D" }, { value: "1W", label: "1W" },
-] as const;
 const LOAD_TIMEOUT_MS = 15000;
 
 declare module "react" {
@@ -22,7 +13,7 @@ declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
       "tv-advanced-chart": React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement> & {
-        symbol: string; interval: string; timezone: string; theme: string; "chart-type": string;
+        symbol: string; interval: string; timezone: string; theme: string; "chart-type": string; "allow-symbol-change": string;
       };
     }
   }
@@ -44,19 +35,19 @@ function loadModule(): Promise<void> {
 }
 
 function TradingViewChart() {
-  const [symbol, setSymbol] = useState<string>(TV_SYMBOLS[0].value);
-  const [interval, setTf] = useState<string>("60");
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "failed" | "data-error">("loading");
   const frame = useRef<HTMLDivElement>(null);
-  // The official module dispatches tv-widget-ready / tv-widget-error (bubbling, composed) on the element, also after a symbol or
-  // timeframe change. Only the event names are used; the chart's data never leaves the widget. Listeners go on before the module
-  // loads; no event within the timeout counts as failed, and a later ready (e.g. switching to a symbol with data) recovers.
+  // The official module dispatches tv-widget-ready once per element (verified in the module and on the real widget: not again
+  // after a symbol or timeframe change) and tv-widget-error (bubbling, composed) whenever data fails, also after ready. Only the
+  // event names are used; the chart's data never leaves the widget. Listeners go on before the module loads. Before ready, an
+  // error or no event within the timeout means the chart failed (a late first ready still recovers). After ready the widget
+  // shows its own "symbol doesn't exist / change symbol" screen and sends no recovery signal, so the note is dismissible.
   useLayoutEffect(() => {
     const el = frame.current!;
     let live = true;
     const t = setTimeout(() => setStatus((s) => (s === "loading" ? "failed" : s)), LOAD_TIMEOUT_MS);
     const ready = () => { clearTimeout(t); setStatus("ready"); };
-    const failed = () => { clearTimeout(t); if (live) setStatus("failed"); };
+    const failed = () => { clearTimeout(t); if (live) setStatus((s) => (s === "ready" || s === "data-error" ? "data-error" : "failed")); };
     el.addEventListener("tv-widget-ready", ready);
     el.addEventListener("tv-widget-error", failed);
     loadModule().catch(failed);
@@ -64,29 +55,19 @@ function TradingViewChart() {
   }, []);
   return (
     <section className="tv" aria-label="Chart TradingView">
-      <div className="tv-controls">
-        <label>Simbol
-          <select value={symbol} onChange={(e) => setSymbol(e.target.value)}>
-            {TV_SYMBOLS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-        </label>
-        <label>Timeframe
-          <select value={interval} onChange={(e) => setTf(e.target.value)}>
-            {TV_INTERVALS.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
-          </select>
-        </label>
-      </div>
-      <p className="tv-note small">Hanya tampilan; mentor tidak membaca widget ini. Untuk dibahas dengan mentor, unggah screenshot chart.</p>
-      {status !== "ready" && (
-        <p className={status === "failed" ? "tv-failed" : "small muted"} role="status">
-          {status === "failed"
-            ? "Chart TradingView gagal dimuat (jaringan, pemblokir konten, atau data simbol tidak tersedia). Chat dan upload screenshot tetap bisa dipakai."
-            : "Menyiapkan widget TradingView…"}
+      <p className="tv-note small">Cari simbol dan pilih timeframe langsung di widget. Hanya tampilan; mentor tidak membaca widget ini. Untuk dibahas dengan mentor, unggah screenshot chart.</p>
+      {status === "loading" && <p className="small muted" role="status">Menyiapkan widget TradingView…</p>}
+      {status === "failed" && <p className="tv-failed" role="status">Chart TradingView gagal dimuat (jaringan, pemblokir konten, atau data simbol tidak tersedia). Chat dan upload screenshot tetap bisa dipakai.</p>}
+      {status === "data-error" && (
+        <p className="tv-failed" role="status">
+          Data instrumen ini tidak tersedia di widget TradingView. Pilih simbol lain lewat pencarian di widget; chat dan upload screenshot tetap bisa dipakai.{" "}
+          <button type="button" className="inline" onClick={() => setStatus("ready")}>Tutup pesan</button>
         </p>
       )}
       <div className="tv-frame" ref={frame}>
-        {/* Attribute changes switch the same widget; it is never recreated while the page re-renders, nor removed on error. */}
-        <tv-advanced-chart symbol={symbol} interval={interval} timezone="Etc/UTC" theme="dark" chart-type="candles" />
+        {/* Symbol search and timeframe are the widget's own native controls (allow-symbol-change → allow_symbol_change in the
+            module); the start values never change, so the element is never recreated by re-renders nor removed on error. */}
+        <tv-advanced-chart symbol="BINANCE:BTCUSDT" interval="60" timezone="Etc/UTC" theme="dark" chart-type="candles" allow-symbol-change="" />
       </div>
     </section>
   );

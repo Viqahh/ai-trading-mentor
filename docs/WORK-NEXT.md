@@ -1,5 +1,12 @@
-## Antrean aktif — uji manual D-90 (27 Oktober 2026; menunggu pengguna)
-D-90 dirilis ke canonical `dpl_3qNNtU7P…` (ta2-p13/ta3-p18). Uji manual (percakapan baru): Practice awal → minta petunjuk → jawab → Latihan berikutnya → jawab → Coba soal serupa. Setelahnya turn dan versi prompt dicocokkan read-only; pengantar, soal dan petunjuk dinilai bersama: apakah user perlu menerapkan konsep atau cukup menyalin. Normal ±USD0,15 / 12 HTTP / 6 generation, terburuk USD0,32 / 24 / 12. Belum lolos sampai dinilai dari turn nyata.
+## Antrean aktif — isolasi akses dua sesi owner–Smartin (27 Oktober 2026)
+D-90 Practice diterima pengguna (UAT `4114bb03`, lihat STATUS; sisa bocoran ringan tercatat). Isolasi lewat endpoint aplikasi menunggu dua sesi login oleh pengguna (owner di canonical, Smartin di URL deployment `…-j9llqsm8a-…` agar cookie terpisah). Uji GET saja: data sendiri terbuka; percakapan, konten gambar, snapshot gambar/historis akun lain → 404 tanpa isi; preferensi/Custom Rules hanya milik sesi sendiri. Mutasi lintas akun (upload, hapus, turn) tidak dicoba hosted agar tidak mengubah data; cakupannya tes DB/E2E lokal.
+
+## Terbuka — uji kill switch hosted (prosedur siap, belum dijalankan)
+1. Catat state (`mentor_production_state` kedua akun) dan jumlah baris `mentor_ai_requests` OWNER-PRODUCTION.
+2. Matikan: satu UPDATE tetap `mentor_ai_scopes.enabled = false` untuk `OWNER-PRODUCTION` (tanpa deploy). Env `MENTOR_PRODUCTION_LIVE` tidak diubah.
+3. Verifikasi di kedua sesi: GET `/api/mentor/live` tanpa flow AI dengan alasan "AI Production belum aktif, telah kedaluwarsa, atau sedang dimatikan."; satu pesan teks ditolak sebelum provider; aksi deterministik (Check kosong, Keluar) tetap jalan; baris `mentor_ai_requests` tidak bertambah.
+4. Pulihkan: UPDATE `enabled = true`; state kedua akun kembali `enabled: true`, angka ledger sama seperti langkah 1.
+5. Bila pemulihan gagal: ulangi UPDATE; rollback alias tidak diperlukan karena switch ada di DB.
 
 ## Antrean aktif — uji manual setelah rilis D-89 (27 Oktober 2026)
 D-89 dirilis ke canonical `dpl_ATQYoD6q17YjVVxQFxQiUUA8YZgQ` (source be50591, prompt ta2-p12/ta3-p17; detail dan rollback di STATUS). Uji manual minimum (akun mana pun, percakapan baru, atas keputusan owner; normal ±USD0,15 / 12 HTTP / 6 generation, terburuk dengan repair USD0,32 / 24 / 12):

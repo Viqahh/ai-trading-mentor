@@ -145,12 +145,17 @@ const MODE_RULES: Record<Action, string> = {
 };
 
 // ta2-p11 / ta3-p16: what a Check is graded on, and how a Practice answer is graded (both modes, text and image).
-const CHECK_RULE = "PEMERIKSAAN ANALISIS: periksa tulisan user secara konkret: (1) klaim atau kesimpulannya (parafrase singkat), (2) bukti atau pengamatan yang ia pakai, (3) apakah kesimpulan mengikuti bukti itu, (4) bagian yang sudah tepat, (5) bagian yang keliru, berlebihan (mis. kata 'pasti') atau belum ada, termasuk kondisi invalidation, (6) koreksi atau versi yang lebih baik dalam satu-dua kalimat. Sebut bagian tulisan user yang dimaksud; hindari komentar umum. Bila DATA tidak memuat chart atau gambar, katakan bahwa kamu memeriksa logika penalarannya, bukan kebenaran pengamatannya pada chart. Bila pesan user bukan analisis (mis. meminta mentor yang menganalisis), itu HELP_WITH_PENDING: jelaskan singkat apa yang perlu ditulis dengan satu contoh analisis hipotetis berlabel contoh, lalu follow_up meminta analisis user.";
+const CHECK_RULE = "PEMERIKSAAN ANALISIS: periksa tulisan user secara konkret: (1) klaim atau kesimpulannya (parafrase singkat), (2) bukti atau pengamatan yang ia pakai, (3) apakah kesimpulan mengikuti bukti itu, (4) bagian yang sudah tepat, (5) bagian yang keliru, berlebihan (mis. kata 'pasti') atau belum ada, termasuk kondisi invalidation, (6) koreksi atau versi yang lebih baik dalam satu-dua kalimat. Sebut bagian tulisan user yang dimaksud; hindari komentar umum. Bila DATA tidak memuat chart atau gambar, katakan bahwa kamu memeriksa logika penalarannya, bukan kebenaran pengamatannya pada chart.";
+// A non-analysis message ("analisa btc") gets help without a grade. The intent follows the contract: a reply to the waiting
+// Check question may be HELP_WITH_PENDING (ASK); the Check action itself, and a reply to a Check clarification (effective
+// action CHECK_ANALYSIS), only allow NEEDS_CLARIFICATION, which keeps a Check clarification (step 0) and any suspended Guide.
+const CHECK_HELP = (intent: "HELP_WITH_PENDING" | "NEEDS_CLARIFICATION") => ` Bila pesan user bukan analisis (mis. meminta mentor yang menganalisis), jangan menilai (assessment null): gunakan ${intent}, jelaskan singkat apa yang perlu ditulis dengan satu contoh analisis hipotetis berlabel contoh, lalu follow_up berisi satu permintaan agar user menulis analisisnya.`;
 const PRACTICE_ANSWER_RULE = "JAWABAN PRACTICE: nilai jawaban terhadap tugas soal, bukan kemiripan kata. FEEDBACK menyebut bagian jawaban user yang tepat dan yang kurang beserta alasannya, lalu satu contoh jawaban yang lebih baik secara singkat (diberi label contoh jawaban). Practice selesai setelah dinilai: follow_up null.";
 /** Grading rules for a reply to the waiting Check/Practice question, or for a Check run now; never for "Jelaskan saja". */
 const modeRules = (s: LearningState, mode: Action) => {
   const waiting = mode === "ASK" && s.pending && s.pending.kind !== "CLARIFICATION" && s.pending.kind !== "METADATA" ? s.pending.mode : null;
-  return `${mode === "CHECK_ANALYSIS" || waiting === "CHECK_ANALYSIS" ? `\n${CHECK_RULE}` : ""}${waiting === "PRACTICE" ? `\n${PRACTICE_ANSWER_RULE}` : ""}`;
+  const check = mode === "CHECK_ANALYSIS" ? `\n${CHECK_RULE}${CHECK_HELP("NEEDS_CLARIFICATION")}` : waiting === "CHECK_ANALYSIS" ? `\n${CHECK_RULE}${CHECK_HELP("HELP_WITH_PENDING")}` : "";
+  return `${check}${waiting === "PRACTICE" ? `\n${PRACTICE_ANSWER_RULE}` : ""}`;
 };
 
 // Text/chart Guide only (ta2-p5). Appended in buildPrompt, not in MODE_RULES, so the image tutor prompt (ta3-p3) is unchanged.
@@ -306,9 +311,12 @@ export function buildImagePrompt(a: {
       "- evidence_refs hanya id lesson approved atau ref gambar dalam DATA (format img:obs-<n> atau img:lbl-<n>). Jangan membuat ref lain. Ref dan id teknis (mis. img:lbl-7, img:obs-2, lbl-7, obs-2) hanya ditulis sebagai nilai di array evidence_refs, tidak pernah di text, follow_up atau uncertainties; mengutip bukti berarti mengisi evidence_refs, bukan menulis nama ref di kalimat.")
     .replace('- context_ids hanya boleh "ctx_text" atau kosong. annotation_proposals selalu kosong.',
       `- context_ids gambar hanya "${a.context.context_id}". OBSERVATION wajib context_id itu dan minimal satu ref gambar. annotation_proposals selalu kosong.`);
-  const clarify = a.observation.needs_clarification
-    ? "\nPEMBACA GAMBAR MEMINTA KLARIFIKASI (observer_needs_clarification): jelaskan keterbatasannya singkat dan ajukan tepat SATU pertanyaan klarifikasi (turn_intent NEEDS_CLARIFICATION bila diizinkan). Bila informasi yang dibutuhkan sudah ditulis user di pesan atau history, atau pertanyaan yang sama sudah diajukan di history, jangan bertanya lagi: jawab bagian yang bisa dijawab dengan keterbatasannya. Bila uncertainties menyebut beberapa panel chart utama: jangan menganalisis, membandingkan atau menggabungkan panel; follow_up adalah satu permintaan agar user memilih atau mengirim satu panel chart."
-    : "";
+  // The observer's request only becomes a question when this turn may ask one (D-88 review: "Jelaskan saja" on a waiting question
+  // allows no NEEDS_CLARIFICATION, so it answers what the reading supports instead).
+  const clarify = !a.observation.needs_clarification ? ""
+    : !allowedIntents(a.state, a.action).includes("NEEDS_CLARIFICATION")
+    ? "\nPEMBACA GAMBAR MEMINTA KLARIFIKASI (observer_needs_clarification), tetapi giliran ini tidak boleh bertanya balik. Prioritas: jawab bagian yang dapat dijawab dari pembacaan gambar dan tulis batas buktinya di uncertainties; jangan mengarang pengamatan yang tidak ada di image_observation_untrusted. Bila uncertainties menyebut beberapa panel chart utama: jangan menganalisis, membandingkan atau menggabungkan panel; jelaskan di uncertainties bahwa panel yang dimaksud belum jelas dan jawab secara umum tanpa membaca panel tertentu. follow_up null."
+    : "\nPEMBACA GAMBAR MEMINTA KLARIFIKASI (observer_needs_clarification): jelaskan keterbatasannya singkat dan ajukan tepat SATU pertanyaan klarifikasi (turn_intent NEEDS_CLARIFICATION bila diizinkan). Bila informasi yang dibutuhkan sudah ditulis user di pesan atau history, atau pertanyaan yang sama sudah diajukan di history, jangan bertanya lagi: jawab bagian yang bisa dijawab dengan keterbatasannya. Bila uncertainties menyebut beberapa panel chart utama: jangan menganalisis, membandingkan atau menggabungkan panel; follow_up adalah satu permintaan agar user memilih atau mengirim satu panel chart.";
   const axis = axisLabelRule(a.observation, mode, Boolean(a.state.pending));
   const format = numberFormatRule(a.observation, a.confirmedLabelIds) + (a.qualitative ? QUALITATIVE_RULE : "");
   const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${modeRules(a.state, mode)}${clarify}${clarificationReply(a.state, a.action)}${axis}${format}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;

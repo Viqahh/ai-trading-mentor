@@ -21,6 +21,10 @@
   - Guide/umum: tanpa chart, tidak ada pertanyaan yang hanya bisa dijawab dengan mengamati chart user.
   - Explain Chart tanpa chart: "Mentor tidak membaca widget TradingView; unggah screenshot chart, buka “Contoh chart untuk belajar”…".
 - **Tes:** `tests/unit/mode-audit.test.ts` (11): 10 tes semula gagal semuanya pada kode sebelum perubahan; tes Explain Chart ditambahkan bersama perubahan teksnya. Prompt dan state machine saja; mock/provider tes bukan bukti perilaku model nyata.
+- **Koreksi review Codex atas c6c453a (HOLD):**
+  - (1) Instruksi bantuan Check kini menyebut intent yang diterima kontrak pada state itu. Untuk balasan ASK atas pertanyaan Check yang menunggu: `HELP_WITH_PENDING`. Untuk tombol Check dan balasan atas klarifikasi Check (effectiveAction CHECK_ANALYSIS, yang hanya menerima ANSWER_TO_PENDING/OUT_OF_SCOPE/NEEDS_CLARIFICATION): `NEEDS_CLARIFICATION`, sehingga backend menyimpan klarifikasi Check step 0 tanpa assessment dan Guide yang tertunda tetap suspended. Validator dan `allowedIntents` tidak diubah.
+  - (2) Instruksi klarifikasi observer gambar hanya dipasang bila `NEEDS_CLARIFICATION` diizinkan. Bila tidak (mis. Jelaskan saja saat ada pertanyaan menunggu): jawab bagian yang didukung pembacaan dengan batas bukti di uncertainties, tanpa mengarang pengamatan, tanpa menganalisis/menggabungkan panel ambigu, follow_up null.
+  - Regression: 6 tes intent/transisi (Check eksplisit dengan permintaan bantuan, ASK setelah klarifikasi Check, balasan atas Check yang menunggu, Jelaskan saja gambar needs_clarification beserta validator gambar, kontrol ASK tanpa pending). 5 tes gagal pada c6c453a; tes validator/state lainnya lolos di kedua versi (kontrak tidak dilonggarkan).
 - **Usulan (tidak dibangun):** sumber berita/kalender ekonomi sebagai tool terpisah dengan sitasi, zona waktu eksplisit dan label "terverifikasi dari sumber X"; konfirmasi label waktu oleh user; kasus eval Practice/Check.
 
 ## D-87 — revisi UI widget dan teks pengguna (27 Oktober 2026)

@@ -6,6 +6,7 @@ import { INITIAL_STATE, type LearningState, type TutorDraft } from "@/mentor/con
 import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
 import { buildImagePrompt, buildPrompt } from "@/mentor/core/compile";
 import { allowedIntents, applyDraft, deterministicOutcome } from "@/mentor/core/state";
+import { checkImageDraft } from "@/mentor/core/validate";
 import type { Action } from "@/mentor/contracts/turn";
 
 const waiting = (mode: "CHECK_ANALYSIS" | "PRACTICE" | "GUIDE"): LearningState => ({
@@ -37,7 +38,7 @@ describe("Check and Practice are concrete", () => {
   it("Check: the structured review applies to the Check action and to a reply to a waiting Check, not to Jelaskan saja", () => {
     expect(text(INITIAL_STATE, "CHECK_ANALYSIS", "BTC pasti naik karena RSI oversold")).toContain(CHECK);
     expect(text(waiting("CHECK_ANALYSIS"), "ASK", "analisa btc")).toContain(CHECK);
-    expect(text(waiting("CHECK_ANALYSIS"), "ASK")).toContain("Bila pesan user bukan analisis (mis. meminta mentor yang menganalisis), itu HELP_WITH_PENDING");
+    expect(text(waiting("CHECK_ANALYSIS"), "ASK")).toContain("Bila pesan user bukan analisis (mis. meminta mentor yang menganalisis), jangan menilai (assessment null): gunakan HELP_WITH_PENDING");
     expect(text(waiting("CHECK_ANALYSIS"), "ASK")).toContain("kamu memeriksa logika penalarannya, bukan kebenaran pengamatannya pada chart");
     expect(text(waiting("CHECK_ANALYSIS"), "EXPLAIN_DIRECTLY")).not.toContain(CHECK);
     expect(text(INITIAL_STATE, "ASK", "apa itu RSI")).not.toContain(CHECK);
@@ -93,5 +94,83 @@ describe("image tutor: user-stated context is used, not asked again (71b785a7)",
   it("the image tutor gets the same source limits; D-66 qualitative (no digits) rule unchanged", () => {
     expect(sys).toContain("Mentor tidak punya akses berita");
     expect(sys).toContain("MODE GAMBAR KUALITATIF: angka pada gambar ini hanya pembacaan");
+  });
+});
+
+// Codex review of c6c453a: the help instruction names an intent the contract accepts in that exact state, and the state machine
+// keeps the Check purpose and any suspended Guide; an image "Jelaskan saja" never asks back even when the observer wants to.
+describe("non-analysis Check input: prompt intent ∈ allowed intents, ungraded, Guide stays suspended", () => {
+  const guide = waiting("GUIDE");
+  const named = (sys: string) => sys.match(/jangan menilai \(assessment null\): gunakan (\w+)/)?.[1];
+  const ask = (d: Partial<TutorDraft>) => draft({ follow_up: "Tulis analisismu: apa yang kamu lihat dan kesimpulanmu?", ...d });
+
+  it("explicit Check with a help request → NEEDS_CLARIFICATION (allowed), Check clarification step 0, Guide suspended", () => {
+    const sys = text(guide, "CHECK_ANALYSIS", "analisa btc");
+    expect(named(sys)).toBe("NEEDS_CLARIFICATION");
+    expect(allowedIntents(guide, "CHECK_ANALYSIS")).toContain(named(sys));
+    expect(allowedIntents(guide, "CHECK_ANALYSIS")).not.toContain("HELP_WITH_PENDING");
+    expect(applyDraft(guide, "CHECK_ANALYSIS", ask({ turn_intent: "HELP_WITH_PENDING" })).ok).toBe(false); // what the old rule asked for
+    const r = applyDraft(guide, "CHECK_ANALYSIS", ask({ turn_intent: "NEEDS_CLARIFICATION" }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.outcome.content.assessment).toBeNull();
+    expect(r.outcome.next).toMatchObject({ mode: "CHECK_ANALYSIS", learning_state: "NEEDS_CONTEXT", pending: { mode: "CHECK_ANALYSIS", kind: "CLARIFICATION", step: 0 }, suspended_pending: guide.pending });
+  });
+
+  it("ASK after the Check clarification → still the Check contract; help keeps it, an analysis is graded, Guide stays suspended", () => {
+    const r = applyDraft(guide, "CHECK_ANALYSIS", ask({ turn_intent: "NEEDS_CLARIFICATION" }));
+    if (!r.ok) throw new Error(r.errors.join());
+    const clar = r.outcome.next;
+    const sys = text(clar, "ASK", "analisa btc dong");
+    expect(named(sys)).toBe("NEEDS_CLARIFICATION");
+    expect(allowedIntents(clar, "ASK")).toContain(named(sys));
+    expect(applyDraft(clar, "ASK", ask({ turn_intent: "HELP_WITH_PENDING" })).ok).toBe(false);
+    const again = applyDraft(clar, "ASK", ask({ turn_intent: "NEEDS_CLARIFICATION" }));
+    expect(again.ok && again.outcome.next).toMatchObject({ pending: { kind: "CLARIFICATION", mode: "CHECK_ANALYSIS" }, suspended_pending: guide.pending });
+    const graded = applyDraft(clar, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "PARTIAL" }));
+    expect(graded.ok && graded.outcome.next).toMatchObject({ mode: "CHECK_ANALYSIS", learning_state: "FEEDBACK", pending: null, suspended_pending: guide.pending });
+  });
+
+  it("ASK reply to the waiting Check question → HELP_WITH_PENDING (allowed), ungraded, same Check question waiting", () => {
+    const check = waiting("CHECK_ANALYSIS");
+    const sys = text(check, "ASK", "analisa btc");
+    expect(named(sys)).toBe("HELP_WITH_PENDING");
+    expect(allowedIntents(check, "ASK")).toContain(named(sys));
+    const r = applyDraft(check, "ASK", ask({ turn_intent: "HELP_WITH_PENDING" }));
+    expect(r.ok && [r.outcome.content.assessment, r.outcome.next.mode, r.outcome.next.learning_state, r.outcome.next.pending?.mode])
+      .toEqual([null, "CHECK_ANALYSIS", "AWAITING_REASONING", "CHECK_ANALYSIS"]);
+  });
+});
+
+describe("image Jelaskan saja while the observer asks for clarification", () => {
+  const context = ImageContext.parse({ context_id: "ctx_img_00000000", snapshot_id: "00000000-0000-4000-8000-000000000001", source_type: "UPLOADED_IMAGE",
+    symbol: null, timeframe: null, captured_at: "2026-10-27T03:46:04.732Z", market_time: null, timezone: null, data_status: "UNKNOWN" });
+  const observationId = "00000000-0000-4000-8000-000000000002";
+  const observation = ImageObservation.parse({ quality: "PARTIAL", symbol_label: null, timeframe_label: null, needs_clarification: true,
+    uncertainties: ["Gambar memuat beberapa panel chart utama."], observations: [{ id: "obs-1", region: null, description: "Candle pada panel kiri bergerak turun." }], readable_labels: [] });
+  const sys = (state: LearningState, action: Action) => buildImagePrompt({ state, action, message: "", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
+    userClaimed: { symbol: null, timeframe: null }, observationId, observation, confirmedLabelIds: [], resolutions: [], qualitative: true }).system;
+  const check = (state: LearningState, action: Action, d: Partial<TutorDraft>) => checkImageDraft(JSON.stringify(draft({ uncertainties: ["Panel yang dimaksud belum jelas."],
+    sections: [{ kind: "OBSERVATION", text: "Pada cuplikan, candle bergerak turun.", context_ids: [context.context_id], evidence_refs: ["img:obs-1"] }], ...d })),
+    { state, action, lessonIds: [], context, observationId, observation, confirmedLabelIds: [], qualitative: true });
+  const ASK_ONE = "ajukan tepat SATU pertanyaan klarifikasi";
+  const NO_ASK = "tetapi giliran ini tidak boleh bertanya balik. Prioritas: jawab bagian yang dapat dijawab dari pembacaan gambar";
+
+  it("with a waiting question: no clarification instruction; answer within the evidence, no panel merging, follow_up null", () => {
+    const s = sys(waiting("CHECK_ANALYSIS"), "EXPLAIN_DIRECTLY");
+    expect(s).not.toContain(ASK_ONE);
+    expect(s).toContain(NO_ASK);
+    expect(s).toContain("jangan mengarang pengamatan yang tidak ada di image_observation_untrusted");
+    expect(s).toContain("jangan menganalisis, membandingkan atau menggabungkan panel; jelaskan di uncertainties bahwa panel yang dimaksud belum jelas");
+  });
+  it("the image validator agrees: a clarification is refused, an answer clears the waiting question", () => {
+    expect(check(waiting("CHECK_ANALYSIS"), "EXPLAIN_DIRECTLY", { turn_intent: "NEEDS_CLARIFICATION", follow_up: "Panel mana yang dimaksud?" }).ok).toBe(false);
+    const r = check(waiting("CHECK_ANALYSIS"), "EXPLAIN_DIRECTLY", {});
+    expect(r.ok && [r.outcome.next.mode, r.outcome.next.pending]).toEqual(["QUESTION", null]);
+  });
+  it("where a clarification is allowed (ASK without a waiting question) the observer's one question stays", () => {
+    expect(sys(INITIAL_STATE, "ASK")).toContain(ASK_ONE);
+    expect(sys(INITIAL_STATE, "ASK")).not.toContain(NO_ASK);
+    expect(check(INITIAL_STATE, "ASK", { turn_intent: "NEEDS_CLARIFICATION", follow_up: "Panel mana yang dimaksud?" }).ok).toBe(true);
   });
 });

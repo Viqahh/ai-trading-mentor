@@ -1,5 +1,8 @@
-## Antrean aktif — isolasi akses dua sesi owner–Smartin (27 Oktober 2026)
-D-90 Practice diterima pengguna (UAT `4114bb03`, lihat STATUS; sisa bocoran ringan tercatat). Isolasi lewat endpoint aplikasi menunggu dua sesi login oleh pengguna (owner di canonical, Smartin di URL deployment `…-j9llqsm8a-…` agar cookie terpisah). Uji GET saja: data sendiri terbuka; percakapan, konten gambar, snapshot gambar/historis akun lain → 404 tanpa isi; preferensi/Custom Rules hanya milik sesi sendiri. Mutasi lintas akun (upload, hapus, turn) tidak dicoba hosted agar tidak mengubah data; cakupannya tes DB/E2E lokal.
+## Selesai sebagian — isolasi akses dua sesi owner–Smartin (27 Oktober 2026)
+GET lewat endpoint aplikasi dengan dua sesi nyata lolos di kedua arah (STATUS). Masih terbuka: mutasi lintas akun di hosted (hanya tes lokal) bila owner menginginkan bukti hosted; caranya dengan data uji khusus, bukan data nyata.
+
+## Terbuka — `GET /api/mentor/snapshots/<id gambar>` → 500
+`getSnapshot` memaksa `HistoricalSnapshot.parse` pada payload gambar milik sendiri. Perbaikan kecil: kembalikan 404 untuk payload yang bukan snapshot historis, dengan tes. Belum dikerjakan.
 
 ## Terbuka — uji kill switch hosted (prosedur siap, belum dijalankan)
 1. Catat state (`mentor_production_state` kedua akun) dan jumlah baris `mentor_ai_requests` OWNER-PRODUCTION.

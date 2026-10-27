@@ -1,5 +1,12 @@
-## Antrean aktif — supervisor consent lalu isolasi (27 Oktober 2026)
-Membership supervisor aktif (env + DB, canonical `dpl_B55iT7He…`); consent supervisor tersimpan 27 Okt; isolasi data dan anggaran bersama terverifikasi read-only (STATUS). Berikutnya atas instruksi owner: audit mode, kill switch, lalu empat respons nyata.
+## Antrean aktif — audit kualitas mode + alur upload (27 Oktober 2026)
+Sedang berjalan (offline, tanpa deploy/model).
+
+## Terbuka — onboarding supervisor D-85 (membership + consent selesai 27 Okt)
+Consent dan pemeriksaan data read-only (isolasi baris, anggaran bersama) selesai; itu **belum membuktikan isolasi akses lewat UI/API dengan dua sesi**. Masih terbuka, belum lolos:
+1. isolasi akses UI/API dengan sesi owner dan Smartin bersamaan;
+2. respons AI nyata dari akun Smartin;
+3. kill switch hosted.
+Lalu empat respons nyata (chart Explain, Guide, Check, satu gambar) atas instruksi owner.
 
 ## Antrean aktif — setelah rilis D-87 (27 Oktober 2026)
 D-87 dirilis ke canonical (`dpl_DuubM6gt…`, source f9d5320; detail dan rollback di STATUS). Sisa: owner membuka canonical setelah login dan memastikan label "Contoh chart untuk belajar", tanpa label TA4, serta pencarian simbol/timeframe native di widget — tanpa memakai AI.

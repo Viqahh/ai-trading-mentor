@@ -1,3 +1,10 @@
+> **D-89 dirilis ke Production, 27 Oktober 2026.** Source `be50591` (Codex ACCEPT; CI [40510183274](https://github.com/Viqahh/ai-trading-mentor/actions/runs/40510183274) hijau).
+> - Staged `--skip-domain`: `dpl_ATQYoD6q17YjVVxQFxQiUUA8YZgQ` (`…-qpdmv7rs9-…`), target production, Ready, 6 trace, audit 8 nilai / 737 file nihil (sebelumnya 7 nilai; env project tidak berubah, nilai ke-8 dari env build yang cocok dengan pola audit — namanya tidak dicatat skrip, belum dipastikan), 0 path privat; canonical tidak berpindah saat deploy. Guard staged benar.
+> - Upload (Vercel files API): 153 file source, tanpa `.claude/` dan `supabase/.temp/`; `compile.ts` identik dengan be50591, `ta2-p12`/`ta3-p17`.
+> - Canonical dialihkan: `/login` `/signup` 200, `/` `/learn` 307 login, API 401, CSP sama; URL deployment dan alias team 302 SSO. State dua akun identik 114/250 HTTP, 57/125 gen, USD1,4397147/5, aktivasi 21 Okt 11:22:37 UTC, expiry 4 Nov 11:22:37 UTC; member Smartin dan 2 consent tetap; env tidak berubah; request model terakhir 08:46:31 UTC.
+> - Belum terbukti hosted: perilaku prompt D-89 pada model nyata dan UI baru setelah login (butuh sesi akun; tidak dibuat atas nama user).
+> - Rollback: `vercel alias set https://ai-trading-mentor-production-mbo2db1jv-viqahhs-projects.vercel.app ai-trading-mentor-production.vercel.app` (`dpl_28fndyg5…`, D-88).
+
 > **D-89 Practice/Check/upload — offline, 27 Oktober 2026 (belum rilis).** Prompt `ta2-p12`/`ta3-p17`; label "Soal latihan"; "Coba soal serupa"/"Latihan berikutnya" setelah Practice dinilai; feedback Check berlabel dan dirender terstruktur; `.vercelignore` + `.claude`, `supabase/.temp`. Lokal: lint (1 warning lama), typecheck, unit 616, DB 100, UI 19, E2E 73 (provider tes). Screenshot mock `docs/reviews/d89-screens/`. Respons nyata Smartin terverifikasi read-only (D-89). Tanpa deploy/model.
 
 > **D-88 dirilis ke Production, 27 Oktober 2026.** Source `a08a599` (Codex ACCEPT; CI [40470470525](https://github.com/Viqahh/ai-trading-mentor/actions/runs/40470470525) hijau).

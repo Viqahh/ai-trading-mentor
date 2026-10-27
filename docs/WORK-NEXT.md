@@ -1,14 +1,25 @@
-## Antrean aktif — uji model nyata terarah D-88 (rencana, belum dijalankan; 27 Oktober 2026)
-D-88 dirilis (`dpl_28fndyg5…`, prompt ta2-p11/ta3-p16). Rencana uji (akun owner, canonical, percakapan baru; menunggu persetujuan owner): Check dengan analisis, balasan "analisa btc", Jelaskan saja, Practice soal + jawaban, pertanyaan penyebab teks, gambar baru + pertanyaan penyebab, lanjutan gambar dengan tanggal/zona waktu. Normal ±USD0,24 / 18 HTTP / 9 generation; terburuk dengan repair USD0,53 / 34 HTTP / 17 generation (USD1,06 / 68 / 34 bila setiap turn dicoba ulang sekali). Saldo saat rilis: 148 HTTP / 74 generation / USD3,7167.
+## Antrean aktif — uji manual setelah rilis D-89 (27 Oktober 2026)
+D-89 dirilis ke canonical `dpl_ATQYoD6q17YjVVxQFxQiUUA8YZgQ` (source be50591, prompt ta2-p12/ta3-p17; detail dan rollback di STATUS). Uji manual minimum (akun mana pun, percakapan baru, atas keputusan owner; normal ±USD0,15 / 12 HTTP / 6 generation, terburuk dengan repair USD0,32 / 24 / 12):
+1. Practice: soal tidak memuat jawabannya; kartu "Soal latihan".
+2. Jawaban sengaja salah: alasan spesifik + contoh jawaban; lalu "Latihan selesai" dengan dua tombol.
+3. "Coba soal serupa": skenario baru, konsep sama, tanpa bocoran. Jawab.
+4. "Latihan berikutnya": aspek lain, tingkat sama.
+5. Check "BTC pasti naik karena RSI oversold dan harga di atas support.": blok Yang tepat / Yang perlu diperbaiki / Contoh perbaikan, tanpa follow-up yang menanyakan hal yang baru dijelaskan.
 
-## Antrean aktif — review D-89 (27 Oktober 2026)
-Practice tanpa bocoran jawaban, kelanjutan latihan, Check terstruktur, `.vercelignore` — menunggu review Codex, lalu rilis staged → canonical. Uji nyata minimum setelah rilis (persetujuan owner): Practice start, jawaban salah, Coba soal serupa, jawaban, Latihan berikutnya, satu Check; normal ±USD0,15 / 12 HTTP / 6 generation, terburuk dengan repair USD0,32 / 24 / 12.
+## Uji model nyata D-88 — sudah dilakukan lewat akun Smartin (27 Okt, prompt ta2-p11/ta3-p16; D-89)
+- Check dengan analisis "pasti": dinilai INCORRECT dengan koreksi kepastian dan batas tanpa chart (kekurangan format/follow-up → D-89).
+- Practice start dan jawaban: soal dan penilaian dengan alasan + contoh jawaban (bocoran jawaban di skenario → D-89).
+- Gambar baru + pertanyaan penyebab: jawaban memisahkan observasi, dugaan dan verifikasi; tetapi didahului konflik metadata palsu (BTC vs Bitcoin / TetherUS).
+Belum terbukti di model nyata (sisa skenario D-88): balasan "analisa btc" atas Check yang menunggu; "Jelaskan saja" pada pertanyaan menunggu (teks, dan gambar needs_clarification); pertanyaan penyebab tanpa gambar (mis. Tesla); lanjutan gambar dengan tanggal/zona waktu tanpa ditanya ulang.
+
+## Terbuka — konflik metadata simbol (D-89 temuan)
+"BTC" yang ditulis user vs label "Bitcoin / TetherUS" memicu konflik palsu (`detectConflicts` hanya normalisasi huruf/angka). Perlu aturan kesetaraan simbol tersendiri; tidak dikerjakan pada rollout D-89.
 
 ## Terbuka — onboarding supervisor D-85 (membership + consent selesai 27 Okt)
 Consent dan pemeriksaan data read-only (isolasi baris, anggaran bersama) selesai; itu **belum membuktikan isolasi akses lewat UI/API dengan dua sesi**. Respons AI nyata akun Smartin terverifikasi 27 Okt (D-89: Check, Practice, gambar; owner_id, versi prompt dan ledger cocok). Masih terbuka, belum lolos:
 1. isolasi akses UI/API dengan sesi owner dan Smartin bersamaan;
 2. kill switch hosted.
-Lalu empat respons nyata (chart Explain, Guide, Check, satu gambar) atas instruksi owner.
+Respons nyata yang belum ada: Explain Chart (contoh chart) dan Guide, atas instruksi owner.
 
 ## Antrean aktif — setelah rilis D-87 (27 Oktober 2026)
 D-87 dirilis ke canonical (`dpl_DuubM6gt…`, source f9d5320; detail dan rollback di STATUS). Sisa: owner membuka canonical setelah login dan memastikan label "Contoh chart untuk belajar", tanpa label TA4, serta pencarian simbol/timeframe native di widget — tanpa memakai AI.

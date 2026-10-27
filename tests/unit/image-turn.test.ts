@@ -70,7 +70,7 @@ describe("shared image budget (generate)", () => {
     const p: Provider = async () => (n++, { text: "{}", inputTokens: 1, outputTokens: 1 });
     const r = await generate(p, { ...loadConfig({}) }, { system: "s", input: "i", jsonSchema: {} }, () => ({ ok: false as const, errors: ["x"] }), () => 0);
     expect([r.ok, n]).toEqual([false, 2]);
-    expect(PROMPT_VERSION).toBe("ta2-p11");
+    expect(PROMPT_VERSION).toBe("ta2-p12");
   });
 });
 
@@ -173,7 +173,7 @@ describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p4)", () =>
         userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [], qualitative: false });
       expect(p.system).not.toContain("PERTANYAAN PANDUAN");
     }
-    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p16");
+    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p17");
   });
 });
 

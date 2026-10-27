@@ -123,6 +123,8 @@ export type TurnRequest = z.infer<typeof TurnRequest>;
 export const TURN_INTENTS = ["ANSWER_TO_PENDING", "NEW_QUESTION", "OUT_OF_SCOPE", "NEEDS_CLARIFICATION", "HELP_WITH_PENDING"] as const;
 export type TurnIntent = (typeof TURN_INTENTS)[number];
 export const ASSESSMENTS = ["CORRECT", "PARTIAL", "INCORRECT"] as const;
+/** D-89: after a graded Practice the user may pick one of these; each is sent as the message of an ordinary PRACTICE turn. */
+export const PRACTICE_NEXT = { similar: "Coba soal serupa", next: "Latihan berikutnya" } as const;
 export const SECTION_KINDS = [
   "SUMMARY",
   "OBSERVATION",

@@ -1,14 +1,13 @@
 ## Antrean aktif — uji model nyata terarah D-88 (rencana, belum dijalankan; 27 Oktober 2026)
 D-88 dirilis (`dpl_28fndyg5…`, prompt ta2-p11/ta3-p16). Rencana uji (akun owner, canonical, percakapan baru; menunggu persetujuan owner): Check dengan analisis, balasan "analisa btc", Jelaskan saja, Practice soal + jawaban, pertanyaan penyebab teks, gambar baru + pertanyaan penyebab, lanjutan gambar dengan tanggal/zona waktu. Normal ±USD0,24 / 18 HTTP / 9 generation; terburuk dengan repair USD0,53 / 34 HTTP / 17 generation (USD1,06 / 68 / 34 bila setiap turn dicoba ulang sekali). Saldo saat rilis: 148 HTTP / 74 generation / USD3,7167.
 
-## Terbuka — `.vercelignore`
-Tambahkan `.claude` dan `supabase/.temp` agar tidak ter-upload sebagai source deployment (D-88 temuan sampingan; tanpa secret).
+## Antrean aktif — review D-89 (27 Oktober 2026)
+Practice tanpa bocoran jawaban, kelanjutan latihan, Check terstruktur, `.vercelignore` — menunggu review Codex, lalu rilis staged → canonical. Uji nyata minimum setelah rilis (persetujuan owner): Practice start, jawaban salah, Coba soal serupa, jawaban, Latihan berikutnya, satu Check; normal ±USD0,15 / 12 HTTP / 6 generation, terburuk dengan repair USD0,32 / 24 / 12.
 
 ## Terbuka — onboarding supervisor D-85 (membership + consent selesai 27 Okt)
-Consent dan pemeriksaan data read-only (isolasi baris, anggaran bersama) selesai; itu **belum membuktikan isolasi akses lewat UI/API dengan dua sesi**. Masih terbuka, belum lolos:
+Consent dan pemeriksaan data read-only (isolasi baris, anggaran bersama) selesai; itu **belum membuktikan isolasi akses lewat UI/API dengan dua sesi**. Respons AI nyata akun Smartin terverifikasi 27 Okt (D-89: Check, Practice, gambar; owner_id, versi prompt dan ledger cocok). Masih terbuka, belum lolos:
 1. isolasi akses UI/API dengan sesi owner dan Smartin bersamaan;
-2. respons AI nyata dari akun Smartin;
-3. kill switch hosted.
+2. kill switch hosted.
 Lalu empat respons nyata (chart Explain, Guide, Check, satu gambar) atas instruksi owner.
 
 ## Antrean aktif — setelah rilis D-87 (27 Oktober 2026)

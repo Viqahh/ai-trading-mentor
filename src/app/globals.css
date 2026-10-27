@@ -128,6 +128,8 @@ details[open] > summary { margin-bottom: 6px; }
 .welcome .actions, .modes .actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 .msg { padding: var(--s3); border-radius: var(--r); max-width: 100%; overflow-wrap: anywhere; }
 .msg p { margin: 4px 0; }
+.feedback-block h4 { margin: 10px 0 2px; font-size: 14px; color: var(--gold); }
+.msg .feedback-block ul { margin: 4px 0; padding-left: 1.2em; }
 .msg.user { background: var(--user); align-self: flex-end; border: 1px solid #4a4130; }
 .msg.ai { background: var(--ai); border: 1px solid var(--line); }
 .msg.error { border: 1px solid var(--error); }

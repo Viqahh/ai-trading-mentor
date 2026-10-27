@@ -27,7 +27,20 @@ const TEST_OBSERVATION = {
 const diagFor = (model: string) => ({ model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: null,
   output_tokens: null, thought_tokens: null, output_present: true, continuation_token_present: false });
 
-export const testDoubleProvider: Provider = async ({ input, timeoutMs, image, model }) => {
+// D-89: Check feedback in the labelled FEEDBACK sections the prompt asks for (the app renders them as headings and a list);
+// a Practice continuation follows the rule the compiled prompt carries, proving the button's choice reaches the prompt.
+const CHECK_FEEDBACK: TutorDraft["sections"] = [
+  { kind: "FEEDBACK", text: "Yang tepat: [TEST PROVIDER] kamu menyebut level dan kondisi pembatalan.", context_ids: [], evidence_refs: [] },
+  { kind: "FEEDBACK", text: "Yang perlu diperbaiki:\n- kata 'pasti' terlalu kuat\n- bukti pantulan belum disebut", context_ids: [], evidence_refs: [] },
+  { kind: "FEEDBACK", text: "Contoh perbaikan: \"Harga di atas support bisa memantul; ide ini batal bila close di bawah support.\"", context_ids: [], evidence_refs: [] },
+];
+const PRACTICE_QUESTION = (system: string) => system.includes("PILIHAN LATIHAN (Coba soal serupa)")
+  ? "Soal serupa: jika close kembali di atas area setelah breakdown, apa artinya untuk ide breakdown?"
+  : system.includes("PILIHAN LATIHAN (Latihan berikutnya)")
+    ? "Latihan berikutnya: mengapa satu candle close belum cukup sebagai konfirmasi?"
+    : "Jika close kembali di bawah area, apa artinya untuk ide breakout?";
+
+export const testDoubleProvider: Provider = async ({ input, system, timeoutMs, image, model }) => {
   if (image) return { text: JSON.stringify(TEST_OBSERVATION), inputTokens: null, outputTokens: 50, diag: diagFor(model) };
   const isRepair = input.includes("\n\nOUTPUT SEBELUMNYA TIDAK VALID");
   const { DATA } = JSON.parse(input.split("\n\nOUTPUT SEBELUMNYA")[0]);
@@ -84,9 +97,9 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs, image, mo
     case "GUIDE_ME":
       return out(draft("NEW_QUESTION", "Kita mulai panduan tentang candle close. Ini demo lima pertanyaan; feedback tetap, bukan penilaian AI atas jawabanmu.", GUIDE_QUESTIONS[0]));
     case "PRACTICE":
-      return out(draft("NEW_QUESTION", "Latihan singkat.", "Jika close kembali di bawah area, apa artinya untuk ide breakout?"));
+      return out(draft("NEW_QUESTION", "Latihan singkat.", PRACTICE_QUESTION(system)));
     case "CHECK_ANALYSIS":
-      return out(draft("ANSWER_TO_PENDING", "Reasoning-mu sebagian tepat; kata 'pasti' perlu dikoreksi dan invalidation perlu ditentukan.", null, "PARTIAL"));
+      return out({ ...draft("ANSWER_TO_PENDING", "", null, "PARTIAL"), sections: structuredClone(CHECK_FEEDBACK) });
     case "EXPLAIN_DIRECTLY":
       return out(draft("NEW_QUESTION", "Penjelasan langsung: close adalah harga terakhir periode candle."));
     case "EXPLAIN_CHART":
@@ -104,6 +117,7 @@ export const testDoubleProvider: Provider = async ({ input, timeoutMs, image, mo
         ? "Feedback simulasi; bukan penilaian isi jawabanmu. Kita lanjutkan ke pertanyaan demo berikutnya."
         : "Panduan demo selesai: bedakan wick dan close, tinjau invalidation, periksa bukti tambahan, dan batasi risiko. Ini ringkasan simulasi, bukan bukti penguasaan materi.", next, "CORRECT")); // D-78: only CORRECT advances
     }
+    if (DATA.pending_mode === "CHECK_ANALYSIS") return out({ ...draft("ANSWER_TO_PENDING", "", null, "PARTIAL"), sections: structuredClone(CHECK_FEEDBACK) });
     return out(
       draft("ANSWER_TO_PENDING", "Jawabanmu sebagian tepat.", null, "PARTIAL"),
     );

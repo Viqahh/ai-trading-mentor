@@ -3,7 +3,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
-import type { Action, Envelope, LearningState } from "../contracts/turn";
+import { PRACTICE_NEXT, type Action, type Envelope, type LearningState } from "../contracts/turn";
 import { activeQuestionTurnId } from "./pending";
 import { IMAGE_MAX_POLLS, MAX_POLLS, POLL_MS, startPolling } from "./poll";
 import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, Toggle, UnavailableNote, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
@@ -87,6 +87,25 @@ const openConversation = (id: string) => {
 };
 
 const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c.source_type === "UPLOADED_IMAGE");
+
+/** D-89: Check feedback labels become headings; line breaks become paragraphs; "- " lines become a list. Plain text otherwise. */
+const FEEDBACK_HEAD = /^(Yang tepat|Yang perlu diperbaiki|Contoh perbaikan):\s*/;
+function SectionText({ text }: { text: string }) {
+  const head = text.match(FEEDBACK_HEAD);
+  const lines = (head ? text.slice(head[0].length) : text).split("\n").map((l) => l.trim()).filter(Boolean);
+  const blocks: (string | string[])[] = [];
+  for (const l of lines) {
+    if (!l.startsWith("- ")) blocks.push(l);
+    else if (Array.isArray(blocks.at(-1))) (blocks.at(-1) as string[]).push(l.slice(2));
+    else blocks.push([l.slice(2)]);
+  }
+  return (
+    <div className={head ? "feedback-block" : undefined}>
+      {head && <h4>{head[1]}</h4>}
+      {blocks.map((b, i) => (Array.isArray(b) ? <ul key={i}>{b.map((x, j) => <li key={j}>{x}</li>)}</ul> : <p key={i}>{b}</p>))}
+    </div>
+  );
+}
 
 /** Live-test flows in the person's words (no unit names). */
 const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar", CHART: "chart historis" };
@@ -578,12 +597,22 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             )}
             {(awaiting || clarifying) && (
               <div className="guide" aria-label="Pertanyaan aktif">
-                <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode === "QUESTION" ? "ASK" : s!.pending!.mode]}` : `Langkah ${s!.pending!.step}`}</span>
+                <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode === "QUESTION" ? "ASK" : s!.pending!.mode]}` : s!.pending!.mode === "PRACTICE" ? "Soal latihan" : s!.pending!.mode === "CHECK_ANALYSIS" ? "Analisis untuk diperiksa" : `Langkah ${s!.pending!.step}`}</span>
                 <p>{s!.pending!.question}</p>
                 {mismatch && <p role="alert">Pertanyaan memakai snapshot lama. <button type="button" disabled={blocked} onClick={()=>showSnapshot(pendingBinding!.snapshot_id)}>Pulihkan chart panduan</button></p>}
                 <div className="row">
                   {!clarifying && <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={blocked}>Jelaskan saja</button>}
                   <button type="button" onClick={() => send("EXIT_GUIDE")} disabled={blocked}>Keluar</button>
+                </div>
+              </div>
+            )}
+            {/* D-89: after a graded Practice the user picks the next exercise; nothing is sent until a click (one ordinary PRACTICE turn). */}
+            {s?.mode === "PRACTICE" && s.learning_state === "COMPLETE" && !s.pending && (
+              <div className="guide" aria-label="Lanjutkan latihan">
+                <span className="step">Latihan selesai</span>
+                <div className="row">
+                  <button type="button" onClick={() => send("PRACTICE", PRACTICE_NEXT.similar)} disabled={blocked || liveBlocked}>{PRACTICE_NEXT.similar}</button>
+                  <button type="button" onClick={() => send("PRACTICE", PRACTICE_NEXT.next)} disabled={blocked || liveBlocked}>{PRACTICE_NEXT.next}</button>
                 </div>
               </div>
             )}
@@ -751,7 +780,7 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
             {c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
           </div>
           {context && <p className="small muted">Market time: {context.market_time} · UTC</p>}
-          {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx) && <strong className="small">{labels[sec.kind]}</strong>}<p>{sec.text}</p></div>)}
+          {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx) && <strong className="small">{labels[sec.kind]}</strong>}<SectionText text={sec.text} /></div>)}
           {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} />}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
           {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}

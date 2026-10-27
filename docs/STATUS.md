@@ -1,3 +1,5 @@
+> **D-89 Practice/Check/upload — offline, 27 Oktober 2026 (belum rilis).** Prompt `ta2-p12`/`ta3-p17`; label "Soal latihan"; "Coba soal serupa"/"Latihan berikutnya" setelah Practice dinilai; feedback Check berlabel dan dirender terstruktur; `.vercelignore` + `.claude`, `supabase/.temp`. Lokal: lint (1 warning lama), typecheck, unit 616, DB 100, UI 19, E2E 73 (provider tes). Screenshot mock `docs/reviews/d89-screens/`. Respons nyata Smartin terverifikasi read-only (D-89). Tanpa deploy/model.
+
 > **D-88 dirilis ke Production, 27 Oktober 2026.** Source `a08a599` (Codex ACCEPT; CI [40470470525](https://github.com/Viqahh/ai-trading-mentor/actions/runs/40470470525) hijau).
 > - Staged `--skip-domain`: `dpl_28fndyg5b69oU622aPYtbDSR4Ghd` (`…-mbo2db1jv-…`), target production, Ready, 6 trace, audit 7 nilai / 737 file nihil, 0 path privat; canonical tidak berpindah saat deploy. Guard staged: `/` dan `/learn` → login, API `UNAUTHENTICATED`.
 > - Versi prompt di source deployment (Vercel files API): `ta2-p11` / `ta3-p16`; `compile.ts` identik byte-per-byte dengan a08a599. Belum terbukti lewat turn hosted (versi tercatat di `mentor_turns` pada turn pertama).

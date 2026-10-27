@@ -1,5 +1,5 @@
 import type { Preferences } from "../contracts/preferences";
-import type { Action, Content, LearningState } from "../contracts/turn";
+import { PRACTICE_NEXT, type Action, type Content, type LearningState } from "../contracts/turn";
 import type { Lesson } from "../knowledge/retrieve";
 import { allowedIntents, effectiveAction } from "./state";
 import { ImageObservation, labelNumber, labelValueStatus, type HistoricalSnapshot, type Annotation, type ImageContext, type MetadataResolution } from "../contracts/context";
@@ -21,7 +21,10 @@ import { imageRef } from "./validate";
 // split into observation / unverified guess / not verifiable; user-stated asset/time used as a user claim, never asked again;
 // concrete Check (claim → evidence → conclusion → fix) and self-contained Practice with a model answer; "Jelaskan saja" on a
 // question that needs the user's own analysis answers with a labelled example; no chart-only Guide question without a chart.
-export const PROMPT_VERSION = "ta2-p11"; // ta2-p6: D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
+// ta2-p12 / ta3-p17 (D-89, Smartin Production b8180a71): a Practice question never states the answer it tests (also when helping);
+// "Coba soal serupa" / "Latihan berikutnya" after a graded Practice; Check feedback in labelled FEEDBACK sections, follow_up only
+// when information is still missing (it asked again for the invalidation it had just explained).
+export const PROMPT_VERSION = "ta2-p12"; // ta2-p6: D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",
@@ -135,7 +138,7 @@ FORMAT: kembalikan JSON sesuai schema.
 const MODE_RULES: Record<Action, string> = {
   ASK: "Jawab pertanyaan user. Jika ada pending_question dan pesan user adalah jawabannya: nilai dulu (FEEDBACK) mengikuti PENILAIAN JAWABAN, lalu boleh satu pertanyaan: langkah berikutnya bila CORRECT, atau pertanyaan yang melengkapi tujuan yang sama bila PARTIAL/INCORRECT. Jika user belum menjawab tetapi bingung, belum tahu, atau meminta penjelasan/petunjuk tentang pending_question itu sendiri: HELP_WITH_PENDING, jelaskan atau beri petunjuk tanpa menilai, lalu follow_up mengajukan pertanyaan yang sama atau versi yang lebih sederhana untuk tujuan yang sama (langkah tidak berubah). Jika pesan adalah topik lain: NEW_QUESTION, jawab tanpa menilai. Jika ambigu: NEEDS_CLARIFICATION dengan satu pertanyaan.",
   GUIDE_ME: "Mulai panduan bertahap tentang topik user (atau konsep dasar jika kosong). Beri pengantar singkat dan TEPAT SATU pertanyaan di follow_up. Jangan beri beberapa pertanyaan sekaligus.",
-  PRACTICE: "Beri SATU soal latihan terkait topik saat ini. Soal harus bisa dijawab tanpa data lain: bila perlu situasi atau angka, tulis skenario contoh hipotetis yang lengkap di sections (diberi label contoh). follow_up berisi satu tugas yang jelas: apa yang harus dijawab dan dalam bentuk apa (mis. pilih salah satu lalu satu kalimat alasan). Jangan beri jawabannya sekarang.",
+  PRACTICE: "Beri SATU soal latihan terkait topik saat ini. Soal harus bisa dijawab tanpa data lain: bila perlu situasi atau angka, tulis skenario contoh hipotetis yang lengkap di sections (diberi label contoh). follow_up berisi satu tugas yang jelas: apa yang harus dijawab dan dalam bentuk apa (mis. pilih salah satu lalu satu kalimat alasan). Pengantar boleh menjelaskan istilah atau prasyarat, tetapi skenario hanya menyajikan situasinya: jangan menulis kesimpulan, konsekuensi atau jawaban yang diminta soal (mis. jangan menulis bahwa kejadian itu melemahkan suatu skenario lalu bertanya apakah kejadian itu melemahkannya). Jangan beri jawabannya sekarang.",
   CHECK_ANALYSIS: "User memberi analisis/reasoning. Nilai secara spesifik (assessment) mengikuti PEMERIKSAAN ANALISIS. Jangan sekadar menyetujui.",
   EXPLAIN_DIRECTLY: "User minta penjelasan langsung. Jawab singkat dan jelas untuk pertanyaan ini (atau pending_question); jangan bertanya balik. Bila pending_question meminta pengamatan atau analisis user sendiri, jawab dengan satu contoh hipotetis berlabel contoh yang menunjukkan jawaban yang baik dan alasannya. Jangan menahan jawaban.",
   EXPLAIN_CHART: "Jelaskan snapshot historis terpilih. Pisahkan OBSERVATION, INTERPRETATION, skenario bersyarat dan invalidation. Cite bukti candle/level; jangan mengklaim wick sebagai close breakout atau kepastian transaksi.",
@@ -150,12 +153,20 @@ const CHECK_RULE = "PEMERIKSAAN ANALISIS: periksa tulisan user secara konkret: (
 // Check question may be HELP_WITH_PENDING (ASK); the Check action itself, and a reply to a Check clarification (effective
 // action CHECK_ANALYSIS), only allow NEEDS_CLARIFICATION, which keeps a Check clarification (step 0) and any suspended Guide.
 const CHECK_HELP = (intent: "HELP_WITH_PENDING" | "NEEDS_CLARIFICATION") => ` Bila pesan user bukan analisis (mis. meminta mentor yang menganalisis), jangan menilai (assessment null): gunakan ${intent}, jelaskan singkat apa yang perlu ditulis dengan satu contoh analisis hipotetis berlabel contoh, lalu follow_up berisi satu permintaan agar user menulis analisisnya.`;
-const PRACTICE_ANSWER_RULE = "JAWABAN PRACTICE: nilai jawaban terhadap tugas soal, bukan kemiripan kata. FEEDBACK menyebut bagian jawaban user yang tepat dan yang kurang beserta alasannya, lalu satu contoh jawaban yang lebih baik secara singkat (diberi label contoh jawaban). Practice selesai setelah dinilai: follow_up null.";
+const PRACTICE_ANSWER_RULE = "JAWABAN PRACTICE: nilai jawaban terhadap tugas soal, bukan kemiripan kata. FEEDBACK menyebut bagian jawaban user yang tepat dan yang kurang beserta alasannya, lalu satu contoh jawaban yang lebih baik secara singkat (diberi label contoh jawaban). Practice selesai setelah dinilai: follow_up null. Bila user belum menjawab dan meminta bantuan atau menyebut topik lain untuk soal ini (HELP_WITH_PENDING, tanpa assessment), beri petunjuk atau jelaskan istilahnya tanpa menyebut jawaban soal atau kesimpulannya, lalu follow_up berisi soal yang sama atau versi yang lebih sederhana.";
+// Check feedback the app renders as labelled blocks (the label line becomes a heading; "- " lines become a list).
+const CHECK_FORMAT = " Saat menilai (ANSWER_TO_PENDING): tulis FEEDBACK sebagai section terpisah (kind FEEDBACK), masing-masing diawali tepat salah satu label 'Yang tepat:', 'Yang perlu diperbaiki:' atau 'Contoh perbaikan:', dengan urutan itu dan hanya yang relevan. Bila belum ada bagian yang tepat, jangan menulis 'Yang tepat:' dan jangan memuji; katakan itu di 'Yang perlu diperbaiki:'. Setiap section satu sampai tiga kalimat pendek; beberapa poin boleh ditulis sebagai baris terpisah yang diawali '- '. follow_up null kecuali ada informasi penting dari user yang masih diperlukan; jangan menanyakan hal yang baru saja kamu jelaskan atau koreksi.";
+// D-89 continuation after a graded Practice (state PRACTICE/COMPLETE): only the two button messages, never free text.
+const PRACTICE_CONTINUE: Record<string, string> = {
+  [PRACTICE_NEXT.similar]: "PILIHAN LATIHAN (Coba soal serupa): ambil soal latihan terakhir di history (follow_up mentor pada giliran Practice). Buat satu soal baru untuk konsep dan tingkat materi yang sama dengan situasi atau skenario yang berbeda; jangan menyalin soal itu atau hanya mengganti satu kata.",
+  [PRACTICE_NEXT.next]: "PILIHAN LATIHAN (Latihan berikutnya): ambil topik soal latihan terakhir di history. Buat satu soal baru tentang aspek lain yang relevan dari topik itu, pada tingkat materi yang sama. Jangan menaikkan kesulitan secara otomatis dan jangan menyatakan user sudah menguasai topik berdasarkan satu jawaban.",
+};
 /** Grading rules for a reply to the waiting Check/Practice question, or for a Check run now; never for "Jelaskan saja". */
-const modeRules = (s: LearningState, mode: Action) => {
+const modeRules = (s: LearningState, mode: Action, message: string) => {
   const waiting = mode === "ASK" && s.pending && s.pending.kind !== "CLARIFICATION" && s.pending.kind !== "METADATA" ? s.pending.mode : null;
-  const check = mode === "CHECK_ANALYSIS" ? `\n${CHECK_RULE}${CHECK_HELP("NEEDS_CLARIFICATION")}` : waiting === "CHECK_ANALYSIS" ? `\n${CHECK_RULE}${CHECK_HELP("HELP_WITH_PENDING")}` : "";
-  return `${check}${waiting === "PRACTICE" ? `\n${PRACTICE_ANSWER_RULE}` : ""}`;
+  const check = mode === "CHECK_ANALYSIS" ? `\n${CHECK_RULE}${CHECK_FORMAT}${CHECK_HELP("NEEDS_CLARIFICATION")}` : waiting === "CHECK_ANALYSIS" ? `\n${CHECK_RULE}${CHECK_FORMAT}${CHECK_HELP("HELP_WITH_PENDING")}` : "";
+  const next = mode === "PRACTICE" && s.mode === "PRACTICE" && s.learning_state === "COMPLETE" ? PRACTICE_CONTINUE[message.trim()] : undefined;
+  return `${check}${waiting === "PRACTICE" ? `\n${PRACTICE_ANSWER_RULE}` : ""}${next ? `\n${next}` : ""}`;
 };
 
 // Text/chart Guide only (ta2-p5). Appended in buildPrompt, not in MODE_RULES, so the image tutor prompt (ta3-p3) is unchanged.
@@ -206,7 +217,7 @@ export function buildPrompt(a: {
       "- context_ids chart harus context.context_id snapshot yang sama. annotation_proposals maksimal 3, label teks biasa, hanya anchor ref open/high/low/close/level. Backend menentukan nomor/time/price. Untuk 'yang nomor 1', gunakan shown_annotations; jika nomor belum ada, minta klarifikasi, jangan pilih candle sendiri.");
   // Guide start and answers to a Guide question only; never when the user leaves the Guide (EXPLAIN_DIRECTLY etc., ta2-p5 bug).
   const guide = mode === "GUIDE_ME" || (mode === "ASK" && a.state.pending?.mode === "GUIDE" && a.state.pending.kind === undefined);
-  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${modeRules(a.state, mode)}${guide ? `\n${GUIDE_QUESTION_RULE}` : ""}${clarificationReply(a.state, a.action)}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
+  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${modeRules(a.state, mode, a.message)}${guide ? `\n${GUIDE_QUESTION_RULE}` : ""}${clarificationReply(a.state, a.action)}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const input = JSON.stringify({
     DATA: {
       action: a.action,
@@ -251,7 +262,7 @@ export function buildPrompt(a: {
 // the reviewed-image branches are byte-identical to ta3-p10.
 // ta3-p12 (D-68): POLICY gains PEMAHAMAN PESAN/BENTUK JAWABAN (shared with ta2-p7); axisLabelRule asks for a screenshot only when
 // the question needs price levels or times, or is a general explanation (trial: "apa maksudnya 1d" got an unrelated screenshot request).
-export const IMAGE_PROMPT_VERSION = "ta3-p16";
+export const IMAGE_PROMPT_VERSION = "ta3-p17";
 // ta3-o3 (REAL_IMAGE_EVAL R06/R08): PRICE_AXIS only on the price scale; bid/ask box prices = PRICE_TAG; spread/OHLC/volume header = OTHER;
 // several main chart panels → needs_clarification + uncertainty (indicator/volume panels are not main panels). Schema unchanged.
 // ta3-o4 (D-68, OWNER-TRIAL R01 "dimana stop loss gambar ini?": Sol hit max_output_tokens 2000 → FAILED): dataset observations were
@@ -325,7 +336,7 @@ export function buildImagePrompt(a: {
     : "\nPEMBACA GAMBAR MEMINTA KLARIFIKASI (observer_needs_clarification): jelaskan keterbatasannya singkat dan ajukan tepat SATU pertanyaan klarifikasi (turn_intent NEEDS_CLARIFICATION bila diizinkan). Bila informasi yang dibutuhkan sudah ditulis user di pesan atau history, atau pertanyaan yang sama sudah diajukan di history, jangan bertanya lagi: jawab bagian yang bisa dijawab dengan keterbatasannya. Bila uncertainties menyebut beberapa panel chart utama: jangan menganalisis, membandingkan atau menggabungkan panel; follow_up adalah satu permintaan agar user memilih atau mengirim satu panel chart.";
   const axis = axisLabelRule(a.observation, mode, Boolean(a.state.pending));
   const format = numberFormatRule(a.observation, a.confirmedLabelIds) + (a.qualitative ? QUALITATIVE_RULE : "");
-  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${modeRules(a.state, mode)}${clarify}${clarificationReply(a.state, a.action)}${axis}${format}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
+  const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${modeRules(a.state, mode, a.message)}${clarify}${clarificationReply(a.state, a.action)}${axis}${format}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const confirmed = new Set(a.confirmedLabelIds);
   const o = a.observation;
   const input = JSON.stringify({

@@ -1,3 +1,6 @@
+## Antrean aktif — supervisor consent lalu isolasi (27 Oktober 2026)
+Membership supervisor aktif di env + DB dan canonical `dpl_B55iT7He…`. Supervisor login dan memberi consent sendiri; setelah itu verifikasi isolasi dua akun (read-only DB + UI), lalu kill switch dan empat respons nyata atas instruksi owner.
+
 ## Antrean aktif — setelah rilis D-87 (27 Oktober 2026)
 D-87 dirilis ke canonical (`dpl_DuubM6gt…`, source f9d5320; detail dan rollback di STATUS). Sisa: owner membuka canonical setelah login dan memastikan label "Contoh chart untuk belajar", tanpa label TA4, serta pencarian simbol/timeframe native di widget — tanpa memakai AI.
 

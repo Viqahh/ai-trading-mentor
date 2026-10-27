@@ -1,3 +1,5 @@
+> **D-88 koreksi review Codex atas 5b0f761 — offline, 27 Oktober 2026:** aturan balasan klarifikasi dipisah per mode (Check: ANSWER_TO_PENDING/NEEDS_CLARIFICATION, bukan NEW_QUESTION); unit 601. Tanpa deploy/model.
+
 > **D-88 koreksi review Codex atas c6c453a — offline, 27 Oktober 2026:** intent bantuan Check selaras kontrak per state; klarifikasi observer gambar hanya bila diizinkan; unit 595 (6 regression intent/transisi baru, 5 gagal pada c6c453a), E2E 69. Tanpa deploy/model.
 
 > **D-88 audit mode + alur upload — offline, 27 Oktober 2026 (belum rilis).** Prompt `ta2-p11`/`ta3-p16` dan satu aturan backend (Jelaskan saja tanpa klarifikasi saat ada pertanyaan menunggu); detail di DECISIONS D-88. Lokal: lint/typecheck, unit 589 (11 regression baru; 10 gagal pada kode lama), DB 100, UI 19, E2E 69 (provider tes). Tanpa panggilan model; perilaku model nyata belum terbukti.

@@ -161,11 +161,17 @@ const modeRules = (s: LearningState, mode: Action) => {
 // Text/chart Guide only (ta2-p5). Appended in buildPrompt, not in MODE_RULES, so the image tutor prompt (ta3-p3) is unchanged.
 const GUIDE_QUESTION_RULE = "PERTANYAAN PANDUAN: bila topik jelas, setiap pertanyaan panduan di follow_up adalah satu pertanyaan pemahaman tentang topik itu yang jawabannya dapat dinilai (mis. meminta murid menjelaskan perbedaan, alasan, atau menerapkan konsep pada situasi hipotetis). Jangan memakai menu topik (\"mau membahas A atau B?\") atau permintaan izin (\"mau lanjut?\") sebagai pertanyaan panduan. Bila topik user benar-benar tidak jelas, gunakan NEEDS_CLARIFICATION dengan satu pertanyaan klarifikasi; klarifikasi atau pilihan preferensi bukan jawaban yang dinilai. Bila tujuan panduan sudah terpenuhi, panduan boleh selesai tanpa pertanyaan lanjutan.";
 
-// Reply to a Guide/Practice/Check clarification: only an ASK is remapped to the asking mode (effectiveAction), whose start rule
+// Reply to a Guide/Practice clarification (Check has CHECK_CLARIFICATION_REPLY_RULE): only an ASK is remapped to the asking mode (effectiveAction), whose start rule
 // alone ("mulai panduan…") made the model start a lesson while the user was still choosing. Explicit actions taken while a
 // clarification waits (Jelaskan saja, a mode button, Explain Chart) follow their own contract and never get this rule.
 const CLARIFICATION_REPLY_RULE = "\nBALASAN KLARIFIKASI: pending_question adalah pertanyaan persiapan (pending_kind CLARIFICATION), bukan pertanyaan yang dinilai. Bila pesan user sudah menyebut atau memilih topik/tujuan, termasuk bila ditulis sebagai pertanyaan, mulai MODE SAAT INI dengan topik itu (NEW_QUESTION; follow_up adalah pertanyaan pertama mode itu). Bila user belum memilih (mis. meminta daftar pilihan atau penjelasan pilihan), jawab permintaannya singkat lalu gunakan NEEDS_CLARIFICATION dengan satu pertanyaan pilihan; jangan memulai langkah dengan pertanyaan pilihan topik.";
-const clarificationReply = (s: LearningState, action: Action) => (effectiveAction(s, action) !== action ? CLARIFICATION_REPLY_RULE : "");
+// Check has its own contract (ANSWER_TO_PENDING / OUT_OF_SCOPE / NEEDS_CLARIFICATION): the shared rule's NEW_QUESTION start was
+// refused there (review of 5b0f761), so a reply to a Check clarification is graded when it is an analysis, helped otherwise.
+const CHECK_CLARIFICATION_REPLY_RULE = "\nBALASAN KLARIFIKASI CHECK: pending_question adalah pertanyaan persiapan (pending_kind CLARIFICATION) untuk Check, bukan pertanyaan yang dinilai, dan NEW_QUESTION tidak berlaku di sini. Bila pesan user berisi analisisnya (pengamatan, klaim atau kesimpulan), nilai sebagai ANSWER_TO_PENDING dengan assessment mengikuti PEMERIKSAAN ANALISIS. Bila belum ada analisis (mis. meminta mentor yang menganalisis, meminta contoh atau penjelasan), gunakan NEEDS_CLARIFICATION tanpa assessment: bantu singkat lalu follow_up berisi satu permintaan agar user menulis analisisnya.";
+const clarificationReply = (s: LearningState, action: Action) => {
+  const mode = effectiveAction(s, action);
+  return mode === action ? "" : mode === "CHECK_ANALYSIS" ? CHECK_CLARIFICATION_REPLY_RULE : CLARIFICATION_REPLY_RULE;
+};
 
 /** follow_up is kept apart from the mentor text: an offer must survive the text limit (owner Production "iya", ta2-p8). */
 export type HistoryItem = { user: string; mentor: string; follow_up?: string | null; annotations?: Annotation[] };

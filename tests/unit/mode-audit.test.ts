@@ -174,3 +174,56 @@ describe("image Jelaskan saja while the observer asks for clarification", () => 
     expect(check(INITIAL_STATE, "ASK", { turn_intent: "NEEDS_CLARIFICATION", follow_up: "Panel mana yang dimaksud?" }).ok).toBe(true);
   });
 });
+
+// Review of 5b0f761: the shared clarification-reply rule said "start MODE SAAT INI … NEW_QUESTION", an intent the Check contract
+// refuses. Full text and image prompts for an ASK after a Check clarification; Guide/Practice keep their NEW_QUESTION start.
+describe("ASK after a Check clarification: full prompts name only Check intents; Guide/Practice keep their start", () => {
+  const guide = waiting("GUIDE");
+  const clarifying = (mode: "CHECK_ANALYSIS" | "GUIDE" | "PRACTICE"): LearningState => ({ mode, learning_state: "NEEDS_CONTEXT", suspended_pending: guide.pending,
+    pending: { mode, kind: "CLARIFICATION", step: 0, question: "Tulis analisismu: apa yang kamu lihat dan kesimpulanmu?" } });
+  const check = clarifying("CHECK_ANALYSIS");
+  const SHARED_START = "mulai MODE SAAT INI dengan topik itu (NEW_QUESTION";
+  const context = ImageContext.parse({ context_id: "ctx_img_00000000", snapshot_id: "00000000-0000-4000-8000-000000000001", source_type: "UPLOADED_IMAGE",
+    symbol: null, timeframe: null, captured_at: "2026-10-27T03:46:04.732Z", market_time: null, timezone: null, data_status: "UNKNOWN" });
+  const observationId = "00000000-0000-4000-8000-000000000002";
+  const observation = ImageObservation.parse({ quality: "CLEAR", symbol_label: null, timeframe_label: null, needs_clarification: false, uncertainties: [],
+    observations: [{ id: "obs-1", region: null, description: "Candle bergerak turun." }], readable_labels: [] });
+  const image = (state: LearningState, message: string) => buildImagePrompt({ state, action: "ASK", message, prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
+    userClaimed: { symbol: null, timeframe: null }, observationId, observation, confirmedLabelIds: [], resolutions: [], qualitative: true }).system;
+  const imageDraft = (d: Partial<TutorDraft>) => checkImageDraft(JSON.stringify(draft({ sections: [{ kind: "FEEDBACK", text: "Klaim turunnya sudah sesuai cuplikan, tetapi kata pasti berlebihan.",
+    context_ids: [context.context_id], evidence_refs: ["img:obs-1"] }], ...d })), { state: check, action: "ASK", lessonIds: [], context, observationId, observation, confirmedLabelIds: [], qualitative: true });
+
+  it.each([["analisis nyata", "BTC pasti turun terus karena candle merah panjang"], ["permintaan bantuan", "analisa btc dong"]])("text + image prompt, %s: Check reply rule, no shared NEW_QUESTION start", (_, msg) => {
+    for (const sys of [text(check, "ASK", msg), image(check, msg)]) {
+      expect(sys).not.toContain(SHARED_START);
+      expect(sys).toContain("BALASAN KLARIFIKASI CHECK");
+      expect(sys).toContain("NEW_QUESTION tidak berlaku di sini");
+      expect(sys).toContain("nilai sebagai ANSWER_TO_PENDING dengan assessment mengikuti PEMERIKSAAN ANALISIS");
+      expect(sys).toContain("gunakan NEEDS_CLARIFICATION tanpa assessment");
+    }
+    expect(allowedIntents(check, "ASK")).toEqual(["ANSWER_TO_PENDING", "OUT_OF_SCOPE", "NEEDS_CLARIFICATION"]);
+  });
+  it("text transitions: analysis graded → FEEDBACK; help → Check clarification; NEW_QUESTION refused; Guide stays suspended", () => {
+    const graded = applyDraft(check, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "PARTIAL" }));
+    expect(graded.ok && [graded.outcome.content.assessment, graded.outcome.next]).toEqual(["PARTIAL", { mode: "CHECK_ANALYSIS", learning_state: "FEEDBACK", pending: null, suspended_pending: guide.pending }]);
+    const help = applyDraft(check, "ASK", draft({ turn_intent: "NEEDS_CLARIFICATION", follow_up: "Tulis analisismu: apa yang kamu lihat?" }));
+    expect(help.ok && [help.outcome.content.assessment, help.outcome.next.pending?.kind, help.outcome.next.pending?.mode, help.outcome.next.suspended_pending])
+      .toEqual([null, "CLARIFICATION", "CHECK_ANALYSIS", guide.pending]);
+    expect(applyDraft(check, "ASK", draft({ turn_intent: "NEW_QUESTION" })).ok).toBe(false);
+  });
+  it("image validator agrees: analysis graded, help ungraded, NEW_QUESTION refused", () => {
+    const graded = imageDraft({ turn_intent: "ANSWER_TO_PENDING", assessment: "PARTIAL" });
+    expect(graded.ok && [graded.outcome.next.learning_state, graded.outcome.next.suspended_pending]).toEqual(["FEEDBACK", guide.pending]);
+    const help = imageDraft({ turn_intent: "NEEDS_CLARIFICATION", follow_up: "Tulis analisismu: apa yang kamu lihat?" });
+    expect(help.ok && [help.outcome.content.assessment, help.outcome.next.pending?.kind]).toEqual([null, "CLARIFICATION"]);
+    expect(imageDraft({ turn_intent: "NEW_QUESTION" }).ok).toBe(false);
+  });
+  it.each(["GUIDE", "PRACTICE"] as const)("control %s: the shared rule still starts the mode with NEW_QUESTION, which its contract accepts", (mode) => {
+    const st = clarifying(mode);
+    expect(text(st, "ASK", "support resistance")).toContain(SHARED_START);
+    expect(text(st, "ASK", "support resistance")).not.toContain("BALASAN KLARIFIKASI CHECK");
+    expect(allowedIntents(st, "ASK")).toContain("NEW_QUESTION");
+    const r = applyDraft(st, "ASK", draft({ turn_intent: "NEW_QUESTION", follow_up: "Apa beda support dan resistance?" }));
+    expect(r.ok && [r.outcome.next.mode, r.outcome.next.pending?.step]).toEqual([mode, 1]);
+  });
+});

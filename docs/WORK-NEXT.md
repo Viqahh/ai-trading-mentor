@@ -1,5 +1,5 @@
-## Antrean aktif — review D-87 (27 Oktober 2026)
-Revisi UI widget/teks menunggu review Codex sebelum rilis (urutan sama: staged `--skip-domain` → verifikasi → canonical).
+## Antrean aktif — setelah rilis D-87 (27 Oktober 2026)
+D-87 dirilis ke canonical (`dpl_DuubM6gt…`, source f9d5320; detail dan rollback di STATUS). Sisa: owner membuka canonical setelah login dan memastikan label "Contoh chart untuk belajar", tanpa label TA4, serta pencarian simbol/timeframe native di widget — tanpa memakai AI.
 
 ## Antrean aktif — setelah rilis D-86 (26 Oktober 2026)
 D-86 dirilis ke canonical (`dpl_4DxVYUzn…`, source 64daceb; detail dan rollback di STATUS). Sisa: owner membuka canonical setelah login dan memastikan widget tampil (ready, ganti simbol/timeframe) — tanpa memakai AI. Onboarding supervisor D-85 **PENDING** sampai owner memegang email supervisor; jalur /signup, SMTP dan allowlist sudah siap. Flake CI 40344465348 belum terjelaskan; bila muncul lagi, log container tersimpan di artifact `playwright-test-results/supabase-logs/`.

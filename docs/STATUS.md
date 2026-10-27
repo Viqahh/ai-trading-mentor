@@ -1,3 +1,10 @@
+> **D-88 dirilis ke Production, 27 Oktober 2026.** Source `a08a599` (Codex ACCEPT; CI [40470470525](https://github.com/Viqahh/ai-trading-mentor/actions/runs/40470470525) hijau).
+> - Staged `--skip-domain`: `dpl_28fndyg5b69oU622aPYtbDSR4Ghd` (`…-mbo2db1jv-…`), target production, Ready, 6 trace, audit 7 nilai / 737 file nihil, 0 path privat; canonical tidak berpindah saat deploy. Guard staged: `/` dan `/learn` → login, API `UNAUTHENTICATED`.
+> - Versi prompt di source deployment (Vercel files API): `ta2-p11` / `ta3-p16`; `compile.ts` identik byte-per-byte dengan a08a599. Belum terbukti lewat turn hosted (versi tercatat di `mentor_turns` pada turn pertama).
+> - Canonical dialihkan: `/login` `/signup` 200, `/` `/learn` 307 login, API 401, CSP `frame-src https://www.tradingview-widget.com`; URL deployment dan alias team 302 SSO. State dua akun identik (102/250 HTTP, 51/125 gen, USD1,2832882/5, expiry 4 Nov 11:22:37 UTC), member Smartin dan 2 consent tetap, env tidak berubah, request model terakhir 04:29:54 UTC.
+> - Temuan sampingan: `.vercelignore` tidak mengecualikan `.claude/` dan `supabase/.temp/`, sehingga `settings.local.json` (aturan izin lokal) dan `pooler-url` (host + user, tanpa password) ikut ter-upload sebagai source deployment privat. Tidak ada secret; perbaikan dicatat di WORK-NEXT, tidak diubah pada SHA yang di-ACCEPT.
+> - Rollback: `vercel alias set https://ai-trading-mentor-production-gmg3up0ib-viqahhs-projects.vercel.app ai-trading-mentor-production.vercel.app` (`dpl_B55iT7He…`, D-87 + membership).
+
 > **D-88 koreksi review Codex atas 5b0f761 — offline, 27 Oktober 2026:** aturan balasan klarifikasi dipisah per mode (Check: ANSWER_TO_PENDING/NEEDS_CLARIFICATION, bukan NEW_QUESTION); unit 601. Tanpa deploy/model.
 
 > **D-88 koreksi review Codex atas c6c453a — offline, 27 Oktober 2026:** intent bantuan Check selaras kontrak per state; klarifikasi observer gambar hanya bila diizinkan; unit 595 (6 regression intent/transisi baru, 5 gagal pada c6c453a), E2E 69. Tanpa deploy/model.

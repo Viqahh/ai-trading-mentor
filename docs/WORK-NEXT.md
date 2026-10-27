@@ -1,5 +1,8 @@
-## Antrean aktif — review D-88 audit mode + upload (27 Oktober 2026)
-Prompt `ta2-p11`/`ta3-p16` + aturan Jelaskan saja menunggu review Codex; lalu rilis (staged → canonical) dan verifikasi model nyata atas persetujuan owner (skenario dan biaya di laporan D-88: 10 generation / 20 HTTP / ≈USD0,27 dari sisa anggaran bersama).
+## Antrean aktif — uji model nyata terarah D-88 (rencana, belum dijalankan; 27 Oktober 2026)
+D-88 dirilis (`dpl_28fndyg5…`, prompt ta2-p11/ta3-p16). Rencana uji (akun owner, canonical, percakapan baru; menunggu persetujuan owner): Check dengan analisis, balasan "analisa btc", Jelaskan saja, Practice soal + jawaban, pertanyaan penyebab teks, gambar baru + pertanyaan penyebab, lanjutan gambar dengan tanggal/zona waktu. Normal ±USD0,24 / 18 HTTP / 9 generation; terburuk dengan repair USD0,53 / 34 HTTP / 17 generation (USD1,06 / 68 / 34 bila setiap turn dicoba ulang sekali). Saldo saat rilis: 148 HTTP / 74 generation / USD3,7167.
+
+## Terbuka — `.vercelignore`
+Tambahkan `.claude` dan `supabase/.temp` agar tidak ter-upload sebagai source deployment (D-88 temuan sampingan; tanpa secret).
 
 ## Terbuka — onboarding supervisor D-85 (membership + consent selesai 27 Okt)
 Consent dan pemeriksaan data read-only (isolasi baris, anggaran bersama) selesai; itu **belum membuktikan isolasi akses lewat UI/API dengan dua sesi**. Masih terbuka, belum lolos:

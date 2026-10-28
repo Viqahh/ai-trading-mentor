@@ -81,7 +81,7 @@ export async function cachedNews(db: SupabaseClient, userId: string, conversatio
   const { data, error } = await db.from("mentor_turns").select("envelope").eq("owner_id", userId).eq("conversation_id", conversationId)
     .eq("status", "COMPLETED").order("created_at", { ascending: false }).limit(8);
   if (error) throw new Error(error.message);
-  const hit = data?.map((r) => r.envelope?.news as NewsResult | undefined).find((n) => n?.query === plan.query && n.candleTime === plan.candleTime && !n.failed);
+  const hit = data?.map((r) => r.envelope?.news as NewsResult | undefined).find((n) => n?.query === plan.query && n.candleTime === plan.candleTime && n.sources.length > 0 && !n.failed);
   return hit ? { ...hit, cached: true, searchUsd: 0 } : null;
 }
 

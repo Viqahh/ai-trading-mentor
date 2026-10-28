@@ -62,7 +62,7 @@ describe("question-triggered news", () => {
 
   it("cache query includes owner and conversation and costs no second search", async () => {
     const plan = { query: "BTC", candleTime: "2026-10-27T14:15:00Z" };
-    const envelope = { news: bindNews(plan, [], false) };
+    const envelope = { news: bindNews(plan, [{ title: "Article", url: "https://example.com/a", description: "", pageDate: null, beforeCandle: false }], false) };
     const filters: [string, string][] = [];
     const q = { select: () => q, eq: (k: string, v: string) => { filters.push([k, v]); return q; }, order: () => q,
       limit: async () => ({ data: filters.some(([k, v]) => (k === "owner_id" && v === "owner-b") || (k === "conversation_id" && v === "conv-b")) ? [] : [{ envelope }], error: null }) };
@@ -74,6 +74,9 @@ describe("question-triggered news", () => {
     expect(await cachedNews(db, "owner-b", "conv-a", plan)).toBeNull();
     filters.length = 0;
     expect(await cachedNews(db, "owner-a", "conv-b", plan)).toBeNull();
+    envelope.news = bindNews(plan, [], false);
+    filters.length = 0;
+    expect(await cachedNews(db, "owner-a", "conv-a", plan)).toBeNull();
   });
 
   it("image news uses a bound observation and skips the tutor model", async () => {

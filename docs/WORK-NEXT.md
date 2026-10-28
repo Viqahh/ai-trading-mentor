@@ -1,5 +1,8 @@
-## Antrean aktif — review D-92 (28 Oktober 2026)
-Codex mengambil alih setelah kuota Claude habis. Regresi topbar mobile `49dd2e0` diperbaiki dengan dua baris eksplisit dan target akun 44 px; regression kedua tema memeriksa Workspace/Hub, teks lebih lebar dan menu dalam viewport. Lokal unit 629, UI mock 19 dan enam probe visual/layout lolos. Tunggu CI SHA koreksi untuk DB/E2E/build; belum deploy. Setelah lolos review, rilis staged → canonical hanya dengan instruksi pengguna. Setelah rilis: cek tema di canonical pada sesi nyata (desktop + ponsel), termasuk widget TradingView asli dan mode System di perangkat pengguna.
+## D-92 dirilis — cek tampilan hosted singkat (28 Oktober 2026)
+Canonical memakai `dpl_qZcAFBmmbi4TtgQcM9UfQ5TnNnhj`, source `893580f`; CI lengkap hijau (STATUS). Branding A/URUM TRADE, tema Terang/Gelap/Ikuti perangkat dan header mobile dua baris sudah dirilis. Pengguna cukup cek pergantian tema dan reload pada desktop/HP setelah login, termasuk widget TradingView; tidak perlu UAT AI ulang. Tidak ada perubahan saldo atau cloud selain deployment/alias.
+
+## Berikutnya — Prio 4, rencana chart yang bisa dibaca AI
+Setelah tampilan D-92 diterima, tentukan cakupan pasar dan penyedia OHLC beserta hak penggunaan/harga. Widget TradingView tetap view-only; jangan menyatakan upgrade akun TradingView menyediakan API chart untuk AI. Belum ada izin implementasi feed atau pembelian layanan pada rilis D-92. Perbaikan alias simbol BTC vs Bitcoin/TetherUS tetap tercatat terpisah.
 
 ## Selesai sebagian — isolasi akses dua sesi owner–Smartin (27 Oktober 2026)
 GET lewat endpoint aplikasi dengan dua sesi nyata lolos di kedua arah (STATUS). Masih terbuka: mutasi lintas akun di hosted (hanya tes lokal) bila owner menginginkan bukti hosted; caranya dengan data uji khusus, bukan data nyata.

@@ -92,14 +92,46 @@ export async function effectiveResolutions(db: SupabaseClient, userId: string, s
   return [...latest.values()];
 }
 
+// D-93: conservative metadata comparison. A claim only skips the conflict question when it cannot contradict the label;
+// nothing is confirmed here (the claim stays a claim, the label stays unconfirmed). Unknown text → exact match or conflict.
 const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+// ponytail: explicit names seen on chart legends (Smartin case: "Bitcoin / TetherUS"); extend only from a real case.
+const ASSET_NAMES: Record<string, string> = { BITCOIN: "BTC", ETHEREUM: "ETH", TETHER: "USDT", TETHERUS: "USDT" };
+const asset = (s: string) => { const n = norm(s); return ASSET_NAMES[n] ?? n; };
+/** "BINANCE:BTC/USDT" → exchange BINANCE, parts [BTC, USDT]; "BTCUSDT" stays one part (no split guessing). */
+function symbolParts(s: string) {
+  const m = s.match(/^\s*([A-Za-z0-9_]+)\s*:(.+)$/);
+  return { exchange: m ? norm(m[1]) : null, parts: (m ? m[2] : s).split("/").map(asset).filter(Boolean) };
+}
+/** Same instrument, or one side names only the base asset of the other's pair (more complete, not contradicting). */
+export function symbolsCompatible(claim: string, label: string) {
+  const a = symbolParts(claim), b = symbolParts(label);
+  if (a.exchange && b.exchange && a.exchange !== b.exchange) return false;
+  if (a.parts.join("") === b.parts.join("")) return true;
+  const [one, pair] = a.parts.length === 1 ? [a, b] : [b, a];
+  return one.parts.length === 1 && pair.parts.length === 2 && one.parts[0] === pair.parts[0];
+}
+// Case matters only for m (minute) vs M (month); minutes and hours convert, other units compare as written.
+const TF_UNITS: Record<string, [string, number]> = { m: ["min", 1], min: ["min", 1], h: ["min", 60], H: ["min", 60], d: ["D", 1], D: ["D", 1], w: ["W", 1], W: ["W", 1], M: ["M", 1], mo: ["M", 1] };
+function timeframe(s: string) {
+  const m = s.trim().match(/^(\d{1,4})\s*([a-zA-Z]{1,3})$/);
+  const u = m && TF_UNITS[m[2]];
+  return u ? `${Number(m[1]) * u[1]}${u[0]}` : null;
+}
+/** 1h = 60m = 1H; 1m ≠ 1M; a bare number ("60") or an unknown unit only equals the same text. */
+export function timeframesEqual(claim: string, label: string) {
+  const a = timeframe(claim), b = timeframe(label);
+  return a && b ? a === b : claim.trim() === label.trim();
+}
+
 export function detectConflicts(snap: ImageSnapshot, obs: StoredObservation, resolved: MetadataResolution[]): MetadataConflict[] {
   const out: MetadataConflict[] = [];
   for (const field of ["symbol", "timeframe"] as const) {
     const claimed = snap.user_claimed[field];
     const labelId = field === "symbol" ? obs.payload.symbol_label : obs.payload.timeframe_label;
     const label = obs.payload.readable_labels.find((l) => l.id === labelId);
-    if (!claimed || !label || resolved.some((r) => r.field === field) || norm(claimed) === norm(label.text)) continue;
+    if (!claimed || !label || resolved.some((r) => r.field === field)) continue;
+    if (field === "symbol" ? symbolsCompatible(claimed, label.text) : timeframesEqual(claimed, label.text)) continue;
     out.push({ field, claimed, label_id: label.id, label_text: label.text, observation_id: obs.id });
   }
   return out;

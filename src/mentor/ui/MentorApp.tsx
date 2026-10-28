@@ -6,7 +6,7 @@ import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences"
 import { PRACTICE_NEXT, type Action, type Envelope, type LearningState } from "../contracts/turn";
 import { activeQuestionTurnId } from "./pending";
 import { IMAGE_MAX_POLLS, MAX_POLLS, POLL_MS, startPolling } from "./poll";
-import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, Toggle, UnavailableNote, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
+import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, Toggle, UnavailableNote, ZoomImage, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
 import TradingViewChart from "./TradingViewChart";
@@ -759,8 +759,7 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
     <>
       <div className="msg user">
         {imageCtx && image && (image.attachment.available
-          // eslint-disable-next-line @next/next/no-img-element -- private, session-checked route
-          ? <img src={contentUrl(image.snapshot_id)} alt="Gambar chart yang dikirim" className="thumb small-thumb" />
+          ? <ZoomImage src={contentUrl(image.snapshot_id)} alt="Gambar chart yang dikirim" label="Perbesar gambar riwayat" className="thumb small-thumb" />
           : <UnavailableNote att={image.attachment} />)}
         {t.user_message || <em>{ACTION_LABEL[t.action]}</em>}
       </div>

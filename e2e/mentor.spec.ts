@@ -533,6 +533,19 @@ test("TA3 image: keyboard upload → preview → remove → drag-drop → send; 
   await expect(page.getByRole("button", { name: "Hapus gambar" })).toBeFocused();
   expect(turnPosts).toHaveLength(0); // upload only stores a draft
 
+  // D-93 zoom before Send: native modal, Escape closes, focus returns; nothing is uploaded or analysed.
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() !== "GET") posts.push(r.url()); });
+  const zoomDraft = page.getByRole("button", { name: "Perbesar pratinjau gambar" });
+  await zoomDraft.click();
+  const zoom = page.getByRole("dialog", { name: "Pratinjau gambar chart yang diunggah" });
+  await expect(zoom).toBeVisible();
+  await expect(zoom.getByRole("button", { name: "Tutup" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(zoom).toBeHidden();
+  await expect(zoomDraft).toBeFocused();
+  expect(posts).toEqual([]);
+
   await page.getByRole("button", { name: "Hapus gambar" }).click();
   await expect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Upload image" })).toBeFocused();
@@ -559,7 +572,18 @@ test("TA3 image: keyboard upload → preview → remove → drag-drop → send; 
   await expect(page.getByText("Uploaded image · bukan data live").first()).toBeVisible();
   await page.getByRole("button", { name: "Detail gambar" }).click();
   await expect(page.getByText(/symbol tidak diketahui · timeframe tidak diketahui/)).toBeVisible();
+  await expect(page.getByText("Terbaca di gambar (belum dikonfirmasi): BTCUSDT · 1h")).toBeVisible();
   await expect(page.getByAltText("Gambar chart yang dikirim")).toBeVisible();
+  // D-93 zoom after Send: the close button and Escape both return focus; no POST (no re-upload, no model call).
+  const sentPosts = posts.length;
+  const zoomSent = page.getByRole("button", { name: "Perbesar gambar riwayat" });
+  await zoomSent.click();
+  const big = page.getByRole("dialog", { name: "Gambar chart yang dikirim" });
+  await expect(big.locator("img")).toBeVisible();
+  await big.getByRole("button", { name: "Tutup" }).click();
+  await expect(big).toBeHidden();
+  await expect(zoomSent).toBeFocused();
+  expect(posts.length).toBe(sentPosts);
 
   await page.reload();
   await expect(page.getByAltText("Gambar chart yang dikirim")).toBeVisible();

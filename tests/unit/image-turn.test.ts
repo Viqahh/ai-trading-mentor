@@ -11,6 +11,7 @@ import { checkRequest, metadataOutcome, resolvedBaseState } from "@/mentor/core/
 import { checkImageDraft, checkObservation } from "@/mentor/core/validate";
 import { geminiProvider, type Provider, type ProviderRequest } from "@/mentor/providers/gemini";
 import { requestHashOf } from "@/mentor/service";
+import { symbolsCompatible, timeframesEqual } from "@/mentor/image-turn";
 
 const SNAP = "11111111-1111-4111-8111-111111111111";
 const OBS = "22222222-2222-4222-8222-222222222222";
@@ -280,4 +281,18 @@ describe("INVALID output capture (synthetic evals only, opt-in)", () => {
     }
     if (!on.ok) expect(on.message).not.toContain("lbl-10");
   });
+});
+
+describe("D-93 metadata comparison: compatible claims skip the question, real differences still ask", () => {
+  it.each([
+    ["BTC", "Bitcoin / TetherUS", true], // Smartin b8180a71: base asset only, more complete label, not a confirmation
+    ["BTCUSDT", "Bitcoin / TetherUS", true], ["btc/usdt", "BTCUSDT", true], ["BINANCE:BTCUSDT", "BTCUSDT", true], ["ETHUSDT", "Ethereum / TetherUS", true],
+    ["BTC/USD", "Bitcoin / TetherUS", false], ["BTCUSD", "BTCUSDT", false], ["BTCUSDT.P", "BTCUSDT", false], ["BTCUSDT", "Bitcoin / TetherUS Perpetual", false],
+    ["BINANCE:BTCUSDT", "COINBASE:BTCUSDT", false], ["ETH", "Bitcoin / TetherUS", false], ["BTC", "BTCUSDT", false], ["XAU", "Gold", false], ["BTC", "Bitcoins / TetherUS", false],
+  ])("symbol %s vs label %s → compatible %s", (claim, label, ok) => expect(symbolsCompatible(claim, label)).toBe(ok));
+
+  it.each([
+    ["1H", "1h", true], ["60m", "1h", true], ["60min", "1H", true], ["240m", "4h", true], ["1D", "1d", true], ["1W", "1w", true], ["15m", "15m", true], ["60", "60", true],
+    ["1m", "1M", false], ["15M", "15m", false], ["1M", "1mo", true], ["60", "1h", false], ["1D", "24h", false], ["4h", "1h", false], ["1jam", "1h", false],
+  ])("timeframe %s vs label %s → equal %s", (claim, label, ok) => expect(timeframesEqual(claim, label)).toBe(ok));
 });

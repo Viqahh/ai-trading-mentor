@@ -168,3 +168,24 @@ for (const scheme of ["light", "dark"] as const) for (const vp of [{ width: 390,
   });
 }
 
+
+// D-93 image zoom on a phone, both themes: the dialog fits the screen, Tutup is a full touch target, Escape returns focus.
+for (const scheme of ["light", "dark"] as const) for (const [w, h] of [[390, 844], [375, 560]] as const) {
+  test(`${scheme} ${w}x${h}: image zoom fits the phone and closes from the keyboard`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: w, height: h });
+    await login(page);
+    await page.locator('input[type="file"]').setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: readFileSync("fixtures/ta3/clear.png") });
+    const open = page.getByRole("button", { name: "Perbesar pratinjau gambar" });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: "Pratinjau gambar chart yang diunggah" });
+    await expect(dialog.locator("img")).toBeVisible();
+    const box = (await dialog.boundingBox())!;
+    expect([box.x >= 0, box.y >= 0, box.x + box.width <= w, box.y + box.height <= h]).toEqual([true, true, true, true]);
+    expect((await dialog.getByRole("button", { name: "Tutup" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if (process.env.D93_SCREENS) await page.screenshot({ path: `docs/reviews/d93-screens/${scheme}-mobile-${w}x${h}-zoom.png` });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+  });
+}

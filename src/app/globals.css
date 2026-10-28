@@ -192,6 +192,11 @@ details[open] > summary { margin-bottom: 6px; }
 .thumb { max-width: 96px; max-height: 72px; border-radius: 6px; border: 1px solid var(--border); object-fit: contain; background: var(--bg); }
 .small-thumb { max-width: 64px; max-height: 48px; display: block; }
 .msg .small-thumb { margin-bottom: 4px; }
+.zoom-thumb { padding: 0; border: 0; background: none; min-height: 0; line-height: 0; cursor: zoom-in; border-radius: 6px; }
+.zoom { padding: var(--s2); border: 1px solid var(--border); border-radius: var(--r); background: var(--panel); color: var(--text); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+.zoom::backdrop { background: rgb(0 0 0 / 0.8); }
+.zoom img { display: block; max-width: calc(100vw - 40px); max-height: calc(100dvh - 96px); object-fit: contain; }
+.zoom-close { display: block; margin: 0 0 var(--s2) auto; }
 .claims { display: flex; flex-wrap: wrap; gap: 6px; }
 .claims label { display: grid; font-size: 12px; color: var(--muted); }
 .claims input { min-height: 44px; width: 9em; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; }

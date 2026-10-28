@@ -317,6 +317,31 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect([after.state.pending, next.count("TUTOR")]).toEqual([null, 1]);
   });
 
+  it("D-93 (Smartin b8180a71): claim BTC/1H vs labels 'Bitcoin / TetherUS'/'1h' → no METADATA question, claim stays a claim, follow-up reuses the reading", async () => {
+    const smartin = (o: object = {}) => observation({ readable_labels: [{ id: "lbl-1", text: "Bitcoin / TetherUS", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null }], ...o });
+    const { conv, att } = await setup();
+    const s = scripted([smartin()], [tutor()]);
+    const env = await runTurn(db, A, conv, await body(conv, att, { message: "Ini chart BTC, timeframe 1H. Kenapa harga turun?", contexts: sel(att, { user_symbol: "BTC", user_timeframe: "1H" }) }), deps(s.p));
+    expect([env.status, env.state.pending, s.count("OBSERVER"), s.count("TUTOR")]).toEqual(["COMPLETED", null, 1, 1]);
+    const d = dataOf(s.seen[1].req).image;
+    expect([d.user_claimed_untrusted, d.metadata_resolutions, d.confirmed_labels]).toEqual([{ symbol: "BTC", timeframe: "1H" }, [], []]);
+    expect(d.image_observation_untrusted.readable_labels.map((l: { confirmed_by_user: boolean }) => l.confirmed_by_user)).toEqual([false, false]);
+    expect((await db.from("mentor_image_resolutions").select("id").eq("snapshot_id", att)).data).toEqual([]);
+    expect((await db.from("mentor_snapshots").select("payload").eq("id", att).single()).data!.payload).toMatchObject({ user_claimed: { symbol: "BTC", timeframe: "1H" }, context: { symbol: null, timeframe: null } });
+    const f = scripted([smartin()], [tutor()]);
+    await runTurn(db, A, conv, await body(conv, att, { message: "Lalu bagian kanan?" }), deps(f.p));
+    expect([f.count("OBSERVER"), f.count("TUTOR")]).toEqual([0, 1]);
+
+    // A different pair or minute vs month still asks (one question, both fields), with the user's text kept as written.
+    for (const [claims, conflicts] of [[{ user_symbol: "BTC/USD" }, [["symbol", "BTC/USD", "Bitcoin / TetherUS"]]], [{ user_symbol: "BTC", user_timeframe: "1M" }, [["timeframe", "1M", "1h"]]]] as const) {
+      const x = await setup();
+      const c = scripted([smartin()], [tutor()]);
+      const e = await runTurn(db, A, x.conv, await body(x.conv, x.att, { contexts: sel(x.att, claims) }), deps(c.p));
+      expect([e.state.pending?.kind, c.count("TUTOR")]).toEqual(["METADATA", 0]);
+      expect(e.state.pending!.conflicts!.map((k) => [k.field, k.claimed, k.label_text])).toEqual(conflicts);
+    }
+  });
+
   it("EXIT releases a METADATA pending", async () => {
     const { conv, att } = await setup();
     const s = scripted([observation()], [tutor()]);

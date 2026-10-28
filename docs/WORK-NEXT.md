@@ -1,3 +1,6 @@
+## Antrean aktif — review D-93 (upload chart)
+Review Codex atas pembanding metadata, ringkasan bacaan dan zoom (DECISIONS D-93). Belum deploy. Setelah diterima dan dirilis: satu uji nyata opsional atas izin owner — gambar BTC berlabel "Bitcoin / TetherUS" dengan klaim BTC/1H harus langsung dijawab tanpa kartu konflik (observer 1 + tutor 1). Masih terbuka: exchange di label terpisah, pasangan tanpa pemisah, kalimat IMAGE_RULE_3 tentang permintaan symbol/timeframe (ubah hanya bila ada kasus nyata).
+
 ## D-92 dirilis — cek tampilan hosted singkat (28 Oktober 2026)
 Canonical memakai `dpl_qZcAFBmmbi4TtgQcM9UfQ5TnNnhj`, source `893580f`; CI lengkap hijau (STATUS). Branding A/URUM TRADE, tema Terang/Gelap/Ikuti perangkat dan header mobile dua baris sudah dirilis. Pengguna cukup cek pergantian tema dan reload pada desktop/HP setelah login, termasuk widget TradingView; tidak perlu UAT AI ulang. Tidak ada perubahan saldo atau cloud selain deployment/alias.
 
@@ -27,8 +30,7 @@ D-89 dirilis ke canonical `dpl_ATQYoD6q17YjVVxQFxQiUUA8YZgQ` (source be50591, pr
 - Gambar baru + pertanyaan penyebab: jawaban memisahkan observasi, dugaan dan verifikasi; tetapi didahului konflik metadata palsu (BTC vs Bitcoin / TetherUS).
 Belum terbukti di model nyata (sisa skenario D-88): balasan "analisa btc" atas Check yang menunggu; "Jelaskan saja" pada pertanyaan menunggu (teks, dan gambar needs_clarification); pertanyaan penyebab tanpa gambar (mis. Tesla); lanjutan gambar dengan tanggal/zona waktu tanpa ditanya ulang.
 
-## Terbuka — konflik metadata simbol (D-89 temuan)
-"BTC" yang ditulis user vs label "Bitcoin / TetherUS" memicu konflik palsu (`detectConflicts` hanya normalisasi huruf/angka). Perlu aturan kesetaraan simbol tersendiri; tidak dikerjakan pada rollout D-89.
+## Konflik metadata simbol (D-89 temuan) — diperbaiki di D-93, belum rilis
 
 ## Terbuka — onboarding supervisor D-85 (membership + consent selesai 27 Okt)
 Consent dan pemeriksaan data read-only (isolasi baris, anggaran bersama) selesai; itu **belum membuktikan isolasi akses lewat UI/API dengan dua sesi**. Respons AI nyata akun Smartin terverifikasi 27 Okt (D-89: Check, Practice, gambar; owner_id, versi prompt dan ledger cocok). Masih terbuka, belum lolos:

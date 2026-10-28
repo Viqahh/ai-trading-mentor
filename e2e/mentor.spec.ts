@@ -1263,3 +1263,33 @@ test("D-89 Check feedback renders as labelled blocks with a list (desktop and mo
   await expect(answer.getByRole("heading", { name: "Contoh perbaikan" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
+
+// ---------------------------------------------------------------- D-91 historical snapshot route vs image snapshots (HTTP, test provider)
+test("D-91 GET /api/mentor/snapshots: own historical 200, own image snapshot 404 (was 500), another account and bad ids 404 without data; image still opens", async ({ page, browser }) => {
+  await login(page);
+  await freshConversation(page);
+  const created = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/mentor/snapshots");
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
+  const hist = (await (await created).json()).context.snapshot_id as string;
+  await page.getByRole("button", { name: "Chart TradingView" }).click(); // back to the widget: the next send carries the image, not the chart
+  await pickFile(page, await imagePng(77));
+  const sent = page.waitForResponse((r) => r.request().method() === "POST" && /\/turns$/.test(new URL(r.url()).pathname));
+  await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  const img = ((await (await sent).request().postDataJSON()).contexts[0]).attachment_id as string;
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+  const get = async (p: Page, id: string) => { const r = await p.request.get(`/api/mentor/snapshots/${id}`); return { status: r.status(), body: await r.text() }; };
+  expect((await get(page, hist)).status).toBe(200);
+  const own = await get(page, img);
+  expect([own.status, JSON.parse(own.body).code]).toEqual([404, "NOT_FOUND"]);
+  const content = await page.request.get(`/api/mentor/attachments/${img}/content`);
+  expect([content.status(), content.headers()["content-type"]]).toEqual([200, "image/png"]); // the image's own route still works
+  const b = await (await browser.newContext()).newPage();
+  await login(b, process.env.DEV_USER_B_EMAIL!);
+  const random = await get(b, crypto.randomUUID());
+  for (const id of [hist, img, "not-a-uuid"]) {
+    const r = await get(b, id);
+    expect([r.status, r.body.length]).toEqual([404, random.body.length]); // same neutral answer as a random id
+    expect(r.body).not.toContain(id);
+  }
+});

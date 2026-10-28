@@ -1,15 +1,16 @@
 ## Selesai sebagian — isolasi akses dua sesi owner–Smartin (27 Oktober 2026)
 GET lewat endpoint aplikasi dengan dua sesi nyata lolos di kedua arah (STATUS). Masih terbuka: mutasi lintas akun di hosted (hanya tes lokal) bila owner menginginkan bukti hosted; caranya dengan data uji khusus, bukan data nyata.
 
-## Terbuka — `GET /api/mentor/snapshots/<id gambar>` → 500
-`getSnapshot` memaksa `HistoricalSnapshot.parse` pada payload gambar milik sendiri. Perbaikan kecil: kembalikan 404 untuk payload yang bukan snapshot historis, dengan tes. Belum dikerjakan.
+## Siap, menunggu izin eksplisit — uji kill switch hosted di canonical dengan dua sesi terpisah
+Belum dijalankan. Sesi A: owner di browser bawaan, `https://ai-trading-mentor-production.vercel.app`. Sesi B: Smartin di canonical pada profil browser lain atau jendela privat (cookie terpisah); diamati oleh pengguna atau lewat Claude in Chrome bila diizinkan. Tidak ada password yang dimasukkan oleh Claude.
+1. **Sebelum:** baca `mentor_production_state` owner dan Smartin, jumlah dan biaya `mentor_ai_requests` OWNER-PRODUCTION, `max(at)`; catat.
+2. **Matikan:** satu UPDATE tetap `mentor_ai_scopes.enabled = false` where `prefix = 'OWNER-PRODUCTION'` (tanpa deploy; env `MENTOR_PRODUCTION_LIVE` tidak diubah).
+3. **Verifikasi di kedua sesi:** GET `/api/mentor/live` tanpa flow AI dengan alasan "AI Production belum aktif, telah kedaluwarsa, atau sedang dimatikan."; satu pesan teks ditolak sebelum provider; aksi deterministik (Check kosong, Keluar) tetap jalan; riwayat dan draft tetap; ledger tidak bertambah (jumlah, biaya dan `max(at)` sama dengan langkah 1).
+4. **Pulihkan:** UPDATE `enabled = true`; `mentor_production_state` kedua akun kembali `enabled: true`; ledger tetap sama; `/api/mentor/live` kembali menampilkan flow.
+5. **Bila pemulihan gagal:** ulangi UPDATE dan baca ulang state; tidak perlu rollback alias karena switch ada di DB.
 
-## Terbuka — uji kill switch hosted (prosedur siap, belum dijalankan)
-1. Catat state (`mentor_production_state` kedua akun) dan jumlah baris `mentor_ai_requests` OWNER-PRODUCTION.
-2. Matikan: satu UPDATE tetap `mentor_ai_scopes.enabled = false` untuk `OWNER-PRODUCTION` (tanpa deploy). Env `MENTOR_PRODUCTION_LIVE` tidak diubah.
-3. Verifikasi di kedua sesi: GET `/api/mentor/live` tanpa flow AI dengan alasan "AI Production belum aktif, telah kedaluwarsa, atau sedang dimatikan."; satu pesan teks ditolak sebelum provider; aksi deterministik (Check kosong, Keluar) tetap jalan; baris `mentor_ai_requests` tidak bertambah.
-4. Pulihkan: UPDATE `enabled = true`; state kedua akun kembali `enabled: true`, angka ledger sama seperti langkah 1.
-5. Bila pemulihan gagal: ulangi UPDATE; rollback alias tidak diperlukan karena switch ada di DB.
+## Antrean aktif — review D-91 (28 Oktober 2026)
+Perbaikan GET snapshot menunggu review Codex, lalu rilis staged → canonical. Setelah rilis: ulangi `GET /api/mentor/snapshots/<id gambar sendiri>` di sesi hosted → 404.
 
 ## Antrean aktif — uji manual setelah rilis D-89 (27 Oktober 2026)
 D-89 dirilis ke canonical `dpl_ATQYoD6q17YjVVxQFxQiUUA8YZgQ` (source be50591, prompt ta2-p12/ta3-p17; detail dan rollback di STATUS). Uji manual minimum (akun mana pun, percakapan baru, atas keputusan owner; normal ±USD0,15 / 12 HTTP / 6 generation, terburuk dengan repair USD0,32 / 24 / 12):

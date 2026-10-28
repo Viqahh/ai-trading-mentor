@@ -1,3 +1,12 @@
+## D-91 — GET snapshot historis menolak snapshot gambar dengan 404 (28 Oktober 2026)
+- **Temuan (uji isolasi dua sesi hosted, 27 Okt):** `GET /api/mentor/snapshots/<id snapshot gambar milik sendiri>` → 500 di kedua akun. `getSnapshot` menyaring owner (dan conversation bila diberikan), lalu selalu menjalankan `HistoricalSnapshot.parse`. Payload gambar (`context.source_type = UPLOADED_IMAGE`, tabel yang sama) gagal di-parse menjadi 500. Jalur yang sama dipakai saat turn mengirim selector `PLATFORM_DATA` berisi ID gambar.
+- **Perbaikan minimal:** setelah filter owner/conversation, payload dengan `context.source_type === "UPLOADED_IMAGE"` → `NOT_FOUND` dengan pesan netral yang sama ("Snapshot tidak ditemukan."). Semua payload lain tetap melalui `HistoricalSnapshot.parse`, sehingga snapshot historis yang rusak tetap error (500) dan tidak disembunyikan sebagai 404. Rute gambar (`/conversations/<id>` images, `/attachments/<id>/content`) tidak berubah.
+- **Tes:**
+  - `tests/db/snapshot-get.test.ts` (Postgres lokal, snapshot gambar dari turn gambar nyata dengan provider tes): historis sendiri terbuka; gambar sendiri NOT_FOUND; akun lain/ID acak/ID tidak valid NOT_FOUND netral; selector turn berisi ID gambar NOT_FOUND; gambar tetap terbaca lewat percakapan dan content.
+  - `tests/unit/snapshot-get.test.ts` (stub, karena `mentor_snapshots` immutable): payload historis rusak, tanpa context atau null tetap ZodError.
+  - E2E D-91 lewat HTTP: 200/404, panjang body akun lain sama dengan ID acak, content gambar 200.
+  - 3 tes unit/DB + E2E gagal pada kode lama; tes penjaga lolos di kedua versi.
+
 ## D-90 — desain soal Practice: penerapan, bukan mengulang pengantar (27 Oktober 2026)
 - **Dasar (UAT pengguna dengan akun Smartin, dicocokkan read-only):** percakapan `fae29d65`, prompt `ta2-p12`. Tombol dan penilaian bekerja: Practice → bantuan "aku gatau turun mungkin" (HELP_WITH_PENDING, soal tetap) → "support" dinilai INCORRECT dengan alasan dan contoh jawaban → COMPLETE → "Latihan berikutnya" menjadi satu turn PRACTICE baru. Kebocoran yang masih terjadi:
   - Soal lanjutan: LEARNING_NOTE menulis "lebih tepat dipahami sebagai zona atau area, bukan satu angka", lalu follow_up bertanya "satu angka pasti atau sebagai area?".

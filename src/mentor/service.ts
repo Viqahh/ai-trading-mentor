@@ -472,6 +472,10 @@ export async function getSnapshot(db: SupabaseClient, userId: string, id: string
   const { data, error } = await q.maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new MentorError("NOT_FOUND", "Snapshot tidak ditemukan.");
+  // Image turns store their snapshot in the same table; this reader serves historical charts only, so an image id is "not found"
+  // here (it was a 500). Any other payload still goes through the historical schema: a damaged historical snapshot stays an error.
+  if ((data.payload as { context?: { source_type?: unknown } } | null)?.context?.source_type === "UPLOADED_IMAGE")
+    throw new MentorError("NOT_FOUND", "Snapshot tidak ditemukan.");
   return HistoricalSnapshot.parse(data.payload);
 }
 

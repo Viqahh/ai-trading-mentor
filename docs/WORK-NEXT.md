@@ -9,8 +9,8 @@ Belum dijalankan. Sesi A: owner di browser bawaan, `https://ai-trading-mentor-pr
 4. **Pulihkan selalu, juga bila langkah 3 gagal:** UPDATE `enabled` kembali ke nilai awal yang disimpan di langkah 1; `mentor_production_state` kedua akun kembali `enabled: true`; ledger tetap sama; `/api/mentor/live` kembali menampilkan flow.
 5. **Bila pemulihan gagal:** ulangi UPDATE dan baca ulang state; tidak perlu rollback alias karena switch ada di DB.
 
-## D-91 dirilis (28 Oktober 2026) — arah sesi Smartin belum diverifikasi
-Sesi owner di canonical: snapshot gambar sendiri 404, historis 200, konten gambar 200, data Smartin 404 netral (STATUS). Sisa: login Smartin pada kode D-91 (URL `…-1nrrqa95g-…` atau canonical di profil terpisah) untuk arah sebaliknya.
+## D-91 dirilis dan diverifikasi hosted (28 Oktober 2026)
+Kedua arah (sesi owner lalu sesi Smartin di canonical) lolos untuk GET snapshot/konten/percakapan (STATUS). Uji kill switch dengan dua sesi bersamaan butuh dua profil browser terpisah, karena satu browser hanya memegang satu sesi canonical.
 
 ## Antrean aktif — uji manual setelah rilis D-89 (27 Oktober 2026)
 D-89 dirilis ke canonical `dpl_ATQYoD6q17YjVVxQFxQiUUA8YZgQ` (source be50591, prompt ta2-p12/ta3-p17; detail dan rollback di STATUS). Uji manual minimum (akun mana pun, percakapan baru, atas keputusan owner; normal ±USD0,15 / 12 HTTP / 6 generation, terburuk dengan repair USD0,32 / 24 / 12):

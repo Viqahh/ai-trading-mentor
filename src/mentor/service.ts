@@ -29,7 +29,7 @@ import { requireHistoricalAccess } from "./context/historical-access";
 import { processImage } from "./context/image";
 import { rpc } from "./storage/rpc";
 import { logError } from "./core/log";
-import { bindNews, cachedNews, newsOutcome, planNews, wantsNews, type NewsResult, type NewsSearch } from "./news";
+import { bindNews, cachedNews, newsOutcome, planNews, routeNews, wantsNews, type NewsResult, type NewsSearch } from "./news";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
@@ -352,9 +352,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       : { data: [], error: null };
     if (priorNewsError) throw new Error(priorNewsError.message);
     const recent = (priorNewsRows ?? []).map((r) => r.user_message as string);
-    const newsQuestion = Boolean(deps.newsSearch) && ["ASK", "EXPLAIN_DIRECTLY"].includes(action)
-      && (wantsNews(message) || (recent.some(wantsNews) && /\b(?:\d{1,2}[:.]\d{2}|jam|pukul|UTC|WIB|WITA|WIT|\d{4}-\d{2}-\d{2})\b/i.test(message)));
-    let newsPlan = newsQuestion ? planNews(message, recent) : null;
+    let newsPlan = deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(action) ? routeNews(message, recent) : null;
     let timeBasis: "user" | "image_reading" = "user";
     const answerNews = async () => {
       if (!newsPlan) return null;

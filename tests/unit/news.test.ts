@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { bindNews, braveNews, cachedNews, newsOutcome, planNews, SEARCH_USD, wantsNews } from "../../src/mentor/news";
+import { bindNews, braveNews, cachedNews, newsOutcome, planNews, routeNews, SEARCH_USD, wantsNews } from "../../src/mentor/news";
 import { INITIAL_STATE } from "../../src/mentor/contracts/turn";
 import { ImageObservation, ImageSnapshot } from "../../src/mentor/contracts/context";
 import { observeAndTeach, type ImageIO } from "../../src/mentor/image-turn";
@@ -12,6 +12,25 @@ describe("question-triggered news", () => {
     expect(wantsNews("Apa arti candle merah? ")).toBe(false);
     expect(wantsNews("Jelaskan support dan resistance")).toBe(false);
     expect(wantsNews("Apa arti berita ekonomi dalam analisis fundamental?")).toBe(false);
+  });
+
+  // D-94 review: a cause question without a complete asset + time is a lesson question → normal mentor (null), not a clarification.
+  it.each([
+    ["Kenapa harga bisa turun setelah breakout gagal?", [], null],
+    ["kenapa harga naik kalau RSI oversold?", [], null],
+    ["kenapa candle merah panjang artinya seller kuat?", [], null],
+    ["Ini chart BTC, timeframe 1H. Kenapa harga turun pada bagian ini?", [], null],
+    ["Kenapa Tesla turun?", [], null],
+    ["Apa itu support?", [], null],
+    ["Kenapa Tesla turun 24 Oktober 2026 jam 21:30 WIB?", [], "query"],
+    ["Ada berita apa soal Tesla?", [], "clarify"],
+    ["Ada berita apa yang bikin harga turun?", [], "clarify"],
+    ["24 Okt 2026 jam 21:30 WIB", ["Ada berita apa soal Tesla?"], "query"],
+    ["24 Okt 2026 jam 21:30 WIB", ["Kenapa Tesla turun?"], "query"],
+    ["jam 9 itu", ["Ada berita apa soal Tesla?"], "clarify"],
+  ] as const)("routeNews(%s) → %s", (message, recent, kind) => {
+    const r = routeNews(message, [...recent]);
+    expect(r === null ? null : "query" in r ? "query" : "clarify").toBe(kind);
   });
 
   it("uses the supplied asset, date, clock and timezone, including follow-up context", () => {

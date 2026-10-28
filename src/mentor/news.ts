@@ -7,10 +7,12 @@ export type NewsSource = { title: string; url: string; description: string; page
 export type NewsResult = { query: string; candleTime: string; sources: NewsSource[]; searchUsd: number; cached: boolean; failed?: boolean; timeBasis?: "user" | "image_reading" };
 export type NewsSearch = (query: string) => Promise<NewsSource[]>;
 
-export function wantsNews(message: string) {
-  return /\b(?:ada|apa|cari|temukan|cek|lihat)\s+(?:berita|news|kabar|peristiwa|kejadian|pengumuman|rilis)\b|\b(?:berita|news|kabar)\s+apa\b/i.test(message)
-    || /\b(?:kenapa|mengapa|why|pemicu|penyebab)\b.{0,80}\b(?:turun|naik|merah|jatuh|drop|fell|pump)\b/i.test(message);
-}
+/** The user asks for news/events by name: the news path may ask one clarifying question. */
+export const asksNews = (message: string) =>
+  /\b(?:ada|apa|cari|temukan|cek|lihat)\s+(?:berita|news|kabar|peristiwa|kejadian|pengumuman|rilis)\b|\b(?:berita|news|kabar)\s+apa\b/i.test(message);
+/** A cause question ("kenapa ... turun") is often a concept question; it only searches with a complete asset + time plan. */
+const asksCause = (message: string) => /\b(?:kenapa|mengapa|why|pemicu|penyebab)\b.{0,80}\b(?:turun|naik|merah|jatuh|drop|fell|pump)\b/i.test(message);
+export const wantsNews = (message: string) => asksNews(message) || asksCause(message);
 
 const ASSETS: [RegExp, string][] = [
   [/\b(?:TSLA|Tesla)\b/i, "Tesla TSLA"], [/\b(?:BTC|Bitcoin)\b/i, "Bitcoin BTC"],
@@ -18,10 +20,21 @@ const ASSETS: [RegExp, string][] = [
 ];
 const MONTH: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
 export type NewsPlan = { query: string; candleTime: string } | { clarify: string };
+const TIME_LIKE = /\b(?:\d{1,2}[:.]\d{2}|jam|pukul|UTC|WIB|WITA|WIT|\d{4}-\d{2}-\d{2})\b/i;
+/**
+ * D-94 review: the news path for this turn, or null for the normal mentor answer. An explicit news request (now or the
+ * question being answered) may clarify; a cause question alone searches only when asset, date, clock and zone are all given.
+ */
+export function routeNews(message: string, recent: string[]): NewsPlan | null {
+  const explicit = asksNews(message) || (recent.some(asksNews) && TIME_LIKE.test(message));
+  if (!explicit && !wantsNews(message) && !(recent.some(wantsNews) && TIME_LIKE.test(message))) return null;
+  const plan = planNews(message, recent);
+  return "query" in plan || explicit ? plan : null;
+}
 /** Resolve only explicit user dates and clock times; image labels are readings, not confirmed timestamps. */
 export function planNews(message: string, history: string[] = []): NewsPlan {
   const text = [message, ...history.slice(-4).reverse()].join(" ");
-  const asset = ASSETS.find(([re]) => re.test(text))?.[1] ?? text.match(/\b[A-Z]{2,5}\b/g)?.find((x) => !["UTC", "WIB", "WITA", "WIT", "GMT", "NEWS"].includes(x));
+  const asset = ASSETS.find(([re]) => re.test(text))?.[1] ?? text.match(/\b[A-Z]{2,5}\b/g)?.find((x) => !["UTC", "WIB", "WITA", "WIT", "GMT", "NEWS", "RSI", "MACD", "EMA", "SMA", "MA", "ATR", "OK"].includes(x));
   if (!asset) return { clarify: "Aset apa yang kamu maksud?" };
   const iso = text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
   const local = text.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*\s+(20\d{2})\b/i);

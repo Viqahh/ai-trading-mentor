@@ -2,7 +2,7 @@
 // against the local Supabase stack. Scripted providers only; no network.
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MentorError } from "@/mentor/contracts/errors";
 import { IMAGE_PROMPT_VERSION, OBSERVER_VERSION } from "@/mentor/core/compile";
 import { IMAGE_OUTPUT_POLICY } from "@/mentor/context/reviewed-image";
@@ -345,6 +345,24 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       expect([e.state.pending?.kind, c.count("TUTOR")]).toEqual(["METADATA", 0]);
       expect(e.state.pending!.conflicts!.map((k) => [k.field, k.claimed, k.label_text])).toEqual(conflicts);
     }
+  });
+
+  it("D-94 review: with news search on, a cause question without asset+time stays a mentor answer (image and text), 0 searches; a complete one searches once", async () => {
+    const search = vi.fn(async () => [{ title: "Tesla update", url: "https://ir.tesla.com/x", description: "", pageDate: null, beforeCandle: false }]);
+    const smartin = observation({ readable_labels: [{ id: "lbl-1", text: "Bitcoin / TetherUS", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null }] });
+    const { conv, att } = await setup();
+    const s = scripted([smartin], [tutor()]);
+    const env = await runTurn(db, A, conv, await body(conv, att, { message: "Ini chart BTC, timeframe 1H. Kenapa harga turun pada bagian ini?", contexts: sel(att, { user_symbol: "BTC", user_timeframe: "1H" }) }), { ...deps(s.p), newsSearch: search });
+    expect([env.status, env.state.pending, s.count("OBSERVER"), s.count("TUTOR"), env.news, search.mock.calls.length]).toEqual(["COMPLETED", null, 1, 1, undefined, 0]);
+
+    const t = await createConversation(db, A);
+    const text = async (message: string) => runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message, contexts: [],
+      expected_state_version: await version(t.conversation_id), preferences_revision: 0, resolution: null }, { ...deps(scripted([], [JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null,
+        sections: [{ kind: "SUMMARY", text: "Breakout gagal sering diikuti aksi jual.", context_ids: [], evidence_refs: [] }], follow_up: null, evidence_refs: [], annotation_proposals: [], uncertainties: [] })]).p), newsSearch: search });
+    const lesson = await text("Kenapa harga bisa turun setelah breakout gagal?");
+    expect([lesson.status, lesson.news, search.mock.calls.length]).toEqual(["COMPLETED", undefined, 0]);
+    const tesla = await text("Kenapa Tesla turun 24 Oktober 2026 jam 21:30 WIB?");
+    expect([tesla.news?.candleTime, tesla.news?.sources.length, search.mock.calls.length]).toEqual(["2026-10-24T14:30:00.000Z", 1, 1]);
   });
 
   it("EXIT releases a METADATA pending", async () => {

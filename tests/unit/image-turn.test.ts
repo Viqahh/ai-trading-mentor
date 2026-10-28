@@ -286,7 +286,12 @@ describe("INVALID output capture (synthetic evals only, opt-in)", () => {
 describe("D-93 metadata comparison: compatible claims skip the question, real differences still ask", () => {
   it.each([
     ["BTC", "Bitcoin / TetherUS", true], // Smartin b8180a71: base asset only, more complete label, not a confirmation
-    ["BTCUSDT", "Bitcoin / TetherUS", true], ["btc/usdt", "BTCUSDT", true], ["BINANCE:BTCUSDT", "BTCUSDT", true], ["ETHUSDT", "Ethereum / TetherUS", true],
+    ["Bitcoin / TetherUS", "BTC", true], ["btc/usdt", "Bitcoin / TetherUS", true], ["BINANCE:BTCUSDT", "BTCUSDT", true], ["ETH", "Ethereum / TetherUS", true],
+    // Codex review of f34b3b5: an instrument marker blocks the base-only match, in both directions.
+    ["BTC", "BTC/USDT.P", false], ["BTC/USDT.P", "BTC", false], ["BTC", "Bitcoin / TetherUS Perpetual", false], ["Bitcoin / TetherUS Perpetual", "BTC", false],
+    ["BTC", "BTC/USDTPERP", false], ["BTC/USDT", "BTC/USDT.P", false], ["BTC/USDT.P", "BTC/USDTP", false],
+    // Base/quote boundaries are kept; joined text is never evidence of the same pair.
+    ["BTC/USDT", "BT/CUSDT", false], ["BT/CUSDT", "BTC/USDT", false], ["BTCUSDT", "Bitcoin / TetherUS", false], ["btc/usdt", "BTCUSDT", false],
     ["BTC/USD", "Bitcoin / TetherUS", false], ["BTCUSD", "BTCUSDT", false], ["BTCUSDT.P", "BTCUSDT", false], ["BTCUSDT", "Bitcoin / TetherUS Perpetual", false],
     ["BINANCE:BTCUSDT", "COINBASE:BTCUSDT", false], ["ETH", "Bitcoin / TetherUS", false], ["BTC", "BTCUSDT", false], ["XAU", "Gold", false], ["BTC", "Bitcoins / TetherUS", false],
   ])("symbol %s vs label %s → compatible %s", (claim, label, ok) => expect(symbolsCompatible(claim, label)).toBe(ok));

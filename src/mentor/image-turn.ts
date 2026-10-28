@@ -97,19 +97,26 @@ export async function effectiveResolutions(db: SupabaseClient, userId: string, s
 const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 // ponytail: explicit names seen on chart legends (Smartin case: "Bitcoin / TetherUS"); extend only from a real case.
 const ASSET_NAMES: Record<string, string> = { BITCOIN: "BTC", ETHEREUM: "ETH", TETHER: "USDT", TETHERUS: "USDT" };
-const asset = (s: string) => { const n = norm(s); return ASSET_NAMES[n] ?? n; };
+// A part keeps its punctuation (".P" stays a marker); only a mapped name is replaced by its ticker.
+const asset = (s: string) => ASSET_NAMES[norm(s)] ?? s.toUpperCase().replace(/\s+/g, "");
 /** "BINANCE:BTC/USDT" → exchange BINANCE, parts [BTC, USDT]; "BTCUSDT" stays one part (no split guessing). */
 function symbolParts(s: string) {
   const m = s.match(/^\s*([A-Za-z0-9_]+)\s*:(.+)$/);
-  return { exchange: m ? norm(m[1]) : null, parts: (m ? m[2] : s).split("/").map(asset).filter(Boolean) };
+  const raw = (m ? m[2] : s).split("/").map((p) => p.trim()).filter(Boolean);
+  return { exchange: m ? norm(m[1]) : null, raw, parts: raw.map(asset) };
 }
-/** Same instrument, or one side names only the base asset of the other's pair (more complete, not contradicting). */
+/** A plain quote: letters/digits only, no perpetual marker (".P", "Perpetual", "PERP" stay instrument types). */
+const plainQuote = (q: string) => /^[A-Za-z0-9]+$/.test(q) && !/PERP/i.test(q);
+/**
+ * Same instrument part by part (base/quote boundaries kept; joined text is never evidence), or the claim/label names only
+ * the base asset of the other's plain spot-looking pair (more complete, not contradicting). Anything else → conflict.
+ */
 export function symbolsCompatible(claim: string, label: string) {
   const a = symbolParts(claim), b = symbolParts(label);
   if (a.exchange && b.exchange && a.exchange !== b.exchange) return false;
-  if (a.parts.join("") === b.parts.join("")) return true;
+  if (a.parts.length === b.parts.length) return a.parts.every((p, i) => p === b.parts[i]);
   const [one, pair] = a.parts.length === 1 ? [a, b] : [b, a];
-  return one.parts.length === 1 && pair.parts.length === 2 && one.parts[0] === pair.parts[0];
+  return one.parts.length === 1 && pair.parts.length === 2 && one.parts[0] === pair.parts[0] && plainQuote(pair.raw[1]);
 }
 // Case matters only for m (minute) vs M (month); minutes and hours convert, other units compare as written.
 const TF_UNITS: Record<string, [string, number]> = { m: ["min", 1], min: ["min", 1], h: ["min", 60], H: ["min", 60], d: ["D", 1], D: ["D", 1], w: ["W", 1], W: ["W", 1], M: ["M", 1], mo: ["M", 1] };

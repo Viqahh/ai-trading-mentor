@@ -333,9 +333,14 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     expect([f.count("OBSERVER"), f.count("TUTOR")]).toEqual([0, 1]);
 
     // A different pair or minute vs month still asks (one question, both fields), with the user's text kept as written.
-    for (const [claims, conflicts] of [[{ user_symbol: "BTC/USD" }, [["symbol", "BTC/USD", "Bitcoin / TetherUS"]]], [{ user_symbol: "BTC", user_timeframe: "1M" }, [["timeframe", "1M", "1h"]]]] as const) {
+    // Codex review of f34b3b5: a perpetual label and a shifted base/quote boundary also ask (label text from the observer).
+    for (const [claims, conflicts, label] of [[{ user_symbol: "BTC/USD" }, [["symbol", "BTC/USD", "Bitcoin / TetherUS"]], "Bitcoin / TetherUS"],
+      [{ user_symbol: "BTC", user_timeframe: "1M" }, [["timeframe", "1M", "1h"]], "Bitcoin / TetherUS"],
+      [{ user_symbol: "BTC" }, [["symbol", "BTC", "Bitcoin / TetherUS Perpetual"]], "Bitcoin / TetherUS Perpetual"],
+      [{ user_symbol: "BTC" }, [["symbol", "BTC", "BTC/USDT.P"]], "BTC/USDT.P"],
+      [{ user_symbol: "BTC/USDT" }, [["symbol", "BTC/USDT", "BT/CUSDT"]], "BT/CUSDT"]] as const) {
       const x = await setup();
-      const c = scripted([smartin()], [tutor()]);
+      const c = scripted([smartin({ readable_labels: [{ id: "lbl-1", text: label, kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null }] })], [tutor()]);
       const e = await runTurn(db, A, x.conv, await body(x.conv, x.att, { contexts: sel(x.att, claims) }), deps(c.p));
       expect([e.state.pending?.kind, c.count("TUTOR")]).toEqual(["METADATA", 0]);
       expect(e.state.pending!.conflicts!.map((k) => [k.field, k.claimed, k.label_text])).toEqual(conflicts);

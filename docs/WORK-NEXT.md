@@ -1,5 +1,5 @@
 ## Antrean aktif — review D-92 (28 Oktober 2026)
-Merek A/URUM TRADE + tema menunggu review Codex, lalu rilis staged → canonical. Setelah rilis: cek tema di canonical pada sesi nyata (desktop + ponsel), termasuk widget TradingView asli dan mode System di perangkat pengguna.
+Codex mengambil alih setelah kuota Claude habis. Regresi topbar mobile `49dd2e0` diperbaiki dengan dua baris eksplisit dan target akun 44 px; regression kedua tema memeriksa Workspace/Hub, teks lebih lebar dan menu dalam viewport. Lokal unit 629, UI mock 19 dan enam probe visual/layout lolos. Tunggu CI SHA koreksi untuk DB/E2E/build; belum deploy. Setelah lolos review, rilis staged → canonical hanya dengan instruksi pengguna. Setelah rilis: cek tema di canonical pada sesi nyata (desktop + ponsel), termasuk widget TradingView asli dan mode System di perangkat pengguna.
 
 ## Selesai sebagian — isolasi akses dua sesi owner–Smartin (27 Oktober 2026)
 GET lewat endpoint aplikasi dengan dua sesi nyata lolos di kedua arah (STATUS). Masih terbuka: mutasi lintas akun di hosted (hanya tes lokal) bila owner menginginkan bukti hosted; caranya dengan data uji khusus, bukan data nyata.

@@ -127,17 +127,44 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 560 }]) {
-  test(`phone ${vp.width}x${vp.height}: brand, nav and account fit one row; the account menu with the theme choice opens on-screen`, async ({ page }) => {
+for (const scheme of ["light", "dark"] as const) for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 560 }]) {
+  test(`${scheme} phone ${vp.width}x${vp.height}: brand and account above navigation; account targets and menu fit`, async ({ page }) => {
     await page.setViewportSize(vp);
+    await page.emulateMedia({ colorScheme: scheme });
     await login(page);
-    const y = async (s: string) => (await page.locator(s).first().boundingBox())!.y;
-    expect(await y(".account")).toBeLessThan(await y(".nav") + 20);
-    await page.getByLabel("Menu akun").click();
-    const menu = (await page.locator(".account .menu").boundingBox())!;
-    expect(menu.x).toBeGreaterThanOrEqual(0);
-    expect(menu.x + menu.width).toBeLessThanOrEqual(vp.width);
-    await page.getByRole("group", { name: "Tema" }).getByRole("button", { name: "Gelap" }).click();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // Wider text must not move the account below the brand or beyond the viewport.
+    // This deliberately stresses layout instead of relying on one OS's font metrics.
+    await page.addStyleTag({ content: ".topbar { font-family: Arial, sans-serif; } .topbar .nav a { font-size: 18px; letter-spacing: .04em; }" });
+    for (const view of ["workspace", "hub"]) {
+      const box = async (s: string) => (await page.locator(s).first().boundingBox())!;
+      const logo = await box(".logo"), account = await box(".account > summary"), nav = await box(".nav");
+      expect(Math.abs(account.y - logo.y)).toBeLessThanOrEqual(1);
+      expect(account.x).toBeGreaterThanOrEqual(logo.x + logo.width);
+      expect(account.width).toBeGreaterThanOrEqual(44);
+      expect(account.height).toBeGreaterThanOrEqual(44);
+      expect(nav.y).toBeGreaterThanOrEqual(Math.max(logo.y + logo.height, account.y + account.height));
+      for (const link of await page.locator(".nav a").all()) {
+        const b = (await link.boundingBox())!;
+        expect(b.height).toBeGreaterThanOrEqual(44);
+        expect(b.x).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width).toBeLessThanOrEqual(vp.width);
+      }
+      await page.getByLabel("Menu akun").click();
+      const menu = await box(".account .menu");
+      expect(menu.x).toBeGreaterThanOrEqual(0);
+      expect(menu.x + menu.width).toBeLessThanOrEqual(vp.width);
+      for (const button of await page.getByRole("group", { name: "Tema" }).getByRole("button").all()) {
+        const b = (await button.boundingBox())!;
+        expect(b.width).toBeGreaterThanOrEqual(44);
+        expect(b.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      await page.getByLabel("Menu akun").click();
+      if (view === "workspace") {
+        await page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Learning Hub" }).click();
+        await expect(page).toHaveURL(/\/learn$/);
+      }
+    }
   });
 }
+

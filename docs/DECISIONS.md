@@ -1,4 +1,7 @@
 ## D-92 — merek A/URUM TRADE dan tema Terang / Gelap / Ikuti perangkat (28 Oktober 2026)
+- **Koreksi Codex setelah CI `40628795752` gagal pada `49dd2e0`:** topbar mobile memakai dua baris eksplisit (wordmark + akun, lalu navigasi); badge akses/test di baris tersendiri. Tidak bergantung pada lebar font sistem atau mengecilkan avatar menjadi 40 px. Target akun kembali 44×44 px, ukuran wordmark tetap terbaca; desktop tidak berubah.
+- Regression mobile diperbarui mengikuti desain dua baris (bukan melonggarkan overflow): kedua tema, 375×560 dan 390×844, Workspace dan Hub, teks navigasi diperlebar, posisi akun/logo, target kontrol ≥44 px, serta menu dalam viewport. Probe browser Linux dengan HTTP mock gagal pada CSS `49dd2e0` (avatar turun 52 px) dan lolos pada CSS baru. Probe sementara tidak di-commit.
+- Lokal Codex: lint (1 warning lama), typecheck, unit 629/629, UI HTTP mock 19/19; enam pemeriksaan visual/layout di Chromium Linux (dua tema × tiga viewport) lolos. CI SHA final diperlukan untuk Auth/DB/E2E/build lengkap; Docker tidak tersedia di lingkungan Codex. Tidak ada deploy atau panggilan model.
 - **Keputusan owner:** nama produk yang terlihat pengguna menjadi "A/URUM TRADE" (menggantikan D-02 untuk tampilan), dengan palet Racing Green #05513D, Off Black #1A191B dan Ivory #F5F2E9. Identifier teknis (repo, project Vercel, domain, tabel, scope, env), prompt (`compile.ts`, lessons) dan teks historis tidak diubah.
 - **Merek:**
   - Wordmark teks `Wordmark` (A/URUM besar + TRADE kecil, nama aksesibel "A/URUM TRADE") di header, login dan halaman Auth.
@@ -16,9 +19,9 @@
   - Widget TradingView memakai atribut resmi `theme` (light | dark) pada elemen yang sama. Di widget asli, iframe tidak dimuat ulang (tanpa navigasi frame; latar iframe berubah); draft, gambar dan konteks tetap.
   - Chart historis (lightweight-charts, canvas) memakai warna per tema dan dibuat ulang hanya untuk komponen itu saat tema berubah.
 - **Perbaikan kecil yang ikut ditemukan:**
-  - Wordmark lebih lebar dari logo lama sehingga avatar terdorong ke baris kedua dan menu akun keluar layar di 390 px. Ukuran wordmark/nav mobile disesuaikan sampai 375 px, dan lebar menu dibatasi ke viewport.
+  - Draf pertama mengecilkan wordmark/nav mobile untuk satu baris, tetapi gagal di CI Linux. Diganti susunan dua baris eksplisit seperti koreksi di atas; lebar menu tetap dibatasi ke viewport.
   - Catatan "Contoh chart untuk belajar" (D-87) tanpa padding dan mengambil baris grid `1fr`; kini punya padding dan baris sendiri.
-- **Tes:** `e2e/theme.spec.ts` (10):
+- **Tes:** `e2e/theme.spec.ts` (12):
   - merek;
   - System default dan perubahan perangkat;
   - pilihan tersimpan setelah reload dan navigasi;
@@ -26,7 +29,7 @@
   - Auth;
   - elemen widget tidak dibuat ulang, draft/gambar/konteks/percakapan tetap;
   - kontras WCAG terhitung (dengan komposit latar semi-transparan) untuk teks, muted, tautan, error, tombol utama, chip aksen, nav dan composer di kedua tema;
-  - menu akun di layar 390×844 dan 375×560.
+  - layout dua baris, target kontrol dan menu akun di layar 390×844 dan 375×560, kedua tema, Workspace dan Hub, dengan teks lebih lebar.
 
   Locator panel di E2E lama mengikuti label "Mentor". Stub TradingView hanya membuktikan atribut diteruskan; tampilan widget asli dicek terpisah (`docs/reviews/d92-screens/real-tv-*.png`).
 

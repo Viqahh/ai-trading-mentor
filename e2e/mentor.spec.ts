@@ -1084,9 +1084,13 @@ test("D-68: the waiting message follows the real stage — reading the image unt
     return r.fulfill({ response: res });
   });
   await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  // The answer can only render after the held POST is released; wait for that instead of racing the 4.5 s hold
+  // against the assertion timeout (CI 40660447260 / 40712984855: hold + a 2.6 s conversation refetch > 5 s).
+  const held = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/turns"));
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByText("Membaca gambar…")).toBeVisible();
   await expect(page.getByText("Gambar sudah dibaca. Menyusun jawaban…")).toBeVisible();
+  await held;
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
   await page.getByLabel("Pesan").fill("Lalu?");
   await page.getByRole("button", { name: "Kirim" }).click();

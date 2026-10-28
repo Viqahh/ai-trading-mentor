@@ -4,7 +4,7 @@ import { expect, test, type Page } from "./fixtures";
 import { readFileSync } from "node:fs";
 
 process.loadEnvFile(".env.local");
-const panel = (page: Page) => page.getByRole("complementary", { name: "AI Trading Mentor" });
+const panel = (page: Page) => page.getByRole("complementary", { name: "Mentor", exact: true });
 async function login(page: Page) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(process.env.DEV_USER_A_EMAIL!);

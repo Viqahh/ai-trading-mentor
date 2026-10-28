@@ -1,3 +1,5 @@
+> **D-92 merek A/URUM TRADE + tema Terang/Gelap/Ikuti perangkat — offline, 28 Oktober 2026 (belum rilis).** Lokal: lint (1 warning lama), typecheck, unit 629, UI 19, E2E 84 (10 tes tema baru; TradingView stub). Widget TradingView asli berganti tema pada elemen dan iframe yang sama (tanpa navigasi frame). Screenshot `docs/reviews/d92-screens/`. Tanpa perubahan prompt/model/state/Auth server/membership/budget/ledger/expiry/kill switch; tanpa panggilan model.
+
 > **Uji kill switch hosted, 28 Oktober 2026 03:07:49–03:11:34 UTC (izin eksplisit owner) — lolos untuk Smartin lewat backend; owner hanya lewat UI.** Canonical `dpl_7a13uu4L…`. Smartin login di browser Claude, owner di jendela privat pengguna; password dimasukkan pengguna.
 > - **Sebelum:** `enabled = true`; state dua akun identik 142/250 HTTP, 71/125 gen, USD1,782961/5; ledger 142 request, committed USD1,7829610, terakhir 27 Okt 14:51:04 UTC; 75 turn. Sesi Smartin: `/api/mentor/live` flow TEXT/CHART/IMAGE/CONFIRM, consent ada, tanpa reason.
 > - **Mati** (satu UPDATE tetap `enabled = false`; baris kembalian: budget, expiry, membership tidak berubah): `mentor_production_state` kedua akun `enabled: false`.

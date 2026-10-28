@@ -5,7 +5,7 @@ MVP pembelajaran mencakup mentor teks, Custom Rules, Guide/Check/latihan, chart 
 
 **Production privat untuk akun owner sudah terpasang dan masih fase smoke.** Preview tetap terpisah. Teks, chart historis dan upload telah berjalan pada Production; penerimaan kualitas harus dibedakan menurut versi prompt. Guide pemula terbaru dan layout HP sudah ditinjau. Sisa smoke USD saat ini tidak cukup untuk analisis gambar baru; hosted kill-switch drill dan coverage chart/gambar versi terbaru belum lengkap. [Status kesiapan dan gap aktual](docs/reviews/PRODUCTION-READINESS-20261022.md), [STATUS](docs/STATUS.md), [WORK-NEXT](docs/WORK-NEXT.md). Signup tidak dibuka oleh audit atau merge.
 
-Nama kerja tetap **AI Trading Mentor**; A/URUM belum menjadi keputusan merek. Produk mengajar reasoning trading, bukan signal/eksekusi broker. VSignal dan VMax tetap proyek terpisah.
+Nama produk yang terlihat pengguna: **A/URUM TRADE** (keputusan owner, D-92). Identifier teknis (repo, project, domain, tabel, scope, env, prompt) tetap memakai nama kerja AI Trading Mentor. Produk mengajar reasoning trading, bukan signal/eksekusi broker. VSignal dan VMax tetap proyek terpisah.
 
 ## Dokumen baseline planning (historis)
 1. Baca [PRD](docs/PRD.md): masalah, cakupan, acceptance criteria.

@@ -10,6 +10,7 @@ import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSe
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
 import TradingViewChart from "./TradingViewChart";
+import { ThemeSelect, Wordmark } from "./Appearance";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 import type { Flow, LiveAccess } from "../core/local-live";
 import { PILOT_TERMS, TRIAL_TERMS, PRODUCTION_TERMS } from "../contracts/pilot";
@@ -441,7 +442,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   return (
     <div className="app">
       <header className="topbar">
-        <Link className="logo" href="/" aria-label="AI Trading Mentor">AI <i>Trading </i><span>Mentor</span></Link>
+        <Link className="logo" href="/"><Wordmark /></Link>
         <nav className="nav" aria-label="Navigasi utama">
           <Link href="/" aria-current={view === "workspace" ? "page" : undefined}>Workspace</Link>
           <Link href="/learn" aria-current={view === "hub" ? "page" : undefined}>Learning Hub</Link>
@@ -455,6 +456,8 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
           <summary aria-label="Menu akun">{(email ?? "?").slice(0, 2).toUpperCase()}</summary>
           <div className="menu">
             {email && <p className="small muted">{email}</p>}
+            <p className="small muted">Tema</p>
+            <ThemeSelect />
             <button type="button" disabled={blocked || Boolean(testConv)} onClick={async () => {
               try {
                 const c = await api<{ conversation_id: string }>("/api/mentor/conversations", { method: "POST", body: "{}" });
@@ -528,10 +531,10 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             }} />
         )}
 
-        <aside className="panel" aria-label="AI Trading Mentor">
+        <aside className="panel" aria-label="Mentor">
           <div className="panel-head">
             <span className="mark" aria-hidden="true">✦</span>
-            <h1>AI Trading Mentor</h1>
+            <h1>Mentor</h1>
             <button type="button" onClick={() => setRulesOpen(true)} aria-haspopup="dialog">Custom Rules</button>
             {view === "workspace" && <button type="button" ref={closeMentorRef} className="close-mentor" aria-label="Tutup mentor" title="Tutup mentor" onClick={() => toggleMentor(false)}>✕</button>}
             <p className="muted small head-note">Untuk belajar, bukan rekomendasi jual atau beli.</p>

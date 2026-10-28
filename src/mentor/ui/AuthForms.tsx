@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { passwordProblem } from "../auth/policy";
+import { ThemeSelect, Wordmark } from "./Appearance";
 
 type Answer = { ok?: boolean; message?: string; code?: string };
 /** Never throws (review F2): status 0 = no answer from the server (offline, aborted, timeout); the caller decides what that means. */
@@ -34,7 +35,9 @@ export function EmailForm({ title, intro, endpoint, button, extra }: { title: st
   }
   return (
     <main className="login">
+      <header className="auth-theme"><ThemeSelect /></header>
       <form onSubmit={submit} aria-labelledby="auth-title">
+        <p className="auth-brand"><Wordmark /></p>
         <h1 id="auth-title">{title}</h1>
         <p className="muted">{intro}</p>
         <label>
@@ -68,7 +71,9 @@ export function PasswordForm({ isNew }: { isNew: boolean }) {
   }
   return (
     <main className="login">
+      <header className="auth-theme"><ThemeSelect /></header>
       <form onSubmit={submit} aria-labelledby="pw-title">
+        <p className="auth-brand"><Wordmark /></p>
         <h1 id="pw-title">{isNew ? "Buat password" : "Password baru"}</h1>
         <p className="muted">Minimal 8 karakter, berisi huruf dan angka.{isNew ? "" : " Sesi di perangkat lain akan dikeluarkan."}</p>
         <label>

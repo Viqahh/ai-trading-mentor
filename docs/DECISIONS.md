@@ -1,3 +1,35 @@
+## D-92 — merek A/URUM TRADE dan tema Terang / Gelap / Ikuti perangkat (28 Oktober 2026)
+- **Keputusan owner:** nama produk yang terlihat pengguna menjadi "A/URUM TRADE" (menggantikan D-02 untuk tampilan), dengan palet Racing Green #05513D, Off Black #1A191B dan Ivory #F5F2E9. Identifier teknis (repo, project Vercel, domain, tabel, scope, env), prompt (`compile.ts`, lessons) dan teks historis tidak diubah.
+- **Merek:**
+  - Wordmark teks `Wordmark` (A/URUM besar + TRADE kecil, nama aksesibel "A/URUM TRADE") di header, login dan halaman Auth.
+  - Judul halaman "A/URUM TRADE". Panel mentor berlabel "Mentor".
+  - Light: A/URUM hijau, TRADE off black, latar ivory. Dark: wordmark ivory di off black.
+- **Tema:**
+  - Skrip inline di `<head>` (`app/layout.tsx`) menerapkan `data-theme` sebelum render pertama dan menyimpan pilihan eksplisit di `localStorage` (`aurum.theme`). "Ikuti perangkat" menghapus kunci itu, lalu mengikuti `prefers-color-scheme` dan perubahannya; tab lain ikut lewat event `storage`.
+  - React hanya membaca nilai lewat `useSyncExternalStore` (server snapshot "dark"), sehingga tidak ada hydration mismatch.
+  - Pilihan Terang / Gelap / Ikuti perangkat ada di menu akun dan ringkas di halaman Auth.
+  - Tanpa dependency baru.
+- **Token:**
+  - Satu set CSS variables per tema. Warna hard-coded (hover, primary, badge peringatan, border pesan user) menjadi token; `--gold` diganti `--accent`.
+  - Racing Green di atas off black hanya 1,9:1, sehingga di Dark teks/aksen/focus memakai hijau terang #5FB394 dan tombol utama tetap berlatar Racing Green dengan teks ivory (8,3:1). Teks, muted, error dan tautan ≥4,5:1 di semua permukaan.
+- **Chart:**
+  - Widget TradingView memakai atribut resmi `theme` (light | dark) pada elemen yang sama. Di widget asli, iframe tidak dimuat ulang (tanpa navigasi frame; latar iframe berubah); draft, gambar dan konteks tetap.
+  - Chart historis (lightweight-charts, canvas) memakai warna per tema dan dibuat ulang hanya untuk komponen itu saat tema berubah.
+- **Perbaikan kecil yang ikut ditemukan:**
+  - Wordmark lebih lebar dari logo lama sehingga avatar terdorong ke baris kedua dan menu akun keluar layar di 390 px. Ukuran wordmark/nav mobile disesuaikan sampai 375 px, dan lebar menu dibatasi ke viewport.
+  - Catatan "Contoh chart untuk belajar" (D-87) tanpa padding dan mengambil baris grid `1fr`; kini punya padding dan baris sendiri.
+- **Tes:** `e2e/theme.spec.ts` (10):
+  - merek;
+  - System default dan perubahan perangkat;
+  - pilihan tersimpan setelah reload dan navigasi;
+  - tema diterapkan tanpa script app (tanpa kilatan) dan tanpa error hydration;
+  - Auth;
+  - elemen widget tidak dibuat ulang, draft/gambar/konteks/percakapan tetap;
+  - kontras WCAG terhitung (dengan komposit latar semi-transparan) untuk teks, muted, tautan, error, tombol utama, chip aksen, nav dan composer di kedua tema;
+  - menu akun di layar 390×844 dan 375×560.
+
+  Locator panel di E2E lama mengikuti label "Mentor". Stub TradingView hanya membuktikan atribut diteruskan; tampilan widget asli dicek terpisah (`docs/reviews/d92-screens/real-tv-*.png`).
+
 ## D-91 — GET snapshot historis menolak snapshot gambar dengan 404 (28 Oktober 2026)
 - **Temuan (uji isolasi dua sesi hosted, 27 Okt):** `GET /api/mentor/snapshots/<id snapshot gambar milik sendiri>` → 500 di kedua akun. `getSnapshot` menyaring owner (dan conversation bila diberikan), lalu selalu menjalankan `HistoricalSnapshot.parse`. Payload gambar (`context.source_type = UPLOADED_IMAGE`, tabel yang sama) gagal di-parse menjadi 500. Jalur yang sama dipakai saat turn mengirim selector `PLATFORM_DATA` berisi ID gambar.
 - **Perbaikan minimal:** setelah filter owner/conversation, payload dengan `context.source_type === "UPLOADED_IMAGE"` → `NOT_FOUND` dengan pesan netral yang sama ("Snapshot tidak ditemukan."). Semua payload lain tetap melalui `HistoricalSnapshot.parse`, sehingga snapshot historis yang rusak tetap error (500) dan tidak disembunyikan sebagai 404. Rute gambar (`/conversations/<id>` images, `/attachments/<id>/content`) tidak berubah.

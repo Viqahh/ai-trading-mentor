@@ -1,5 +1,6 @@
 "use client";
 import { memo, useLayoutEffect, useRef, useState } from "react";
+import { useTheme } from "./Appearance";
 
 // D-86: the official free TradingView Advanced Chart web component, for viewing only. The mentor never reads it: no candles,
 // indicators, DOM or automatic screenshots are taken from the widget; the user uploads a screenshot through the image flow.
@@ -37,6 +38,7 @@ function loadModule(): Promise<void> {
 function TradingViewChart() {
   const [status, setStatus] = useState<"loading" | "ready" | "failed" | "data-error">("loading");
   const frame = useRef<HTMLDivElement>(null);
+  const theme = useTheme(); // D-92: the module's own theme attribute (light | dark) on the same element; no remount
   // The official module dispatches tv-widget-ready once per element (verified in the module and on the real widget: not again
   // after a symbol or timeframe change) and tv-widget-error (bubbling, composed) whenever data fails, also after ready. Only the
   // event names are used; the chart's data never leaves the widget. Listeners go on before the module loads. Before ready, an
@@ -67,7 +69,7 @@ function TradingViewChart() {
       <div className="tv-frame" ref={frame}>
         {/* Symbol search and timeframe are the widget's own native controls (allow-symbol-change → allow_symbol_change in the
             module); the start values never change, so the element is never recreated by re-renders nor removed on error. */}
-        <tv-advanced-chart symbol="BINANCE:BTCUSDT" interval="60" timezone="Etc/UTC" theme="dark" chart-type="candles" allow-symbol-change="" />
+        <tv-advanced-chart symbol="BINANCE:BTCUSDT" interval="60" timezone="Etc/UTC" theme={theme} chart-type="candles" allow-symbol-change="" />
       </div>
     </section>
   );

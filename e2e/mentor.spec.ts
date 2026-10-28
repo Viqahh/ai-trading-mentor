@@ -15,11 +15,11 @@ async function login(page: Page, email = process.env.DEV_USER_A_EMAIL!) {
   await initialized;
   // The login page has the same h1; wait for the workspace itself (URL + mentor panel) so the session cookie exists.
   await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
-  await expect(page.getByRole("complementary", { name: "AI Trading Mentor" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Mentor", exact: true })).toBeVisible();
   // SSR visibility is not input readiness: wait for client initialization and any snapshot restore.
   await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeEnabled();
 }
-const panel = (page: Page) => page.getByRole("complementary", { name: "AI Trading Mentor" });
+const panel = (page: Page) => page.getByRole("complementary", { name: "Mentor", exact: true });
 
 test("signed-out: pages redirect to login, API returns 401", async ({ page, request }) => {
   await page.goto("/");

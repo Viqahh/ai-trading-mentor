@@ -68,11 +68,13 @@ export function braveNews(key: string, fetcher: typeof fetch = fetch): NewsSearc
 }
 
 const OFFICIAL = /(?:^|\.)(?:tesla\.com|sec\.gov|federalreserve\.gov|bls\.gov|bea\.gov|cftc\.gov|coinbase\.com|binance\.com)$/;
+const MEDIA = /(?:^|\.)(?:reuters\.com|apnews\.com|bloomberg\.com|ft\.com|wsj\.com|cnbc\.com|coindesk\.com)$/;
+const sourceRank = (url: string) => { const host = new URL(url).hostname; return OFFICIAL.test(host) ? 2 : MEDIA.test(host) ? 1 : 0; };
 export function bindNews(plan: Extract<NewsPlan, { query: string }>, sources: NewsSource[], cached: boolean): NewsResult {
   return { query: plan.query, candleTime: plan.candleTime, cached, searchUsd: cached ? 0 : SEARCH_USD,
     sources: sources.map((s) => ({ ...s, beforeCandle: Boolean(s.pageDate && /^\d{4}-\d{2}-\d{2}T/.test(s.pageDate)
       && Date.parse(s.pageDate) <= Date.parse(plan.candleTime)) }))
-      .sort((a, b) => Number(OFFICIAL.test(new URL(b.url).hostname)) - Number(OFFICIAL.test(new URL(a.url).hostname))) };
+      .sort((a, b) => sourceRank(b.url) - sourceRank(a.url)) };
 }
 
 export async function cachedNews(db: SupabaseClient, userId: string, conversationId: string, plan: Extract<NewsPlan, { query: string }>): Promise<NewsResult | null> {

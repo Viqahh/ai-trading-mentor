@@ -52,6 +52,12 @@ describe("question-triggered news", () => {
     expect(result.sources[0].beforeCandle).toBe(false);
     expect(result.searchUsd).toBe(SEARCH_USD);
     expect(newsOutcome(INITIAL_STATE, plan, result).content.sections[0].text).toContain("bukan bukti penyebab");
+    const ranked = bindNews(plan, [
+      { title: "Other", url: "https://example.com/a", description: "", pageDate: null, beforeCandle: false },
+      { title: "Media", url: "https://www.reuters.com/a", description: "", pageDate: null, beforeCandle: false },
+      { title: "Official", url: "https://www.sec.gov/a", description: "", pageDate: null, beforeCandle: false },
+    ], false);
+    expect(ranked.sources.map((s) => s.title)).toEqual(["Official", "Media", "Other"]);
   });
 
   it("cache query includes owner and conversation and costs no second search", async () => {

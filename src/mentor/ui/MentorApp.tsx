@@ -790,6 +790,7 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
             <ul>{t.envelope.news.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
               {source.pageDate && <> · tanggal halaman: {source.pageDate}</>}{source.beforeCandle ? " · timestamp halaman sebelum candle" : " · belum terbukti tersedia saat candle"}
               {source.description && <p className="small">Cuplikan indeks: {source.description}</p>}</li>)}</ul>
+            <p className="small muted">Pencarian oleh <a href="https://brave.com/search/api/" target="_blank" rel="noopener noreferrer">Brave Search API</a>.</p>
           </details>}
           {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
           {c.follow_up && !hideFollowUp && <p className="follow">{c.follow_up}</p>}

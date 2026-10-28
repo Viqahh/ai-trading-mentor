@@ -65,11 +65,15 @@ describe("question-triggered news", () => {
     const envelope = { news: bindNews(plan, [], false) };
     const filters: [string, string][] = [];
     const q = { select: () => q, eq: (k: string, v: string) => { filters.push([k, v]); return q; }, order: () => q,
-      limit: async () => ({ data: [{ envelope }], error: null }) };
+      limit: async () => ({ data: filters.some(([k, v]) => (k === "owner_id" && v === "owner-b") || (k === "conversation_id" && v === "conv-b")) ? [] : [{ envelope }], error: null }) };
     const db = { from: () => q } as unknown as SupabaseClient;
     expect(await cachedNews(db, "owner-a", "conv-a", plan)).toMatchObject({ cached: true, searchUsd: 0 });
     expect(filters).toContainEqual(["owner_id", "owner-a"]);
     expect(filters).toContainEqual(["conversation_id", "conv-a"]);
+    filters.length = 0;
+    expect(await cachedNews(db, "owner-b", "conv-a", plan)).toBeNull();
+    filters.length = 0;
+    expect(await cachedNews(db, "owner-a", "conv-b", plan)).toBeNull();
   });
 
   it("image news uses a bound observation and skips the tutor model", async () => {

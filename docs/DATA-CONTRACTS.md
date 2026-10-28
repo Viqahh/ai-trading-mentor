@@ -50,6 +50,7 @@ Allowed kind: SUMMARY / OBSERVATION / INTERPRETATION / SCENARIO / INVALIDATION /
 Annotation proposal: {evidence_ref, label}; server meresolve anchor valid dan memberi nomor. Model tidak menentukan harga atau koordinat overlay langsung.
 Envelope server:
 {request_id, turn_id, conversation_id, status, contexts[], preferences_revision, knowledge_version, response_schema_version, content, annotations[], state, state_version, error:null|object}.
+D-94 menambah `news?` pada envelope server untuk jawaban berita: `{query,candleTime,sources:[{title,url,description,pageDate,beforeCandle}],searchUsd,cached,timeBasis?}`. `pageDate` berasal dari `page_age` indeks (publikasi **atau** perubahan), `beforeCandle` hanya berarti timestamp halaman yang tersedia ≤ candle, bukan bukti publikasi/kejadian. URL hanya dari respons pencarian HTTPS yang tervalidasi. Tidak ada field model untuk sumber.
 state/state_version adalah hasil transition yang ditulis backend (bukan nilai dari model); pada FAILED keduanya sama dengan sebelum turn.
 status: COMPLETED / NEEDS_CONTEXT / OUT_OF_SCOPE / FAILED.
 Jika gagal, content=null. UI hanya merender envelope valid. Payload internal seperti model tokens tidak masuk product chat.

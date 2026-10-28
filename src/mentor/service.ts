@@ -29,6 +29,7 @@ import { requireHistoricalAccess } from "./context/historical-access";
 import { processImage } from "./context/image";
 import { rpc } from "./storage/rpc";
 import { logError } from "./core/log";
+import { bindNews, cachedNews, newsOutcome, planNews, wantsNews, type NewsResult, type NewsSearch } from "./news";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
@@ -238,6 +239,7 @@ export function requestHashOf(req: Pick<TurnRequest, "action" | "message" | "con
 }
 
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number;
+  newsSearch?: NewsSearch | null;
   /** Local real-provider permit (D-61 app smoke/trial): builds the budgeted provider per turn or refuses before claim. */
   live?: LivePermit | null };
 
@@ -340,9 +342,42 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   let modelResolved: string | null = null; // model the provider reported (may differ from the requested one)
   let fallbackReason: string | null = null;
   let failure: MentorError | null = null;
+  let news: NewsResult | null = null;
   const trace: ImageTrace = { calls: [], modelUsed: null, modelResolved: null }; // image turns: survives a throw after a provider call
 
   try {
+    const { data: priorNewsRows, error: priorNewsError } = wantsNews(message) || /\b(?:\d{1,2}[:.]\d{2}|jam|pukul|UTC|WIB|WITA|WIT)\b/i.test(message)
+      ? await db.from("mentor_turns").select("user_message").eq("owner_id", userId).eq("conversation_id", conversationId)
+        .neq("id", turn.id).order("created_at", { ascending: false }).limit(4)
+      : { data: [], error: null };
+    if (priorNewsError) throw new Error(priorNewsError.message);
+    const recent = (priorNewsRows ?? []).map((r) => r.user_message as string);
+    const newsQuestion = ["ASK", "EXPLAIN_CHART", "EXPLAIN_DIRECTLY"].includes(action)
+      && (wantsNews(message) || (recent.some(wantsNews) && /\b(?:\d{1,2}[:.]\d{2}|jam|pukul|UTC|WIB|WITA|WIT|\d{4}-\d{2}-\d{2})\b/i.test(message)));
+    let newsPlan = newsQuestion ? planNews(message, recent) : null;
+    let timeBasis: "user" | "image_reading" = "user";
+    const answerNews = async () => {
+      if (!newsPlan) return null;
+      let unavailable = false;
+      if ("query" in newsPlan) {
+        if (deps.newsSearch) news = await cachedNews(db, userId, conversationId, newsPlan);
+        if (!news && deps.newsSearch) {
+          try {
+            const sources = await deps.newsSearch(newsPlan.query);
+            news = { ...bindNews(newsPlan, sources, false), timeBasis };
+          } catch (e) {
+            unavailable = true;
+            logError(deps.requestId, e, "turn");
+            news = { ...bindNews(newsPlan, [], false), failed: true }; // one attempted request, charged outside OpenAI ledger
+          }
+        } else if (!news) unavailable = true;
+        if (news) (deps.log ?? ((line) => console.log(JSON.stringify(line))))({ event: "mentor_news_search", request_id: deps.requestId,
+          owner: pseudonym(userId), status: news.failed ? "FAILED" : news.cached ? "CACHED" : "OK", result_count: news.sources.length,
+          estimated_usd: news.searchUsd });
+      }
+      outcome = newsOutcome(state, newsPlan, news, unavailable);
+      return outcome;
+    };
     const imageRef = turn.context_refs.find(c => c.source_type === "UPLOADED_IMAGE");
     if (imageRef) {
       checkContextBinding(state, action, imageBinding(imageRef.snapshot_id));
@@ -355,6 +390,14 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
           provider: provider!, cfg: deps.cfg, now: deps.now ?? Date.now,
           prefs: () => preferencesAt(db, userId, turn.preferences_revision),
           history: () => history(db, userId, conversationId, imageRef.snapshot_id), trace,
+          newsAnswer: newsPlan ? async (observation, claimedSymbol) => {
+            if (newsPlan && "clarify" in newsPlan) {
+              const labels = observation.readable_labels.filter((l) => l.kind === "TIME_AXIS").map((l) => l.text).join(" ");
+              const fromImage = planNews(`${message} ${claimedSymbol ?? ""} ${labels}`, recent);
+              if ("query" in fromImage) { newsPlan = fromImage; timeBasis = "image_reading"; }
+            }
+            return (await answerNews())!;
+          } : undefined,
         });
         ({ outcome, failure } = r);
       }
@@ -366,6 +409,13 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       if (!needsProvider(action, message, Boolean(snapshot))) {
         outcome = deterministicOutcome(state, action);
         outcome.next = bindOutcomeState(state, outcome.next, snapshot?.context ?? null);
+      } else if (newsPlan) {
+        const found = await answerNews();
+        if (found) {
+          found.next = bindOutcomeState(state, found.next, snapshot?.context ?? null);
+          if (snapshot) found.content.sections.unshift({ kind: "OBSERVATION", text: "Snapshot historis terikat pada pesan ini; jalur berita tidak menyimpulkan pola atau penyebab dari candle.",
+            context_ids: [], evidence_refs: [] });
+        }
       } else {
         const prefs = await preferencesAt(db, userId, turn.preferences_revision);
         const lessons = retrieve(`${message} ${state.pending?.question ?? ""}`);
@@ -401,6 +451,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     annotations: outcome.annotations ?? [],
     ...(outcome.evidence ? { evidence: outcome.evidence } : {}),
     ...(outcome.image ? { image: outcome.image } : {}),
+    ...(news ? { news } : {}),
     state: outcome.next,
     state_version: -1, // set atomically by mentor_finish_turn
     error: null,

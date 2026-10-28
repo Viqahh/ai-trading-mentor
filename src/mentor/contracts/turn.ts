@@ -188,6 +188,7 @@ export type Envelope = {
   annotations: Annotation[];
   evidence?: EvidenceFact[];
   image?: ImageTurnInfo;
+  news?: import("../news").NewsResult;
   state: LearningState;
   state_version: number;
   error: null | { code: string; message: string; retryable: boolean };

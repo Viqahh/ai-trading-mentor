@@ -785,6 +785,12 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
           {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx) && <strong className="small">{labels[sec.kind]}</strong>}<SectionText text={sec.text} /></div>)}
           {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} />}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
+          {t.envelope?.news && <details open><summary>Hasil pencarian berita · waktu candle {t.envelope.news.candleTime} UTC · estimasi biaya pencarian ${t.envelope.news.searchUsd.toFixed(3)}{t.envelope.news.cached ? " (cache)" : ""}</summary>
+            <p className="small muted">{t.envelope.news.timeBasis === "image_reading" ? "Waktu diambil dari pembacaan label gambar yang belum dikonfirmasi. " : ""}Tanggal halaman dapat berarti publikasi atau perubahan. Waktu kejadian dan publikasi pasti belum terverifikasi; tautan ini tidak membuktikan penyebab candle.</p>
+            <ul>{t.envelope.news.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+              {source.pageDate && <> · tanggal halaman: {source.pageDate}</>}{source.beforeCandle ? " · timestamp halaman sebelum candle" : " · belum terbukti tersedia saat candle"}
+              {source.description && <p className="small">Cuplikan indeks: {source.description}</p>}</li>)}</ul>
+          </details>}
           {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
           {c.follow_up && !hideFollowUp && <p className="follow">{c.follow_up}</p>}
         </div>

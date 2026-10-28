@@ -6,7 +6,7 @@ import type { Preferences } from "./contracts/preferences";
 import { buildImagePrompt, buildObserverPrompt, OBSERVATION_JSON_SCHEMA, OBSERVATION_SCHEMA_VERSION, OBSERVER_VERSION, type HistoryItem } from "./core/compile";
 import { providerIdentity, type MentorConfig } from "./core/config";
 import { generate, newImageBudget, type CallRecord, type GenerateResult } from "./core/generate";
-import { metadataOutcome, resolvedBaseState, unreadableOutcome, type ImageOutcome } from "./core/state";
+import { metadataOutcome, resolvedBaseState, unreadableOutcome, type ImageOutcome, type Outcome } from "./core/state";
 import { checkImageDraft, checkObservation } from "./core/validate";
 import { IMAGE_OUTPUT_POLICY, priceConfirmable } from "./context/reviewed-image";
 import { bindOutcomeState } from "./context/historical";
@@ -209,6 +209,7 @@ export async function runImageAttempt(a: {
   db: SupabaseClient; userId: string; conversationId: string; turn: Turn; snapshotId: string; state: LearningState;
   selector: ImageSelector; resolution: TurnRequest["resolution"]; provider: Provider; cfg: MentorConfig;
   prefs: () => Promise<Preferences>; history: () => Promise<HistoryItem[]>; now: () => number; trace: ImageTrace;
+  newsAnswer?: (observation: ImageObservation, claimedSymbol: string | null) => Promise<Outcome>;
 }): Promise<ImageAttempt> {
   const io = dbImageIO(a.db, a.userId, a.conversationId, a.turn, a.snapshotId, a.prefs, a.history);
   return observeAndTeach({ ...a, io, action: a.turn.action, message: a.turn.user_message });
@@ -218,6 +219,7 @@ export async function runImageAttempt(a: {
 export async function observeAndTeach(a: {
   io: ImageIO; snapshotId: string; action: Action; message: string; state: LearningState;
   selector: ImageSelector; resolution: TurnRequest["resolution"]; provider: Provider; cfg: MentorConfig; now: () => number; trace: ImageTrace;
+  newsAnswer?: (observation: ImageObservation, claimedSymbol: string | null) => Promise<Outcome>;
 }): Promise<ImageAttempt> {
   const { io, snapshotId, state, cfg, now, trace } = a;
   const budget = newImageBudget(now());
@@ -261,11 +263,7 @@ export async function observeAndTeach(a: {
   const qualitative = !(await priceConfirmable(snap.fixture_hash));
   checkConfirmation(a.selector, obs, !qualitative);
 
-  // 3. Quality gate: no tutor for an unreadable image or a non-chart.
-  if (obs.payload.quality === "UNREADABLE" || obs.payload.quality === "NOT_A_CHART")
-    return done({ ...unreadableOutcome(state, state.mode, obs.payload.uncertainties, obs.payload.quality === "NOT_A_CHART"), image: image(obs) });
-
-  // 4. Metadata: conflict → METADATA pending (no tutor); RESOLVE → store choices, then run the original action.
+  // 3. Metadata: conflict → METADATA pending (no tutor); RESOLVE → store choices, then run the original action.
   let resolutions = await io.resolutions();
   let tutorState = state;
   let action = a.action;
@@ -289,7 +287,18 @@ export async function observeAndTeach(a: {
       return done({ ...metadataOutcome(state, { action: a.action, message: a.message }, conflicts, binding), image: image(obs, resolutions) });
   }
 
-  // 5. Tutor: validated observation only (as untrusted data), never the image bytes.
+  if (a.newsAnswer) {
+    const found = await a.newsAnswer(obs.payload, snap.user_claimed.symbol);
+    found.next = bindOutcomeState(tutorState, found.next, binding);
+    found.content.sections.unshift({ kind: "OBSERVATION", text: "Gambar terlampir; pembacaan visual tidak memastikan waktu atau penyebab candle.", context_ids: [], evidence_refs: [] });
+    return done({ ...found, image: image(obs, resolutions) });
+  }
+
+  // An unreadable image cannot ground a chart answer, but a news question may still use explicit user time/asset.
+  if (obs.payload.quality === "UNREADABLE" || obs.payload.quality === "NOT_A_CHART")
+    return done({ ...unreadableOutcome(state, state.mode, obs.payload.uncertainties, obs.payload.quality === "NOT_A_CHART"), image: image(obs) });
+
+  // 4. Tutor: validated observation only (as untrusted data), never the image bytes.
   const lessons = retrieve(`${message} ${tutorState.pending?.question ?? ""}`);
   const confirmedLabelIds = a.selector.confirmed?.label_ids ?? [];
   const prompt = buildImagePrompt({ state: tutorState, action, message, prefs: await io.prefs(), lessons, history: await io.history(),

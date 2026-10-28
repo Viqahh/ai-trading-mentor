@@ -16,5 +16,6 @@
 - [x] Mock unit: hasil valid/gagal, URL dan timestamp; hasil kosong lewat response `web.results=[]`, tanpa klaim sebab pasti.
 - [x] Cache query per owner/percakapan, satu request adapter; UI non-turn tidak memanggil route turn.
 - [x] Image path mock: pembacaan terikat, tutor dilewati; guard konflik/ownership/D-66 tetap pada pipeline.
-- [ ] CI SHA final dan kualitas hasil nyata.
+- [x] CI source `019de13` PASS: lint/typecheck, 675 unit, 106 DB, 19 UI, upload 3/3, E2E 90/90, build/trace/audit ([run 40699069371](https://github.com/Viqahh/ai-trading-mentor/actions/runs/40699069371)); test D-93 tetap utuh dan hijau saat flag off.
+- [ ] Kualitas hasil nyata dan smoke Production setelah aktivasi terpisah.
 - [ ] Kualitas hasil pencarian/model nyata: menunggu credential, persetujuan smoke dan review setelah deploy terpisah.

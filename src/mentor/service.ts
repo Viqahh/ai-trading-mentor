@@ -376,14 +376,14 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       (deps.log ?? ((line) => console.log(JSON.stringify(line))))({ event: "mentor_news_search", request_id: deps.requestId,
         owner: pseudonym(userId), status: news.failed ? "FAILED" : news.cached ? "CACHED" : "OK", result_count: news.sources.length, estimated_usd: news.searchUsd });
       const base = newsOutcome(state, plan, news, unavailable);
-      if (news.failed || !news.sources.length) return base; // nothing to summarise: no model call
+      if (news.failed || !news.sources.some((x) => x.relevant)) return base; // nothing relevant to summarise: no model call
       // One bounded synthesis with this turn's provider (already permitted and budgeted for the flow; ledger as any call).
       const found = news;
       const g = await generate(provider!, o.cfg, { ...buildNewsPrompt(o.message, found), jsonSchema: DRAFT_JSON_SCHEMA, budget: o.budget },
         (t) => checkNewsDraft(t, found, base), deps.now ?? Date.now);
       o.record(g);
       if (g.ok) return g.outcome;
-      return { ...base, content: { ...base.content, uncertainties: ["Ringkasan otomatis tidak lolos pemeriksaan; hanya daftar sumber yang ditampilkan.", ...base.content.uncertainties] } };
+      return newsOutcome(state, plan, found, false, true); // the fallback notice is the summary itself, next to the sources
     };
     const newsPlan = newsFor(action, message);
     const imageRef = turn.context_refs.find(c => c.source_type === "UPLOADED_IMAGE");

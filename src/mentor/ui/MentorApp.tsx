@@ -6,6 +6,7 @@ import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences"
 import { PRACTICE_NEXT, type Action, type Envelope, type LearningState } from "../contracts/turn";
 import { activeQuestionTurnId } from "./pending";
 import { IMAGE_MAX_POLLS, MAX_POLLS, POLL_MS, startPolling } from "./poll";
+import { cleanText, zonedTime } from "../news";
 import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, Toggle, UnavailableNote, ZoomImage, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
@@ -788,9 +789,12 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
           {t.envelope?.news && <details open><summary>Hasil pencarian berita · waktu candle {t.envelope.news.candleTime} UTC · estimasi biaya pencarian ${t.envelope.news.searchUsd.toFixed(3)}{t.envelope.news.cached ? " (cache)" : ""}</summary>
             <p className="small muted">{t.envelope.news.timeBasis === "image_reading" ? "Waktu diambil dari pembacaan label gambar yang belum dikonfirmasi. " : ""}Tanggal halaman dapat berarti publikasi atau perubahan. Waktu kejadian dan publikasi pasti belum terverifikasi; tautan ini tidak membuktikan penyebab candle.</p>
-            <ol>{t.envelope.news.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
-              {source.pageDate && <> · tanggal halaman: {source.pageDate}</>}{source.beforeCandle ? " · timestamp halaman sebelum candle" : " · belum terbukti tersedia saat candle"}
-              {source.description && <p className="small">Cuplikan indeks: {source.description}</p>}</li>)}</ol>
+            {/* Plain text only (cleaned again for rows stored before the D-94 smoke fixes); a time without a zone is never "before the candle". */}
+            <ol>{t.envelope.news.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{cleanText(source.title)}</a>
+              {source.pageDate && <> · tanggal halaman: {source.pageDate}{zonedTime(source.pageDate) ? "" : " (zona waktu tidak disebut)"}</>}
+              {source.beforeCandle && zonedTime(source.pageDate) ? " · timestamp halaman sebelum candle" : " · belum terbukti tersedia saat candle"}
+              {source.relevant === false && " · halaman umum atau di luar waktu, tidak dipakai di ringkasan"}
+              {source.description && <p className="small">Cuplikan indeks: {cleanText(source.description)}</p>}</li>)}</ol>
             <p className="small muted">Pencarian oleh <a href="https://brave.com/search/api/" target="_blank" rel="noopener noreferrer">Brave Search API</a>.</p>
           </details>}
           {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}

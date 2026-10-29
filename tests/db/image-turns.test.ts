@@ -410,9 +410,21 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
         return { text: LESSON, inputTokens: 10, outputTokens: 5, diag: { model: r.model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 10, output_tokens: 5, thought_tokens: null, output_present: true, continuation_token_present: false } }; };
       const env = await runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message: "Kenapa Tesla turun 2026-10-27 jam 21:15 WIB?", contexts: [],
         expected_state_version: await version(t.conversation_id), preferences_revision: 0 }, { ...deps(bad), newsSearch: async (q) => source(q) });
+      // D-94 smoke f0869788: the fallback notice is the summary itself, next to the sources.
       expect([env.status, calls, env.content!.sections[0].text, env.news?.sources.length]).toEqual(["COMPLETED", ["PRIMARY", "REPAIR"],
-        "Hasil pencarian di bawah mungkin relevan, tetapi kedekatan waktu bukan bukti penyebab harga bergerak.", 1]);
-      expect(env.content!.uncertainties[0]).toBe("Ringkasan otomatis tidak lolos pemeriksaan; hanya daftar sumber yang ditampilkan.");
+        "Ringkasan otomatis belum lolos pemeriksaan, jadi yang ditampilkan hanya daftar sumber di bawah. Kedekatan waktu bukan bukti penyebab harga bergerak.", 1]);
+    });
+
+    it("D-94 smoke: only home/quote pages found → limited list with a short explanation, no model call", async () => {
+      const t = await createConversation(db, A);
+      const pr = provider();
+      const hubs = async () => [{ title: "Tesla Inc (TSLA.O) | Stock Price & Latest News", url: "https://www.reuters.com/markets/companies/TSLA.O/", description: "Tesla registrations rose in June", pageDate: "2026-10-27T09:23:52", beforeCandle: false },
+        { title: "CNN Business", url: "https://www.cnn.com/", description: "Markets today", pageDate: null, beforeCandle: false },
+        { title: "Yahoo quote", url: "https://finance.yahoo.com/quote/TSLA/", description: "", pageDate: null, beforeCandle: false }];
+      const env = await runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message: "Kenapa Tesla turun 2026-10-28 jam 21:30 WIB?", contexts: [],
+        expected_state_version: await version(t.conversation_id), preferences_revision: 0 }, { ...deps(pr.p), newsSearch: hubs });
+      expect([pr.seen, env.news?.sources.length, env.news?.sources.every((x) => x.relevant === false)]).toEqual([[], 2, true]);
+      expect(env.content!.sections[0].text).toMatch(/^Tidak ditemukan artikel yang membahas aset ini di sekitar waktu candle/);
     });
 
     it.each([["LABEL", "Bitcoin BTC"], ["CLAIM", "Ethereum ETH"], ["UNKNOWN", null]] as const)("image: after RESOLVE %s the search uses the original message and the effective symbol", async (choice, asset) => {

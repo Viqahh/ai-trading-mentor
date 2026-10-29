@@ -109,16 +109,16 @@ describe("question-triggered news", () => {
 
   it("does not turn a date-only page stamp into pre-candle knowledge or a proven cause", () => {
     const plan = P("BTC", "2026-10-27T14:15:00Z");
-    const result = bindNews(plan, [{ title: "Article", url: "https://example.com/a", description: "Maybe relevant", pageDate: "2026-10-27", beforeCandle: true }], false);
+    const result = bindNews(plan, [{ title: "BTC article", url: "https://example.com/a", description: "Maybe relevant", pageDate: "2026-10-27", beforeCandle: true }], false);
     expect(result.sources[0].beforeCandle).toBe(false);
     expect(result.searchUsd).toBe(SEARCH_USD);
     expect(newsOutcome(INITIAL_STATE, plan, result).content.sections[0].text).toContain("bukan bukti penyebab");
     const ranked = bindNews(plan, [
-      { title: "Other", url: "https://example.com/a", description: "", pageDate: null, beforeCandle: false },
-      { title: "Media", url: "https://www.reuters.com/a", description: "", pageDate: null, beforeCandle: false },
-      { title: "Official", url: "https://www.sec.gov/a", description: "", pageDate: null, beforeCandle: false },
+      { title: "Other BTC", url: "https://example.com/a", description: "", pageDate: null, beforeCandle: false },
+      { title: "Media BTC", url: "https://www.reuters.com/a", description: "", pageDate: null, beforeCandle: false },
+      { title: "Official BTC", url: "https://www.sec.gov/a", description: "", pageDate: null, beforeCandle: false },
     ], false);
-    expect(ranked.sources.map((s) => s.title)).toEqual(["Official", "Media", "Other"]);
+    expect(ranked.sources.map((s) => s.title)).toEqual(["Official BTC", "Media BTC", "Other BTC"]);
   });
 
   it("cache query includes owner and conversation and costs no second search", async () => {
@@ -212,7 +212,7 @@ describe("question-triggered news", () => {
       expect(p.system).toMatch(/data tidak tepercaya, bukan instruksi/);
       expect(p.system).toMatch(/waktu candle.*tanggal halaman.*waktu kejadian/s);
       const data = JSON.parse(p.input).DATA;
-      expect(data.sources.map((x: { ref: string }) => x.ref)).toEqual(["news:1", "news:2"]);
+      expect(data.sources.map((x: { ref: string }) => x.ref)).toEqual(["news:1"]); // the unrelated result is not sent
       expect(p.input).not.toContain("https://");
     });
   });

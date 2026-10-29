@@ -17,8 +17,8 @@ import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_
 import { priceConfirmable, reviewedImageSha256 } from "./context/reviewed-image";
 import { loadConfig, providerIdentity, type MentorConfig } from "./core/config";
 import type { LivePermit } from "./core/local-live";
-import { generate, type CallRecord } from "./core/generate";
-import { checkRequest, deterministicOutcome, needsProvider, type ImageOutcome } from "./core/state";
+import { generate, type Budget, type CallRecord, type GenerateResult } from "./core/generate";
+import { checkRequest, deterministicOutcome, needsProvider, type ImageOutcome, type Outcome } from "./core/state";
 import { checkDraft } from "./core/validate";
 import { KNOWLEDGE_VERSION, retrieve } from "./knowledge/retrieve";
 import type { Provider } from "./providers/gemini";
@@ -29,7 +29,7 @@ import { requireHistoricalAccess } from "./context/historical-access";
 import { processImage } from "./context/image";
 import { rpc } from "./storage/rpc";
 import { logError } from "./core/log";
-import { bindNews, cachedNews, newsOutcome, planNews, routeNews, wantsNews, type NewsResult, type NewsSearch } from "./news";
+import { bindNews, buildNewsPrompt, cachedNews, checkNewsDraft, newsOutcome, routeNews, withImageTime, type NewsPlan, type NewsRequest, type NewsResult, type NewsSearch } from "./news";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
@@ -238,6 +238,14 @@ export function requestHashOf(req: Pick<TurnRequest, "action" | "message" | "con
     : c.source_type), ...(resolution ? [resolution] : [])])).digest("hex");
 }
 
+/** The news request a clarifying news turn left (status NEEDS_CONTEXT), if that turn is the latest one before this turn. */
+async function priorNewsRequest(db: SupabaseClient, userId: string, conversationId: string, turnId: string): Promise<NewsRequest | null> {
+  const { data, error } = await db.from("mentor_turns").select("status, envelope").eq("owner_id", userId).eq("conversation_id", conversationId)
+    .neq("id", turnId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.status === "NEEDS_CONTEXT" ? (data.envelope?.news_request ?? null) : null;
+}
+
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number;
   newsSearch?: NewsSearch | null;
   /** Local real-provider permit (D-61 app smoke/trial): builds the budgeted provider per turn or refuses before claim. */
@@ -343,39 +351,41 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   let fallbackReason: string | null = null;
   let failure: MentorError | null = null;
   let news: NewsResult | null = null;
+  let newsRequest: NewsRequest | null = null;
   const trace: ImageTrace = { calls: [], modelUsed: null, modelResolved: null }; // image turns: survives a throw after a provider call
 
   try {
-    const { data: priorNewsRows, error: priorNewsError } = wantsNews(message) || /\b(?:\d{1,2}[:.]\d{2}|jam|pukul|UTC|WIB|WITA|WIT)\b/i.test(message)
-      ? await db.from("mentor_turns").select("user_message").eq("owner_id", userId).eq("conversation_id", conversationId)
-        .neq("id", turn.id).order("created_at", { ascending: false }).limit(4)
-      : { data: [], error: null };
-    if (priorNewsError) throw new Error(priorNewsError.message);
-    const recent = (priorNewsRows ?? []).map((r) => r.user_message as string);
-    let newsPlan = deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(action) ? routeNews(message, recent) : null;
-    let timeBasis: "user" | "image_reading" = "user";
-    const answerNews = async () => {
-      if (!newsPlan) return null;
+    // D-94: a clarifying news turn right before this one may be continued; nothing else in history fills a field.
+    const prior = deps.newsSearch ? await priorNewsRequest(db, userId, conversationId, turn.id) : null;
+    const newsFor = (act: Action, msg: string, symbol?: string | null) =>
+      deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(act) ? routeNews(msg, { prior, symbol }) : null;
+    const answerNews = async (plan: NewsPlan, o: { message: string; timeBasis: "user" | "image_reading"; cfg: MentorConfig; budget?: Budget;
+      record: (g: GenerateResult<unknown>) => void }): Promise<Outcome> => {
+      if ("clarify" in plan) { newsRequest = plan.request; return newsOutcome(state, plan, null); }
       let unavailable = false;
-      if ("query" in newsPlan) {
-        if (deps.newsSearch) news = await cachedNews(db, userId, conversationId, newsPlan);
-        if (!news && deps.newsSearch) {
-          try {
-            const sources = await deps.newsSearch(newsPlan.query);
-            news = { ...bindNews(newsPlan, sources, false), timeBasis };
-          } catch (e) {
-            unavailable = true;
-            logError(deps.requestId, e, "turn");
-            news = { ...bindNews(newsPlan, [], false), failed: true }; // one attempted request, charged outside OpenAI ledger
-          }
-        } else if (!news) unavailable = true;
-        if (news) (deps.log ?? ((line) => console.log(JSON.stringify(line))))({ event: "mentor_news_search", request_id: deps.requestId,
-          owner: pseudonym(userId), status: news.failed ? "FAILED" : news.cached ? "CACHED" : "OK", result_count: news.sources.length,
-          estimated_usd: news.searchUsd });
+      news = await cachedNews(db, userId, conversationId, plan);
+      if (!news) {
+        try {
+          news = { ...bindNews(plan, await deps.newsSearch!(plan.query), false), timeBasis: o.timeBasis }; // at most one new search per turn
+        } catch (e) {
+          unavailable = true;
+          logError(deps.requestId, e, "turn");
+          news = { ...bindNews(plan, [], false), failed: true }; // one attempted request, charged outside OpenAI ledger
+        }
       }
-      outcome = newsOutcome(state, newsPlan, news, unavailable);
-      return outcome;
+      (deps.log ?? ((line) => console.log(JSON.stringify(line))))({ event: "mentor_news_search", request_id: deps.requestId,
+        owner: pseudonym(userId), status: news.failed ? "FAILED" : news.cached ? "CACHED" : "OK", result_count: news.sources.length, estimated_usd: news.searchUsd });
+      const base = newsOutcome(state, plan, news, unavailable);
+      if (news.failed || !news.sources.length) return base; // nothing to summarise: no model call
+      // One bounded synthesis with this turn's provider (already permitted and budgeted for the flow; ledger as any call).
+      const found = news;
+      const g = await generate(provider!, o.cfg, { ...buildNewsPrompt(o.message, found), jsonSchema: DRAFT_JSON_SCHEMA, budget: o.budget },
+        (t) => checkNewsDraft(t, found, base), deps.now ?? Date.now);
+      o.record(g);
+      if (g.ok) return g.outcome;
+      return { ...base, content: { ...base.content, uncertainties: ["Ringkasan otomatis tidak lolos pemeriksaan; hanya daftar sumber yang ditampilkan.", ...base.content.uncertainties] } };
     };
+    const newsPlan = newsFor(action, message);
     const imageRef = turn.context_refs.find(c => c.source_type === "UPLOADED_IMAGE");
     if (imageRef) {
       checkContextBinding(state, action, imageBinding(imageRef.snapshot_id));
@@ -388,13 +398,13 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
           provider: provider!, cfg: deps.cfg, now: deps.now ?? Date.now,
           prefs: () => preferencesAt(db, userId, turn.preferences_revision),
           history: () => history(db, userId, conversationId, imageRef.snapshot_id), trace,
-          newsAnswer: newsPlan ? async (observation, claimedSymbol) => {
-            if (newsPlan && "clarify" in newsPlan) {
-              const labels = observation.readable_labels.filter((l) => l.kind === "TIME_AXIS").map((l) => l.text).join(" ");
-              const fromImage = planNews(`${message} ${claimedSymbol ?? ""} ${labels}`, recent);
-              if ("query" in fromImage) { newsPlan = fromImage; timeBasis = "image_reading"; }
-            }
-            return (await answerNews())!;
+          // Routed after metadata resolution, on the original action/message and the effective symbol (D-94 review 2).
+          newsAnswer: deps.newsSearch ? async (n) => {
+            let plan = newsFor(n.action, n.message, n.symbol);
+            if (!plan) return null;
+            const fromImage = withImageTime(plan, n.observation.readable_labels.filter((l) => l.kind === "TIME_AXIS").map((l) => l.text));
+            if (fromImage) plan = fromImage;
+            return answerNews(plan, { message: n.message, timeBasis: fromImage ? "image_reading" : "user", cfg: { ...deps.cfg, fallbackEnabled: false }, budget: n.budget, record: n.record });
           } : undefined,
         });
         ({ outcome, failure } = r);
@@ -408,12 +418,12 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
         outcome = deterministicOutcome(state, action);
         outcome.next = bindOutcomeState(state, outcome.next, snapshot?.context ?? null);
       } else if (newsPlan) {
-        const found = await answerNews();
-        if (found) {
-          found.next = bindOutcomeState(state, found.next, snapshot?.context ?? null);
-          if (snapshot) found.content.sections.unshift({ kind: "OBSERVATION", text: "Snapshot historis terikat pada pesan ini; jalur berita tidak menyimpulkan pola atau penyebab dari candle.",
-            context_ids: [], evidence_refs: [] });
-        }
+        const found = await answerNews(newsPlan, { message, timeBasis: "user", cfg: deps.cfg,
+          record: (g) => ({ calls, modelUsed, modelResolved, fallbackReason } = g) });
+        found.next = bindOutcomeState(state, found.next, snapshot?.context ?? null);
+        if (snapshot) found.content.sections.unshift({ kind: "OBSERVATION", text: "Snapshot historis terikat pada pesan ini; jalur berita tidak menyimpulkan pola atau penyebab dari candle.",
+          context_ids: [], evidence_refs: [] });
+        outcome = found;
       } else {
         const prefs = await preferencesAt(db, userId, turn.preferences_revision);
         const lessons = retrieve(`${message} ${state.pending?.question ?? ""}`);
@@ -450,6 +460,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     ...(outcome.evidence ? { evidence: outcome.evidence } : {}),
     ...(outcome.image ? { image: outcome.image } : {}),
     ...(news ? { news } : {}),
+    ...(newsRequest ? { news_request: newsRequest } : {}),
     state: outcome.next,
     state_version: -1, // set atomically by mentor_finish_turn
     error: null,

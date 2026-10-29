@@ -347,22 +347,89 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     }
   });
 
-  it("D-94 review: with news search on, a cause question without asset+time stays a mentor answer (image and text), 0 searches; a complete one searches once", async () => {
-    const search = vi.fn(async () => [{ title: "Tesla update", url: "https://ir.tesla.com/x", description: "", pageDate: null, beforeCandle: false }]);
+  it("D-94 review: with news search on, a cause question without asset+time stays a mentor answer (image), 0 searches", async () => {
+    const search = vi.fn(async () => [] as never[]);
     const smartin = observation({ readable_labels: [{ id: "lbl-1", text: "Bitcoin / TetherUS", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null }] });
     const { conv, att } = await setup();
     const s = scripted([smartin], [tutor()]);
     const env = await runTurn(db, A, conv, await body(conv, att, { message: "Ini chart BTC, timeframe 1H. Kenapa harga turun pada bagian ini?", contexts: sel(att, { user_symbol: "BTC", user_timeframe: "1H" }) }), { ...deps(s.p), newsSearch: search });
     expect([env.status, env.state.pending, s.count("OBSERVER"), s.count("TUTOR"), env.news, search.mock.calls.length]).toEqual(["COMPLETED", null, 1, 1, undefined, 0]);
+  });
 
-    const t = await createConversation(db, A);
-    const text = async (message: string) => runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message, contexts: [],
-      expected_state_version: await version(t.conversation_id), preferences_revision: 0, resolution: null }, { ...deps(scripted([], [JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null,
-        sections: [{ kind: "SUMMARY", text: "Breakout gagal sering diikuti aksi jual.", context_ids: [], evidence_refs: [] }], follow_up: null, evidence_refs: [], annotation_proposals: [], uncertainties: [] })]).p), newsSearch: search });
-    const lesson = await text("Kenapa harga bisa turun setelah breakout gagal?");
-    expect([lesson.status, lesson.news, search.mock.calls.length]).toEqual(["COMPLETED", undefined, 0]);
-    const tesla = await text("Kenapa Tesla turun 24 Oktober 2026 jam 21:30 WIB?");
-    expect([tesla.news?.candleTime, tesla.news?.sources.length, search.mock.calls.length]).toEqual(["2026-10-24T14:30:00.000Z", 1, 1]);
+  describe("D-94 review 2: news through runTurn (scripted provider and search; no network)", () => {
+    const LESSON = JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, sections: [{ kind: "SUMMARY", text: "Support adalah area.", context_ids: [], evidence_refs: [] }],
+      follow_up: null, evidence_refs: [], annotation_proposals: [], uncertainties: [] });
+    const SYNTH = JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [],
+      sections: [{ kind: "SUMMARY", text: "Sumber melaporkan pengumuman resmi pada hari itu.", context_ids: [], evidence_refs: ["news:1"] },
+        { kind: "INTERPRETATION", text: "Pengumuman itu mungkin berkaitan dengan pergerakan, tetapi kedekatan waktu bukan bukti sebab.", context_ids: [], evidence_refs: ["news:1"] }],
+      uncertainties: ["Waktu publikasi pasti belum diketahui."] });
+    const source = (q: string) => [{ title: `Official update (${q.split(" ")[0]})`, url: "https://www.sec.gov/a", description: "Company announcement.", pageDate: null, beforeCandle: false }];
+    /** Text and synthesis calls: a synthesis request carries candle_time_utc; anything else is the lesson tutor. */
+    const provider = () => {
+      const seen: string[] = [];
+      const p: Provider = async (r) => { const synth = r.input.includes("candle_time_utc"); seen.push(synth ? "SYNTH" : r.image ? "OBSERVER" : "TUTOR");
+        return { text: r.image ? observation({ readable_labels: [{ id: "lbl-1", text: "Bitcoin / TetherUS", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null }] }) : synth ? SYNTH : LESSON,
+          inputTokens: 10, outputTokens: 5, diag: { model: r.model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 10, output_tokens: 5, thought_tokens: null, output_present: true, continuation_token_present: false } };
+      };
+      return { p, seen };
+    };
+
+    it("text: newest asset wins over history, a clarification continues on 'BTC', cache reuse, lessons untouched, no sources → no model call", async () => {
+      const t = await createConversation(db, A);
+      const search = vi.fn(async (q: string) => (q.includes("2026-10-29") ? [] : source(q)));
+      const ask = async (message: string) => {
+        const pr = provider();
+        const env = await runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message, contexts: [],
+          expected_state_version: await version(t.conversation_id), preferences_revision: 0 }, { ...deps(pr.p), newsSearch: search });
+        return { env, calls: pr.seen, searches: search.mock.calls.map((c) => c[0]) };
+      };
+      const tesla = await ask("Kenapa Tesla turun 2026-10-27 jam 21:15 WIB?");
+      expect([tesla.searches, tesla.calls, tesla.env.news?.candleTime, tesla.env.content!.evidence_refs]).toEqual([["Tesla TSLA 2026-10-27 market announcement news"], ["SYNTH"], "2026-10-27T14:15:00.000Z", ["news:1"]]);
+      expect(tesla.env.content!.sections.map((x) => x.kind)).toEqual(["SUMMARY", "INTERPRETATION"]);
+      search.mockClear();
+      const btc = await ask("Kenapa BTC turun 2026-10-28 jam 09:30 UTC?"); // repro: used to search Tesla
+      expect([btc.searches, btc.env.news?.candleTime]).toEqual([["Bitcoin BTC 2026-10-28 market announcement news"], "2026-10-28T09:30:00.000Z"]);
+      search.mockClear();
+      const clarify = await ask("Ada berita apa 2026-10-28 jam 10:00 UTC?");
+      expect([clarify.env.status, clarify.env.content!.follow_up, clarify.searches, clarify.calls, clarify.env.news]).toEqual(["NEEDS_CONTEXT", "Aset apa yang kamu maksud?", [], [], undefined]);
+      const cont = await ask("BTC"); // no time words: continues from the stored request
+      expect([cont.searches, cont.env.news?.candleTime, cont.calls]).toEqual([["Bitcoin BTC 2026-10-28 market announcement news"], "2026-10-28T10:00:00.000Z", ["SYNTH"]]);
+      search.mockClear();
+      const lesson = await ask("Apa itu support?");
+      expect([lesson.searches, lesson.calls, lesson.env.news]).toEqual([[], ["TUTOR"], undefined]);
+      const again = await ask("Kenapa BTC turun 2026-10-28 jam 09:30 UTC?");
+      expect([again.searches, again.env.news?.cached, again.env.news?.searchUsd, again.calls]).toEqual([[], true, 0, ["SYNTH"]]);
+      const none = await ask("Kenapa BTC turun 2026-10-29 jam 09:30 UTC?");
+      expect([none.searches.length, none.calls, none.env.content!.sections[0].text]).toEqual([1, [], "Tidak ditemukan sumber yang cukup untuk menjelaskan pergerakan itu."]);
+    });
+
+    it("an invalid synthesis (primary + one repair) keeps the source list with a note; the turn completes", async () => {
+      const t = await createConversation(db, A);
+      const calls: string[] = [];
+      const bad: Provider = async (r) => { calls.push(r.input.includes("OUTPUT SEBELUMNYA") ? "REPAIR" : "PRIMARY");
+        return { text: LESSON, inputTokens: 10, outputTokens: 5, diag: { model: r.model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 10, output_tokens: 5, thought_tokens: null, output_present: true, continuation_token_present: false } }; };
+      const env = await runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message: "Kenapa Tesla turun 2026-10-27 jam 21:15 WIB?", contexts: [],
+        expected_state_version: await version(t.conversation_id), preferences_revision: 0 }, { ...deps(bad), newsSearch: async (q) => source(q) });
+      expect([env.status, calls, env.content!.sections[0].text, env.news?.sources.length]).toEqual(["COMPLETED", ["PRIMARY", "REPAIR"],
+        "Hasil pencarian di bawah mungkin relevan, tetapi kedekatan waktu bukan bukti penyebab harga bergerak.", 1]);
+      expect(env.content!.uncertainties[0]).toBe("Ringkasan otomatis tidak lolos pemeriksaan; hanya daftar sumber yang ditampilkan.");
+    });
+
+    it.each([["LABEL", "Bitcoin BTC"], ["CLAIM", "Ethereum ETH"], ["UNKNOWN", null]] as const)("image: after RESOLVE %s the search uses the original message and the effective symbol", async (choice, asset) => {
+      const { conv, att } = await setup();
+      const search = vi.fn(async (q: string) => source(q));
+      const first = provider();
+      const env = await runTurn(db, A, conv, await body(conv, att, { message: "Ada berita apa 2026-10-28 jam 09:30 UTC?", contexts: sel(att, { user_symbol: "ETH" }) }), { ...deps(first.p), newsSearch: search });
+      expect([env.state.pending?.kind, search.mock.calls.length]).toEqual(["METADATA", 0]);
+      const pr = provider();
+      const done = await runTurn(db, A, conv, await body(conv, att, { action: "RESOLVE_IMAGE_METADATA", message: "",
+        resolution: { observation_id: env.state.pending!.conflicts![0].observation_id, choices: [{ field: "symbol", choice }] } }), { ...deps(pr.p), newsSearch: search });
+      if (asset) {
+        expect([search.mock.calls.map((c) => c[0]), pr.seen, done.news?.candleTime]).toEqual([[`${asset} 2026-10-28 market announcement news`], ["SYNTH"], "2026-10-28T09:30:00.000Z"]);
+        expect(done.image!.resolutions).toMatchObject([{ field: "symbol", choice }]);
+      } else expect([search.mock.calls.length, pr.seen, done.content!.follow_up]).toEqual([0, [], "Aset apa yang kamu maksud?"]); // ETH claim not revived
+      expect(done.state.pending).toBeNull();
+    });
   });
 
   it("EXIT releases a METADATA pending", async () => {

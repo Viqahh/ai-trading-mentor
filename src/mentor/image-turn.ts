@@ -5,7 +5,7 @@ import { DRAFT_JSON_SCHEMA, type Action, type LearningState, type MetadataConfli
 import type { Preferences } from "./contracts/preferences";
 import { buildImagePrompt, buildObserverPrompt, OBSERVATION_JSON_SCHEMA, OBSERVATION_SCHEMA_VERSION, OBSERVER_VERSION, type HistoryItem } from "./core/compile";
 import { providerIdentity, type MentorConfig } from "./core/config";
-import { generate, newImageBudget, type CallRecord, type GenerateResult } from "./core/generate";
+import { generate, newImageBudget, type Budget, type CallRecord, type GenerateResult } from "./core/generate";
 import { metadataOutcome, resolvedBaseState, unreadableOutcome, type ImageOutcome, type Outcome } from "./core/state";
 import { checkImageDraft, checkObservation } from "./core/validate";
 import { IMAGE_OUTPUT_POLICY, priceConfirmable } from "./context/reviewed-image";
@@ -144,6 +144,10 @@ export function detectConflicts(snap: ImageSnapshot, obs: StoredObservation, res
   return out;
 }
 
+/** Answers an image turn from news instead of the tutor, or null to keep the tutor path. */
+export type NewsAnswer = (n: { observation: ImageObservation; action: Action; message: string; symbol: string | null; budget: Budget;
+  record: (g: GenerateResult<unknown>) => void }) => Promise<Outcome | null>;
+
 /** Provider calls made so far in this attempt; owned by the caller so a throw after a provider call keeps them for finish/log. */
 export type ImageTrace = { calls: CallRecord[]; modelUsed: string | null; modelResolved: string | null };
 export type ImageAttempt = { outcome: ImageOutcome | null; failure: MentorError | null };
@@ -209,7 +213,7 @@ export async function runImageAttempt(a: {
   db: SupabaseClient; userId: string; conversationId: string; turn: Turn; snapshotId: string; state: LearningState;
   selector: ImageSelector; resolution: TurnRequest["resolution"]; provider: Provider; cfg: MentorConfig;
   prefs: () => Promise<Preferences>; history: () => Promise<HistoryItem[]>; now: () => number; trace: ImageTrace;
-  newsAnswer?: (observation: ImageObservation, claimedSymbol: string | null) => Promise<Outcome>;
+  newsAnswer?: NewsAnswer;
 }): Promise<ImageAttempt> {
   const io = dbImageIO(a.db, a.userId, a.conversationId, a.turn, a.snapshotId, a.prefs, a.history);
   return observeAndTeach({ ...a, io, action: a.turn.action, message: a.turn.user_message });
@@ -219,7 +223,7 @@ export async function runImageAttempt(a: {
 export async function observeAndTeach(a: {
   io: ImageIO; snapshotId: string; action: Action; message: string; state: LearningState;
   selector: ImageSelector; resolution: TurnRequest["resolution"]; provider: Provider; cfg: MentorConfig; now: () => number; trace: ImageTrace;
-  newsAnswer?: (observation: ImageObservation, claimedSymbol: string | null) => Promise<Outcome>;
+  newsAnswer?: NewsAnswer;
 }): Promise<ImageAttempt> {
   const { io, snapshotId, state, cfg, now, trace } = a;
   const budget = newImageBudget(now());
@@ -287,8 +291,11 @@ export async function observeAndTeach(a: {
       return done({ ...metadataOutcome(state, { action: a.action, message: a.message }, conflicts, binding), image: image(obs, resolutions) });
   }
 
-  if (a.newsAnswer) {
-    const found = await a.newsAnswer(obs.payload, snap.user_claimed.symbol);
+  // News (D-94): on the original action/message after RESOLVE and the effective symbol (UNKNOWN → none, never the old claim).
+  const symbolRes = resolutions.find((r) => r.field === "symbol");
+  const symbol = symbolRes ? (symbolRes.choice === "UNKNOWN" ? null : symbolRes.value) : snap.user_claimed.symbol;
+  const found = a.newsAnswer ? await a.newsAnswer({ observation: obs.payload, action, message, symbol, budget, record: (g) => track(g, "TUTOR") }) : null;
+  if (found) {
     found.next = bindOutcomeState(tutorState, found.next, binding);
     found.content.sections.unshift({ kind: "OBSERVATION", text: "Gambar terlampir; pembacaan visual tidak memastikan waktu atau penyebab candle.", context_ids: [], evidence_refs: [] });
     return done({ ...found, image: image(obs, resolutions) });

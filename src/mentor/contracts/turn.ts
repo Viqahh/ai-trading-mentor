@@ -189,6 +189,7 @@ export type Envelope = {
   evidence?: EvidenceFact[];
   image?: ImageTurnInfo;
   news?: import("../news").NewsResult;
+  /** D-94: set on a clarifying news turn; the next turn may continue it */ news_request?: import("../news").NewsRequest;
   state: LearningState;
   state_version: number;
   error: null | { code: string; message: string; retryable: boolean };

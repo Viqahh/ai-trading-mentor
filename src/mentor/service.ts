@@ -13,7 +13,7 @@ import {
   type LearningState,
 } from "./contracts/turn";
 import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, IMAGE_PROMPT_VERSION, PROMPT_VERSION, toHistoryItem, type HistoryItem } from "./core/compile";
-import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observationMatches, observerConfig, runImageAttempt, type ImageTrace, type ObserverConfig } from "./image-turn";
+import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observationMatches, observerConfig, RESOLVED_TURN, runImageAttempt, type ImageTrace, type ObserverConfig } from "./image-turn";
 import { priceConfirmable, reviewedImageSha256 } from "./context/reviewed-image";
 import { loadConfig, providerIdentity, type MentorConfig } from "./core/config";
 import type { LivePermit } from "./core/local-live";
@@ -152,7 +152,7 @@ async function imageRestore(db: SupabaseClient, userId: string, conversationId: 
         observations: obs.filter((o) => o.snapshot_id === a.id).map(({ provider: _p, image_sha256: _h, ...o }) => ({ ...o, payload: safeObservation(ImageObservation.parse(o.payload)),
           active: observationMatches({ ...o, provider: _p, image_sha256: _h }, ocfg, s?.fixture_hash ?? null) })),
         resolutions: res.filter((r) => r.snapshot_id === a.id).map(({ mentor_turns, ...r }) =>
-          ({ ...r, effective: [mentor_turns].flat()[0]?.status === "COMPLETED" })), // many-to-one embed: object at runtime
+          ({ ...r, effective: RESOLVED_TURN.includes([mentor_turns].flat()[0]?.status) })), // many-to-one embed: object at runtime
       };
     }),
   };
@@ -357,8 +357,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   try {
     // D-94: a clarifying news turn right before this one may be continued; nothing else in history fills a field.
     const prior = deps.newsSearch ? await priorNewsRequest(db, userId, conversationId, turn.id) : null;
-    const newsFor = (act: Action, msg: string, symbol?: string | null) =>
-      deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(act) ? routeNews(msg, { prior, symbol }) : null;
+    const newsFor = (act: Action, msg: string, symbol?: string | null, resolved = false) =>
+      deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(act) ? routeNews(msg, { prior, symbol, resolved }) : null;
     const answerNews = async (plan: NewsPlan, o: { message: string; timeBasis: "user" | "image_reading"; cfg: MentorConfig; budget?: Budget;
       record: (g: GenerateResult<unknown>) => void }): Promise<Outcome> => {
       if ("clarify" in plan) { newsRequest = plan.request; return newsOutcome(state, plan, null); }
@@ -400,7 +400,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
           history: () => history(db, userId, conversationId, imageRef.snapshot_id), trace,
           // Routed after metadata resolution, on the original action/message and the effective symbol (D-94 review 2).
           newsAnswer: deps.newsSearch ? async (n) => {
-            let plan = newsFor(n.action, n.message, n.symbol);
+            let plan = newsFor(n.action, n.message, n.symbol, n.resolved);
             if (!plan) return null;
             const fromImage = withImageTime(plan, n.observation.readable_labels.filter((l) => l.kind === "TIME_AXIS").map((l) => l.text));
             if (fromImage) plan = fromImage;

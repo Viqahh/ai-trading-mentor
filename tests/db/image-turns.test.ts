@@ -365,10 +365,10 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       uncertainties: ["Waktu publikasi pasti belum diketahui."] });
     const source = (q: string) => [{ title: `Official update (${q.split(" ")[0]})`, url: "https://www.sec.gov/a", description: "Company announcement.", pageDate: null, beforeCandle: false }];
     /** Text and synthesis calls: a synthesis request carries candle_time_utc; anything else is the lesson tutor. */
-    const provider = () => {
+    const provider = (label = "Bitcoin / TetherUS") => {
       const seen: string[] = [];
       const p: Provider = async (r) => { const synth = r.input.includes("candle_time_utc"); seen.push(synth ? "SYNTH" : r.image ? "OBSERVER" : "TUTOR");
-        return { text: r.image ? observation({ readable_labels: [{ id: "lbl-1", text: "Bitcoin / TetherUS", kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null }] }) : synth ? SYNTH : LESSON,
+        return { text: r.image ? observation({ readable_labels: [{ id: "lbl-1", text: label, kind: "SYMBOL", region: null }, { id: "lbl-2", text: "1h", kind: "TIMEFRAME", region: null }] }) : synth ? SYNTH : LESSON,
           inputTokens: 10, outputTokens: 5, diag: { model: r.model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 10, output_tokens: 5, thought_tokens: null, output_present: true, continuation_token_present: false } };
       };
       return { p, seen };
@@ -429,6 +429,26 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
         expect(done.image!.resolutions).toMatchObject([{ field: "symbol", choice }]);
       } else expect([search.mock.calls.length, pr.seen, done.content!.follow_up]).toEqual([0, [], "Aset apa yang kamu maksud?"]); // ETH claim not revived
       expect(done.state.pending).toBeNull();
+    });
+
+    // Codex HOLD on a1123c0: the original message itself names BTC; the user's resolution must still win on that message.
+    it.each([["LABEL", "Ethereum ETH"], ["CLAIM", "Bitcoin BTC"], ["UNKNOWN", null]] as const)("image: message names BTC, RESOLVE %s → resolution wins on the original message", async (choice, asset) => {
+      const { conv, att } = await setup();
+      const search = vi.fn(async (q: string) => source(q));
+      const env = await runTurn(db, A, conv, await body(conv, att, { message: "Ada berita apa soal BTC 2026-10-28 jam 09:30 UTC?", contexts: sel(att, { user_symbol: "BTC" }) }),
+        { ...deps(provider("Ethereum / TetherUS").p), newsSearch: search });
+      expect([env.state.pending?.kind, env.state.pending?.conflicts?.[0].label_text, search.mock.calls.length]).toEqual(["METADATA", "Ethereum / TetherUS", 0]);
+      const pr = provider("Ethereum / TetherUS");
+      const done = await runTurn(db, A, conv, await body(conv, att, { action: "RESOLVE_IMAGE_METADATA", message: "",
+        resolution: { observation_id: env.state.pending!.conflicts![0].observation_id, choices: [{ field: "symbol", choice }] } }), { ...deps(pr.p), newsSearch: search });
+      if (asset) expect([search.mock.calls.map((c) => c[0]), pr.seen]).toEqual([[`${asset} 2026-10-28 market announcement news`], ["SYNTH"]]);
+      else expect([search.mock.calls.length, pr.seen, done.content!.follow_up]).toEqual([0, [], "Aset apa yang kamu maksud?"]);
+      // A later, new message that deliberately names another asset is not overridden by the resolution.
+      const later = provider("Ethereum / TetherUS");
+      search.mockClear();
+      const l = await runTurn(db, A, conv, await body(conv, att, { message: "Ada berita apa soal Tesla 2026-10-28 jam 09:30 UTC?" }), { ...deps(later.p), newsSearch: search });
+      expect(l.state.pending?.kind).not.toBe("METADATA"); // the resolution holds even when the resolve turn ended asking for an asset
+      expect(search.mock.calls.map((c) => c[0])).toEqual(["Tesla TSLA 2026-10-28 market announcement news"]);
     });
   });
 

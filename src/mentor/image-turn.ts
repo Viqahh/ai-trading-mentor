@@ -81,11 +81,15 @@ export function checkResolution(state: LearningState, resolution: NonNullable<Tu
   return p.conflicts;
 }
 
-/** Latest resolution per field from COMPLETED resolve turns: a resolved field never raises the same conflict again. */
+/**
+ * Latest resolution per field from finished resolve turns: a resolved field never raises the same conflict again. A resolve
+ * turn may finish as NEEDS_CONTEXT (D-94: the original news question then asks for a missing detail); its choice still holds.
+ */
+export const RESOLVED_TURN = ["COMPLETED", "NEEDS_CONTEXT"];
 export async function effectiveResolutions(db: SupabaseClient, userId: string, snapshotId: string): Promise<MetadataResolution[]> {
   const { data, error } = await db.from("mentor_image_resolutions")
     .select("field, choice, value, observation_id, turn_id, created_at, mentor_turns!inner(status)")
-    .eq("owner_id", userId).eq("snapshot_id", snapshotId).eq("mentor_turns.status", "COMPLETED").order("created_at");
+    .eq("owner_id", userId).eq("snapshot_id", snapshotId).in("mentor_turns.status", RESOLVED_TURN).order("created_at");
   if (error) throw new Error(error.message);
   const latest = new Map<string, MetadataResolution>();
   for (const r of data ?? []) latest.set(r.field, { field: r.field, choice: r.choice, value: r.value, observation_id: r.observation_id, turn_id: r.turn_id });
@@ -145,7 +149,8 @@ export function detectConflicts(snap: ImageSnapshot, obs: StoredObservation, res
 }
 
 /** Answers an image turn from news instead of the tutor, or null to keep the tutor path. */
-export type NewsAnswer = (n: { observation: ImageObservation; action: Action; message: string; symbol: string | null; budget: Budget;
+export type NewsAnswer = (n: { observation: ImageObservation; action: Action; message: string; symbol: string | null;
+  /** this attempt re-runs the original message after the user resolved the symbol: the resolution wins over that message */ resolved: boolean; budget: Budget;
   record: (g: GenerateResult<unknown>) => void }) => Promise<Outcome | null>;
 
 /** Provider calls made so far in this attempt; owned by the caller so a throw after a provider call keeps them for finish/log. */
@@ -294,7 +299,8 @@ export async function observeAndTeach(a: {
   // News (D-94): on the original action/message after RESOLVE and the effective symbol (UNKNOWN → none, never the old claim).
   const symbolRes = resolutions.find((r) => r.field === "symbol");
   const symbol = symbolRes ? (symbolRes.choice === "UNKNOWN" ? null : symbolRes.value) : snap.user_claimed.symbol;
-  const found = a.newsAnswer ? await a.newsAnswer({ observation: obs.payload, action, message, symbol, budget, record: (g) => track(g, "TUTOR") }) : null;
+  const found = a.newsAnswer ? await a.newsAnswer({ observation: obs.payload, action, message, symbol, resolved: a.action === "RESOLVE_IMAGE_METADATA" && Boolean(symbolRes),
+    budget, record: (g) => track(g, "TUTOR") }) : null;
   if (found) {
     found.next = bindOutcomeState(tutorState, found.next, binding);
     found.content.sections.unshift({ kind: "OBSERVATION", text: "Gambar terlampir; pembacaan visual tidak memastikan waktu atau penyebab candle.", context_ids: [], evidence_refs: [] });

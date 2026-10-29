@@ -43,6 +43,16 @@ describe("question-triggered news", () => {
     expect(routeNews("Ada berita apa soal BTC 2026-10-28 09:30 sampai 10:30 UTC?")).toMatchObject({ clarify: expect.stringContaining("lebih dari satu jam") });
     expect(routeNews("Ada berita apa soal BTC 2026-10-27 atau 2026-10-28 09:30 UTC?")).toMatchObject({ clarify: expect.stringContaining("lebih dari satu tanggal") });
     expect(routeNews("Ada berita apa soal Bitcoin BTC 2026-10-28 09:30 UTC?")).toHaveProperty("query"); // one asset, two names
+    // Codex HOLD on a1123c0: names and tickers together, aliases once, different assets ask.
+    expect(routeNews("Ada berita apa soal BTC dan AAPL 2026-10-28 09:30 UTC?")).toMatchObject({ clarify: expect.stringContaining("lebih dari satu aset") });
+    expect(routeNews("Ada berita apa soal Tesla dan NVDA 2026-10-28 09:30 UTC?")).toMatchObject({ clarify: expect.stringContaining("lebih dari satu aset") });
+    expect(routeNews("Ada berita apa soal Tesla TSLA 2026-10-28 09:30 UTC?")).toMatchObject({ query: expect.stringContaining("Tesla TSLA") });
+    expect(routeNews("Ada berita apa soal AAPL 2026-10-28 09:30 UTC?")).toMatchObject({ query: "AAPL 2026-10-28 market announcement news" });
+    // After RESOLVE the user's choice replaces the asset in the original message; UNKNOWN leaves none.
+    const m = "Ada berita apa soal BTC 2026-10-28 09:30 UTC?";
+    expect(routeNews(m, { symbol: "Ethereum / TetherUS", resolved: true })).toMatchObject({ query: expect.stringContaining("Ethereum ETH") });
+    expect(routeNews(m, { symbol: null, resolved: true })).toMatchObject({ clarify: "Aset apa yang kamu maksud?" });
+    expect(routeNews(m, { symbol: "Ethereum / TetherUS" })).toMatchObject({ query: expect.stringContaining("Bitcoin BTC") }); // a new message
     // The image's effective symbol fills the asset of a new request; a named asset in the message beats it.
     expect(routeNews("Ada berita apa 2026-10-28 09:30 UTC?", { symbol: "Bitcoin / TetherUS" })).toMatchObject({ query: expect.stringContaining("Bitcoin BTC") });
     expect(routeNews("Ada berita apa soal Tesla 2026-10-28 09:30 UTC?", { symbol: "Bitcoin / TetherUS" })).toMatchObject({ query: expect.stringContaining("Tesla") });
@@ -183,6 +193,10 @@ describe("question-triggered news", () => {
       ["url in text", { sections: [{ kind: "SUMMARY", text: "Lihat https://x.test untuk recall.", context_ids: [], evidence_refs: ["news:1"] }] }, "Jangan menulis URL di teks"],
       ["follow-up", { follow_up: "Mau beli?" }, "follow_up harus null"],
       ["no uncertainty", { uncertainties: [] }, "uncertainties wajib diisi"],
+      ["interpretation only, uncited and certain (Codex HOLD)", { sections: [{ kind: "INTERPRETATION", text: "Pengumuman itu memicu penurunan harga.", context_ids: [], evidence_refs: [] }] }, "SUMMARY wajib ada"],
+      ["uncited interpretation", { sections: [{ kind: "SUMMARY", text: "Ada recall.", context_ids: [], evidence_refs: ["news:1"] }, { kind: "INTERPRETATION", text: "Recall itu mungkin berpengaruh.", context_ids: [], evidence_refs: [] }] }, "INTERPRETATION wajib cite sumber"],
+      ["unhedged interpretation", { sections: [{ kind: "SUMMARY", text: "Ada recall.", context_ids: [], evidence_refs: ["news:1"] }, { kind: "INTERPRETATION", text: "Pengumuman itu memicu penurunan harga.", context_ids: [], evidence_refs: ["news:1"] }] }, "INTERPRETATION wajib memakai bahasa ketidakpastian"],
+      ["interpretation after 'not enough'", { sections: [{ kind: "SUMMARY", text: "Sumber belum cukup membahas pergerakan itu.", context_ids: [], evidence_refs: [] }, { kind: "INTERPRETATION", text: "Mungkin karena recall.", context_ids: [], evidence_refs: ["news:1"] }] }, "Sumber belum cukup: jangan menulis INTERPRETATION"],
       ["other section", { sections: [{ kind: "SCENARIO", text: "Jika naik.", context_ids: [], evidence_refs: ["news:1"] }] }, "section SCENARIO tidak diizinkan"],
     ])("rejects %s", (_, o, error) => {
       const r = checkNewsDraft(draft(o), news, base);

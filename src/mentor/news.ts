@@ -41,9 +41,11 @@ export function extractFields(text: string): Extracted {
   const zone = one(zones);
   if (zone === null) out.ambiguous = "zona waktu"; else if (zone !== undefined) out.zoneMinutes = zone;
 
+  // Names and tickers together; a ticker that is an alias of a known name (BTC, TSLA) counts once.
+  const alias = (x: string) => ASSETS.find(([re]) => { re.lastIndex = 0; return re.test(x); })?.[1] ?? x;
   const named = ASSETS.flatMap(([re, name]) => (text.match(re) ? [name] : []));
-  const tickers = named.length ? named : (text.match(/\b[A-Z]{2,5}\b/g) ?? []).filter((x) => !NOT_ASSET.has(x));
-  const asset = one(tickers);
+  const tickers = (text.match(/\b[A-Z]{2,5}\b/g) ?? []).filter((x) => !NOT_ASSET.has(x)).map(alias);
+  const asset = one([...named, ...tickers]);
   if (asset === null) out.ambiguous ??= "aset"; else if (asset) out.asset = asset;
 
   const dates = [...text.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})\b/g)].map((m) => `${m[1]}-${m[2]}-${m[3]}`)
@@ -86,11 +88,15 @@ function finish(f: Extracted, request: NewsRequest): NewsPlan {
  * - A continuation needs a clarifying news turn right before it (`prior`) and a message that supplies a field;
  *   the newest value of each field wins.
  */
-export function routeNews(message: string, o: { prior?: NewsRequest | null; symbol?: string | null } = {}): NewsPlan | null {
+export function routeNews(message: string, o: { prior?: NewsRequest | null; symbol?: string | null; resolved?: boolean } = {}): NewsPlan | null {
   const own = extractFields(message);
   if (asksNews(message) || asksCause(message)) {
     const symbol = o.symbol ? extractFields(o.symbol).asset : undefined;
-    const f: Extracted = { ...(symbol ? { asset: symbol } : {}), ...own }; // an asset in the message beats the image symbol
+    // `resolved`: the original message re-run after RESOLVE_IMAGE_METADATA — the user's choice (LABEL/CLAIM value, or
+    // UNKNOWN = none) replaces any asset in that message. Otherwise an asset in a new message beats the image symbol.
+    const { asset: named, ambiguous, ...rest } = own;
+    const f: Extracted = o.resolved ? { ...rest, ...(ambiguous && ambiguous !== "aset" ? { ambiguous } : {}), ...(symbol ? { asset: symbol } : {}) }
+      : { ...(symbol ? { asset: symbol } : {}), ...(named ? { asset: named } : {}), ...rest, ...(ambiguous ? { ambiguous } : {}) };
     const plan = finish(f, { message, fields: strip(f) });
     return "query" in plan || asksNews(message) ? plan : null;
   }
@@ -199,6 +205,7 @@ export function buildNewsPrompt(message: string, news: NewsResult): { system: st
 
 const CERTAIN = /\b(?:pasti|dipastikan|terbukti|menyebabkan|penyebabnya adalah)\b/i;
 const HEDGED = /\b(?:tidak|belum|bukan)\s+(?:\w+\s+)?(?:pasti|dipastikan|terbukti|menyebabkan)\b/gi;
+const HEDGE = /\b(?:mungkin|bisa|dapat|kemungkinan|diduga|belum tentu|tidak (?:dapat|bisa) dipastikan)\b/i;
 const NUMBER = /\d+(?:[.,:]\d+)*/g;
 const INSUFFICIENT = /\b(?:belum|tidak)\s+(?:cukup|ditemukan|membahas)\b/i;
 /** Validator for the synthesis (primary and repair). On failure the caller keeps the plain source list. */
@@ -210,12 +217,18 @@ export function checkNewsDraft(text: string, news: NewsResult, base: Outcome): {
   const d = parsed.data, errors: string[] = [];
   const refs = new Set(news.sources.map((_, i) => newsRef(i)));
   const corpus = [news.candleTime, news.query, ...news.sources.flatMap((s) => [s.title, s.description, s.pageDate ?? ""])].join(" ");
-  if (!d.sections.length) errors.push("sections kosong");
+  // Structural checks only (presence, refs, hedging words); they cannot prove what a sentence means.
+  const summaries = d.sections.filter((s) => s.kind === "SUMMARY"), interpretations = d.sections.filter((s) => s.kind === "INTERPRETATION");
+  if (!summaries.length) errors.push("SUMMARY wajib ada");
+  const insufficient = summaries.length > 0 && summaries.every((s) => !s.evidence_refs.length && INSUFFICIENT.test(s.text));
+  if (insufficient && interpretations.length) errors.push("Sumber belum cukup: jangan menulis INTERPRETATION");
   for (const s of d.sections) {
     if (!["SUMMARY", "INTERPRETATION"].includes(s.kind)) errors.push(`section ${s.kind} tidak diizinkan`);
     if (s.context_ids.length) errors.push("context_ids harus kosong");
     for (const r of s.evidence_refs) if (!refs.has(r)) errors.push(`evidence_ref tidak dikenal: ${r}`);
     if (s.kind === "SUMMARY" && !s.evidence_refs.length && !INSUFFICIENT.test(s.text)) errors.push("SUMMARY wajib cite sumber");
+    if (s.kind === "INTERPRETATION" && !s.evidence_refs.some((r) => refs.has(r))) errors.push("INTERPRETATION wajib cite sumber");
+    if (s.kind === "INTERPRETATION" && !HEDGE.test(s.text)) errors.push("INTERPRETATION wajib memakai bahasa ketidakpastian");
   }
   for (const r of d.evidence_refs) if (!refs.has(r)) errors.push(`evidence_ref tidak dikenal: ${r}`);
   if (d.follow_up) errors.push("follow_up harus null");

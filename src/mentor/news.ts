@@ -243,24 +243,36 @@ const zoneLabel = (m: number) => (m === 0 ? "UTC" : `UTC${m < 0 ? "-" : "+"}${St
 /** Sources the synthesis may use and cite (news:1..k, the relevant ones first in `sources`); rows before D-94 smoke: all. */
 const usedSources = (news: NewsResult) => (news.sources.some((s) => s.relevant !== undefined) ? news.sources.filter((s) => s.relevant) : news.sources);
 /**
- * One canonical value per number so a format change is not a new number: "81.000" = "81,000" = 81000 (groups of three
- * are thousands), "80,790.70" = "80.790,70"; times compare as h:mm ("09:30" = "9:30" = "09.30" only when written as a clock).
+ * Comparison key per number token, keeping value and precision (string arithmetic, no floats):
+ * - "T:h:mm" for clocks ("09:30" = "9:30");
+ * - "G:<digits>" for an ambiguous token — one separator kind, every later group exactly three digits, first group 1–3
+ *   digits without a leading zero ("81.000", "81,000", "1.250"): it equals only another ambiguous token with the same
+ *   digits, never a plain value, so neither reading (thousands or decimal) is assumed;
+ * - "V:<value>" otherwise: two separator kinds → the last is the decimal mark and the others group thousands
+ *   ("80,790.70" = "80.790,70"); one separator repeated → thousands ("1.234.567"); one separator otherwise → decimal
+ *   ("0.125", "0,125", "1.25"). Leading integer zeros and trailing fraction zeros do not change the value.
  */
 export function numberKey(t: string): string {
-  if (t.includes(":")) return t.split(":").map(Number).filter((n, i, a) => !(i === 2 && n === 0 && a.length === 3)).join(":");
+  if (t.includes(":")) return `T:${t.split(":").map((x) => x.replace(/^0+(?=\d)/, "")).filter((x, i, a) => !(i === 2 && a.length === 3 && /^0+$/.test(x))).join(":")}`;
+  const value = (int: string, frac = "") => { const i = int.replace(/^0+(?=\d)/, ""), f = frac.replace(/0+$/, ""); return `V:${f ? `${i}.${f}` : i}`; };
+  const seps = t.match(/[.,]/g) ?? [];
   const parts = t.split(/[.,]/);
-  if (parts.length === 1) return String(Number(t));
-  const groups = parts.slice(1).every((p) => p.length === 3) && parts[0].length <= 3;
-  if (groups) return String(Number(parts.join("")));
-  const last = parts.pop()!;
-  return String(Number(`${parts.join("")}.${last}`));
+  if (!seps.length) return value(t);
+  const grouped = parts.slice(1).every((p) => p.length === 3) && /^[1-9]\d{0,2}$/.test(parts[0]);
+  if (new Set(seps).size === 2) {
+    const last = parts.pop()!, mark = seps.pop()!;
+    if (seps.some((x) => x === mark) || !(parts.slice(1).every((p) => p.length === 3) && /^[1-9]\d{0,2}$/.test(parts[0]))) return `S:${t}`; // malformed: exact text only
+    return value(parts.join(""), last);
+  }
+  if (seps.length > 1) return grouped ? value(parts.join("")) : `S:${t}`;
+  return grouped ? `G:${parts.join("")}` : value(parts[0], parts[1]);
 }
 /** The verified request times in their usual spellings: asked date/clock (local) and the candle in UTC. */
 function timeKeys(news: NewsResult): string[] {
   const out: string[] = [];
   const add = (date: string, clock: string) => {
     const [y, mo, d] = date.split("-");
-    out.push(y, mo, d, numberKey(clock), numberKey(clock.replace(":", ".")) /* "09.30" written as a clock */);
+    out.push(y, mo, d, clock, clock.replace(":", ".") /* "09.30" written as a clock */);
   };
   if (news.asked) add(news.asked.date, news.asked.clock);
   add(news.candleTime.slice(0, 10), news.candleTime.slice(11, 16));

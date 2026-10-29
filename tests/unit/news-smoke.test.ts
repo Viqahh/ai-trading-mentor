@@ -68,3 +68,22 @@ describe("D-94 smoke regressions", () => {
     expect(newsOutcome(INITIAL_STATE, btcPlan, news, false, true).content.sections[0].text).toMatch(/^Ringkasan otomatis belum lolos pemeriksaan/);
   });
 });
+
+describe("numberKey keeps value and precision (Codex review of 1e0df67)", () => {
+  it.each([
+    ["0.125", "125", false], ["0.005", "5", false], ["0,125", "0.125", true], ["0.125", "0.1250", true], ["1.25", "1,25", true],
+    ["81.000", "81,000", true], ["80,790.70", "80.790,70", true], ["80,790.70", "80790.7", true], ["1.234.567", "1,234,567", true],
+    ["81.000", "81", false], ["81.000", "81000", false], ["1.250", "1.25", false], ["09:30", "9:30", true], ["09:30", "9:31", false], ["007", "7", true],
+  ])("%s vs %s → same %s", (a, b, same) => expect(numberKey(a) === numberKey(b)).toBe(same));
+
+  it("validator: a source 0.125 percent never licenses 125 percent; the smoke formats still pass", () => {
+    const p = routeNews("Ada berita apa terkait BTC pada 28 Oktober 2026 jam 09:30 UTC?") as Extract<NewsPlan, { query: string }>;
+    const news = bindNews(p, [src("https://example.com/2026/10/28/btc", "Bitcoin fell 0.125 percent", "Bitcoin fell 0.125 percent near $81,000 on Oct 28.", "2026-10-28T08:00:00Z")], false);
+    const base = newsOutcome(INITIAL_STATE, p, news);
+    const errs = (text: string) => { const r = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [],
+      sections: [{ kind: "SUMMARY", text, context_ids: [], evidence_refs: ["news:1"] }], uncertainties: ["Waktu kejadian belum diketahui."] }), news, base); return r.ok ? [] : r.errors; };
+    expect(errs("Bitcoin turun 125 persen.")).toEqual(["Angka 125 tidak ada di sumber"]);
+    expect(errs("Bitcoin turun 5 persen.")).toEqual(["Angka 5 tidak ada di sumber"]);
+    expect(errs("Sumber melaporkan Bitcoin turun 0,125 persen di dekat 81.000 dolar pada 09:30 UTC.")).toEqual([]);
+  });
+});

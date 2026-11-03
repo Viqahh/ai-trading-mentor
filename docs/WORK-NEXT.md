@@ -1,3 +1,6 @@
+## D-94 koreksi smoke dirilis — smoke ulang BTC (3 November 2026)
+Canonical `dpl_2RZL3hny…` (source `851b5f6`, flag `on`; STATUS). Smoke ulang atas izin owner, sebelum expiry AI Production **4 Nov 11:22 UTC**: gambar BTC + "Ada berita apa terkait BTC pada <tanggal> jam <hh:mm> UTC?" → ringkasan bersumber (tanpa fallback "Angka 09:30"), beranda/quote berlabel "tidak dipakai di ringkasan", cuplikan tanpa markup, tanggal tanpa zona tidak "sebelum candle". Estimasi ≤USD0,1624 model (reservasi) + USD0,005 Brave. Perpanjangan expiry adalah keputusan owner terpisah.
+
 ## D-94 dirilis — smoke berita (29 Oktober 2026)
 Canonical `dpl_239jrWmi…` (source `6c10760`, flag `on`; STATUS). Smoke atas izin owner, akun login, percakapan baru: (1) "Apa itu support?" → mentor biasa, tanpa panel berita; (2) "Kenapa Tesla turun <tanggal> jam <hh:mm> WIB?" → panel sumber bernomor, waktu candle UTC, Ringkasan/Interpretasi dengan "Sumber: n"; (3) gambar BTC + "Ada berita apa <tanggal> jam <hh:mm> UTC?" (atau jawab klarifikasi). Estimasi: 2 pencarian Brave (USD0,01, kredit gratis) + model teks ≤USD0,0528 + gambar ≤USD0,1624 (reservasi, batas atas). Lalu cek ledger OpenAI, dashboard Brave dan `searchUsd`. Bila flag ternyata tidak aktif (tidak ada panel berita pada nomor 2), periksa nilai flag `on` tanpa spasi lalu redeploy. Token `automation-bypass` D-93 masih ada; owner tinjau.
 

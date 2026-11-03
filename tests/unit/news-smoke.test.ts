@@ -1,7 +1,7 @@
 // D-94 Production smoke (29 Oct 2026, turns 56882956 Tesla and f0869788 BTC), replayed offline from the stored Brave
 // results (titles/snippets as returned, shortened). No network, no model.
 import { describe, expect, it } from "vitest";
-import { bindNews, checkNewsDraft, cleanText, newsOutcome, numberKey, routeNews, zonedTime, type NewsPlan, type NewsSource } from "@/mentor/news";
+import { bindNews, checkNewsDraft, cleanText, extractFields, newsOutcome, numberKey, routeNews, symbolAsset, zonedTime, type NewsPlan, type NewsSource } from "@/mentor/news";
 import { INITIAL_STATE } from "@/mentor/contracts/turn";
 
 const src = (url: string, title: string, description: string, pageDate: string): NewsSource => ({ url, title, description, pageDate, beforeCandle: true });
@@ -85,5 +85,52 @@ describe("numberKey keeps value and precision (Codex review of 1e0df67)", () => 
     expect(errs("Bitcoin turun 125 persen.")).toEqual(["Angka 125 tidak ada di sumber"]);
     expect(errs("Bitcoin turun 5 persen.")).toEqual(["Angka 5 tidak ada di sumber"]);
     expect(errs("Sumber melaporkan Bitcoin turun 0,125 persen di dekat 81.000 dolar pada 09:30 UTC.")).toEqual([]);
+  });
+});
+
+// D-94 (3 Nov 2026, Production 44cef06f → 94ae19b2): natural-language cause questions, a date without its year, half-day
+// clocks and the BTCUSD label chosen on RESOLVE.
+describe("D-94 natural language routing", () => {
+  const M = "kenapa terjaid penurunan pada bitcoin di tanggal 29 october jam 20.00 utc?";
+  it("the exact repro asks only for the year, keeps 20:00 UTC, and continues on '2026'", () => {
+    const first = routeNews(M)!;
+    expect(first).toMatchObject({ clarify: "Tanggal itu tahun berapa?", request: { fields: { asset: "Bitcoin BTC", monthDay: "10-29", clock: "20:00", zoneMinutes: 0 } } });
+    expect(routeNews("2026", { prior: first.request })).toMatchObject({ query: "Bitcoin BTC 2026-10-29 market announcement news", candleTime: "2026-10-29T20:00:00.000Z" });
+    expect(routeNews(M.replace("29 october", "29 october 2026"))).toMatchObject({ candleTime: "2026-10-29T20:00:00.000Z" });
+  });
+  it("RESOLVE LABEL BTCUSD gives the asset and keeps the written instrument; pairs are an explicit small table", () => {
+    expect(routeNews(M, { symbol: "BTCUSD", resolved: true })).toMatchObject({ clarify: "Tanggal itu tahun berapa?", request: { fields: { asset: "Bitcoin BTC", instrument: "BTCUSD" } } });
+    expect(symbolAsset("BINANCE:BTCUSDT.P")).toEqual({ asset: "Bitcoin BTC", instrument: "BINANCE:BTCUSDT.P" });
+    expect(symbolAsset("ETH/USDT")).toEqual({ asset: "Ethereum ETH", instrument: "ETH/USDT" });
+    expect(symbolAsset("SOLUSDT").asset).toBeUndefined(); // not in the table → the asset is asked, not guessed
+    expect(symbolAsset("BTCEUR").asset).toBeUndefined();
+  });
+  it.each([
+    ["kenapa terjadi kenaikan pada BTC 2026-10-29 jam 20:00 UTC?", "query"], ["kenapa Tesla anjlok 2026-10-29 jam 21:30 WIB?", "query"],
+    ["kenapa bitcoin merosot tanggal 29 oktober?", "clarify"], // specific event, missing details → ask
+    ["kenapa breakout gagal menyebabkan penurunan?", null], ["kenapa terjadi penurunan setelah support jebol?", null], ["mengapa ada kenaikan volume saat breakout?", null],
+  ] as const)("%s → %s", (m, kind) => { const r = routeNews(m); expect(r === null ? null : "query" in r ? "query" : "clarify").toBe(kind); });
+  it("half-day clocks: pagi/malam explicit, a bare 'jam 8' asks, 20.00/08:30 stay 24-hour", () => {
+    expect([extractFields("jam 8 pagi").clock, extractFields("jam 8 malam").clock, extractFields("jam 1 siang").clock, extractFields("jam 4 sore").clock, extractFields("jam 12 malam").clock])
+      .toEqual(["08:00", "20:00", "13:00", "16:00", "00:00"]);
+    expect([extractFields("jam 20.00").clock, extractFields("jam 08:30").clock, extractFields("jam 8.30").clock]).toEqual(["20:00", "08:30", "08:30"]);
+    const ask = routeNews("Ada berita apa soal BTC 2026-10-29 jam 8 UTC?")!;
+    expect(ask).toMatchObject({ clarify: "Jam 8 itu pagi (08:00) atau malam (20:00)?" });
+    expect(routeNews("malam", { prior: ask.request })).toMatchObject({ candleTime: "2026-10-29T20:00:00.000Z" });
+    expect(routeNews("jam 8 pagi", { prior: ask.request })).toMatchObject({ candleTime: "2026-10-29T08:00:00.000Z" });
+    expect(routeNews("Ada berita apa soal BTC 2026-10-29 jam 8 malam UTC+05:30?")).toMatchObject({ candleTime: "2026-10-29T14:30:00.000Z" });
+  });
+});
+
+describe("rule 8 follows the news flag (ta2-p14 / ta3-p19)", () => {
+  it("with news on the prompt never says news is unavailable and says what to write; off is unchanged", async () => {
+    const { buildPrompt, newsRule8 } = await import("@/mentor/core/compile");
+    const { DEFAULT_PREFERENCES } = await import("@/mentor/contracts/preferences");
+    const p = (newsEnabled: boolean) => buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "kenapa chart btc turun hari ini", prefs: DEFAULT_PREFERENCES, lessons: [], history: [], newsEnabled }).system;
+    expect(p(false)).toContain("Mentor tidak punya akses berita");
+    expect(p(true)).not.toContain("tidak punya akses berita");
+    expect(p(true)).toContain("tanggal lengkap dengan tahun, jam dan zona waktu");
+    expect(p(true)).toContain("jangan menyebut fitur berita tidak tersedia");
+    expect(newsRule8("x", true)).toBe("x");
   });
 });

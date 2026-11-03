@@ -427,7 +427,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       } else {
         const prefs = await preferencesAt(db, userId, turn.preferences_revision);
         const lessons = retrieve(`${message} ${state.pending?.question ?? ""}`);
-        const prompt = buildPrompt({ state, action, message, prefs, lessons, snapshot, history: await history(db, userId, conversationId, snapshot?.context.snapshot_id ?? null) });
+        const prompt = buildPrompt({ state, action, message, prefs, lessons, snapshot, history: await history(db, userId, conversationId, snapshot?.context.snapshot_id ?? null),
+          newsEnabled: Boolean(deps.newsSearch) });
         const ctx = { state, action, lessonIds: lessons.map((l) => l.id), contextIds: [snapshot?.context.context_id ?? TEXT_ONLY_CONTEXT.context_id], snapshot };
         const r = await generate(provider!, deps.cfg, { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA }, (text) => checkDraft(text, ctx));
         calls = r.calls;

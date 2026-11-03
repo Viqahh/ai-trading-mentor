@@ -315,7 +315,8 @@ export async function observeAndTeach(a: {
   const lessons = retrieve(`${message} ${tutorState.pending?.question ?? ""}`);
   const confirmedLabelIds = a.selector.confirmed?.label_ids ?? [];
   const prompt = buildImagePrompt({ state: tutorState, action, message, prefs: await io.prefs(), lessons, history: await io.history(),
-    context: snap.context, userClaimed: snap.user_claimed, observationId: obs.id, observation: obs.payload, confirmedLabelIds, resolutions, qualitative });
+    context: snap.context, userClaimed: snap.user_claimed, observationId: obs.id, observation: obs.payload, confirmedLabelIds, resolutions, qualitative,
+    newsEnabled: Boolean(a.newsAnswer) });
   const ctx = { state: tutorState, action, lessonIds: lessons.map((l) => l.id), context: snap.context, observationId: obs.id, observation: obs.payload, confirmedLabelIds, qualitative };
   const g = await generate(a.provider, { ...cfg, primaryTimeoutMs: TUTOR_TIMEOUT_MS, fallbackEnabled: false },
     { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA, budget }, (t) => checkImageDraft(t, ctx), now);

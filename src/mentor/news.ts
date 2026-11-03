@@ -7,14 +7,15 @@ export const SEARCH_USD = 0.005; // Brave Search plan, per request; separate fro
 export type NewsSource = { title: string; url: string; description: string; pageDate: string | null; beforeCandle: boolean; relevant?: boolean };
 /** `asked`: the date/clock/zone the user gave (or the image reading), as written; candleTime is its UTC conversion. */
 export type NewsResult = { query: string; candleTime: string; sources: NewsSource[]; searchUsd: number; cached: boolean; failed?: boolean; timeBasis?: "user" | "image_reading";
-  asked?: { date: string; clock: string; zoneMinutes: number } };
+  asked?: { date: string; clock: string; zoneMinutes: number }; /** image symbol as written (pair/exchange/perpetual) */ instrument?: string };
 export type NewsSearch = (query: string) => Promise<NewsSource[]>;
 
 /** The user asks for news/events by name: the news path may ask one clarifying question. */
 export const asksNews = (message: string) =>
   /\b(?:ada|apa|cari|temukan|cek|lihat)\s+(?:berita|news|kabar|peristiwa|kejadian|pengumuman|rilis)\b|\b(?:berita|news|kabar)\s+apa\b/i.test(message);
 /** A cause question ("kenapa ... turun") is often a concept question; it only searches with a complete asset + time plan. */
-const asksCause = (message: string) => /\b(?:kenapa|mengapa|why|pemicu|penyebab)\b.{0,80}\b(?:turun|naik|merah|jatuh|drop|fell|pump)\b/i.test(message);
+// D-94 (3 Nov, repro 44cef06f "kenapa terjaid penurunan pada bitcoin …"): noun and colloquial movement words too.
+const asksCause = (message: string) => /\b(?:kenapa|mengapa|why|pemicu|penyebab)\b.{0,80}\b(?:turun|naik|merah|jatuh|drop|fell|pump|dump|crash|penurunan|kenaikan|anjlok|merosot|melonjak|lonjakan|ambruk|terjun)\b/i.test(message);
 export const wantsNews = (message: string) => asksNews(message) || asksCause(message);
 
 const ASSETS: [RegExp, string][] = [
@@ -26,7 +27,12 @@ const NOT_ASSET = new Set(["UTC", "GMT", "WIB", "WITA", "WIT", "NEWS", "RSI", "M
 const MONTH: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
 
 /** What one text says, field by field. `ambiguous`: two different values for one field in the same text. */
-export type NewsFields = { asset?: string; date?: string; clock?: string; zoneMinutes?: number; badZone?: string };
+/**
+ * `monthDay`/`year`: a date written without its year waits for the year (never guessed). `clockHour12`: "jam 8" without
+ * pagi/malam waits for the half of the day. `instrument`: the image symbol as written (pair, exchange, perpetual kept).
+ */
+export type NewsFields = { asset?: string; date?: string; monthDay?: string; year?: string; clock?: string; clockHour12?: number; meridiem?: string;
+  zoneMinutes?: number; badZone?: string; instrument?: string };
 type Extracted = NewsFields & { ambiguous?: "aset" | "tanggal" | "jam" | "zona waktu" };
 const one = <T>(xs: T[]): T | undefined | null => { const u = [...new Set(xs)]; return u.length > 1 ? null : u[0]; };
 /** Explicit values only; zone text is removed before reading the clock so "UTC+05:30" is never a clock. */
@@ -52,20 +58,59 @@ export function extractFields(text: string): Extracted {
   if (asset === null) out.ambiguous ??= "aset"; else if (asset) out.asset = asset;
 
   const dates = [...text.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})\b/g)].map((m) => `${m[1]}-${m[2]}-${m[3]}`)
-    .concat([...text.matchAll(/\b(\d{1,2})\s+(jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*\s+(20\d{2})\b/gi)]
+    .concat([...text.matchAll(new RegExp(`\\b(\\d{1,2})\\s+(${MONTHS})[a-z]*\\s+(20\\d{2})\\b`, "gi"))]
       .map((m) => `${m[3]}-${String(MONTH[m[2].toLowerCase()]).padStart(2, "0")}-${m[1].padStart(2, "0")}`));
   const date = one(dates);
   if (date === null) out.ambiguous ??= "tanggal"; else if (date) out.date = date;
+  if (!dates.length) {
+    const md = [...text.matchAll(new RegExp(`\\b(\\d{1,2})\\s+(${MONTHS})[a-z]*\\b(?!\\s+20\\d{2})`, "gi"))]
+      .map((m) => `${String(MONTH[m[2].toLowerCase()]).padStart(2, "0")}-${m[1].padStart(2, "0")}`);
+    const m1 = one(md);
+    if (m1 === null) out.ambiguous ??= "tanggal"; else if (m1) out.monthDay = m1;
+    const year = one([...text.matchAll(/\b(20\d{2})\b/g)].map((m) => m[1]));
+    if (year) out.year = year;
+  }
 
-  rest = rest.replace(/\b20\d{2}-\d{2}-\d{2}\b/g, " ");
-  const clocks = [...rest.matchAll(/\b(?:jam|pukul|at)\s*(\d{1,2})(?:[:.](\d{2}))?\b|\b(\d{1,2})[:.](\d{2})\b/gi)]
-    .map((m) => [Number(m[1] ?? m[3]), Number(m[2] ?? m[4] ?? 0)]).filter(([h, mi]) => h <= 23 && mi <= 59)
-    .map(([h, mi]) => `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`);
-  const clock = one(clocks);
-  if (clock === null) out.ambiguous ??= "jam"; else if (clock) out.clock = clock;
+  rest = rest.replace(/\b20\d{2}-\d{2}-\d{2}\b/g, " ").replace(/\b20\d{2}\b/g, " ");
+  // A clock with minutes is a 24-hour clock ("20.00", "08:30"); a bare hour 1–12 needs pagi/siang/sore/malam/am/pm.
+  const clocks: string[] = [], halves: number[] = [];
+  for (const m of rest.matchAll(/\b(?:jam|pukul|at)\s*(\d{1,2})(?:[:.](\d{2}))?(?:\s*(pagi|siang|sore|malam|am|pm))?\b|\b(\d{1,2})[:.](\d{2})(?:\s*(pagi|siang|sore|malam|am|pm))?\b/gi)) {
+    const h = Number(m[1] ?? m[4]), mi = m[2] ?? m[5], half = (m[3] ?? m[6])?.toLowerCase();
+    if (h > 23 || Number(mi ?? 0) > 59) continue;
+    if (half) { const hh = to24(h, half); if (hh !== null) clocks.push(hhmm(hh, Number(mi ?? 0))); continue; }
+    if (mi === undefined && h >= 1 && h <= 12) halves.push(h); else clocks.push(hhmm(h, Number(mi ?? 0)));
+  }
+  const clock = one(clocks), half12 = one(halves);
+  if (clock === null || half12 === null || (clock && half12 !== undefined)) out.ambiguous ??= "jam";
+  else if (clock) out.clock = clock; else if (half12 !== undefined) out.clockHour12 = half12;
+  const alone = rest.match(/\b(pagi|siang|sore|malam|am|pm)\b/i)?.[1];
+  if (alone && !clocks.length && !halves.length) out.meridiem = alone.toLowerCase(); // "malam" answering "pagi atau malam?"
   return out;
 }
-const hasField = (f: Extracted) => Boolean(f.asset || f.date || f.clock || f.zoneMinutes !== undefined || f.badZone);
+const MONTHS = "jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec";
+const hhmm = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+/** pagi/am 1–11 as is (12 → 00); siang below 11 → +12; sore/pm/malam 1–11 → +12 (malam before 6 stays night-early, 12 → 00). */
+function to24(h: number, half: string): number | null {
+  if (h > 12) return half === "malam" || half === "sore" || half === "pm" || half === "siang" ? h : null;
+  if (half === "pagi" || half === "am") return h === 12 ? 0 : h;
+  if (half === "siang") return h < 11 ? h + 12 : h;
+  if (half === "malam") return h === 12 ? 0 : h < 6 ? h : h + 12;
+  return h === 12 ? 12 : h + 12; // sore, pm
+}
+
+/**
+ * The asset of an image symbol: a known name, or a small explicit pair table (BTCUSD/BTCUSDT, ETHUSD/ETHUSDT, with or
+ * without "/", an exchange prefix or a perpetual suffix). The written symbol stays as `instrument`; no text truncation.
+ */
+const PAIRS: Record<string, string> = { BTCUSD: "Bitcoin BTC", BTCUSDT: "Bitcoin BTC", ETHUSD: "Ethereum ETH", ETHUSDT: "Ethereum ETH" };
+export function symbolAsset(symbol: string): { asset?: string; instrument: string } {
+  const named = extractFields(symbol);
+  if (named.asset && !named.ambiguous) return { asset: named.asset, instrument: symbol };
+  const core = symbol.trim().toUpperCase().replace(/^[A-Z0-9_]+:/, "").replace(/(?:\.P|[-_]?PERP)$/, "").replace("/", "");
+  return { asset: PAIRS[core], instrument: symbol };
+}
+const hasField = (f: Extracted) => Boolean(f.asset || f.date || f.monthDay || f.year || f.clock || f.clockHour12 !== undefined || f.meridiem || f.zoneMinutes !== undefined || f.badZone);
+const timeGiven = (f: Extracted) => Boolean(f.date || f.monthDay || f.clock || f.clockHour12 !== undefined);
 
 /** The news question being answered and the fields gathered so far; stored on a clarifying turn to continue it. */
 export type NewsRequest = { message: string; fields: NewsFields };
@@ -76,12 +121,17 @@ function finish(f: Extracted, request: NewsRequest): NewsPlan {
   const ask = (clarify: string): NewsPlan => ({ clarify, request });
   if (f.ambiguous) return ask(`Ada lebih dari satu ${f.ambiguous} di pesanmu. Yang mana yang kamu maksud?`);
   if (!f.asset) return ask("Aset apa yang kamu maksud?");
-  if (!f.date || !safeDate(f.date)) return ask("Tanggal candle atau peristiwa yang kamu maksud kapan?");
-  if (!f.clock) return ask("Jam candle yang kamu maksud berapa?");
+  const date = f.date ?? (f.monthDay && f.year ? `${f.year}-${f.monthDay}` : undefined);
+  if (!date && f.monthDay) return ask("Tanggal itu tahun berapa?");
+  if (!date || !safeDate(date)) return ask("Tanggal candle atau peristiwa yang kamu maksud kapan?");
+  const clock = f.clock ?? (f.clockHour12 !== undefined && f.meridiem ? (() => { const h = to24(f.clockHour12!, f.meridiem!); return h === null ? undefined : hhmm(h, 0); })() : undefined);
+  if (!clock && f.clockHour12 !== undefined)
+    return ask(`Jam ${f.clockHour12} itu pagi (${hhmm(f.clockHour12 === 12 ? 0 : f.clockHour12, 0)}) atau malam (${hhmm(f.clockHour12 === 12 ? 12 : f.clockHour12 + 12, 0)})?`);
+  if (!clock) return ask("Jam candle yang kamu maksud berapa?");
   if (f.badZone) return ask(`Offset zona waktu "${f.badZone}" tidak didukung. Tulis jamnya dalam UTC atau WIB.`);
   if (f.zoneMinutes === undefined) return ask("Zona waktu jam candle itu apa (misalnya UTC atau WIB)?");
-  const candle = new Date(Date.parse(`${f.date}T${f.clock}:00Z`) - f.zoneMinutes * 60_000);
-  return { query: `${f.asset} ${f.date} market announcement news`, candleTime: candle.toISOString(), request };
+  const candle = new Date(Date.parse(`${date}T${clock}:00Z`) - f.zoneMinutes * 60_000);
+  return { query: `${f.asset} ${date} market announcement news`, candleTime: candle.toISOString(), request };
 }
 
 /**
@@ -93,20 +143,30 @@ function finish(f: Extracted, request: NewsRequest): NewsPlan {
  */
 export function routeNews(message: string, o: { prior?: NewsRequest | null; symbol?: string | null; resolved?: boolean } = {}): NewsPlan | null {
   const own = extractFields(message);
+  // A specific event (a cause question that gives a date or clock) may ask for the missing field, like a news request;
+  // a cause question without any time is a lesson question for the mentor.
+  const specific = asksCause(message) && timeGiven(own);
   if (asksNews(message) || asksCause(message)) {
-    const symbol = o.symbol ? extractFields(o.symbol).asset : undefined;
+    const sym = o.symbol ? symbolAsset(o.symbol) : undefined;
+    const symbol = sym?.asset;
     // `resolved`: the original message re-run after RESOLVE_IMAGE_METADATA — the user's choice (LABEL/CLAIM value, or
     // UNKNOWN = none) replaces any asset in that message. Otherwise an asset in a new message beats the image symbol.
     const { asset: named, ambiguous, ...rest } = own;
     const f: Extracted = o.resolved ? { ...rest, ...(ambiguous && ambiguous !== "aset" ? { ambiguous } : {}), ...(symbol ? { asset: symbol } : {}) }
       : { ...(symbol ? { asset: symbol } : {}), ...(named ? { asset: named } : {}), ...rest, ...(ambiguous ? { ambiguous } : {}) };
+    if (sym && f.asset === symbol) f.instrument = sym.instrument;
     const plan = finish(f, { message, fields: strip(f) });
-    return "query" in plan || asksNews(message) ? plan : null;
+    return "query" in plan || asksNews(message) || specific ? plan : null;
   }
   if (!o.prior || !hasField(own)) return null;
   const fields = { ...o.prior.fields, ...strip(own) };
   if (own.zoneMinutes !== undefined) delete fields.badZone;
   if (own.badZone) delete fields.zoneMinutes;
+  if (own.date) { delete fields.monthDay; delete fields.year; }
+  if (own.monthDay && !own.year) delete fields.year;
+  if (own.clock) { delete fields.clockHour12; delete fields.meridiem; }
+  if (own.clockHour12 !== undefined && !own.meridiem) delete fields.meridiem;
+  if (own.asset) delete fields.instrument;
   return finish({ ...fields, ...(own.ambiguous ? { ambiguous: own.ambiguous } : {}) }, { message: o.prior.message, fields });
 }
 const strip = ({ ambiguous: _a, ...f }: Extracted): NewsFields => // eslint-disable-line @typescript-eslint/no-unused-vars -- drops the flag
@@ -162,6 +222,10 @@ export function bindNews(plan: Extract<NewsPlan, { query: string }>, sources: Ne
   const words = assetOf(plan.query).split(" ").filter(Boolean);
   const candle = Date.parse(plan.candleTime);
   const f = plan.request.fields;
+  // The verified request time as asked (year/half-day answers included), in the same form as the query date.
+  const date = plan.query.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
+  const clock = f.clock ?? (f.clockHour12 !== undefined && f.meridiem ? hhmm(to24(f.clockHour12, f.meridiem) ?? 0, 0) : undefined);
+  const asked = date && clock && f.zoneMinutes !== undefined ? { date, clock, zoneMinutes: f.zoneMinutes } : undefined;
   const bound = sources.map((raw) => {
     const s = { ...raw, title: cleanText(raw.title), description: cleanText(raw.description) };
     const text = `${s.title} ${s.description}`;
@@ -174,7 +238,7 @@ export function bindNews(plan: Extract<NewsPlan, { query: string }>, sources: Ne
   // Unrelated pages are shown as a limited extra (at most two), never to fill the answer.
   const shown = [...ranked.filter((x) => x.relevant), ...ranked.filter((x) => !x.relevant).slice(0, 2)];
   return { query: plan.query, candleTime: plan.candleTime, cached, searchUsd: cached ? 0 : SEARCH_USD, sources: shown,
-    ...(f.date && f.clock && f.zoneMinutes !== undefined ? { asked: { date: f.date, clock: f.clock, zoneMinutes: f.zoneMinutes } } : {}) };
+    ...(asked ? { asked } : {}), ...(f.instrument ? { instrument: f.instrument } : {}) };
 }
 
 export async function cachedNews(db: SupabaseClient, userId: string, conversationId: string, plan: Extract<NewsPlan, { query: string }>): Promise<NewsResult | null> {
@@ -234,6 +298,7 @@ Tulis JSON sesuai schema: turn_intent "NEW_QUESTION", assessment null, follow_up
 
 export function buildNewsPrompt(message: string, news: NewsResult): { system: string; input: string } {
   return { system: NEWS_SYSTEM, input: JSON.stringify({ DATA: { question: message, query: news.query, candle_time_utc: news.candleTime,
+    instrument: news.instrument ?? null,
     asked_time: news.asked ? `${news.asked.date} ${news.asked.clock} (${zoneLabel(news.asked.zoneMinutes)})` : null,
     time_basis: news.timeBasis === "image_reading" ? "pembacaan label gambar, belum dikonfirmasi" : "ditulis user",
     sources: usedSources(news).map((s, i) => ({ ref: newsRef(i), title: s.title, description: s.description, page_date: s.pageDate, available_before_candle: s.beforeCandle })) } }) };

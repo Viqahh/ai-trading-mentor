@@ -251,7 +251,10 @@ test("TradingView widget: native symbol search and timeframe only, typing never 
   await expect(tv.getByText("Untuk dibahas dengan mentor, unggah screenshot chart.")).toBeVisible();
   await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("symbol", "BINANCE:BTCUSDT");
   await expect(tv.locator("tv-advanced-chart")).toHaveAttribute("allow-symbol-change", ""); // the widget's own symbol search
-  await expect(tv.getByRole("combobox")).toHaveCount(0); // no outside symbol/timeframe list that could go stale
+  // No outside symbol/timeframe list that could go stale: the only select is the D-94 display-zone control.
+  await expect(tv.getByRole("combobox")).toHaveCount(1);
+  await expect(tv.getByRole("combobox", { name: "Zona waktu chart" })).toHaveCount(1);
+  await expect(tv.getByRole("combobox", { name: "Zona waktu chart" }).locator("option")).toHaveText(["UTC", "WIB (UTC+7)", "WITA (UTC+8)", "WIT (UTC+9)"]);
   await expect.poll(() => tvCreated(page)).toBe(1);
   await expect(tv.getByRole("status")).toHaveCount(0); // loading cleared by the ready event
   const card = panel(page).getByLabel("Konteks aktif");

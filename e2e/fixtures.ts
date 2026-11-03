@@ -14,6 +14,8 @@ const STUB = `window.__tvEmit = (k) => document.querySelectorAll("tv-advanced-ch
   ? new CustomEvent("tv-widget-ready", { bubbles: true, composed: true })
   : new CustomEvent("tv-widget-error", { bubbles: true, composed: true, detail: { type: "no-data" } })));
 customElements.define("tv-advanced-chart", class extends HTMLElement {
+  static observedAttributes = ["timezone"];
+  attributeChangedCallback(n, o, v) { (window.__tvTz = window.__tvTz || []).push(v); }
   connectedCallback() { window.__tvCreated = (window.__tvCreated || 0) + 1; this.shadowRoot || this.attachShadow({ mode: "open" }); this.render(); }
   render() {
     this.shadowRoot.textContent = "TV-STUB " + this.getAttribute("symbol") + " " + this.getAttribute("interval");

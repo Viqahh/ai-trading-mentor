@@ -443,6 +443,32 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       expect(done.state.pending).toBeNull();
     });
 
+    it("D-94 repro 44cef06f/94ae19b2: exact message, claim BTC vs label BTCUSD, RESOLVE LABEL → asks only the year; '2026' searches; a concept question stays a lesson without 'no news access'", async () => {
+      const { conv, att } = await setup();
+      const search = vi.fn(async (q: string) => source(q));
+      const M = "kenapa terjaid penurunan pada bitcoin di tanggal 29 october jam 20.00 utc?";
+      const env = await runTurn(db, A, conv, await body(conv, att, { message: M, contexts: sel(att, { user_symbol: "BTC" }) }), { ...deps(provider("BTCUSD").p), newsSearch: search });
+      expect([env.state.pending?.kind, env.state.pending?.conflicts?.[0].label_text]).toEqual(["METADATA", "BTCUSD"]);
+      const pr = provider("BTCUSD");
+      const resolved = await runTurn(db, A, conv, await body(conv, att, { action: "RESOLVE_IMAGE_METADATA", message: "",
+        resolution: { observation_id: env.state.pending!.conflicts![0].observation_id, choices: [{ field: "symbol", choice: "LABEL" }] } }), { ...deps(pr.p), newsSearch: search });
+      expect([resolved.status, resolved.content!.follow_up, search.mock.calls.length, pr.seen]).toEqual(["NEEDS_CONTEXT", "Tanggal itu tahun berapa?", 0, []]);
+      const year = provider("BTCUSD");
+      const found = await runTurn(db, A, conv, await body(conv, att, { message: "2026" }), { ...deps(year.p), newsSearch: search });
+      expect([search.mock.calls.map((c) => c[0]), found.news?.candleTime, found.news?.instrument, year.seen, found.state.pending?.kind])
+        .toEqual([["Bitcoin BTC 2026-10-29 market announcement news"], "2026-10-29T20:00:00.000Z", "BTCUSD", ["SYNTH"], undefined]);
+      // Concept control (text): no search; the tutor prompt with news on does not claim news is unavailable.
+      const t = await createConversation(db, A);
+      const systems: string[] = [];
+      const tutorOnly: Provider = async (r) => { systems.push(r.system); return { text: LESSON, inputTokens: 1, outputTokens: 1, diag: { model: r.model, interaction_status: "completed", http_status: 200, error_codes: null, input_tokens: 1, output_tokens: 1, thought_tokens: null, output_present: true, continuation_token_present: false } }; };
+      search.mockClear();
+      const lesson = await runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message: "kenapa breakout gagal menyebabkan penurunan?", contexts: [],
+        expected_state_version: await version(t.conversation_id), preferences_revision: 0 }, { ...deps(tutorOnly), newsSearch: search });
+      expect([lesson.status, lesson.news, search.mock.calls.length, systems.length]).toEqual(["COMPLETED", undefined, 0, 1]);
+      expect(systems[0]).not.toContain("tidak punya akses berita");
+      expect(systems[0]).toContain("jangan menyebut fitur berita tidak tersedia");
+    });
+
     // Codex HOLD on a1123c0: the original message itself names BTC; the user's resolution must still win on that message.
     it.each([["LABEL", "Ethereum ETH"], ["CLAIM", "Bitcoin BTC"], ["UNKNOWN", null]] as const)("image: message names BTC, RESOLVE %s → resolution wins on the original message", async (choice, asset) => {
       const { conv, att } = await setup();

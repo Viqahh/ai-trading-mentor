@@ -1,3 +1,6 @@
+## D-94 routing bahasa alami + zona chart — review (3 November 2026)
+Review diff (spec NEWS-SEARCH). Setelah rilis, smoke atas izin owner sebelum/sesudah keputusan expiry AI Production (4 Nov 11:22 UTC): pesan persis "kenapa terjadi penurunan pada bitcoin di tanggal 29 october jam 20.00 utc?" dengan gambar BTC → klarifikasi tahun → "2026" → sumber; ganti zona chart di desktop/HP tanpa kehilangan draft/gambar.
+
 ## D-94 koreksi smoke dirilis — smoke ulang BTC (3 November 2026)
 Canonical `dpl_2RZL3hny…` (source `851b5f6`, flag `on`; STATUS). Smoke ulang atas izin owner, sebelum expiry AI Production **4 Nov 11:22 UTC**: gambar BTC + "Ada berita apa terkait BTC pada <tanggal> jam <hh:mm> UTC?" → ringkasan bersumber (tanpa fallback "Angka 09:30"), beranda/quote berlabel "tidak dipakai di ringkasan", cuplikan tanpa markup, tanggal tanpa zona tidak "sebelum candle". Estimasi ≤USD0,1624 model (reservasi) + USD0,005 Brave. Perpanjangan expiry adalah keputusan owner terpisah.
 

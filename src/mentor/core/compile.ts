@@ -27,7 +27,15 @@ import { imageRef } from "./validate";
 // ta2-p13 / ta3-p18 (D-90, Smartin UAT fae29d65): the intro of "Latihan berikutnya" stated "area, bukan satu angka" and the question
 // asked "angka atau area?"; a hint gave the rule that maps the situation to the answer. Practice now tests applying the concept to
 // a new situation; intro and hints never state the principle that answers the task.
-export const PROMPT_VERSION = "ta2-p13"; // ta2-p6: D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
+// ta2-p14 / ta3-p19 (D-94, Production 17f70c30 + 94ae19b2): with news search on, rule 8 no longer says the mentor has no news
+// access at all; it says the app searches only for an event question with asset, full date (year), clock and zone, and asks
+// the user to write those. With the flag off, rule 8 is unchanged.
+export const PROMPT_VERSION = "ta2-p14"; // ta2-p6: D-61 review: Guide questions must be assessable (Guide start/answers only; ta2-p5 also hit EXPLAIN_DIRECTLY); keeps ta2-p4 (D-53) rules
+
+/** D-94: rule 8 when the app's news search is on (deployment flag); the turn's own answer still uses no news. */
+export const newsRule8 = (policy: string, newsEnabled?: boolean) => !newsEnabled ? policy : policy
+  .replace("Mentor tidak punya akses berita, kalender ekonomi, data on-chain/order book, harga live atau sumber eksternal lain, dan tidak melihat widget chart TradingView di aplikasi (hanya tampilan untuk user).", "Jawaban mentor sendiri tidak memakai berita, kalender ekonomi, data on-chain/order book, harga live atau sumber eksternal lain, dan tidak melihat widget chart TradingView di aplikasi (hanya tampilan untuk user). Aplikasi bisa mencari berita hanya untuk pertanyaan kejadian yang menyebut aset, tanggal lengkap dengan tahun, jam dan zona waktu; jangan menyebut fitur berita tidak tersedia.")
+  .replace("sarankan user memeriksa berita atau kalender ekonomi untuk waktu dan zona waktu yang sama.", "sarankan user menulis ulang pertanyaannya dengan aset, tanggal lengkap dengan tahun, jam dan zona waktu agar pencarian berita aplikasi dapat dicoba.");
 
 const STYLE = {
   simple: "Bahasa sederhana, hindari jargon; jelaskan setiap istilah baru.",
@@ -211,9 +219,10 @@ export function buildPrompt(a: {
   lessons: Lesson[];
   history: HistoryItem[];
   snapshot?: HistoricalSnapshot | null;
+  /** D-94: the deployment's news search is on (rule 8 variant) */ newsEnabled?: boolean;
 }): { system: string; input: string } {
   const mode = effectiveAction(a.state, a.action);
-  let policy = POLICY;
+  let policy = newsRule8(POLICY, a.newsEnabled);
   if (a.snapshot) policy = policy
     .replace("3. Tidak ada chart pada percakapan ini. Jangan menyebut harga, level, indikator, symbol, timeframe, atau waktu chart seolah-olah terlihat. Jangan mengklaim data live.",
       "3. Hanya snapshot chart dalam DATA yang tersedia. Ini historical execution ratio satu pool, bukan live, spot market atau signal. Angka chart wajib cite evidence_ref snapshot yang sama. OBSERVATION wajib context_id dan bukti. Reference pendidikan bukan support/resistance approved. Fees/slippage/rounding dan chain completeness belum terverifikasi membatasi interpretasi. RSI/ATR tidak tersedia. Kondisi masa depan gunakan SCENARIO/INVALIDATION dengan 'jika', bukan fakta saat ini. Contoh angka pendidikan hanya di SCENARIO/LEARNING_NOTE berlabel 'contoh hipotetis' tanpa referensi/context chart.")
@@ -268,7 +277,7 @@ export function buildPrompt(a: {
 // the reviewed-image branches are byte-identical to ta3-p10.
 // ta3-p12 (D-68): POLICY gains PEMAHAMAN PESAN/BENTUK JAWABAN (shared with ta2-p7); axisLabelRule asks for a screenshot only when
 // the question needs price levels or times, or is a general explanation (trial: "apa maksudnya 1d" got an unrelated screenshot request).
-export const IMAGE_PROMPT_VERSION = "ta3-p18";
+export const IMAGE_PROMPT_VERSION = "ta3-p19";
 // ta3-o3 (REAL_IMAGE_EVAL R06/R08): PRICE_AXIS only on the price scale; bid/ask box prices = PRICE_TAG; spread/OHLC/volume header = OTHER;
 // several main chart panels → needs_clarification + uncertainty (indicator/volume panels are not main panels). Schema unchanged.
 // ta3-o4 (D-68, OWNER-TRIAL R01 "dimana stop loss gambar ini?": Sol hit max_output_tokens 2000 → FAILED): dataset observations were
@@ -325,10 +334,11 @@ export function buildImagePrompt(a: {
   context: ImageContext; userClaimed: { symbol: string | null; timeframe: string | null };
   observationId: string; observation: ImageObservation; confirmedLabelIds: string[]; resolutions: MetadataResolution[];
   /** D-66: not the reviewed clear fixture (decided from the image hash by the caller) */ qualitative: boolean;
+  /** D-94: the deployment's news search is on (rule 8 variant) */ newsEnabled?: boolean;
 }): { system: string; input: string } {
   const mode = effectiveAction(a.state, a.action);
   const ref = imageRef;
-  const policy = POLICY
+  const policy = newsRule8(POLICY, a.newsEnabled)
     .replace("3. Tidak ada chart pada percakapan ini. Jangan menyebut harga, level, indikator, symbol, timeframe, atau waktu chart seolah-olah terlihat. Jangan mengklaim data live.", IMAGE_RULE_3)
     .replace("- evidence_refs hanya boleh berisi id dari lessons di DATA; jika tidak memakai materi, kosongkan (jawaban dianggap penjelasan umum).",
       "- evidence_refs hanya id lesson approved atau ref gambar dalam DATA (format img:obs-<n> atau img:lbl-<n>). Jangan membuat ref lain. Ref dan id teknis (mis. img:lbl-7, img:obs-2, lbl-7, obs-2) hanya ditulis sebagai nilai di array evidence_refs, tidak pernah di text, follow_up atau uncertainties; mengutip bukti berarti mengisi evidence_refs, bukan menulis nama ref di kalimat.")

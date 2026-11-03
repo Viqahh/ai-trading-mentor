@@ -1,5 +1,5 @@
 "use client";
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTheme } from "./Appearance";
 
 // D-86: the official free TradingView Advanced Chart web component, for viewing only. The mentor never reads it: no candles,
@@ -35,7 +35,19 @@ function loadModule(): Promise<void> {
   return loading;
 }
 
+// D-94: display zone of the widget only (the module's own timezone attribute, applied live on the same element; checked on
+// the real widget 3 Nov 2026). It is never the zone of a question or of an uploaded screenshot. Stored per browser.
+const ZONES = [["UTC", "Etc/UTC", "UTC"], ["WIB", "Asia/Jakarta", "WIB (UTC+7)"], ["WITA", "Asia/Makassar", "WITA (UTC+8)"], ["WIT", "Asia/Jayapura", "WIT (UTC+9)"]] as const;
+type Zone = (typeof ZONES)[number][0];
+const ZONE_KEY = "aurum.chartZone";
+let memoryZone: Zone = "UTC"; // when storage is unavailable
+const isZone = (z: unknown): z is Zone => ZONES.some(([k]) => k === z);
+const readZone = (): Zone => { try { const z = localStorage.getItem(ZONE_KEY); return isZone(z) ? z : memoryZone; } catch { return memoryZone; } };
+const subscribeZone = (cb: () => void) => { addEventListener("aurum-chart-zone", cb); addEventListener("storage", cb); return () => { removeEventListener("aurum-chart-zone", cb); removeEventListener("storage", cb); }; };
+const pickZone = (z: Zone) => { memoryZone = z; try { localStorage.setItem(ZONE_KEY, z); } catch { /* memory only */ } dispatchEvent(new Event("aurum-chart-zone")); };
+
 function TradingViewChart() {
+  const zone = useSyncExternalStore(subscribeZone, readZone, () => "UTC" as Zone);
   const [status, setStatus] = useState<"loading" | "ready" | "failed" | "data-error">("loading");
   const frame = useRef<HTMLDivElement>(null);
   const theme = useTheme(); // D-92: the module's own theme attribute (light | dark) on the same element; no remount
@@ -58,6 +70,13 @@ function TradingViewChart() {
   return (
     <section className="tv" aria-label="Chart TradingView">
       <p className="tv-note small">Cari simbol dan pilih timeframe langsung di widget. Hanya tampilan; mentor tidak membaca widget ini. Untuk dibahas dengan mentor, unggah screenshot chart.</p>
+      <div className="tv-zone small">
+        <label htmlFor="tv-zone">Zona waktu chart</label>
+        <select id="tv-zone" value={zone} onChange={(e) => isZone(e.target.value) && pickZone(e.target.value)} aria-describedby="tv-zone-note">
+          {ZONES.map(([k, , label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+        <span id="tv-zone-note" className="muted">Hanya tampilan widget. Screenshot dan pertanyaanmu tetap memakai zona yang kamu tulis.</span>
+      </div>
       {status === "loading" && <p className="small muted" role="status">Menyiapkan widget TradingView…</p>}
       {status === "failed" && <p className="tv-failed" role="status">Chart TradingView gagal dimuat (jaringan, pemblokir konten, atau data simbol tidak tersedia). Chat dan upload screenshot tetap bisa dipakai.</p>}
       {status === "data-error" && (
@@ -68,8 +87,9 @@ function TradingViewChart() {
       )}
       <div className="tv-frame" ref={frame}>
         {/* Symbol search and timeframe are the widget's own native controls (allow-symbol-change → allow_symbol_change in the
-            module); the start values never change, so the element is never recreated by re-renders nor removed on error. */}
-        <tv-advanced-chart symbol="BINANCE:BTCUSDT" interval="60" timezone="Etc/UTC" theme={theme} chart-type="candles" allow-symbol-change="" />
+            module); symbol/interval never change, so the element is never recreated by re-renders nor removed on error. Theme and
+            timezone change as attributes on the same element. */}
+        <tv-advanced-chart symbol="BINANCE:BTCUSDT" interval="60" timezone={ZONES.find(([k]) => k === zone)![1]} theme={theme} chart-type="candles" allow-symbol-change="" />
       </div>
     </section>
   );

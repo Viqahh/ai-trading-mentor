@@ -74,7 +74,7 @@ export function extractFields(text: string): Extracted {
   rest = rest.replace(/\b20\d{2}-\d{2}-\d{2}\b/g, " ").replace(/\b20\d{2}\b/g, " ");
   // A clock with minutes is a 24-hour clock ("20.00", "08:30"); a bare hour 1–12 needs pagi/siang/sore/malam/am/pm.
   const clocks: string[] = [], halves: number[] = [];
-  for (const m of rest.matchAll(/\b(?:jam|pukul|at)\s*(\d{1,2})(?:[:.](\d{2}))?(?:\s*(pagi|siang|sore|malam|am|pm))?\b|\b(\d{1,2})[:.](\d{2})(?:\s*(pagi|siang|sore|malam|am|pm))?\b/gi)) {
+  for (const m of rest.matchAll(/\b(?:jam|pukul|at)\s*(\d{1,2})(?:[:.](\d{2}))?(?:\s*(dini hari|pagi|siang|sore|malam|am|pm))?\b|\b(\d{1,2})[:.](\d{2})(?:\s*(dini hari|pagi|siang|sore|malam|am|pm))?\b/gi)) {
     const h = Number(m[1] ?? m[4]), mi = m[2] ?? m[5], half = (m[3] ?? m[6])?.toLowerCase();
     if (h > 23 || Number(mi ?? 0) > 59) continue;
     if (half) { const hh = to24(h, half); if (hh !== null) clocks.push(hhmm(hh, Number(mi ?? 0))); continue; }
@@ -83,14 +83,24 @@ export function extractFields(text: string): Extracted {
   const clock = one(clocks), half12 = one(halves);
   if (clock === null || half12 === null || (clock && half12 !== undefined)) out.ambiguous ??= "jam";
   else if (clock) out.clock = clock; else if (half12 !== undefined) out.clockHour12 = half12;
-  const alone = rest.match(/\b(pagi|siang|sore|malam|am|pm)\b/i)?.[1];
+  const alone = rest.match(/\b(dini hari|pagi|siang|sore|malam|am|pm)\b/i)?.[1];
   if (alone && !clocks.length && !halves.length) out.meridiem = alone.toLowerCase(); // "malam" answering "pagi atau malam?"
   return out;
 }
+/** The two readings of a bare hour, each with a label whose answer maps back to exactly that value (to24). */
+export function halfDayOptions(h: number): [string, string][] {
+  const labels = h === 12 ? ["siang", "malam"] : h <= 5 ? ["dini hari", h <= 2 ? "siang" : "sore"] : ["pagi", "malam"];
+  return labels.map((l) => [l, hhmm(to24(h, l)!, 0)] as [string, string]);
+}
+const halfDayQuestion = (h: number) => { const [[a, x], [b, y]] = halfDayOptions(h); return `Jam ${h} itu ${a} (${x}) atau ${b} (${y})?`; };
 const MONTHS = "jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec";
 const hhmm = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-/** pagi/am 1–11 as is (12 → 00); siang below 11 → +12; sore/pm/malam 1–11 → +12 (malam before 6 stays night-early, 12 → 00). */
+/**
+ * pagi/am 1–11 as is (12 → 00); dini hari 1–5 as is (12 → 00); siang below 11 → +12; sore/pm 1–11 → +12; malam 6–11 → +12,
+ * 1–5 stays early night ("jam 1 malam" = 01:00), 12 → 00. HALF_DAY offers only labels that map back to the value shown.
+ */
 function to24(h: number, half: string): number | null {
+  if (half === "dini hari") return h === 12 ? 0 : h <= 5 ? h : null;
   if (h > 12) return half === "malam" || half === "sore" || half === "pm" || half === "siang" ? h : null;
   if (half === "pagi" || half === "am") return h === 12 ? 0 : h;
   if (half === "siang") return h < 11 ? h + 12 : h;
@@ -126,8 +136,7 @@ function finish(f: Extracted, request: NewsRequest): NewsPlan {
   if (!date || !safeDate(date)) return ask("Tanggal candle atau peristiwa yang kamu maksud kapan?");
   const clock = f.clock ?? (f.clockHour12 !== undefined && f.meridiem ? (() => { const h = to24(f.clockHour12!, f.meridiem!); return h === null ? undefined : hhmm(h, 0); })() : undefined);
   if (!clock && f.clockHour12 !== undefined)
-    return ask(f.clockHour12 === 12 ? "Jam 12 itu siang (12:00) atau malam (00:00)?" // the answer "siang"/"malam" maps the same way (to24)
-      : `Jam ${f.clockHour12} itu pagi (${hhmm(f.clockHour12, 0)}) atau malam (${hhmm(f.clockHour12 + 12, 0)})?`);
+    return ask(halfDayQuestion(f.clockHour12));
   if (!clock) return ask("Jam candle yang kamu maksud berapa?");
   if (f.badZone) return ask(`Offset zona waktu "${f.badZone}" tidak didukung. Tulis jamnya dalam UTC atau WIB.`);
   if (f.zoneMinutes === undefined) return ask("Zona waktu jam candle itu apa (misalnya UTC atau WIB)?");

@@ -158,3 +158,30 @@ describe("continuation corrections replace the older form of a field (review of 
     expect([extractFields("jam 12 siang").clock, extractFields("jam 12 malam").clock]).toEqual(["12:00", "00:00"]);
   });
 });
+
+describe("bare hours 1–12: the offered labels, their values and the reply agree (review of ab5f68e)", () => {
+  const BASE = "Ada berita apa soal BTC 2026-10-28 jam";
+  const EXPECTED: Record<number, string> = {
+    1: "Jam 1 itu dini hari (01:00) atau siang (13:00)?", 2: "Jam 2 itu dini hari (02:00) atau siang (14:00)?", 3: "Jam 3 itu dini hari (03:00) atau sore (15:00)?",
+    4: "Jam 4 itu dini hari (04:00) atau sore (16:00)?", 5: "Jam 5 itu dini hari (05:00) atau sore (17:00)?", 6: "Jam 6 itu pagi (06:00) atau malam (18:00)?",
+    7: "Jam 7 itu pagi (07:00) atau malam (19:00)?", 8: "Jam 8 itu pagi (08:00) atau malam (20:00)?", 9: "Jam 9 itu pagi (09:00) atau malam (21:00)?",
+    10: "Jam 10 itu pagi (10:00) atau malam (22:00)?", 11: "Jam 11 itu pagi (11:00) atau malam (23:00)?", 12: "Jam 12 itu siang (12:00) atau malam (00:00)?",
+  };
+  it.each(Array.from({ length: 12 }, (_, i) => i + 1))("jam %i", (h) => {
+    const ask = routeNews(`${BASE} ${h} UTC?`)!;
+    expect(ask).toMatchObject({ clarify: EXPECTED[h] });
+    const offered = [...("clarify" in ask ? ask.clarify : "").matchAll(/(dini hari|pagi|siang|sore|malam) \((\d{2}:\d{2})\)/g)].map((m) => [m[1], m[2]]);
+    expect(offered).toHaveLength(2);
+    for (const [label, value] of offered) {
+      expect(routeNews(label, { prior: ask.request })).toMatchObject({ candleTime: `2026-10-28T${value}:00.000Z` }); // the reply
+      expect(routeNews(`${BASE} ${h} ${label} UTC?`)).toMatchObject({ candleTime: `2026-10-28T${value}:00.000Z` }); // the first message
+      expect(routeNews(value, { prior: ask.request })).toMatchObject({ candleTime: `2026-10-28T${value}:00.000Z` }); // a 24-hour reply
+    }
+  });
+  it("'jam 1 malam' stays 01:00 (not bent to match a label); the old pairing that produced it is no longer offered", () => {
+    expect(extractFields("jam 1 malam").clock).toBe("01:00");
+    expect(extractFields("jam 1 dini hari").clock).toBe("01:00");
+    expect(extractFields("jam 1 siang").clock).toBe("13:00");
+    expect(routeNews(`${BASE} 1 UTC?`)).not.toMatchObject({ clarify: expect.stringContaining("malam (13:00)") });
+  });
+});

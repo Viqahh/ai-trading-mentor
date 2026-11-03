@@ -469,6 +469,30 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       expect(systems[0]).toContain("jangan menyebut fitur berita tidak tersedia");
     });
 
+    it("review of ecf1e66 (text, sequential runTurn): '29 Oktober, UTC' searches the 29th; 'jam 8 UTC' asks pagi/malam then 'malam' is 20:00; jam 12 siang/malam", async () => {
+      const turn = async (conv: string, message: string, search: ReturnType<typeof vi.fn>) => {
+        const pr = provider();
+        const env = await runTurn(db, A, conv, { client_turn_id: crypto.randomUUID(), action: "ASK", message, contexts: [],
+          expected_state_version: await version(conv), preferences_revision: 0 }, { ...deps(pr.p), newsSearch: search as never });
+        return { env, calls: pr.seen };
+      };
+      const run = async (steps: string[]) => {
+        const c = (await createConversation(db, A)).conversation_id;
+        const search = vi.fn(async (q: string) => source(q));
+        const out = [];
+        for (const m of steps) out.push(await turn(c, m, search));
+        return { out, searches: search.mock.calls.map((x) => x[0]) };
+      };
+      const day = await run(["Ada berita apa soal BTC 2026-10-28 jam 09:30?", "29 Oktober, UTC"]);
+      expect([day.out[0].env.content!.follow_up, day.searches, day.out[1].env.news?.candleTime]).toEqual([
+        "Zona waktu jam candle itu apa (misalnya UTC atau WIB)?", ["Bitcoin BTC 2026-10-29 market announcement news"], "2026-10-29T09:30:00.000Z"]);
+      const hour = await run(["Ada berita apa soal BTC 2026-10-28 jam 09:30?", "jam 8 UTC", "malam"]);
+      expect([hour.out[1].env.content!.follow_up, hour.out[1].calls, hour.searches, hour.out[2].env.news?.candleTime]).toEqual([
+        "Jam 8 itu pagi (08:00) atau malam (20:00)?", [], ["Bitcoin BTC 2026-10-28 market announcement news"], "2026-10-28T20:00:00.000Z"]);
+      const noon = await run(["Ada berita apa soal BTC 2026-10-28 jam 12 UTC?", "malam"]);
+      expect([noon.out[0].env.content!.follow_up, noon.out[1].env.news?.candleTime]).toEqual(["Jam 12 itu siang (12:00) atau malam (00:00)?", "2026-10-28T00:00:00.000Z"]);
+    });
+
     // Codex HOLD on a1123c0: the original message itself names BTC; the user's resolution must still win on that message.
     it.each([["LABEL", "Ethereum ETH"], ["CLAIM", "Bitcoin BTC"], ["UNKNOWN", null]] as const)("image: message names BTC, RESOLVE %s → resolution wins on the original message", async (choice, asset) => {
       const { conv, att } = await setup();

@@ -134,3 +134,27 @@ describe("rule 8 follows the news flag (ta2-p14 / ta3-p19)", () => {
     expect(newsRule8("x", true)).toBe("x");
   });
 });
+
+describe("continuation corrections replace the older form of a field (review of ecf1e66)", () => {
+  const prior = routeNews("Ada berita apa soal BTC 2026-10-28 jam 09:30?")!; // asks the zone
+  it("a corrected day/month replaces the full date (year kept from this request); a new year alone replaces it too", () => {
+    expect(prior).toMatchObject({ clarify: "Zona waktu jam candle itu apa (misalnya UTC atau WIB)?", request: { fields: { date: "2026-10-28", clock: "09:30" } } });
+    expect(routeNews("29 Oktober, UTC", { prior: prior.request })).toMatchObject({ query: "Bitcoin BTC 2026-10-29 market announcement news", candleTime: "2026-10-29T09:30:00.000Z" });
+    expect(routeNews("2025, UTC", { prior: prior.request })).toMatchObject({ candleTime: "2025-10-28T09:30:00.000Z" });
+    expect(routeNews("29 Oktober 2027 UTC", { prior: prior.request })).toMatchObject({ candleTime: "2027-10-29T09:30:00.000Z" });
+  });
+  it("a bare hour replaces the exact clock and asks pagi/malam instead of keeping 09:30", () => {
+    const eight = routeNews("jam 8 UTC", { prior: prior.request })!;
+    expect(eight).toMatchObject({ clarify: "Jam 8 itu pagi (08:00) atau malam (20:00)?" });
+    expect(eight.request.fields.clock).toBeUndefined();
+    expect(routeNews("malam", { prior: eight.request })).toMatchObject({ candleTime: "2026-10-28T20:00:00.000Z" });
+    expect(routeNews("jam 21:15", { prior: eight.request })).toMatchObject({ candleTime: "2026-10-28T21:15:00.000Z" });
+  });
+  it("jam 12: siang = 12:00, malam = 00:00, and the answer maps the same way", () => {
+    const twelve = routeNews("Ada berita apa soal BTC 2026-10-28 jam 12 UTC?")!;
+    expect(twelve).toMatchObject({ clarify: "Jam 12 itu siang (12:00) atau malam (00:00)?" });
+    expect(routeNews("siang", { prior: twelve.request })).toMatchObject({ candleTime: "2026-10-28T12:00:00.000Z" });
+    expect(routeNews("malam", { prior: twelve.request })).toMatchObject({ candleTime: "2026-10-28T00:00:00.000Z" });
+    expect([extractFields("jam 12 siang").clock, extractFields("jam 12 malam").clock]).toEqual(["12:00", "00:00"]);
+  });
+});

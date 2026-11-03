@@ -126,7 +126,8 @@ function finish(f: Extracted, request: NewsRequest): NewsPlan {
   if (!date || !safeDate(date)) return ask("Tanggal candle atau peristiwa yang kamu maksud kapan?");
   const clock = f.clock ?? (f.clockHour12 !== undefined && f.meridiem ? (() => { const h = to24(f.clockHour12!, f.meridiem!); return h === null ? undefined : hhmm(h, 0); })() : undefined);
   if (!clock && f.clockHour12 !== undefined)
-    return ask(`Jam ${f.clockHour12} itu pagi (${hhmm(f.clockHour12 === 12 ? 0 : f.clockHour12, 0)}) atau malam (${hhmm(f.clockHour12 === 12 ? 12 : f.clockHour12 + 12, 0)})?`);
+    return ask(f.clockHour12 === 12 ? "Jam 12 itu siang (12:00) atau malam (00:00)?" // the answer "siang"/"malam" maps the same way (to24)
+      : `Jam ${f.clockHour12} itu pagi (${hhmm(f.clockHour12, 0)}) atau malam (${hhmm(f.clockHour12 + 12, 0)})?`);
   if (!clock) return ask("Jam candle yang kamu maksud berapa?");
   if (f.badZone) return ask(`Offset zona waktu "${f.badZone}" tidak didukung. Tulis jamnya dalam UTC atau WIB.`);
   if (f.zoneMinutes === undefined) return ask("Zona waktu jam candle itu apa (misalnya UTC atau WIB)?");
@@ -162,10 +163,17 @@ export function routeNews(message: string, o: { prior?: NewsRequest | null; symb
   const fields = { ...o.prior.fields, ...strip(own) };
   if (own.zoneMinutes !== undefined) delete fields.badZone;
   if (own.badZone) delete fields.zoneMinutes;
+  // A new value replaces every older form of the same field (review of ecf1e66): a corrected day/month replaces a full date
+  // (its year, stated earlier in this request, is kept unless a new year is given); a bare hour replaces an exact clock.
   if (own.date) { delete fields.monthDay; delete fields.year; }
-  if (own.monthDay && !own.year) delete fields.year;
+  if (own.monthDay) {
+    const priorYear = o.prior.fields.date?.slice(0, 4) ?? o.prior.fields.year;
+    delete fields.date;
+    if (own.year) fields.year = own.year; else if (priorYear) fields.year = priorYear; else delete fields.year;
+  }
+  if (own.year && !own.date && !own.monthDay && o.prior.fields.date) { fields.monthDay = o.prior.fields.date.slice(5); delete fields.date; }
   if (own.clock) { delete fields.clockHour12; delete fields.meridiem; }
-  if (own.clockHour12 !== undefined && !own.meridiem) delete fields.meridiem;
+  if (own.clockHour12 !== undefined) { delete fields.clock; if (!own.meridiem) delete fields.meridiem; }
   if (own.asset) delete fields.instrument;
   return finish({ ...fields, ...(own.ambiguous ? { ambiguous: own.ambiguous } : {}) }, { message: o.prior.message, fields });
 }

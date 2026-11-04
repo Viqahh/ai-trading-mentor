@@ -1,3 +1,5 @@
+> **D-95 batas periode Production 21 hari, 4 November 2026 (belum diterapkan; menunggu review Codex).** Migration `20261104000001` hanya mengubah interval di `mentor_production_state`. AI Production tetap nonaktif (expired 4 Nov 11:22:37 UTC) sampai migration dan expiry 11 Nov 11:22:00 UTC diterapkan. Tanpa panggilan Brave/model.
+
 > **D-94 kegunaan routing berita dirilis ke Production, 4 November 2026 (flag berita tetap `on`, prompt `news-s4`).** Source `02c880f979b6f1343c2ec686a0459286d3c3a458` (Codex ACCEPT); [CI 41842245996](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41842245996) hijau attempt 1.
 > - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).
 > - Staged `--skip-domain` dari `git archive` SHA itu: `dpl_2hx8VAKAxx2QCjccRAmAVBvQF5D3` (`…-q8aubtp26-…`), Ready; 6 trace, audit 9 nilai / 741 file nihil; 150 file source identik hash Git, tanpa path privat. Canonical tetap `dpl_67gBpBnJ…` selama staged.

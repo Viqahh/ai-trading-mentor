@@ -78,7 +78,7 @@ Keputusan owner dicatat pada D-75 dan evals/openai-approval-production.json; akt
 | Batas | Keputusan |
 | --- | --- |
 | Pengguna | Satu akun owner terverifikasi pada Supabase Production baru |
-| Periode | 14 hari sejak aktivasi, tanpa perpanjangan otomatis |
+| Periode | 14 hari sejak aktivasi, tanpa perpanjangan otomatis; D-95: batas keras 21 hari, tiap perpanjangan keputusan owner |
 | AI agregat | Maksimum **USD5**, **250 HTTP**, **125 generation**; berhenti pada batas yang lebih dahulu tercapai |
 | Smoke rilis | Maksimum **40 HTTP / USD1**, bagian dari jatah di atas, bukan tambahan |
 | Per user per hari | Pertahankan baseline 30 turn, 20 upload, 10 analisis gambar |

@@ -137,13 +137,32 @@ describe("Production budget with real additive SQL", () => {
     ["kill switch", "enabled=false", "DISABLED"],
     ["expired", "production_expires_at=now()-interval '1 second'", "DISABLED"],
     ["not started", "production_activated_at=now()+interval '1 hour'", "DISABLED"],
-    ["over 14 days", "production_expires_at=now()+interval '15 days'", "DISABLED"],
+    ["over 21 days", "production_expires_at=production_activated_at+interval '21 days 1 second'", "DISABLED"],
   ])("rechecks %s before every HTTP of both accounts, with no ledger line", async (_label, change, result) => {
     await consent(sup);
     await pg.exec(`update mentor_ai_scopes set ${change} where prefix='OWNER-PRODUCTION'`);
     expect(await reserve()).toBe(result);
     expect(await asSup()).toBe(result);
     expect(await consent(other)).toBe("MEMBER");
+    expect(await http()).toBe(0);
+  });
+  it("D-95: an expiry up to 21 days from activation is active for both accounts; the usage and limits stay as they were", async () => {
+    await consent(sup);
+    expect(await reserve()).toBe("OK");
+    const before = await state();
+    // As in Production: activated 14 days ago, expiry moved on by an explicit update, activation untouched.
+    await pg.exec(`update mentor_ai_scopes set production_activated_at=now()-interval '14 days', production_expires_at=now()+interval '7 days' where prefix='OWNER-PRODUCTION'`);
+    const after = await state();
+    expect(after).toMatchObject({ enabled: true, http: before!.http, generations: before!.generations, committed: before!.committed, max_http: 250, max_generations: 125, max_usd: 5 });
+    expect(await reserve()).toBe("OK");
+    expect(await asSup()).toBe("OK");
+  });
+  it("D-95: nothing extends by itself: a passed expiry stays off within the 21 days, and the limit does not move the expiry", async () => {
+    await pg.exec(`update mentor_ai_scopes set production_activated_at=now()-interval '14 days', production_expires_at=now()-interval '1 second' where prefix='OWNER-PRODUCTION'`);
+    expect(await state()).toMatchObject({ enabled: false });
+    expect(await reserve()).toBe("DISABLED");
+    const { rows } = await pg.query<{ past: boolean }>("select production_expires_at < now() past from mentor_ai_scopes where prefix='OWNER-PRODUCTION'");
+    expect(rows[0].past).toBe(true);
     expect(await http()).toBe(0);
   });
   it("rejects a foreign conversation, unknown unit and invalid limits", async () => {

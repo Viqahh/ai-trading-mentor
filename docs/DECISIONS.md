@@ -1,3 +1,7 @@
+# D-95 — batas periode Production 21 hari (4 November 2026, menunggu review)
+
+Owner menyetujui perpanjangan AI Production sampai 11 November 2026 11:22:00 UTC. `mentor_production_state` membatasi expiry paling lama 14 hari sejak aktivasi, sehingga mengubah expiry saja membuat akses tetap nonaktif. Owner memilih menaikkan batas menjadi 21 hari lewat migration; menggeser aktivasi atau menghapus batas ditolak. Ini mengganti angka 14 hari dari D-74; total USD5 / 250 HTTP / 125 generation dan seluruh pemakaian tercatat tetap. Tidak ada perpanjangan otomatis; expiry berubah hanya lewat keputusan owner. Teks persetujuan awal di `evals/openai-approval-production.json` adalah catatan sejarah D-74 dan tidak diubah.
+
 # D-94 — Pencarian berita sesuai pertanyaan (28 Oktober 2026, persiapan review)
 - Permintaan owner memperluas batas PRD §6 untuk pertanyaan penyebab pergerakan pada waktu tertentu. Tetap tutor, bukan feed/signal. Satu adapter Brave Search Web, satu request maksimal per turn, hanya saat intent berita dan identitas aset/waktu cukup; hasil adalah data tidak tepercaya. Tidak memakai browsing milik Codex di runtime.
 - Tarif Search yang diperiksa pada dokumentasi resmi Brave: USD5/1.000 request; kredit USD5/bulan (sekitar 1.000 request), tanpa paket gratis mandiri. Aktivasi meminta kartu, prepay USD0 tersedia. Tidak ada pendaftaran, pembelian, aktivasi billing, key atau panggilan berbayar dalam perubahan ini. Search adalah biaya **terpisah** dari ledger OpenAI Production dan perlu batas penggunaan di dashboard sebelum diaktifkan.

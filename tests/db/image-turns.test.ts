@@ -412,6 +412,28 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       expect(today.env.content!.uncertainties.join(" ")).toContain("dibaca menurut Asia/Jakarta");
     });
 
+    it("Codex HOLD of 5657551: across midnight the stored request keeps 'hari ini'; a new question uses the new date", async () => {
+      const t = await createConversation(db, A);
+      const search = vi.fn(async (q: string) => [{ ...source(q)[0], title: "Bitcoin report" }]);
+      const ask = async (message: string, at: string) => {
+        const pr = provider();
+        search.mockClear();
+        const env = await runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message, contexts: [],
+          expected_state_version: await version(t.conversation_id), preferences_revision: 0 }, { ...deps(pr.p), newsSearch: search, now: () => Date.parse(at) });
+        return { env, calls: pr.seen, searches: search.mock.calls.map((c) => c[0]) };
+      };
+      const asked = await ask("kenapa harga turun hari ini jam 9 pagi WIB", "2026-11-04T16:59:00Z");
+      expect([asked.env.status, asked.env.content!.follow_up, asked.env.news_request?.fields.todayAt]).toEqual(["NEEDS_CONTEXT", "Aset apa yang kamu maksud?", Date.parse("2026-11-04T16:59:00Z")]);
+      const btc = await ask("BTC", "2026-11-04T17:01:00Z");
+      expect([btc.env.status, btc.searches, btc.env.news?.candleTime, btc.calls]).toEqual(["COMPLETED", ["Bitcoin BTC 2026-11-04 market announcement news"], "2026-11-04T02:00:00.000Z", ["SYNTH"]]);
+      expect(btc.env.news).not.toHaveProperty("zoneAssumed"); // WIB was written
+      const fresh = await ask("kenapa BTC turun hari ini", "2026-11-04T17:02:00Z"); // control
+      expect([fresh.searches, fresh.env.news?.eventDay, fresh.env.news?.zoneAssumed]).toEqual([["Bitcoin BTC 2026-11-05 market announcement news"], { date: "2026-11-05", zoneMinutes: 420 }, true]);
+      const asked2 = await ask("kenapa harga turun hari ini", "2026-11-05T16:59:00Z");
+      const held = await ask("gold", "2026-11-05T17:01:00Z"); // the default zone stays an assumption, on the first date
+      expect([asked2.env.status, held.searches, held.env.news?.eventDay, held.env.news?.zoneAssumed]).toEqual(["NEEDS_CONTEXT", ["Gold XAU 2026-11-05 market announcement news"], { date: "2026-11-05", zoneMinutes: 420 }, true]);
+    });
+
     it("text: newest asset wins over history, a clarification continues on 'BTC', cache reuse, lessons untouched, no sources → no model call", async () => {
       const t = await createConversation(db, A);
       const search = vi.fn(async (q: string) => (q.includes("2026-10-29") ? [] : source(q)));

@@ -582,3 +582,56 @@ describe("news relevance and time basis (offline, no Brave or model)", () => {
     it.each(["Kenapa harga bisa turun?", "Apa itu support?", "Mengapa candle merah sering muncul?", "Kenapa bitcoin naik turun?", "Jelaskan arti gold standard"])("concept question stays with the mentor: %s", (m) => expect(route(m)).toBeNull());
   });
 });
+
+// Codex HOLD of 5657551: "hari ini" keeps the reference of the message that said it, across midnight.
+describe("'hari ini' is frozen across a clarification (offline, no Brave or model)", () => {
+  const BEFORE = Date.parse("2026-11-04T16:59:00Z"), AFTER = Date.parse("2026-11-04T17:01:00Z"); // 23:59 and 00:01 in Jakarta
+  const first = routeNews("kenapa harga turun hari ini jam 9 pagi WIB", { now: BEFORE }) as { clarify: string; request: NewsRequest };
+
+  it("the repro: the reply after midnight stays on 4 Nov and is not the future", () => {
+    expect(first).toMatchObject({ clarify: "Aset apa yang kamu maksud?", request: { fields: { today: true, todayAt: BEFORE, zoneMinutes: 420, clock: "09:00" } } });
+    const done = routeNews("BTC", { prior: first.request, now: AFTER }) as Extract<NewsPlan, { query: string }>;
+    expect(done).toMatchObject({ query: "Bitcoin BTC 2026-11-04 market announcement news", candleTime: "2026-11-04T02:00:00.000Z", request: { fields: { todayAt: BEFORE } } });
+    expect(done).not.toHaveProperty("zoneAssumed"); // WIB was written
+  });
+  it("control: a new 'hari ini' question after midnight uses the new date", () => {
+    expect(routeNews("kenapa BTC turun hari ini jam 9 pagi WIB", { prior: first.request, now: AFTER })).toMatchObject({ clarify: "Waktu itu belum terjadi hari ini. Jam berapa yang kamu maksud?" });
+    expect(routeNews("kenapa BTC turun hari ini", { now: AFTER })).toMatchObject({ query: "Bitcoin BTC 2026-11-05 market announcement news", eventDay: { date: "2026-11-05" } });
+    expect(routeNews("kenapa BTC turun hari ini", { now: BEFORE })).toMatchObject({ eventDay: { date: "2026-11-04" } });
+  });
+  it("the default zone stays an assumption after the reply; a zone given later is explicit and dates the same moment", () => {
+    const asked = routeNews("kenapa harga turun hari ini", { now: BEFORE }) as { request: NewsRequest };
+    expect(routeNews("BTC", { prior: asked.request, now: AFTER })).toMatchObject({ query: "Bitcoin BTC 2026-11-04 market announcement news", eventDay: { date: "2026-11-04", zoneMinutes: 420 }, zoneAssumed: true });
+    const inJayapura = routeNews("BTC WIT", { prior: asked.request, now: AFTER });
+    expect(inJayapura).toMatchObject({ eventDay: { date: "2026-11-05", zoneMinutes: 540 } }); // 16:59 UTC is already the 5th there
+    expect(inJayapura).not.toHaveProperty("zoneAssumed");
+    expect(routeNews("BTC UTC", { prior: asked.request, now: AFTER })).toMatchObject({ eventDay: { date: "2026-11-04", zoneMinutes: 0 } });
+  });
+  it("several clarifications keep it; a later bare hour is read as of the first message", () => {
+    const noon = Date.parse("2026-11-04T08:00:00Z"); // 15:00 WIB: 21:00 was still ahead
+    const asked = routeNews("berita hari ini jam 9", { now: noon }) as { request: NewsRequest };
+    expect(routeNews("BTC", { prior: asked.request, now: Date.parse("2026-11-04T18:00:00Z") })).toMatchObject({ query: "Bitcoin BTC 2026-11-04 market announcement news", candleTime: "2026-11-04T02:00:00.000Z" });
+    const a2 = routeNews("kenapa harga turun hari ini jam 8", { now: BEFORE }) as { request: NewsRequest };
+    const a3 = routeNews("gold", { prior: a2.request, now: AFTER }) as { clarify: string; request: NewsRequest };
+    expect(a3.clarify).toBe("Jam 8 itu pagi (08:00) atau malam (20:00)?");
+    expect(routeNews("malem", { prior: a3.request, now: AFTER + 60_000 })).toMatchObject({ candleTime: "2026-11-04T13:00:00.000Z", query: "Gold XAU 2026-11-04 market announcement news" });
+  });
+  it("the date changes only when the user corrects it", () => {
+    expect(routeNews("BTC 3 november 2026", { prior: first.request, now: AFTER })).toMatchObject({ query: "Bitcoin BTC 2026-11-03 market announcement news", candleTime: "2026-11-03T02:00:00.000Z" });
+    expect(routeNews("BTC 2026-11-02", { prior: first.request, now: AFTER })).toMatchObject({ candleTime: "2026-11-02T02:00:00.000Z" });
+    const moved = routeNews("hari ini", { prior: first.request, now: AFTER }) as { request: NewsRequest };
+    expect(moved.request.fields.todayAt).toBe(AFTER); // said again: the new moment
+    expect(routeNews("BTC 3 november", { prior: first.request, now: AFTER })).toMatchObject({ assumedYear: "2026", candleTime: "2026-11-03T02:00:00.000Z" });
+  });
+  it("an event day ends: a page after it is not inside, and a late reply does not use the 24-hour search", () => {
+    const asked = routeNews("kenapa harga turun hari ini", { now: BEFORE }) as { request: NewsRequest };
+    const p = routeNews("BTC", { prior: asked.request, now: AFTER }) as Extract<NewsPlan, { query: string }>;
+    const page = (d: string) => bindNews(p, [{ title: "Bitcoin report", url: "https://e.com/a", description: "", pageDate: d, beforeCandle: false }], false).sources[0].relevant;
+    expect([page("2026-11-04T16:58:00Z"), page("2026-11-04T17:00:30Z")]).toEqual([true, false]);
+    expect(p).not.toHaveProperty("freshness"); // past midnight the day no longer fits the last 24 hours
+    expect(routeNews("BTC", { prior: asked.request, now: BEFORE })).toMatchObject({ freshness: "pd" });
+    const late = routeNews("BTC", { prior: asked.request, now: Date.parse("2026-11-06T00:00:00Z") }) as Extract<NewsPlan, { query: string }>;
+    expect(late).toMatchObject({ query: "Bitcoin BTC 2026-11-04 market announcement news", eventDay: { date: "2026-11-04" }, latestHours: 24 });
+    expect(late).not.toHaveProperty("freshness"); // the date-based range of a dated query
+  });
+});

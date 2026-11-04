@@ -70,10 +70,10 @@ const MONTH: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, 
 /**
  * `monthDay`/`year`: a date written without its year (finish assumes the current year in Asia/Jakarta). `clockHour12`: "jam 8" without
  * pagi/malam waits for the half of the day. `instrument`: the pair as written (exchange, perpetual kept), from the message or image.
- * `oilUnclear`: "oil" without WTI or Brent. `latestHours`: a latest-news request and its window. `today`: "hari ini", dated in finish.
+ * `oilUnclear`: "oil" without WTI or Brent. `latestHours`: a latest-news request and its window. `today`: "hari ini", dated in finish from `todayAt`, the time of the message that said it (kept across clarifications).
  */
 export type NewsFields = { asset?: string; date?: string; monthDay?: string; year?: string; clock?: string; clockHour12?: number; meridiem?: string;
-  zoneMinutes?: number; badZone?: string; instrument?: string; oilUnclear?: boolean; latestHours?: number; today?: boolean };
+  zoneMinutes?: number; badZone?: string; instrument?: string; oilUnclear?: boolean; latestHours?: number; today?: boolean; todayAt?: number };
 type Extracted = NewsFields & { ambiguous?: "aset" | "tanggal" | "jam" | "zona waktu" };
 const one = <T>(xs: T[]): T | undefined | null => { const u = [...new Set(xs)]; return u.length > 1 ? null : u[0]; };
 /** Explicit values only; zone text is removed before reading the clock so "UTC+05:30" is never a clock. */
@@ -180,13 +180,14 @@ function finish(f: Extracted, request: NewsRequest, now: number): NewsPlan {
   // day, searched up to now: no candle time is made up.
   const today = f.today && !f.date && !f.monthDay;
   const zoneAssumed = today && f.zoneMinutes === undefined && !f.badZone;
+  const todayRef = f.todayAt ?? now;
   if (today && !f.badZone) {
-    const zone = f.zoneMinutes ?? JAKARTA_MINUTES, date = dayOf(now + zone * 60_000), start = Date.parse(`${date}T00:00:00Z`) - zone * 60_000;
-    if (!f.clock && f.clockHour12 === undefined) return { query: `${f.asset} ${date} market announcement news`, candleTime: new Date(now).toISOString(), request, freshness: "pd", windowStart: start,
-      latestHours: Math.max(1, Math.ceil((now - start) / 3_600_000)), eventDay: { date, zoneMinutes: zone }, ...(zoneAssumed ? { zoneAssumed } : {}) };
+    const zone = f.zoneMinutes ?? JAKARTA_MINUTES, date = dayOf(todayRef + zone * 60_000), start = Date.parse(`${date}T00:00:00Z`) - zone * 60_000;
+    if (!f.clock && f.clockHour12 === undefined) return { query: `${f.asset} ${date} market announcement news`, candleTime: new Date(now).toISOString(), request, windowStart: start,
+      ...(now - start <= DAY ? { freshness: "pd" } : {}), latestHours: Math.max(1, Math.min(24, Math.ceil((now - start) / 3_600_000))), eventDay: { date, zoneMinutes: zone }, ...(zoneAssumed ? { zoneAssumed } : {}) };
   }
   const assumedYear = !f.date && f.monthDay && !f.year ? jakartaYear(now) : undefined;
-  const date = today ? dayOf(now + (f.zoneMinutes ?? JAKARTA_MINUTES) * 60_000) : f.date ?? (f.monthDay ? `${f.year ?? assumedYear}-${f.monthDay}` : undefined);
+  const date = today ? dayOf(todayRef + (f.zoneMinutes ?? JAKARTA_MINUTES) * 60_000) : f.date ?? (f.monthDay ? `${f.year ?? assumedYear}-${f.monthDay}` : undefined);
   if (!date || !safeDate(date)) return ask("Tanggal candle atau peristiwa yang kamu maksud kapan?");
   // Never search the future. An assumed year may land there right after New Year: then the year is asked.
   const future = today ? "Waktu itu belum terjadi hari ini. Jam berapa yang kamu maksud?" : assumedYear ? `Tanggal itu belum terjadi jika memakai tahun ${assumedYear}. Tahun berapa yang kamu maksud?` : `Tanggal ${date} belum terjadi. Tanggal berapa yang kamu maksud?`;
@@ -194,7 +195,7 @@ function finish(f: Extracted, request: NewsRequest, now: number): NewsPlan {
   const zoneOf = f.zoneMinutes ?? (today ? JAKARTA_MINUTES : undefined);
   const instant = (c: string) => Date.parse(`${date}T${c}:00Z`) - (zoneOf ?? 0) * 60_000;
   // Today, a bare hour needs no question when only one reading has already happened.
-  const settled = today && f.clockHour12 !== undefined && !f.meridiem && !f.clock ? (() => { const past = halfDayOptions(f.clockHour12!).map(([, c]) => c).filter((c) => instant(c) <= now); return past.length === 1 ? past[0] : undefined; })() : undefined;
+  const settled = today && f.clockHour12 !== undefined && !f.meridiem && !f.clock ? (() => { const past = halfDayOptions(f.clockHour12!).map(([, c]) => c).filter((c) => instant(c) <= todayRef); return past.length === 1 ? past[0] : undefined; })() : undefined;
   const clock = f.clock ?? settled ?? (f.clockHour12 !== undefined && f.meridiem ? (() => { const h = to24(f.clockHour12!, f.meridiem!); return h === null ? undefined : hhmm(h, 0); })() : undefined);
   if (!clock && f.clockHour12 !== undefined)
     return ask(halfDayQuestion(f.clockHour12));
@@ -229,6 +230,7 @@ export function routeNews(message: string, o: { prior?: NewsRequest | null; symb
       : { ...(symbol && !oilUnclear ? { asset: symbol } : {}), ...(mine ? { asset: mine } : {}), ...rest, ...(written ? { instrument: written } : {}), ...(oilUnclear ? { oilUnclear } : {}), ...(ambiguous ? { ambiguous } : {}) };
     if (sym && f.asset === symbol && (o.resolved || !written)) f.instrument = sym.instrument;
     if (latest) f.latestHours = latestWindow(message);
+    if (f.today) f.todayAt = now;
     const plan = finish(f, { message, fields: strip(f) }, now);
     return "query" in plan || named || specific ? plan : null;
   }
@@ -240,10 +242,10 @@ export function routeNews(message: string, o: { prior?: NewsRequest | null; symb
   if (own.badZone) delete fields.zoneMinutes;
   // A new value replaces every older form of the same field (review of ecf1e66): a corrected day/month replaces a full date
   // (its year, stated earlier in this request, is kept unless a new year is given); a bare hour replaces an exact clock.
-  if (own.date) { delete fields.monthDay; delete fields.year; delete fields.today; }
-  if (own.today) { delete fields.date; delete fields.monthDay; delete fields.year; }
+  if (own.date) { delete fields.monthDay; delete fields.year; delete fields.today; delete fields.todayAt; }
+  if (own.today) { delete fields.date; delete fields.monthDay; delete fields.year; fields.todayAt = now; }
   if (own.monthDay) {
-    delete fields.today;
+    delete fields.today; delete fields.todayAt;
     const priorYear = o.prior.fields.date?.slice(0, 4) ?? o.prior.fields.year;
     delete fields.date;
     if (own.year) fields.year = own.year; else if (priorYear) fields.year = priorYear; else delete fields.year;
@@ -337,7 +339,8 @@ export function bindNews(plan: Extract<NewsPlan, { query: string }>, sources: Ne
     const near = Number.isNaN(day) || Math.abs(day - Date.parse(plan.candleTime.slice(0, 10))) <= 3 * DAY; // undated: unknown, kept
     const article = !isHub(s.url, s.title) && named;
     if (!hours) return { ...s, beforeCandle: zonedTime(s.pageDate) && Date.parse(s.pageDate!) <= candle, relevant: article && near };
-    const status = windowStatus(s.pageDate, candle, plan.windowStart ?? candle - hours * 3_600_000);
+    const start = plan.windowStart ?? candle - hours * 3_600_000;
+    const status = windowStatus(s.pageDate, plan.eventDay ? Math.min(candle, start + DAY) : candle, start); // that day ends even if the search is later
     // No candle here: "before the candle" never applies to an event of today, so a cause cannot lean on it.
     return { ...s, beforeCandle: !plan.eventDay && status === "in", relevant: article && status === "in", timeUnknown: article && status === "unknown" };
   });

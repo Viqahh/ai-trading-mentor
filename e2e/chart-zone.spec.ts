@@ -1,6 +1,6 @@
 // D-94 chart display zone. TradingView is the stub from fixtures.ts: this proves the app sets the module's own `timezone`
-// attribute on the same element (the real widget applying it live was checked separately on 3 Nov 2026), keeps draft/image,
-// stores the choice and makes no request. The zone of a question or screenshot is not taken from here.
+// attribute on the same element, keeps draft/image, stores the choice and makes no request. It says nothing about the time the
+// widget renders: that is e2e/chart-zone-real.spec.ts (TV_REAL=1). The zone of a question or screenshot is not taken from here.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures";
 
@@ -30,7 +30,7 @@ for (const [w, h] of [[1440, 900], [390, 844], [375, 560]] as const) {
     expect((await zone.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await zone.selectOption("WIB");
     expect(await tz(page)).toBe("Asia/Jakarta");
-    for (const [v, id] of [["WITA", "Asia/Makassar"], ["WIT", "Asia/Jayapura"], ["WIB", "Asia/Jakarta"]] as const) { await zone.selectOption(v); expect(await tz(page)).toBe(id); }
+    for (const [v, id] of [["WITA", "Asia/Singapore"], ["WIT", "Asia/Tokyo"], ["WIB", "Asia/Jakarta"]] as const) { await zone.selectOption(v); expect(await tz(page)).toBe(id); }
     expect(await page.evaluate(() => (window as unknown as { __tvCreated?: number }).__tvCreated)).toBe(1); // same element, never recreated
     await expect(page.getByLabel("Pesan")).toHaveValue("draft tetap ada");
     await expect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toBeVisible();

@@ -35,9 +35,11 @@ function loadModule(): Promise<void> {
   return loading;
 }
 
-// D-94: display zone of the widget only (the module's own timezone attribute, applied live on the same element; checked on
-// the real widget 3 Nov 2026). It is never the zone of a question or of an uploaded screenshot. Stored per browser.
-const ZONES = [["UTC", "Etc/UTC", "UTC"], ["WIB", "Asia/Jakarta", "WIB (UTC+7)"], ["WITA", "Asia/Makassar", "WITA (UTC+8)"], ["WIT", "Asia/Jayapura", "WIT (UTC+9)"]] as const;
+// D-94: display zone of the widget only (the module's own timezone attribute, applied live on the same element). It is never the
+// zone of a question or of an uploaded screenshot. Stored per browser. The widget only knows TradingView's listed zones (real widget,
+// 4 Nov 2026): Asia/Makassar and Asia/Jayapura are not listed and are ignored (keeps the previous zone; UTC on a fresh load), so WITA
+// and WIT use listed zones at the same fixed offset, none with daylight saving. Rendered times: e2e/chart-zone-real.spec.ts (TV_REAL=1).
+const ZONES = [["UTC", "Etc/UTC", "UTC"], ["WIB", "Asia/Jakarta", "WIB (UTC+7)"], ["WITA", "Asia/Singapore", "WITA (UTC+8)"], ["WIT", "Asia/Tokyo", "WIT (UTC+9)"]] as const;
 type Zone = (typeof ZONES)[number][0];
 const ZONE_KEY = "aurum.chartZone";
 let memoryZone: Zone = "UTC"; // when storage is unavailable

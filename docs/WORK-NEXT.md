@@ -1,3 +1,6 @@
+## D-94 koreksi zona chart — review (4 November 2026)
+Review diff; rilis hanya atas instruksi. Cek ulang widget asli: `TV_REAL=1 npx playwright test e2e/chart-zone-real.spec.ts` (butuh jaringan dan Supabase lokal).
+
 ## D-94 routing bahasa alami + zona chart — dirilis, smoke atas izin owner (4 November 2026)
 Canonical `dpl_BQtmWGaW…` (source `5776f6e`, flag `on`; STATUS).
 Review diff (spec NEWS-SEARCH). Setelah rilis, smoke atas izin owner sebelum/sesudah keputusan expiry AI Production (4 Nov 11:22 UTC): pesan persis "kenapa terjadi penurunan pada bitcoin di tanggal 29 october jam 20.00 utc?" dengan gambar BTC → klarifikasi tahun → "2026" → sumber; ganti zona chart di desktop/HP tanpa kehilangan draft/gambar.

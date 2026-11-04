@@ -425,13 +425,15 @@ describe("news routing usability (offline, no Brave or model)", () => {
       const p = route("berita BTC hari ini") as Extract<NewsPlan, { query: string }>;
       const a = (url: string, pageDate: string | null) => ({ title: "Bitcoin report", url, description: "Bitcoin moved.", pageDate, beforeCandle: false });
       const news = bindNews(p, [a("https://e.com/1", "2026-11-04T07:00:00Z"), a("https://e.com/2", "2026-11-04T09:00:00Z"), a("https://e.com/3", "2026-11-03T07:00:00Z"), a("https://e.com/4", "2026-11-03"), a("https://e.com/5", "2026-11-01"), a("https://e.com/6", null)], false);
-      const rel = Object.fromEntries(news.sources.map((s) => [s.url.slice(-1), s.relevant]));
-      expect(rel["1"]).toBe(true); expect(rel["4"]).toBe(true); // inside the window; a date without a zone by day
-      expect(news.sources.filter((s) => s.relevant).length).toBe(2); // ahead of the search, 25 hours old, older, undated: out
+      const by = Object.fromEntries(news.sources.map((s) => [s.url.slice(-1), [s.relevant, s.timeUnknown]]));
+      expect(by["1"]).toEqual([true, false]); // an explicit zone, inside the window
+      expect(news.sources.filter((s) => s.relevant).length).toBe(1);
+      expect([by["4"], by["6"]]).toEqual([[false, true], [false, true]]); // no comparable time: unknown, not recent
+      expect(news.sources.some((s) => s.url.endsWith("5") && s.timeUnknown)).toBe(false); // out by any offset
       expect(news).toMatchObject({ latestHours: 24, candleTime: iso }); expect(news).not.toHaveProperty("cause");
-      expect(newsOutcome(INITIAL_STATE, p, news).content.sections[0].text).toBe("Hasil di bawah berasal dari 24 jam terakhir menurut tanggal halaman, sampai waktu pencarian.");
+      expect(newsOutcome(INITIAL_STATE, p, news).content.sections[0].text).toBe("Hasil di bawah terbit dalam 24 jam terakhir menurut waktu halaman, sampai waktu pencarian.");
       const none = bindNews(p, [a("https://e.com/5", "2026-11-01")], false);
-      expect(newsOutcome(INITIAL_STATE, p, none).content.sections[0].text).toBe("Tidak ditemukan berita tentang aset ini dalam 24 jam terakhir menurut tanggal halaman.");
+      expect(newsOutcome(INITIAL_STATE, p, none).content.sections[0].text).toBe("Tidak ditemukan berita tentang aset ini dalam 24 jam terakhir menurut waktu halaman.");
       expect(newsOutcome(INITIAL_STATE, p, news).content.uncertainties.join(" ")).not.toMatch(/candle/);
       expect(JSON.parse(buildNewsPrompt("x", news).input).DATA).toMatchObject({ mode: "terbaru", window_hours: 24 });
     });
@@ -462,5 +464,121 @@ describe("news routing usability (offline, no Brave or model)", () => {
     expect(route("Kenapa harga bitcoin turun?")).toBeNull();
     expect(route("Apa itu support?")).toBeNull();
     expect(route("gold", {})).toBeNull(); // no news request, no continuation
+  });
+});
+
+// Codex HOLD of 5a2878c: relevance by the asset asked; a time that cannot be compared is not "recent"; "hari ini" has a date.
+describe("news relevance and time basis (offline, no Brave or model)", () => {
+  const NOW = Date.parse("2026-11-04T08:00:00Z");
+  const route = (m: string, o: Parameters<typeof routeNews>[1] = {}) => routeNews(m, { now: NOW, ...o });
+  const when = "2026-11-03 jam 09:00 UTC";
+  const art = (title: string, description = "", pageDate: string | null = "2026-11-03T08:00:00Z", url = `https://e.com/news/${encodeURIComponent(title)}`) => ({ title, url, description, pageDate, beforeCandle: false });
+  const relevant = (asset: string, a: ReturnType<typeof art>) => bindNews(route(`Ada berita apa soal ${asset} ${when}?`) as Extract<NewsPlan, { query: string }>, [a], false).sources[0].relevant;
+
+  it.each([
+    ["WTI", "Brent oil rally", "", false], ["WTI", "Brent crude oil rises", "", false], ["WTI", "Oil prices rise", "Crude climbed on supply fears.", false],
+    ["WTI", "WTI crude falls", "", true], ["WTI", "Oil slides", "West Texas Intermediate fell 2 percent.", true], ["WTI", "Brent and WTI diverge", "", true],
+    ["Brent", "WTI crude falls", "", false], ["Brent", "Oil slides", "Brent fell 2 percent.", true], ["Brent", "Brent and WTI diverge", "", true],
+    ["Gold", "Barrick Gold earnings", "", false], ["Gold", "Barrick Gold mining shares rise", "", false], ["Gold", "Gold miners rally", "", false], ["Gold", "Newmont Corp results", "", false],
+    ["Gold", "Gold hits a record", "", true], ["Gold", "XAU/USD slips", "", true], ["Gold", "Barrick Gold earnings beat", "Spot gold rose 1 percent on the day.", true], ["Gold", "Emas naik", "", true],
+    ["Silver", "Silver miners rally", "", false], ["Silver", "Silver climbs with gold", "", true], ["Silver", "Gold climbs", "", false],
+    ["EURUSD", "Euro slips against the dollar", "", true], ["EURUSD", "EUR/USD holds", "", true], ["EURUSD", "Dollar index rises", "", false], ["EURUSD", "GBP/USD holds", "", false],
+    ["BTC", "Bitcoin falls", "", true], ["BTC", "Ethereum falls", "", false], ["Tesla", "TSLA drops", "", true], ["Tesla", "Apple drops", "", false], ["NVDA", "NVDA drops", "", true], ["NVDA", "AMD drops", "", false],
+  ])("%s, article %s %s → relevant %s", (asset, title, description, ok) => expect(relevant(asset, art(title, description))).toBe(ok));
+  it("a hub page stays out even when it names the asset; latest news uses the same reading", () => {
+    expect(relevant("Gold", art("Gold price today", "", "2026-11-03T08:00:00Z", "https://e.com/"))).toBe(false);
+    const p = route("berita terbaru WTI") as Extract<NewsPlan, { query: string }>;
+    expect(bindNews(p, [art("Brent oil rally", "", "2026-11-04T07:00:00Z")], false).sources[0]).toMatchObject({ relevant: false, timeUnknown: false });
+    expect(bindNews(p, [art("Brent and WTI diverge", "", "2026-11-04T07:00:00Z")], false).sources[0]).toMatchObject({ relevant: true, timeUnknown: false });
+  });
+
+  describe("a time without a zone is not verified as recent", () => {
+    const p = route("berita gold hari ini") as Extract<NewsPlan, { query: string }>;
+    const one = (pageDate: string | null, plan = p) => bindNews(plan, [art("Gold report", "", pageDate)], false);
+    it("the repro: 2026-11-03T00:01:00 without a zone is not inside 24 hours; it is listed apart and not sent to the model", () => {
+      const n = one("2026-11-03T00:01:00");
+      expect(n.sources[0]).toMatchObject({ relevant: false, timeUnknown: true });
+      expect(JSON.parse(buildNewsPrompt("x", n).input).DATA.sources).toEqual([]);
+      expect(newsOutcome(INITIAL_STATE, p, n).content.sections[0].text).toBe("Belum ada sumber yang waktunya terverifikasi dalam 24 jam terakhir. Sumber di bawah menyebut aset ini, tetapi waktunya tidak diketahui.");
+    });
+    it.each([
+      ["2026-11-03T08:00:00Z", true, false], ["2026-11-03T07:59:59Z", false, false], ["2026-11-04T08:00:00Z", true, false], ["2026-11-04T08:00:01Z", false, false],
+      ["2026-11-04T15:00:00+07:00", true, false], ["2026-11-03T14:59:00+07:00", false, false], // the same instants across zones
+      ["2026-11-04T07:00:00", false, true], ["2026-11-04", false, true], [null, false, true], ["not a date", false, true],
+      ["2026-11-01T00:00:00", false, false], ["2026-11-01", false, false], ["2026-11-06T12:00:00", false, false], // no offset reaches the window
+    ])("%s → verified %s, unknown %s", (d, ok, unknown) => expect(one(d).sources[0]).toMatchObject({ relevant: ok, timeUnknown: unknown }));
+    it("verified and unknown sources are separate, only verified ones are summarised", () => {
+      const n = bindNews(p, [art("Gold old", "", "2026-11-04T01:00:00"), art("Gold new", "", "2026-11-04T07:00:00Z")], false);
+      expect(n.sources.map((s) => [s.title, s.relevant, s.timeUnknown])).toEqual([["Gold new", true, false], ["Gold old", false, true]]);
+      expect(JSON.parse(buildNewsPrompt("x", n).input).DATA.sources.map((s: { title: string; page_timing: string }) => [s.title, s.page_timing])).toEqual([["Gold new", "dalam_jendela"]]);
+    });
+  });
+
+  describe("hari ini has a date in a stated zone", () => {
+    it("'berita BTC hari ini jam 9' does not ask the date; the reading already past is taken; Jakarta is shown as assumed", () => {
+      const r = route("berita BTC hari ini jam 9") as Extract<NewsPlan, { query: string }>;
+      expect(r).toMatchObject({ query: "Bitcoin BTC 2026-11-04 market announcement news", candleTime: "2026-11-04T02:00:00.000Z", zoneAssumed: true }); // 15:00 WIB: 21:00 is still ahead
+      const news = bindNews(r, [], false);
+      expect(news).toMatchObject({ asked: { date: "2026-11-04", clock: "09:00", zoneMinutes: 420 }, zoneAssumed: true });
+      expect(newsOutcome(INITIAL_STATE, r, news).content.uncertainties.join(" ")).toContain("dibaca menurut Asia/Jakarta");
+    });
+    it("both readings past: asks only the half of the day, then finishes", () => {
+      const late = Date.parse("2026-11-04T15:00:00Z"); // 22:00 WIB
+      const asked = routeNews("berita BTC hari ini jam 9", { now: late }) as { clarify: string; request: NewsRequest };
+      expect(asked.clarify).toBe("Jam 9 itu pagi (09:00) atau malam (21:00)?");
+      expect(routeNews("malem", { prior: asked.request, now: late })).toMatchObject({ candleTime: "2026-11-04T14:00:00.000Z" });
+    });
+    it("a time still ahead is never searched", () => {
+      expect(route("berita BTC hari ini jam 20:00 WIB")).toMatchObject({ clarify: "Waktu itu belum terjadi hari ini. Jam berapa yang kamu maksud?" });
+      expect(route("kenapa BTC turun hari ini jam 16:00")).toMatchObject({ clarify: "Waktu itu belum terjadi hari ini. Jam berapa yang kamu maksud?" });
+    });
+    it("'kenapa BTC turun hari ini' searches that day, invents no candle, and a cause stays not proven", () => {
+      const r = route("kenapa BTC turun hari ini") as Extract<NewsPlan, { query: string }>;
+      expect(r).toMatchObject({ query: "Bitcoin BTC 2026-11-04 market announcement news", candleTime: new Date(NOW).toISOString(), eventDay: { date: "2026-11-04", zoneMinutes: 420 }, zoneAssumed: true, freshness: "pd" });
+      const n = bindNews(r, [art("Bitcoin falls", "", "2026-11-04T07:00:00Z"), art("Bitcoin old", "", "2026-11-03T16:59:00Z"), art("Bitcoin unknown", "", "2026-11-04T01:00:00")], false);
+      expect(n).toMatchObject({ cause: true, eventDay: { date: "2026-11-04" } });
+      expect(n).not.toHaveProperty("asked");
+      expect(n.sources.map((s) => [s.title, s.relevant, s.timeUnknown, s.beforeCandle])).toEqual([["Bitcoin falls", true, false, false], ["Bitcoin unknown", false, true, false], ["Bitcoin old", false, false, false]]);
+      const out = newsOutcome(INITIAL_STATE, r, n);
+      expect(out.content.sections[0].text).toBe(`${NOT_ENOUGH} Hasil di bawah terbit pada 2026-11-04 (UTC+07:00) menurut waktu halaman, sampai waktu pencarian.`);
+      const draft = (text: string) => { const v = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [], sections: [{ kind: "SUMMARY", text, context_ids: [], evidence_refs: ["news:1"] }], uncertainties: ["Waktu kejadian belum diketahui."] }), n, out); return v.ok ? [] : v.errors; };
+      expect(draft("Laporan itu mungkin berkaitan.")).toEqual([`Kalimat pertama SUMMARY wajib: ${NOT_ENOUGH}`]); // no source counts as before a candle
+      expect(draft(`${NOT_ENOUGH} Sumber melaporkan Bitcoin turun.`)).toEqual([]);
+      expect(JSON.parse(buildNewsPrompt("x", n).input).DATA).toMatchObject({ asks_cause: true, mode: "terbaru", event_date: "2026-11-04", zone_assumed: true });
+    });
+    it("no asset asks only the asset; the reply keeps the day", () => {
+      const asked = route("kenapa harga turun hari ini") as { clarify: string; request: NewsRequest };
+      expect(asked.clarify).toBe("Aset apa yang kamu maksud?");
+      expect(route("gold", { prior: asked.request })).toMatchObject({ query: "Gold XAU 2026-11-04 market announcement news", eventDay: { date: "2026-11-04" } });
+      const missing = route("Ada berita apa soal BTC?") as { clarify: string; request: NewsRequest };
+      expect(route("hari ini", { prior: missing.request })).toMatchObject({ eventDay: { date: "2026-11-04" } });
+    });
+    it("the date crosses zones: the stated zone wins, without an assumption", () => {
+      const now = Date.parse("2026-11-04T18:00:00Z"); // already 5 Nov 01:00 in Jakarta, 5 Nov 03:00 in Jayapura; 4 Nov in UTC
+      const at = (m: string) => routeNews(m, { now });
+      expect(at("kenapa BTC turun hari ini")).toMatchObject({ eventDay: { date: "2026-11-05", zoneMinutes: 420 }, zoneAssumed: true });
+      expect(at("kenapa BTC turun hari ini UTC")).toMatchObject({ eventDay: { date: "2026-11-04", zoneMinutes: 0 } });
+      expect(at("kenapa BTC turun hari ini UTC")).not.toHaveProperty("zoneAssumed");
+      expect(at("kenapa BTC turun hari ini WIT")).toMatchObject({ eventDay: { date: "2026-11-05", zoneMinutes: 540 } });
+      expect(at("kenapa BTC turun hari ini jam 09:00 UTC")).toMatchObject({ candleTime: "2026-11-04T09:00:00.000Z", query: "Bitcoin BTC 2026-11-04 market announcement news" });
+      expect(at("kenapa BTC turun hari ini jam 00:30 WIB")).toMatchObject({ candleTime: "2026-11-04T17:30:00.000Z", query: "Bitcoin BTC 2026-11-05 market announcement news" });
+      const day = at("kenapa BTC turun hari ini") as Extract<NewsPlan, { query: string }>;
+      expect(bindNews(day, [art("Bitcoin at midnight", "", "2026-11-04T17:00:00Z")], false).sources[0].relevant).toBe(true); // 00:00 WIB on the 5th
+      expect(bindNews(day, [art("Bitcoin earlier", "", "2026-11-04T16:59:00Z")], false).sources[0].relevant).toBe(false);
+    });
+    it("an explicit date is not today; a bad zone asks; the widget is never a source", () => {
+      expect(route("berita BTC hari ini 2026-11-03 jam 09:00 UTC")).toMatchObject({ candleTime: "2026-11-03T09:00:00.000Z" });
+      expect(extractFields("hari ini 3 november").today).toBeUndefined();
+      expect(route("kenapa BTC turun hari ini UTC+05:15")).toMatchObject({ clarify: expect.stringContaining("tidak didukung") });
+    });
+    it("the cache stays bound to 15 minutes and to the zone of that day", async () => {
+      const r = route("kenapa BTC turun hari ini") as Extract<NewsPlan, { query: string }>;
+      const stored = bindNews(r, [art("Bitcoin falls", "", "2026-11-04T07:00:00Z")], false);
+      const db = { from: () => { const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [{ envelope: { news: stored } }], error: null }) }; return q; } } as never;
+      expect(await cachedNews(db, "u", "c", r, NOW + 15 * 60_000)).toMatchObject({ cached: true, candleTime: new Date(NOW).toISOString(), eventDay: { date: "2026-11-04" } });
+      expect(await cachedNews(db, "u", "c", r, NOW + 16 * 60_000)).toBeNull();
+      expect(await cachedNews(db, "u", "c", { ...r, eventDay: { date: "2026-11-04", zoneMinutes: 0 } }, NOW)).toBeNull();
+    });
+    it.each(["Kenapa harga bisa turun?", "Apa itu support?", "Mengapa candle merah sering muncul?", "Kenapa bitcoin naik turun?", "Jelaskan arti gold standard"])("concept question stays with the mentor: %s", (m) => expect(route(m)).toBeNull());
   });
 });

@@ -248,6 +248,18 @@ describe("news answer accuracy (offline fixtures, no Brave or model)", () => {
     expect(check(ask, [sec("SUMMARY", NOT_ENOUGH, []), sec("INTERPRETATION", "Mungkin karena sentimen.", [before])])).toEqual(["Sumber belum cukup: jangan menulis INTERPRETATION"]);
     expect(check(ask, [sec("INTERPRETATION", "Mungkin karena sentimen.", [before]), sec("SUMMARY", "Ada laporan.", [before])])).toEqual(["SUMMARY berisi kesimpulan dan harus di urutan pertama"]);
   });
+  it("only the first SUMMARY's own sources can lift the sentence; another section cannot (Codex HOLD of ced2178)", () => {
+    const need = `Kalimat pertama SUMMARY wajib: ${NOT_ENOUGH}`;
+    const hedged = "Laporan itu mungkin berkaitan dengan penurunan.";
+    const link = sec("INTERPRETATION", "Laporan lain mungkin berkaitan.", [before]);
+    expect(check(cause, [sec("SUMMARY", hedged, [after])])).toEqual([need]);
+    expect(check(cause, [sec("SUMMARY", hedged, [after]), link])).toEqual([need]);
+    expect(check(cause, [sec("SUMMARY", hedged, [unknown]), link])).toEqual([need]);
+    expect(check(cause, [sec("SUMMARY", hedged, [before])])).toEqual([]);
+    expect(check(cause, [sec("SUMMARY", hedged, [before]), sec("INTERPRETATION", "Laporan lain mungkin berkaitan.", [after])])).toEqual([]);
+    expect(check(cause, [sec("SUMMARY", `${NOT_ENOUGH} Sumber melaporkan Bitcoin di $79,600.`, [after]), link])).toEqual([]);
+    expect(buildNewsPrompt("x", bindNews(cause, SRC, false)).system).toContain("SUMMARY itu sendiri mencantumkan sumber");
+  });
   it("the plain source list also leads with the sentence on a cause question, only there", () => {
     const n = bindNews(cause, SRC, false);
     for (const out of [newsOutcome(INITIAL_STATE, cause, n), newsOutcome(INITIAL_STATE, cause, n, false, true), newsOutcome(INITIAL_STATE, cause, bindNews(cause, [], false))]) expect(out.content.sections[0].text.startsWith(`${NOT_ENOUGH} `)).toBe(true);

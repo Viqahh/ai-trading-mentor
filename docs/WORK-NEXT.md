@@ -1,5 +1,18 @@
-## D-94 ketepatan jawaban berita — review (4 November 2026)
-Review diff (`news-s3`). Rilis dan smoke model nyata hanya atas instruksi owner: perhatikan seberapa sering jawaban jatuh ke fallback daftar sumber.
+## D-94 ketepatan jawaban berita — satu smoke, atas izin owner (4 November 2026)
+Canonical `dpl_67gBpBnJ…` (source `dbd48ee`, flag `on`, `news-s3`; STATUS). Belum dijalankan.
+
+Sebelum kirim: pastikan akses aktif (`enabled` true, `expires_at` 4 Nov 11:22:37 UTC belum lewat, switch true). Bila sudah lewat, jangan jalankan; perpanjangan keputusan owner terpisah.
+
+Owner login, percakapan baru, tanpa gambar, kirim sekali: "Kenapa Bitcoin turun pada 29 Oktober 2026 jam 20:00 UTC?" Estimasi: satu pencarian Brave USD0,005; model 1 generation normal (≤USD0,0264), 2 dengan repair (≤USD0,0528, reservasi). Tanpa pengiriman ulang.
+
+Nilai dari turn tersimpan:
+1. Kesimpulan: `SUMMARY` pertama; kalimat pertama persis "Belum cukup bukti untuk memastikan penyebab pada waktu tersebut.", kecuali `SUMMARY` merujuk sumber `beforeCandle` dan berhedging.
+2. Rujukan: setiap angka section ada di sumber yang dirujuk section itu; cek juga maknanya, karena validator tidak memeriksa makna.
+3. Waktu sumber: klaim sebelum candle hanya dari sumber `beforeCandle`; sumber sesudah atau tanpa zona tidak disebut tersedia lebih dulu.
+4. Repair/fallback: jumlah panggilan pada `provider_calls` (1 = langsung lolos, 2 = repair) dan teks "Ringkasan otomatis belum lolos pemeriksaan" (fallback).
+5. Keterangan cuplikan indeks ada; fakta dan kemungkinan kaitan terpisah.
+
+Satu smoke tidak mengukur frekuensi fallback.
 
 ## D-94 koreksi zona chart — dirilis, owner menguji zona setelah login (4 November 2026)
 Canonical `dpl_YkYXautb…` (source `1cd513a`; STATUS). Cek ulang widget asli: `TV_REAL=1 npx playwright test e2e/chart-zone-real.spec.ts` (butuh jaringan dan Supabase lokal).

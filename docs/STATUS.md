@@ -1,4 +1,12 @@
-> **D-94 ketepatan jawaban berita, 4 November 2026 (belum rilis; Production masih `1cd513a`).** Validasi angka per section, kesimpulan lebih dulu, klaim sebelum candle dan klaim membaca artikel dibatasi, keterangan cuplikan indeks; prompt `news-s3` (spec NEWS-SEARCH). Offline saja, tanpa Brave/model. Regression salah rujukan, sumber bertentangan, sesudah candle dan bukti kurang gagal pada `81d8d81`.
+> **D-94 ketepatan jawaban berita dirilis ke Production, 4 November 2026 (flag berita tetap `on`, prompt `news-s3`).** Source `dbd48eef3f8e06526c4cb444f86740ef3ef1d300` (Codex ACCEPT); [CI 41791340228](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41791340228) hijau attempt 1.
+> - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).
+> - Staged `--skip-domain` dari `git archive` SHA itu: `dpl_67gBpBnJD3cRqxSNXoKUJKTx95fK` (`…-47s0ebw4l-…`), Ready; 6 trace, audit 9 nilai / 741 file nihil; 150 file source identik hash Git, tanpa path privat. Canonical tetap `dpl_YkYXautb…` selama staged.
+> - Guard staged (`vercel curl`) dan canonical sesudah alias: `/login` `/signup` 200, `/` `/learn` 307 login, `/api/mentor/live` 401, CSP `frame-src` widget sama.
+> - State dan ledger tepat sebelum alias identik sesudahnya (162 request, terakhir 4 Nov 05:00:54 UTC; 162/250 HTTP, 81/125 gen, committed USD2,0879455/5; 85 turn; switch true). Tanpa panggilan Brave/model; Auth/membership/consent/budget/expiry/switch tidak berubah. **Expiry AI Production 4 November 2026 11:22:37 UTC.**
+> - Kualitas `news-s3` pada model nyata belum diukur; smoke disiapkan di WORK-NEXT, belum dijalankan.
+> - Rollback: `vercel alias set https://ai-trading-mentor-production-k6rr2mxau-viqahhs-projects.vercel.app ai-trading-mentor-production.vercel.app` (`dpl_YkYXautb…`, `1cd513a`).
+
+> **D-94 ketepatan jawaban berita, 4 November 2026 (dirilis, lihat atas).** Validasi angka per section, kesimpulan lebih dulu, klaim sebelum candle dan klaim membaca artikel dibatasi, keterangan cuplikan indeks; prompt `news-s3` (spec NEWS-SEARCH). Offline saja, tanpa Brave/model. Regression salah rujukan, sumber bertentangan, sesudah candle dan bukti kurang gagal pada `81d8d81`.
 
 > **D-94 koreksi zona chart dirilis ke Production, 4 November 2026 (flag berita tetap `on`).** Source `1cd513ac50bd6df89bf1caf0c49c66bd6a3392b5` (Codex ACCEPT); [CI 41780099667](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41780099667) hijau attempt 1.
 > - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).

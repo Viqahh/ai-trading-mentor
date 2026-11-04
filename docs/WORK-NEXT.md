@@ -1,5 +1,5 @@
-## D-94 kegunaan routing berita — review (4 November 2026)
-Review diff (`news-s4`). Rilis dan smoke nyata hanya atas instruksi owner, setelah keputusan expiry AI Production: Gold dengan tahun asumsi lalu koreksi tahun; "berita terbaru silver" dan "kenapa BTC turun hari ini" (kualitas `freshness` Brave belum diuji; `page_age` Brave pada smoke 4 Nov tanpa zona, jadi cek seberapa sering jawaban hanya berupa daftar "waktu tidak diketahui").
+## D-94 kegunaan routing berita — dirilis, smoke menunggu perpanjangan akses (4 November 2026)
+Canonical `dpl_2hx8VAKA…` (source `02c880f`, flag `on`, `news-s4`; STATUS). AI Production expired 4 Nov 11:22:37 UTC; jangan menjalankan smoke sebelum owner memperpanjang (`enabled` true dan `expires_at` belum lewat). Setelah itu, atas izin owner: Gold dengan tahun asumsi lalu koreksi tahun; "berita terbaru silver"; "kenapa BTC turun hari ini" (kualitas `freshness` Brave belum diuji; `page_age` Brave pada smoke 4 Nov tanpa zona, jadi cek seberapa sering jawaban hanya berupa daftar "waktu tidak diketahui").
 
 ## D-94 ketepatan jawaban berita — satu smoke, atas izin owner (4 November 2026)
 Canonical `dpl_67gBpBnJ…` (source `dbd48ee`, flag `on`, `news-s3`; STATUS). Belum dijalankan.

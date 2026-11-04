@@ -794,7 +794,7 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
             <ol>{t.envelope.news.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{cleanText(source.title)}</a>
               {source.pageDate && <> · tanggal halaman: {source.pageDate}{zonedTime(source.pageDate) ? "" : " (zona waktu tidak disebut)"}</>}
               {t.envelope?.news?.latestHours ? "" : source.beforeCandle && zonedTime(source.pageDate) ? " · timestamp halaman sebelum candle" : " · belum terbukti tersedia saat candle"}
-              {source.timeUnknown ? " · waktu tidak diketahui, tidak dipakai di ringkasan" : source.relevant === false && " · halaman umum atau di luar waktu, tidak dipakai di ringkasan"}
+              {source.timeUnverified ? " · waktu publikasi belum terverifikasi" : source.timeUnknown ? " · tanpa tanggal, tidak dipakai di ringkasan" : source.relevant === false && " · halaman umum atau di luar waktu, tidak dipakai di ringkasan"}
               {source.description && <p className="small">Cuplikan indeks: {cleanText(source.description)}</p>}</li>)}</ol>
             <p className="small muted">Pencarian oleh <a href="https://brave.com/search/api/" target="_blank" rel="noopener noreferrer">Brave Search API</a>.</p>
           </details>}

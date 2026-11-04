@@ -403,12 +403,16 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       const latest = await ask("berita terbaru silver");
       expect([latest.searches, search.mock.calls[0][1], latest.calls, latest.env.news?.latestHours, latest.env.news?.candleTime, latest.env.content!.follow_up])
         .toEqual([["Silver XAG latest news"], "2026-11-01to2026-11-04", ["SYNTH"], 72, "2026-11-04T08:00:00.000Z", null]);
-      // Codex HOLD of 5a2878c: "hari ini" searches that day once; a source without a comparable time is listed, not summarised (no model call).
+      // "hari ini" searches that day once; a page date without a zone is summarised as unverified (one synthesis), an undated source is not.
       search.mockImplementation(async (q: string) => [{ ...source(q)[0], title: "Bitcoin report", pageDate: "2026-11-04T01:00:00" }]);
       const today = await ask("kenapa BTC turun hari ini");
-      expect([today.env.status, today.searches, today.calls, today.env.news?.eventDay, today.env.news?.zoneAssumed, today.env.news?.sources[0].timeUnknown])
-        .toEqual(["COMPLETED", ["Bitcoin BTC 2026-11-04 market announcement news"], [], { date: "2026-11-04", zoneMinutes: 420 }, true, true]);
+      expect([today.env.status, today.searches, today.calls, today.env.news?.eventDay, today.env.news?.zoneAssumed, today.env.news?.sources[0].timeUnverified, today.env.news?.sources[0].beforeCandle])
+        .toEqual(["COMPLETED", ["Bitcoin BTC 2026-11-04 market announcement news"], ["SYNTH"], { date: "2026-11-04", zoneMinutes: 420 }, true, true, false]);
       expect(today.env.content!.sections[0].text).toContain("Belum cukup bukti untuk memastikan penyebab");
+      expect(today.env.content!.uncertainties.join(" ")).toContain("rentang waktu publikasinya belum terverifikasi");
+      search.mockImplementation(async (q: string) => [{ ...source(q)[0], title: "Gold report", pageDate: null }]);
+      const undated = await ask("berita terbaru gold");
+      expect([undated.searches, undated.calls, undated.env.news?.sources[0].timeUnknown]).toEqual([["Gold XAU latest news"], [], true]);
       expect(today.env.content!.uncertainties.join(" ")).toContain("dibaca menurut Asia/Jakarta");
     });
 

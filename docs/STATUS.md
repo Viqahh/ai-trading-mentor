@@ -1,3 +1,5 @@
+> **D-94 hasil dengan waktu belum terverifikasi, 4 November 2026 (belum rilis; Production masih `02c880f`).** Sumber relevan tanpa zona kini dirangkum sebagai hasil yang ditemukan, dengan keterangan; tetap bukan bukti terbit dalam jendela, sebelum candle, atau penyebab; prompt `news-s5` (spec NEWS-SEARCH). Fixture: hasil smoke silver tersimpan. Tanpa Brave/model.
+
 > **D-95 batas periode Production 21 hari diterapkan, 4 November 2026 (Codex ACCEPT `e16c2d1`; [CI 41851971701](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41851971701)).** Migration `20261104000001` diterapkan dan tercatat di riwayat; satu UPDATE `production_expires_at` ke **11 November 2026 11:22:00 UTC (18:22 WIB)**.
 > - Kedua akun `enabled` true. Snapshot sebelum/sesudah identik: aktivasi 21 Okt 11:22:37 UTC, USD5 / 250 HTTP / 125 gen, 168 request dan usage (hash baris sama), 84 gen, committed USD2,1612033, consent, member, 89 turn, switch true. Hak eksekusi fungsi tetap (hanya `service_role`).
 > - Tanpa panggilan Brave/model, tanpa deploy; canonical tetap `dpl_2hx8VAKA…`. Smoke berita oleh owner belum dinilai.

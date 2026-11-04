@@ -1,3 +1,6 @@
+## D-94 hasil waktu belum terverifikasi — review (4 November 2026)
+Review diff (`news-s5`). Rilis hanya atas instruksi. Sesudahnya owner menguji ulang berita terbaru: kini ada satu sintesis model bila sumber relevan bertanggal, jadi nilai kesimpulan, kecocokan rujukan, keterangan waktu, dan repair/fallback.
+
 ## D-95 diterapkan — owner menguji berita (4 November 2026)
 AI Production aktif sampai 11 Nov 11:22:00 UTC (STATUS). Owner menguji "berita terbaru silver" sendiri; batas keras 21 hari sudah tercapai pada expiry ini, jadi perpanjangan lagi butuh keputusan dan migration baru.
 

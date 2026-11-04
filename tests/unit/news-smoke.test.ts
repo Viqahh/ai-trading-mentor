@@ -425,13 +425,15 @@ describe("news routing usability (offline, no Brave or model)", () => {
       const p = route("berita BTC hari ini") as Extract<NewsPlan, { query: string }>;
       const a = (url: string, pageDate: string | null) => ({ title: "Bitcoin report", url, description: "Bitcoin moved.", pageDate, beforeCandle: false });
       const news = bindNews(p, [a("https://e.com/1", "2026-11-04T07:00:00Z"), a("https://e.com/2", "2026-11-04T09:00:00Z"), a("https://e.com/3", "2026-11-03T07:00:00Z"), a("https://e.com/4", "2026-11-03"), a("https://e.com/5", "2026-11-01"), a("https://e.com/6", null)], false);
-      const by = Object.fromEntries(news.sources.map((s) => [s.url.slice(-1), [s.relevant, s.timeUnknown]]));
-      expect(by["1"]).toEqual([true, false]); // an explicit zone, inside the window
-      expect(news.sources.filter((s) => s.relevant).length).toBe(1);
-      expect([by["4"], by["6"]]).toEqual([[false, true], [false, true]]); // no comparable time: unknown, not recent
-      expect(news.sources.some((s) => s.url.endsWith("5") && s.timeUnknown)).toBe(false); // out by any offset
+      const by = Object.fromEntries(news.sources.map((s) => [s.url.slice(-1), [s.relevant, s.timeUnverified, s.timeUnknown]]));
+      expect(by["1"]).toEqual([true, false, false]); // an explicit zone, inside the window
+      expect(by["4"]).toEqual([true, true, false]); // no zone, may be inside: a result found, not verified
+      expect(by["6"]).toEqual([false, false, true]); // undated: listed apart
+      expect(news.sources.filter((s) => s.relevant).length).toBe(2);
+      expect(news.sources.some((s) => s.url.endsWith("5") && (s.relevant || s.timeUnknown))).toBe(false); // out by any offset
       expect(news).toMatchObject({ latestHours: 24, candleTime: iso }); expect(news).not.toHaveProperty("cause");
-      expect(newsOutcome(INITIAL_STATE, p, news).content.sections[0].text).toBe("Hasil di bawah terbit dalam 24 jam terakhir menurut waktu halaman, sampai waktu pencarian.");
+      expect(newsOutcome(INITIAL_STATE, p, news).content.sections[0].text).toBe("Hasil di bawah menyebut aset ini, tetapi rentang waktu publikasi sebagian sumber belum terverifikasi.");
+      expect(newsOutcome(INITIAL_STATE, p, bindNews(p, [a("https://e.com/1", "2026-11-04T07:00:00Z")], false)).content.sections[0].text).toBe("Hasil di bawah terbit dalam 24 jam terakhir menurut waktu halaman, sampai waktu pencarian.");
       const none = bindNews(p, [a("https://e.com/5", "2026-11-01")], false);
       expect(newsOutcome(INITIAL_STATE, p, none).content.sections[0].text).toBe("Tidak ditemukan berita tentang aset ini dalam 24 jam terakhir menurut waktu halaman.");
       expect(newsOutcome(INITIAL_STATE, p, news).content.uncertainties.join(" ")).not.toMatch(/candle/);
@@ -495,22 +497,104 @@ describe("news relevance and time basis (offline, no Brave or model)", () => {
   describe("a time without a zone is not verified as recent", () => {
     const p = route("berita gold hari ini") as Extract<NewsPlan, { query: string }>;
     const one = (pageDate: string | null, plan = p) => bindNews(plan, [art("Gold report", "", pageDate)], false);
-    it("the repro: 2026-11-03T00:01:00 without a zone is not inside 24 hours; it is listed apart and not sent to the model", () => {
+    it("the earlier repro: 2026-11-03T00:01:00 without a zone may be summarised, but is not verified inside 24 hours", () => {
       const n = one("2026-11-03T00:01:00");
-      expect(n.sources[0]).toMatchObject({ relevant: false, timeUnknown: true });
-      expect(JSON.parse(buildNewsPrompt("x", n).input).DATA.sources).toEqual([]);
-      expect(newsOutcome(INITIAL_STATE, p, n).content.sections[0].text).toBe("Belum ada sumber yang waktunya terverifikasi dalam 24 jam terakhir. Sumber di bawah menyebut aset ini, tetapi waktunya tidak diketahui.");
+      expect(n.sources[0]).toMatchObject({ relevant: true, timeUnverified: true, timeUnknown: false, beforeCandle: false });
+      expect(JSON.parse(buildNewsPrompt("x", n).input).DATA.sources[0].page_timing).toBe("belum_terverifikasi");
+      expect(newsOutcome(INITIAL_STATE, p, n).content.sections[0].text).toBe("Hasil di bawah menyebut aset ini, tetapi rentang waktu publikasi sumbernya belum terverifikasi.");
     });
     it.each([
-      ["2026-11-03T08:00:00Z", true, false], ["2026-11-03T07:59:59Z", false, false], ["2026-11-04T08:00:00Z", true, false], ["2026-11-04T08:00:01Z", false, false],
-      ["2026-11-04T15:00:00+07:00", true, false], ["2026-11-03T14:59:00+07:00", false, false], // the same instants across zones
-      ["2026-11-04T07:00:00", false, true], ["2026-11-04", false, true], [null, false, true], ["not a date", false, true],
-      ["2026-11-01T00:00:00", false, false], ["2026-11-01", false, false], ["2026-11-06T12:00:00", false, false], // no offset reaches the window
-    ])("%s → verified %s, unknown %s", (d, ok, unknown) => expect(one(d).sources[0]).toMatchObject({ relevant: ok, timeUnknown: unknown }));
-    it("verified and unknown sources are separate, only verified ones are summarised", () => {
-      const n = bindNews(p, [art("Gold old", "", "2026-11-04T01:00:00"), art("Gold new", "", "2026-11-04T07:00:00Z")], false);
-      expect(n.sources.map((s) => [s.title, s.relevant, s.timeUnknown])).toEqual([["Gold new", true, false], ["Gold old", false, true]]);
-      expect(JSON.parse(buildNewsPrompt("x", n).input).DATA.sources.map((s: { title: string; page_timing: string }) => [s.title, s.page_timing])).toEqual([["Gold new", "dalam_jendela"]]);
+      ["2026-11-03T08:00:00Z", true, false, false], ["2026-11-03T07:59:59Z", false, false, false], ["2026-11-04T08:00:00Z", true, false, false], ["2026-11-04T08:00:01Z", false, false, false],
+      ["2026-11-04T15:00:00+07:00", true, false, false], ["2026-11-03T14:59:00+07:00", false, false, false], // the same instants across zones
+      ["2026-11-04T07:00:00", true, true, false], ["2026-11-04", true, true, false], [null, false, false, true], ["not a date", false, false, false],
+      ["2026-11-01T00:00:00", false, false, false], ["2026-11-01", false, false, false], ["2026-11-06T12:00:00", false, false, false], // no offset reaches the window
+    ])("%s → relevant %s, unverified %s, undated %s", (d, ok, unverified, undated) => expect(one(d).sources[0]).toMatchObject({ relevant: ok, timeUnverified: unverified, timeUnknown: undated }));
+    it("an undated source stays a separate extra and is not sent to the model", () => {
+      const n = one(null);
+      expect(JSON.parse(buildNewsPrompt("x", n).input).DATA.sources).toEqual([]);
+      expect(newsOutcome(INITIAL_STATE, p, n).content.sections[0].text).toBe("Belum ada sumber bertanggal dalam 24 jam terakhir. Sumber di bawah menyebut aset ini, tetapi tidak memiliki tanggal.");
+    });
+  });
+
+  describe("the stored silver smoke (turn 5e0fa7eb, 4 Nov 2026), replayed offline with shortened text", () => {
+    const AT = Date.parse("2026-11-04T15:51:26.900Z");
+    const SILVER = [
+      { title: "Silver forecast: XAG/USD near $49.00, one-year lows", url: "https://www.fxstreet.com/news/silver-price-forecast-xag-usd-trades-near-4900-one-year-lows-amid-us-political-shift-202611040452", description: "Silver around $49.20; a one-year low of $48.62.", pageDate: "2026-11-04T04:57:37", beforeCandle: false },
+      { title: "What drives Silver price almost 4% on Wednesday?", url: "https://www.fxstreet.com/news/silver-price-forecast-xag-usd-rallies-vertically-as-democrats-take-control-of-houses-202611040722", description: "XAG/USD surges almost 4% to near $51.85.", pageDate: "2026-11-04T07:22:51", beforeCandle: false },
+      { title: "Silver forecast: XAG/USD rallies to $52.00", url: "https://www.fxstreet.com/news/silver-price-forecast-xag-usd-rallies-to-5200-amid-lower-yields-weak-us-dollar-202611040950", description: "Silver reached $52.00 after a low at $48.62.", pageDate: "2026-11-04T10:24:24", beforeCandle: false },
+      { title: "Silver forecast: XAG/USD reclaims $50", url: "https://www.fxstreet.com/news/silver-price-forecast-xag-usd-reclaims-50-as-oil-tumbles-bearish-trend-holds-202611021514", description: "Silver gains over 3.5%.", pageDate: "2026-11-02T15:23:02", beforeCandle: false },
+      { title: "Silver forecast: bearish trend despite regaining $50", url: "https://www.tmgm.com/en-in/analysis/market-news/article/silver-price-forecast-xag-usd-reclaims-50-as-oil-tumbles-bearish-trend-holds-202611021514", description: "Yearly low of $48.47.", pageDate: "2026-11-02T16:18:55", beforeCandle: false },
+    ];
+    const plan = routeNews("Berita terbaru silver", { now: AT }) as Extract<NewsPlan, { query: string }>;
+    const news = bindNews(plan, SILVER, false);
+    const base = newsOutcome(INITIAL_STATE, plan, news);
+    const check = (sections: object[], uncertainties = ["Pemicu pasti belum diketahui."]) => { const r = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [], sections, uncertainties }), news, base); return r.ok ? [] : r.errors; };
+    const sec = (kind: string, text: string, refs: number[]) => ({ kind, text, context_ids: [], evidence_refs: refs.map((n) => `news:${n}`) });
+    const refOf = (title: string) => JSON.parse(buildNewsPrompt("x", news).input).DATA.sources.find((s: { title: string }) => s.title.startsWith(title)).ref as string;
+
+    it("all five reach the synthesis, none verified inside the window or before anything", () => {
+      const data = JSON.parse(buildNewsPrompt("Berita terbaru silver", news).input).DATA;
+      expect(data.sources.length).toBe(5);
+      expect(data.sources.every((s: { page_timing: string; available_before_candle: boolean }) => s.page_timing === "belum_terverifikasi" && s.available_before_candle === false)).toBe(true);
+      expect(data.mode).toBe("terbaru");
+      expect(news.sources.every((s) => s.relevant && s.timeUnverified && !s.timeUnknown && !s.beforeCandle)).toBe(true);
+      expect(news).not.toHaveProperty("cause");
+    });
+    it("the base answer and every synthesis disclose the unverified time and the snippets", () => {
+      const r = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [], sections: [sec("SUMMARY", "Ditemukan laporan bahwa perak menyentuh $52.00.", [Number(refOf("Silver forecast: XAG/USD rallies").slice(5))])], uncertainties: ["Pemicu pasti belum diketahui."] }), news, base);
+      expect(r.ok).toBe(true);
+      const text = r.ok ? r.outcome.content.uncertainties.join(" ") : "";
+      expect(text).toContain("rentang waktu publikasinya belum terverifikasi");
+      expect(text).toContain("cuplikan indeks pencarian");
+    });
+    it("numbers stay per section and the reference stays exact: $52.00 only with its own source; conflicting prices need both", () => {
+      const r52 = Number(refOf("Silver forecast: XAG/USD rallies").slice(5)), r85 = Number(refOf("What drives").slice(5));
+      expect(check([sec("SUMMARY", "Sumber menyebut $52.00.", [r52])])).toEqual([]);
+      expect(check([sec("SUMMARY", "Sumber menyebut $52.00.", [r85])])).toEqual(["Angka 52.00 tidak ada di sumber yang dicantumkan"]);
+      expect(check([sec("SUMMARY", "Angka berbeda: $51.85 dan $52.00.", [r52, r85])])).toEqual([]);
+    });
+    it("they cannot be called certainly recent, available before a candle, or the cause", () => {
+      const r = Number(refOf("What drives").slice(5));
+      const RECENT = "Sumber dengan waktu belum terverifikasi tidak boleh disebut pasti terbit dalam periode pencarian";
+      expect(check([sec("SUMMARY", "Laporan ini terbit hari ini.", [r])])).toEqual([RECENT]);
+      expect(check([sec("SUMMARY", "Laporan muncul dalam beberapa jam terakhir.", [r])])).toEqual([RECENT]);
+      expect(check([sec("SUMMARY", "Laporan muncul dalam 72 jam terakhir.", [r])])).toEqual(expect.arrayContaining([RECENT, "Angka 72 tidak ada di sumber yang dicantumkan"]));
+      expect(check([sec("SUMMARY", "Rentang waktu publikasinya belum terverifikasi; belum tentu terbit hari ini.", [r])])).toEqual([]);
+      expect(check([sec("SUMMARY", "Laporan ini sudah tersedia sebelum candle.", [r])])).toEqual(["Hanya sumber dengan available_before_candle true yang boleh disebut tersedia sebelum candle"]);
+      expect(check([sec("INTERPRETATION", "Pemilu menyebabkan kenaikan.", [r]), sec("SUMMARY", "Ada laporan.", [r])])).toEqual(expect.arrayContaining(["Jangan menyatakan sebab pasti"]));
+    });
+    it("a cause question on such sources still needs the not-enough sentence", () => {
+      const p = routeNews("kenapa silver naik hari ini", { now: AT }) as Extract<NewsPlan, { query: string }>;
+      const n = bindNews(p, SILVER.slice(0, 3), false), b = newsOutcome(INITIAL_STATE, p, n);
+      expect(n.sources.every((s) => s.relevant && s.timeUnverified && !s.beforeCandle)).toBe(true);
+      const draft = (text: string) => { const r = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [], sections: [sec("SUMMARY", text, [1])], uncertainties: ["Pemicu belum diketahui."] }), n, b); return r.ok ? [] : r.errors; };
+      expect(draft("Pemilu mungkin mendorong kenaikan.")).toEqual([`Kalimat pertama SUMMARY wajib: ${NOT_ENOUGH}`]);
+      expect(draft(`${NOT_ENOUGH} Sumber melaporkan kenaikan.`)).toEqual([]);
+      expect(b.content.sections[0].text.startsWith(NOT_ENOUGH)).toBe(true);
+    });
+    it("clearly old, hub, other-asset and invalid pages stay out; an undated one is an extra after them all; news:n is the n-th source listed", () => {
+      const mixed = bindNews(plan, [
+        { ...SILVER[0], url: "https://e.com/news/old", title: "Silver old report", pageDate: "2026-10-20T10:00:00" },
+        { ...SILVER[0], url: "https://e.com/", title: "Silver live prices", pageDate: "2026-11-04T10:00:00" },
+        { ...SILVER[0], url: "https://e.com/news/gold", title: "Gold climbs", description: "Gold rose.", pageDate: "2026-11-04T10:00:00" },
+        { ...SILVER[0], url: "https://e.com/news/bad", title: "Silver bad date", pageDate: "yesterday" },
+        { ...SILVER[0], url: "https://e.com/news/undated", title: "Silver undated", pageDate: null },
+        { ...SILVER[1], url: "https://e.com/news/unverified", title: "Silver no zone" },
+        { ...SILVER[2], url: "https://e.com/news/verified", title: "Silver verified", pageDate: "2026-11-04T10:24:24Z" },
+      ], false);
+      const used = JSON.parse(buildNewsPrompt("x", mixed).input).DATA.sources.map((s: { ref: string; title: string }) => [s.ref, s.title]);
+      expect(used).toEqual([["news:1", "Silver verified"], ["news:2", "Silver no zone"]]);
+      expect(mixed.sources.slice(0, 3).map((s) => s.title)).toEqual(["Silver verified", "Silver no zone", "Silver undated"]); // the panel numbers these in order
+      for (const [ref, title] of used) expect(mixed.sources[Number(ref.slice(5)) - 1].title).toBe(title);
+      expect(mixed.sources.length).toBeLessThanOrEqual(5);
+      expect(mixed.sources.filter((s) => ["Silver old report", "Silver live prices", "Gold climbs", "Silver bad date"].includes(s.title)).every((s) => !s.relevant && !s.timeUnverified && !s.timeUnknown)).toBe(true);
+    });
+    it("cached rows stored before this change are bound again: the stored turn's flags do not stick; the 15-minute cache stays", async () => {
+      const stored = { ...bindNews(plan, SILVER.map((s) => ({ ...s, relevant: false, timeUnknown: true })), false) };
+      expect(stored.sources.every((s) => s.relevant && s.timeUnverified && !s.timeUnknown)).toBe(true);
+      const db = { from: () => { const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [{ envelope: { news: stored } }], error: null }) }; return q; } } as never;
+      expect(await cachedNews(db, "u", "c", plan, AT + 15 * 60_000)).toMatchObject({ cached: true, searchUsd: 0 });
+      expect(await cachedNews(db, "u", "c", plan, AT + 16 * 60_000)).toBeNull();
     });
   });
 
@@ -538,9 +622,9 @@ describe("news relevance and time basis (offline, no Brave or model)", () => {
       const n = bindNews(r, [art("Bitcoin falls", "", "2026-11-04T07:00:00Z"), art("Bitcoin old", "", "2026-11-03T16:59:00Z"), art("Bitcoin unknown", "", "2026-11-04T01:00:00")], false);
       expect(n).toMatchObject({ cause: true, eventDay: { date: "2026-11-04" } });
       expect(n).not.toHaveProperty("asked");
-      expect(n.sources.map((s) => [s.title, s.relevant, s.timeUnknown, s.beforeCandle])).toEqual([["Bitcoin falls", true, false, false], ["Bitcoin unknown", false, true, false], ["Bitcoin old", false, false, false]]);
+      expect(n.sources.map((s) => [s.title, s.relevant, s.timeUnverified, s.beforeCandle])).toEqual([["Bitcoin falls", true, false, false], ["Bitcoin unknown", true, true, false], ["Bitcoin old", false, false, false]]);
       const out = newsOutcome(INITIAL_STATE, r, n);
-      expect(out.content.sections[0].text).toBe(`${NOT_ENOUGH} Hasil di bawah terbit pada 2026-11-04 (UTC+07:00) menurut waktu halaman, sampai waktu pencarian.`);
+      expect(out.content.sections[0].text).toBe(`${NOT_ENOUGH} Hasil di bawah menyebut aset ini, tetapi rentang waktu publikasi sebagian sumber belum terverifikasi.`);
       const draft = (text: string) => { const v = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [], sections: [{ kind: "SUMMARY", text, context_ids: [], evidence_refs: ["news:1"] }], uncertainties: ["Waktu kejadian belum diketahui."] }), n, out); return v.ok ? [] : v.errors; };
       expect(draft("Laporan itu mungkin berkaitan.")).toEqual([`Kalimat pertama SUMMARY wajib: ${NOT_ENOUGH}`]); // no source counts as before a candle
       expect(draft(`${NOT_ENOUGH} Sumber melaporkan Bitcoin turun.`)).toEqual([]);

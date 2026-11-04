@@ -1,4 +1,4 @@
-# D-95 — batas periode Production 21 hari (4 November 2026, menunggu review)
+# D-95 — batas periode Production 21 hari (4 November 2026, diterapkan)
 
 Owner menyetujui perpanjangan AI Production sampai 11 November 2026 11:22:00 UTC. `mentor_production_state` membatasi expiry paling lama 14 hari sejak aktivasi, sehingga mengubah expiry saja membuat akses tetap nonaktif. Owner memilih menaikkan batas menjadi 21 hari lewat migration; menggeser aktivasi atau menghapus batas ditolak. Ini mengganti angka 14 hari dari D-74; total USD5 / 250 HTTP / 125 generation dan seluruh pemakaian tercatat tetap. Tidak ada perpanjangan otomatis; expiry berubah hanya lewat keputusan owner. Teks persetujuan awal di `evals/openai-approval-production.json` adalah catatan sejarah D-74 dan tidak diubah.
 

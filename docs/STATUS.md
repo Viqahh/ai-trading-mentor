@@ -1,4 +1,7 @@
-> **D-95 batas periode Production 21 hari, 4 November 2026 (belum diterapkan; menunggu review Codex).** Migration `20261104000001` hanya mengubah interval di `mentor_production_state`. AI Production tetap nonaktif (expired 4 Nov 11:22:37 UTC) sampai migration dan expiry 11 Nov 11:22:00 UTC diterapkan. Tanpa panggilan Brave/model.
+> **D-95 batas periode Production 21 hari diterapkan, 4 November 2026 (Codex ACCEPT `e16c2d1`; [CI 41851971701](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41851971701)).** Migration `20261104000001` diterapkan dan tercatat di riwayat; satu UPDATE `production_expires_at` ke **11 November 2026 11:22:00 UTC (18:22 WIB)**.
+> - Kedua akun `enabled` true. Snapshot sebelum/sesudah identik: aktivasi 21 Okt 11:22:37 UTC, USD5 / 250 HTTP / 125 gen, 168 request dan usage (hash baris sama), 84 gen, committed USD2,1612033, consent, member, 89 turn, switch true. Hak eksekusi fungsi tetap (hanya `service_role`).
+> - Tanpa panggilan Brave/model, tanpa deploy; canonical tetap `dpl_2hx8VAKA…`. Smoke berita oleh owner belum dinilai.
+> - Rollback akses: UPDATE `production_expires_at` kembali ke `2026-11-04 11:22:37.268472+00` (akses langsung nonaktif); batas kembali 14 hari lewat migration baru bila diputuskan.
 
 > **D-94 kegunaan routing berita dirilis ke Production, 4 November 2026 (flag berita tetap `on`, prompt `news-s4`).** Source `02c880f979b6f1343c2ec686a0459286d3c3a458` (Codex ACCEPT); [CI 41842245996](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41842245996) hijau attempt 1.
 > - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).

@@ -243,7 +243,8 @@ async function priorNewsRequest(db: SupabaseClient, userId: string, conversation
   const { data, error } = await db.from("mentor_turns").select("status, envelope").eq("owner_id", userId).eq("conversation_id", conversationId)
     .neq("id", turnId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
-  return data?.status === "NEEDS_CONTEXT" ? (data.envelope?.news_request ?? null) : null;
+  if (data?.status === "NEEDS_CONTEXT") return data.envelope?.news_request ?? null;
+  return data?.status === "COMPLETED" && data.envelope?.news?.assumedYear && data.envelope.news_request ? { ...data.envelope.news_request, yearOnly: true } : null;
 }
 
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number;
@@ -358,15 +359,16 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     // D-94: a clarifying news turn right before this one may be continued; nothing else in history fills a field.
     const prior = deps.newsSearch ? await priorNewsRequest(db, userId, conversationId, turn.id) : null;
     const newsFor = (act: Action, msg: string, symbol?: string | null, resolved = false) =>
-      deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(act) ? routeNews(msg, { prior, symbol, resolved }) : null;
+      deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(act) ? routeNews(msg, { prior, symbol, resolved, now: (deps.now ?? Date.now)() }) : null;
     const answerNews = async (plan: NewsPlan, o: { message: string; timeBasis: "user" | "image_reading"; cfg: MentorConfig; budget?: Budget;
       record: (g: GenerateResult<unknown>) => void }): Promise<Outcome> => {
       if ("clarify" in plan) { newsRequest = plan.request; return newsOutcome(state, plan, null); }
+      if (plan.assumedYear) newsRequest = plan.request; // the next turn may correct the year
       let unavailable = false;
-      news = await cachedNews(db, userId, conversationId, plan);
+      news = await cachedNews(db, userId, conversationId, plan, (deps.now ?? Date.now)());
       if (!news) {
         try {
-          news = { ...bindNews(plan, await deps.newsSearch!(plan.query), false), timeBasis: o.timeBasis }; // at most one new search per turn
+          news = { ...bindNews(plan, await deps.newsSearch!(plan.query, plan.freshness), false), timeBasis: o.timeBasis }; // at most one new search per turn
         } catch (e) {
           unavailable = true;
           logError(deps.requestId, e, "turn");
@@ -402,7 +404,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
           newsAnswer: deps.newsSearch ? async (n) => {
             let plan = newsFor(n.action, n.message, n.symbol, n.resolved);
             if (!plan) return null;
-            const fromImage = withImageTime(plan, n.observation.readable_labels.filter((l) => l.kind === "TIME_AXIS").map((l) => l.text));
+            const fromImage = withImageTime(plan, n.observation.readable_labels.filter((l) => l.kind === "TIME_AXIS").map((l) => l.text), (deps.now ?? Date.now)());
             if (fromImage) plan = fromImage;
             return answerNews(plan, { message: n.message, timeBasis: fromImage ? "image_reading" : "user", cfg: { ...deps.cfg, fallbackEnabled: false }, budget: n.budget, record: n.record });
           } : undefined,

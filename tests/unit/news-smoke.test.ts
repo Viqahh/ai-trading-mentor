@@ -1,7 +1,8 @@
 // D-94 Production smoke (29 Oct 2026, turns 56882956 Tesla and f0869788 BTC), replayed offline from the stored Brave
 // results (titles/snippets as returned, shortened). No network, no model.
 import { describe, expect, it } from "vitest";
-import { bindNews, buildNewsPrompt, checkNewsDraft, NOT_ENOUGH, cleanText, extractFields, newsOutcome, numberKey, routeNews, symbolAsset, zonedTime, type NewsPlan, type NewsRequest, type NewsSource } from "@/mentor/news";
+import { readFileSync, readdirSync } from "node:fs";
+import { bindNews, braveNews, buildNewsPrompt, cachedNews, withImageTime, checkNewsDraft, NOT_ENOUGH, cleanText, extractFields, newsOutcome, numberKey, routeNews, symbolAsset, zonedTime, type NewsPlan, type NewsRequest, type NewsSource } from "@/mentor/news";
 import { INITIAL_STATE } from "@/mentor/contracts/turn";
 
 const src = (url: string, title: string, description: string, pageDate: string): NewsSource => ({ url, title, description, pageDate, beforeCandle: true });
@@ -92,17 +93,17 @@ describe("numberKey keeps value and precision (Codex review of 1e0df67)", () => 
 // clocks and the BTCUSD label chosen on RESOLVE.
 describe("D-94 natural language routing", () => {
   const M = "kenapa terjaid penurunan pada bitcoin di tanggal 29 october jam 20.00 utc?";
-  it("the exact repro asks only for the year, keeps 20:00 UTC, and continues on '2026'", () => {
-    const first = routeNews(M)!;
-    expect(first).toMatchObject({ clarify: "Tanggal itu tahun berapa?", request: { fields: { asset: "Bitcoin BTC", monthDay: "10-29", clock: "20:00", zoneMinutes: 0 } } });
-    expect(routeNews("2026", { prior: first.request })).toMatchObject({ query: "Bitcoin BTC 2026-10-29 market announcement news", candleTime: "2026-10-29T20:00:00.000Z" });
+  it("the exact repro assumes the current year, keeps 20:00 UTC, and an explicit year is not an assumption", () => {
+    const now = Date.parse("2026-11-04T08:00:00Z");
+    expect(routeNews(M, { now })).toMatchObject({ query: "Bitcoin BTC 2026-10-29 market announcement news", candleTime: "2026-10-29T20:00:00.000Z", assumedYear: "2026", request: { fields: { asset: "Bitcoin BTC", monthDay: "10-29", clock: "20:00", zoneMinutes: 0 } } });
+    expect(routeNews(M.replace("29 october", "29 october 2026"), { now })).not.toHaveProperty("assumedYear");
     expect(routeNews(M.replace("29 october", "29 october 2026"))).toMatchObject({ candleTime: "2026-10-29T20:00:00.000Z" });
   });
   it("RESOLVE LABEL BTCUSD gives the asset and keeps the written instrument; pairs are an explicit small table", () => {
-    expect(routeNews(M, { symbol: "BTCUSD", resolved: true })).toMatchObject({ clarify: "Tanggal itu tahun berapa?", request: { fields: { asset: "Bitcoin BTC", instrument: "BTCUSD" } } });
+    expect(routeNews(M, { symbol: "BTCUSD", resolved: true })).toMatchObject({ assumedYear: expect.any(String), request: { fields: { asset: "Bitcoin BTC", instrument: "BTCUSD" } } });
     expect(symbolAsset("BINANCE:BTCUSDT.P")).toEqual({ asset: "Bitcoin BTC", instrument: "BINANCE:BTCUSDT.P" });
     expect(symbolAsset("ETH/USDT")).toEqual({ asset: "Ethereum ETH", instrument: "ETH/USDT" });
-    expect(symbolAsset("SOLUSDT").asset).toBeUndefined(); // not in the table → the asset is asked, not guessed
+    expect(symbolAsset("XRPUSDT").asset).toBeUndefined(); // not in the table → the asset is asked, not guessed
     expect(symbolAsset("BTCEUR").asset).toBeUndefined();
   });
   it.each([
@@ -141,7 +142,7 @@ describe("continuation corrections replace the older form of a field (review of 
     expect(prior).toMatchObject({ clarify: "Zona waktu jam candle itu apa (misalnya UTC atau WIB)?", request: { fields: { date: "2026-10-28", clock: "09:30" } } });
     expect(routeNews("29 Oktober, UTC", { prior: prior.request })).toMatchObject({ query: "Bitcoin BTC 2026-10-29 market announcement news", candleTime: "2026-10-29T09:30:00.000Z" });
     expect(routeNews("2025, UTC", { prior: prior.request })).toMatchObject({ candleTime: "2025-10-28T09:30:00.000Z" });
-    expect(routeNews("29 Oktober 2027 UTC", { prior: prior.request })).toMatchObject({ candleTime: "2027-10-29T09:30:00.000Z" });
+    expect(routeNews("29 Oktober 2025 UTC", { prior: prior.request })).toMatchObject({ candleTime: "2025-10-29T09:30:00.000Z" });
   });
   it("a bare hour replaces the exact clock and asks pagi/malam instead of keeping 09:30", () => {
     const eight = routeNews("jam 8 UTC", { prior: prior.request })!;
@@ -283,5 +284,183 @@ describe("news answer accuracy (offline fixtures, no Brave or model)", () => {
     const next = routeNews("2026", { prior: first.request }) as Extract<NewsPlan, { query: string }>;
     expect(bindNews(next, SRC, false).cause).toBe(true);
     expect(bindNews(ask, SRC, false).cause).toBeUndefined();
+  });
+});
+
+// Production 4 Nov 2026 ("kenapa gold turun tanggan 30 october jam 8 malem wib" → asked the asset → "gold xaausd" → model lesson → "2026").
+describe("news routing usability (offline, no Brave or model)", () => {
+  const NOW = Date.parse("2026-11-04T08:00:00Z");
+  const route = (m: string, o: Parameters<typeof routeNews>[1] = {}) => routeNews(m, { now: NOW, ...o });
+  const when = "2026-10-30 jam 09:00 UTC";
+
+  it.each([
+    // Commodities
+    ["gold", "Gold XAU", undefined], ["GOLD", "Gold XAU", undefined], ["emas", "Gold XAU", undefined], ["xau", "Gold XAU", undefined], ["XAU", "Gold XAU", undefined],
+    ["xauusd", "Gold XAU", "xauusd"], ["XAUUSD", "Gold XAU", "XAUUSD"], ["XAU/USD", "Gold XAU", "XAU/USD"], ["gold xauusd", "Gold XAU", "xauusd"], ["emas gold XAU", "Gold XAU", undefined],
+    ["silver", "Silver XAG", undefined], ["perak", "Silver XAG", undefined], ["xagusd", "Silver XAG", "xagusd"], ["XAG/USD", "Silver XAG", "XAG/USD"],
+    ["WTI", "WTI crude oil", undefined], ["minyak wti", "WTI crude oil", undefined], ["USOIL", "WTI crude oil", "USOIL"], ["brent", "Brent crude oil", undefined], ["crude oil Brent", "Brent crude oil", undefined], ["UKOIL", "Brent crude oil", "UKOIL"],
+    // Forex
+    ["EURUSD", "EUR/USD", "EURUSD"], ["eurusd", "EUR/USD", "eurusd"], ["EUR/USD", "EUR/USD", "EUR/USD"], ["eur/usd", "EUR/USD", "eur/usd"], ["GBPUSD", "GBP/USD", "GBPUSD"], ["gbp/usd", "GBP/USD", "gbp/usd"], ["USDJPY", "USD/JPY", "USDJPY"],
+    // Crypto
+    ["bitcoin", "Bitcoin BTC", undefined], ["BTC", "Bitcoin BTC", undefined], ["btcusdt", "Bitcoin BTC", "btcusdt"], ["BINANCE:BTCUSDT.P", "Bitcoin BTC", "BINANCE:BTCUSDT.P"], ["Ethereum", "Ethereum ETH", undefined], ["ETH/USDT", "Ethereum ETH", "ETH/USDT"], ["solana", "Solana SOL", undefined], ["SOL", "Solana SOL", undefined], ["SOLUSDT", "Solana SOL", "SOLUSDT"],
+    // Stocks
+    ["tesla", "Tesla TSLA", undefined], ["TSLA", "Tesla TSLA", undefined], ["Apple", "Apple AAPL", undefined], ["aapl", "Apple AAPL", undefined], ["NVDA", "NVDA", undefined],
+  ])("%s → %s, instrument %s, in a message, a reply and an image symbol", (text, asset, instrument) => {
+    expect(extractFields(text).asset).toBe(asset);
+    expect(extractFields(text).instrument).toBe(instrument);
+    expect(route(`Ada berita apa soal ${text} ${when}?`)).toMatchObject({ query: `${asset} 2026-10-30 market announcement news` });
+    const asked = route(`Ada berita apa ${when}?`) as { clarify: string; request: NewsRequest };
+    expect(asked.clarify).toBe("Aset apa yang kamu maksud?");
+    const reply = route(text, { prior: asked.request }) as { query: string; request: NewsRequest };
+    expect(reply.query).toBe(`${asset} 2026-10-30 market announcement news`);
+    expect(reply.request.fields.instrument).toBe(instrument);
+    expect(symbolAsset(text)).toEqual({ asset, instrument: text });
+  });
+  it("pairs, exchanges and contract types stay as written, never made identical", () => {
+    const fields = (m: string) => (route(`Ada berita apa soal ${m} ${when}?`) as { request: NewsRequest }).request.fields;
+    expect(["BTCUSD", "BTCUSDT", "BINANCE:BTCUSDT", "BTCUSDT.P"].map((m) => fields(m).instrument)).toEqual(["BTCUSD", "BTCUSDT", "BINANCE:BTCUSDT", "BTCUSDT.P"]);
+    expect(extractFields("BTCUSD BTCUSDT")).toEqual({ asset: "Bitcoin BTC" }); // one asset; which pair is not chosen
+    expect(symbolAsset("OANDA:XAUUSD")).toEqual({ asset: "Gold XAU", instrument: "OANDA:XAUUSD" });
+    expect(bindNews(route(`Ada berita apa soal XAU/USD ${when}?`) as Extract<NewsPlan, { query: string }>, [], false).instrument).toBe("XAU/USD");
+    expect(route(`Ada berita apa soal xauusd ${when}?`, { symbol: "XAUUSD" })).toMatchObject({ request: { fields: { instrument: "xauusd" } } }); // the message wins
+    expect(route(`Ada berita apa soal gold ${when}?`, { symbol: "OANDA:XAUUSD" })).toMatchObject({ request: { fields: { instrument: "OANDA:XAUUSD" } } });
+    expect(route(`Ada berita apa soal gold ${when}?`, { symbol: "XAGUSD", resolved: true })).toMatchObject({ request: { fields: { asset: "Silver XAG", instrument: "XAGUSD" } } });
+  });
+  it.each(["gold dan silver", "XAUUSD BTCUSDT", "EURUSD dan GBPUSD", "emas dan Tesla", "WTI dan Brent", "oil dan BTC"])("two assets ask, never pick: %s", (m) => {
+    expect(extractFields(m).ambiguous).toBe("aset");
+    expect(route(`Ada berita apa soal ${m} ${when}?`)).toMatchObject({ clarify: expect.stringContaining("lebih dari satu aset") });
+  });
+  it("oil alone asks WTI or Brent; the answer continues; silver does not ask again", () => {
+    for (const m of ["oil", "minyak", "OIL", "crude"]) expect(extractFields(m)).toEqual({ oilUnclear: true });
+    const asked = route(`Kenapa oil turun ${when}?`) as { clarify: string; request: NewsRequest };
+    expect(asked.clarify).toBe("Minyak yang kamu maksud WTI atau Brent?");
+    expect(route("brent", { prior: asked.request })).toMatchObject({ query: "Brent crude oil 2026-10-30 market announcement news" });
+    expect(route("WTI", { prior: asked.request })).toMatchObject({ query: "WTI crude oil 2026-10-30 market announcement news" });
+    expect(route(`Kenapa oil turun ${when}?`, { symbol: "BTCUSDT" })).toMatchObject({ clarify: "Minyak yang kamu maksud WTI atau Brent?" }); // the message beats the image
+    expect(symbolAsset("OIL").asset).toBeUndefined();
+    expect(route(`Kenapa silver turun ${when}?`)).toMatchObject({ query: "Silver XAG 2026-10-30 market announcement news" });
+  });
+  it.each(["Barrick Gold", "Newmont", "gold miners", "saham tambang emas", "saham emas", "gold mining", "perusahaan tambang emas"])("a mining company or stock is not the metal: %s", (m) => {
+    expect(extractFields(m).asset).toBeUndefined();
+  });
+  it.each(["EUR", "GBP", "euro", "sol sepatu", "USD"])("an unmapped or unclear word is not guessed: %s", (m) => expect(extractFields(m).asset).toBeUndefined());
+
+  it("the exact Production sequence: gold question, reply, year correction; date, clock, zone and message are kept", () => {
+    const original = "kenapa gold turun tanggan 30 october jam 8 malem wib";
+    expect(route(original)).toMatchObject({ query: "Gold XAU 2026-10-30 market announcement news", candleTime: "2026-10-30T13:00:00.000Z", assumedYear: "2026", request: { message: original } });
+    // The row stored in Production asked the asset, without "malem" being read.
+    const stored: NewsRequest = { message: original, fields: { monthDay: "10-30", clockHour12: 8, zoneMinutes: 420 } };
+    for (const reply of ["gold xauusd", "gold xaausd"]) {
+      const asked = route(reply, { prior: stored }) as { clarify: string; request: NewsRequest };
+      expect(asked).toMatchObject({ clarify: "Jam 8 itu pagi (08:00) atau malam (20:00)?", request: { message: original, fields: { asset: "Gold XAU", monthDay: "10-30", clockHour12: 8, zoneMinutes: 420 } } });
+      const done = route("malem", { prior: asked.request }) as Extract<NewsPlan, { query: string }>;
+      expect(done).toMatchObject({ query: "Gold XAU 2026-10-30 market announcement news", candleTime: "2026-10-30T13:00:00.000Z", assumedYear: "2026", request: { message: original } });
+      const fixed = route("maksudnya tahun 2025", { prior: { ...done.request, yearOnly: true } });
+      expect(fixed).toMatchObject({ query: "Gold XAU 2025-10-30 market announcement news", candleTime: "2025-10-30T13:00:00.000Z", request: { message: original } });
+      expect(fixed).not.toHaveProperty("assumedYear");
+    }
+  });
+  it("after an answer on an assumed year only a year correction continues", () => {
+    const done = route("kenapa gold turun 30 october jam 20:00 wib") as Extract<NewsPlan, { query: string }>;
+    const prior = { ...done.request, yearOnly: true };
+    for (const m of ["2025", "tahun 2025", "bukan 2026 tapi 2025", "bukan tahun 2026, seharusnya 2025."]) expect(route(m, { prior })).toMatchObject({ candleTime: "2025-10-30T13:00:00.000Z" });
+    for (const m of ["Apa itu support?", "jam 8 itu bagaimana", "gold", "Apa yang terjadi di 2025?", "BTC 2025"]) expect(route(m, { prior })).toBeNull();
+    expect(route("Kenapa BTC turun 2026-10-30 jam 09:00 UTC?", { prior })).toMatchObject({ query: "Bitcoin BTC 2026-10-30 market announcement news" }); // a new request
+  });
+  it.each([["jam 8 malem", "20:00"], ["JAM 8 MALEM", "20:00"], ["jam 1 malem", "01:00"], ["jam 12 malem", "00:00"], ["jam 8 malam", "20:00"]])("%s = %s", (m, clock) => expect(extractFields(m).clock).toBe(clock));
+  it("'malem' alone answers the half-day question", () => expect(extractFields("malem").meridiem).toBe("malam"));
+
+  describe("year assumed from the request time in Asia/Jakarta", () => {
+    const q = "kenapa BTC turun 30 desember jam 09:00 UTC";
+    it("31 Dec 17:30 UTC is already 1 Jan in Jakarta: the date would be in the future, so the year is asked; the answer wins", () => {
+      const now = Date.parse("2026-12-31T17:30:00Z");
+      const asked = routeNews(q, { now }) as { clarify: string; request: NewsRequest };
+      expect(asked.clarify).toBe("Tanggal itu belum terjadi jika memakai tahun 2027. Tahun berapa yang kamu maksud?");
+      expect(routeNews("2026", { prior: asked.request, now })).toMatchObject({ candleTime: "2026-12-30T09:00:00.000Z" });
+      expect(routeNews("2026", { prior: asked.request, now })).not.toHaveProperty("assumedYear");
+    });
+    it("31 Dec 16:30 UTC is still 31 Dec 23:30 in Jakarta: the same year", () => {
+      expect(routeNews(q, { now: Date.parse("2026-12-31T16:30:00Z") })).toMatchObject({ candleTime: "2026-12-30T09:00:00.000Z", assumedYear: "2026" });
+    });
+    it("a past date right after New Year uses the new year", () => {
+      expect(routeNews("kenapa BTC turun 1 januari jam 09:00 UTC", { now: Date.parse("2027-01-02T00:00:00Z") })).toMatchObject({ candleTime: "2027-01-01T09:00:00.000Z", assumedYear: "2027" });
+    });
+    it("the future is never searched: assumed, explicit, later today", () => {
+      expect(route("kenapa BTC turun 25 desember jam 09:00 UTC")).toMatchObject({ clarify: "Tanggal itu belum terjadi jika memakai tahun 2026. Tahun berapa yang kamu maksud?" });
+      expect(route("kenapa BTC turun 25 desember 2026 jam 09:00 UTC")).toMatchObject({ clarify: "Tanggal 2026-12-25 belum terjadi. Tanggal berapa yang kamu maksud?" });
+      expect(route("kenapa BTC turun 4 november 2026 jam 20:00 UTC")).toMatchObject({ clarify: expect.stringContaining("belum terjadi") });
+      expect(route("kenapa BTC turun 4 november 2026 jam 07:00 UTC")).toHaveProperty("query");
+    });
+    it("the assumption is visible and stored", () => {
+      const p = route(q.replace("30 desember", "30 oktober")) as Extract<NewsPlan, { query: string }>;
+      const news = bindNews(p, BTC, false);
+      expect(news.assumedYear).toBe("2026");
+      expect(newsOutcome(INITIAL_STATE, p, news).content.uncertainties.join(" ")).toMatch(/Tahun 2026 diasumsikan dari waktu permintaan \(Asia\/Jakarta\)/);
+      expect(JSON.parse(buildNewsPrompt("x", news).input).DATA.year_assumed).toBe("2026");
+      const explicit = route("kenapa BTC turun 30 oktober 2026 jam 09:00 UTC") as Extract<NewsPlan, { query: string }>;
+      expect(newsOutcome(INITIAL_STATE, explicit, bindNews(explicit, BTC, false)).content.uncertainties.join(" ")).not.toContain("diasumsikan");
+    });
+  });
+
+  describe("latest news is not a past candle", () => {
+    const iso = new Date(NOW).toISOString();
+    it.each([["berita terbaru gold", "Gold XAU", 72], ["Ada berita apa soal BTC hari ini?", "Bitcoin BTC", 24], ["news terkini EURUSD", "EUR/USD", 72], ["latest news Tesla", "Tesla TSLA", 72], ["kabar emas hari ini", "Gold XAU", 24]])("%s: no candle clock, zone or date asked", (m, asset, hours) => {
+      expect(route(m)).toMatchObject({ query: `${asset} latest news`, candleTime: iso, latestHours: hours });
+    });
+    it("a clear window goes to the search; historical searches keep theirs", async () => {
+      const seen: string[] = [];
+      const fetcher = (async (u: URL) => { seen.push(u.searchParams.get("freshness")!); return new Response(JSON.stringify({ web: { results: [] } })); }) as unknown as typeof fetch;
+      const search = braveNews("k", fetcher);
+      for (const m of ["berita BTC hari ini", "berita terbaru BTC", `Ada berita apa soal BTC ${when}?`]) { const p = route(m) as { query: string; freshness?: string }; await search(p.query, p.freshness); }
+      expect(seen).toEqual(["pd", "2026-11-01to2026-11-04", "2026-10-28to2026-10-31"]);
+    });
+    it("an explicit time is the historical search; no asset asks, and the reply stays latest", () => {
+      expect(route(`berita terbaru BTC ${when}`)).toMatchObject({ query: "Bitcoin BTC 2026-10-30 market announcement news" });
+      const asked = route("berita terbaru") as { clarify: string; request: NewsRequest };
+      expect(asked.clarify).toBe("Aset apa yang kamu maksud?");
+      expect(route("silver", { prior: asked.request })).toMatchObject({ query: "Silver XAG latest news", latestHours: 72, candleTime: iso });
+      expect(withImageTime(asked, ["2026-10-30 09:00 UTC"], NOW)).toBeNull();
+    });
+    it("old or undated pages are not called latest; the outcome says so without a candle", () => {
+      const p = route("berita BTC hari ini") as Extract<NewsPlan, { query: string }>;
+      const a = (url: string, pageDate: string | null) => ({ title: "Bitcoin report", url, description: "Bitcoin moved.", pageDate, beforeCandle: false });
+      const news = bindNews(p, [a("https://e.com/1", "2026-11-04T07:00:00Z"), a("https://e.com/2", "2026-11-04T09:00:00Z"), a("https://e.com/3", "2026-11-03T07:00:00Z"), a("https://e.com/4", "2026-11-03"), a("https://e.com/5", "2026-11-01"), a("https://e.com/6", null)], false);
+      const rel = Object.fromEntries(news.sources.map((s) => [s.url.slice(-1), s.relevant]));
+      expect(rel["1"]).toBe(true); expect(rel["4"]).toBe(true); // inside the window; a date without a zone by day
+      expect(news.sources.filter((s) => s.relevant).length).toBe(2); // ahead of the search, 25 hours old, older, undated: out
+      expect(news).toMatchObject({ latestHours: 24, candleTime: iso }); expect(news).not.toHaveProperty("cause");
+      expect(newsOutcome(INITIAL_STATE, p, news).content.sections[0].text).toBe("Hasil di bawah berasal dari 24 jam terakhir menurut tanggal halaman, sampai waktu pencarian.");
+      const none = bindNews(p, [a("https://e.com/5", "2026-11-01")], false);
+      expect(newsOutcome(INITIAL_STATE, p, none).content.sections[0].text).toBe("Tidak ditemukan berita tentang aset ini dalam 24 jam terakhir menurut tanggal halaman.");
+      expect(newsOutcome(INITIAL_STATE, p, news).content.uncertainties.join(" ")).not.toMatch(/candle/);
+      expect(JSON.parse(buildNewsPrompt("x", news).input).DATA).toMatchObject({ mode: "terbaru", window_hours: 24 });
+    });
+    it("the cache is bounded: within 15 minutes it keeps the time of that search, later it is not reused", async () => {
+      const p = route("berita terbaru BTC") as Extract<NewsPlan, { query: string }>;
+      const stored = bindNews(p, [{ title: "Bitcoin report", url: "https://e.com/1", description: "", pageDate: "2026-11-04T07:00:00Z", beforeCandle: false }], false);
+      const db = { from: () => { const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [{ envelope: { news: stored } }], error: null }) }; return q; } } as never;
+      const later = (m: number) => ({ ...p, candleTime: new Date(NOW + m * 60_000).toISOString() });
+      expect(await cachedNews(db, "u", "c", later(15), NOW + 15 * 60_000)).toMatchObject({ cached: true, candleTime: iso, searchUsd: 0 });
+      expect(await cachedNews(db, "u", "c", later(16), NOW + 16 * 60_000)).toBeNull();
+      expect(await cachedNews(db, "u", "c", { ...p, query: "Gold XAU latest news" }, NOW)).toBeNull();
+      expect(await cachedNews(db, "u", "c", { ...p, latestHours: 24 }, NOW)).toBeNull(); // another window
+    });
+  });
+
+  it("nothing is taken from the TradingView widget: no symbol given → asked; the zone stays in the chart component", () => {
+    expect(route("Ada berita apa jam 09:00 2026-10-30?")).toMatchObject({ clarify: "Aset apa yang kamu maksud?" });
+    expect(route("Kenapa BTC turun 2026-10-30 jam 09:00?")).toMatchObject({ clarify: "Zona waktu jam candle itu apa (misalnya UTC atau WIB)?" });
+    const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
+    const usesZone = files("src").filter((f) => /aurum\.chartZone|aurum-chart-zone/.test(readFileSync(f, "utf8")));
+    expect(usesZone).toEqual(["src/mentor/ui/TradingViewChart.tsx"]);
+    for (const f of ["src/mentor/news.ts", "src/mentor/service.ts"]) expect(readFileSync(f, "utf8")).not.toMatch(/tv-advanced-chart|TradingViewChart/);
+  });
+  it("controls: BTC and Tesla behave as before", () => {
+    expect(route("Kenapa BTC turun 2026-10-28 jam 09:30 UTC?")).toMatchObject({ query: "Bitcoin BTC 2026-10-28 market announcement news", candleTime: "2026-10-28T09:30:00.000Z" });
+    expect(route("Kenapa Tesla turun 28 Oktober 2026 jam 21:30 WIB?")).toMatchObject({ query: "Tesla TSLA 2026-10-28 market announcement news", candleTime: "2026-10-28T14:30:00.000Z" });
+    expect(route("Ada berita apa soal Tesla?")).toMatchObject({ clarify: "Tanggal candle atau peristiwa yang kamu maksud kapan?" });
+    expect(route("Kenapa harga bitcoin turun?")).toBeNull();
+    expect(route("Apa itu support?")).toBeNull();
+    expect(route("gold", {})).toBeNull(); // no news request, no continuation
   });
 });

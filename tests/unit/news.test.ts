@@ -47,7 +47,7 @@ describe("question-triggered news", () => {
     expect(routeNews("Ada berita apa soal BTC dan AAPL 2026-10-28 09:30 UTC?")).toMatchObject({ clarify: expect.stringContaining("lebih dari satu aset") });
     expect(routeNews("Ada berita apa soal Tesla dan NVDA 2026-10-28 09:30 UTC?")).toMatchObject({ clarify: expect.stringContaining("lebih dari satu aset") });
     expect(routeNews("Ada berita apa soal Tesla TSLA 2026-10-28 09:30 UTC?")).toMatchObject({ query: expect.stringContaining("Tesla TSLA") });
-    expect(routeNews("Ada berita apa soal AAPL 2026-10-28 09:30 UTC?")).toMatchObject({ query: "AAPL 2026-10-28 market announcement news" });
+    expect(routeNews("Ada berita apa soal AAPL 2026-10-28 09:30 UTC?")).toMatchObject({ query: "Apple AAPL 2026-10-28 market announcement news" });
     // After RESOLVE the user's choice replaces the asset in the original message; UNKNOWN leaves none.
     const m = "Ada berita apa soal BTC 2026-10-28 09:30 UTC?";
     expect(routeNews(m, { symbol: "Ethereum / TetherUS", resolved: true })).toMatchObject({ query: expect.stringContaining("Ethereum ETH") });

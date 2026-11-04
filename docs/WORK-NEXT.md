@@ -1,3 +1,6 @@
+## D-94 kegunaan routing berita — review (4 November 2026)
+Review diff (`news-s4`). Rilis dan smoke nyata hanya atas instruksi owner, setelah keputusan expiry AI Production: Gold dengan tahun asumsi lalu koreksi tahun; "berita terbaru silver" (kualitas hasil `freshness` Brave belum diuji).
+
 ## D-94 ketepatan jawaban berita — satu smoke, atas izin owner (4 November 2026)
 Canonical `dpl_67gBpBnJ…` (source `dbd48ee`, flag `on`, `news-s3`; STATUS). Belum dijalankan.
 

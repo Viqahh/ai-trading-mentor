@@ -374,6 +374,37 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       return { p, seen };
     };
 
+    it("Production 4 Nov: asset asked → 'gold xauusd' → answer on an assumed year → year correction; a lesson after it stays a lesson; latest news has its own window", async () => {
+      const t = await createConversation(db, A);
+      const now = () => Date.parse("2026-11-04T08:00:00Z");
+      const search = vi.fn(async (q: string, _freshness?: string) => (q.includes("latest") ? [{ ...source(q)[0], title: "Silver report", pageDate: "2026-11-04T07:00:00Z" }] : [{ ...source(q)[0], title: "Gold report" }])); // eslint-disable-line @typescript-eslint/no-unused-vars
+      const ask = async (message: string) => {
+        const pr = provider();
+        search.mockClear();
+        const env = await runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message, contexts: [],
+          expected_state_version: await version(t.conversation_id), preferences_revision: 0 }, { ...deps(pr.p), newsSearch: search, now });
+        return { env, calls: pr.seen, searches: search.mock.calls.map((c) => c[0]) };
+      };
+      const asked = await ask("kenapa turun tanggal 30 october jam 8 malem wib");
+      expect([asked.env.status, asked.env.content!.follow_up, asked.searches, asked.calls]).toEqual(["NEEDS_CONTEXT", "Aset apa yang kamu maksud?", [], []]);
+      const gold = await ask("gold xauusd");
+      expect([gold.env.status, gold.searches, gold.calls, gold.env.news?.candleTime, gold.env.news?.instrument, gold.env.news?.assumedYear])
+        .toEqual(["COMPLETED", ["Gold XAU 2026-10-30 market announcement news"], ["SYNTH"], "2026-10-30T13:00:00.000Z", "xauusd", "2026"]);
+      expect(gold.env.content!.uncertainties.join(" ")).toContain("Tahun 2026 diasumsikan dari waktu permintaan (Asia/Jakarta)");
+      expect(gold.env.news_request?.message).toBe("kenapa turun tanggal 30 october jam 8 malem wib");
+      const fixed = await ask("maksudnya tahun 2025");
+      expect([fixed.searches, fixed.calls, fixed.env.news?.candleTime, fixed.env.news?.assumedYear, fixed.env.news_request]).toEqual([["Gold XAU 2025-10-30 market announcement news"], ["SYNTH"], "2025-10-30T13:00:00.000Z", undefined, undefined]);
+      const lesson = await ask("Apa itu support?");
+      expect([lesson.searches, lesson.calls, lesson.env.news]).toEqual([[], ["TUTOR"], undefined]);
+      const assumedAgain = await ask("kenapa gold turun 30 october jam 20:00 wib");
+      expect(assumedAgain.env.news?.assumedYear).toBe("2026");
+      const lesson2 = await ask("Apa itu support?"); // an answer on an assumed year does not capture the next question
+      expect([lesson2.searches, lesson2.calls]).toEqual([[], ["TUTOR"]]);
+      const latest = await ask("berita terbaru silver");
+      expect([latest.searches, search.mock.calls[0][1], latest.calls, latest.env.news?.latestHours, latest.env.news?.candleTime, latest.env.content!.follow_up])
+        .toEqual([["Silver XAG latest news"], "2026-11-01to2026-11-04", ["SYNTH"], 72, "2026-11-04T08:00:00.000Z", null]);
+    });
+
     it("text: newest asset wins over history, a clarification continues on 'BTC', cache reuse, lessons untouched, no sources → no model call", async () => {
       const t = await createConversation(db, A);
       const search = vi.fn(async (q: string) => (q.includes("2026-10-29") ? [] : source(q)));
@@ -450,13 +481,11 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       const env = await runTurn(db, A, conv, await body(conv, att, { message: M, contexts: sel(att, { user_symbol: "BTC" }) }), { ...deps(provider("BTCUSD").p), newsSearch: search });
       expect([env.state.pending?.kind, env.state.pending?.conflicts?.[0].label_text]).toEqual(["METADATA", "BTCUSD"]);
       const pr = provider("BTCUSD");
-      const resolved = await runTurn(db, A, conv, await body(conv, att, { action: "RESOLVE_IMAGE_METADATA", message: "",
-        resolution: { observation_id: env.state.pending!.conflicts![0].observation_id, choices: [{ field: "symbol", choice: "LABEL" }] } }), { ...deps(pr.p), newsSearch: search });
-      expect([resolved.status, resolved.content!.follow_up, search.mock.calls.length, pr.seen]).toEqual(["NEEDS_CONTEXT", "Tanggal itu tahun berapa?", 0, []]);
-      const year = provider("BTCUSD");
-      const found = await runTurn(db, A, conv, await body(conv, att, { message: "2026" }), { ...deps(year.p), newsSearch: search });
-      expect([search.mock.calls.map((c) => c[0]), found.news?.candleTime, found.news?.instrument, year.seen, found.state.pending?.kind])
-        .toEqual([["Bitcoin BTC 2026-10-29 market announcement news"], "2026-10-29T20:00:00.000Z", "BTCUSD", ["SYNTH"], undefined]);
+      const now = () => Date.parse("2026-11-04T08:00:00Z");
+      const found = await runTurn(db, A, conv, await body(conv, att, { action: "RESOLVE_IMAGE_METADATA", message: "",
+        resolution: { observation_id: env.state.pending!.conflicts![0].observation_id, choices: [{ field: "symbol", choice: "LABEL" }] } }), { ...deps(pr.p), newsSearch: search, now });
+      expect([search.mock.calls.map((c) => c[0]), found.news?.candleTime, found.news?.instrument, found.news?.assumedYear, pr.seen.includes("SYNTH"), found.state.pending?.kind])
+        .toEqual([["Bitcoin BTC 2026-10-29 market announcement news"], "2026-10-29T20:00:00.000Z", "BTCUSD", "2026", true, undefined]);
       // Concept control (text): no search; the tutor prompt with news on does not claim news is unavailable.
       const t = await createConversation(db, A);
       const systems: string[] = [];

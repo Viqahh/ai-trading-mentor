@@ -1,3 +1,5 @@
+> **D-94 kegunaan routing berita, 4 November 2026 (belum rilis; Production masih `dbd48ee`).** Tabel aset bersama, "malem", tahun asumsi Asia/Jakarta dengan koreksi, tolak masa depan, mode berita terbaru (24/72 jam, cache 15 menit); prompt `news-s4` (spec NEWS-SEARCH). Validator tidak berubah. Offline saja, tanpa Brave/model. Regression urutan Production gagal pada `dc6f286`.
+
 > **D-94 ketepatan jawaban berita dirilis ke Production, 4 November 2026 (flag berita tetap `on`, prompt `news-s3`).** Source `dbd48eef3f8e06526c4cb444f86740ef3ef1d300` (Codex ACCEPT); [CI 41791340228](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41791340228) hijau attempt 1.
 > - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).
 > - Staged `--skip-domain` dari `git archive` SHA itu: `dpl_67gBpBnJD3cRqxSNXoKUJKTx95fK` (`…-47s0ebw4l-…`), Ready; 6 trace, audit 9 nilai / 741 file nihil; 150 file source identik hash Git, tanpa path privat. Canonical tetap `dpl_YkYXautb…` selama staged.

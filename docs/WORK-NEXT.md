@@ -1,5 +1,5 @@
-## D-94 koreksi zona chart — review (4 November 2026)
-Review diff; rilis hanya atas instruksi. Cek ulang widget asli: `TV_REAL=1 npx playwright test e2e/chart-zone-real.spec.ts` (butuh jaringan dan Supabase lokal).
+## D-94 koreksi zona chart — dirilis, owner menguji zona setelah login (4 November 2026)
+Canonical `dpl_YkYXautb…` (source `1cd513a`; STATUS). Cek ulang widget asli: `TV_REAL=1 npx playwright test e2e/chart-zone-real.spec.ts` (butuh jaringan dan Supabase lokal).
 
 ## D-94 routing bahasa alami + zona chart — dirilis, smoke atas izin owner (4 November 2026)
 Canonical `dpl_BQtmWGaW…` (source `5776f6e`, flag `on`; STATUS).

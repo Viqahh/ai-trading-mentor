@@ -1,3 +1,6 @@
+## D-94 ketepatan jawaban berita — review (4 November 2026)
+Review diff (`news-s3`). Rilis dan smoke model nyata hanya atas instruksi owner: perhatikan seberapa sering jawaban jatuh ke fallback daftar sumber.
+
 ## D-94 koreksi zona chart — dirilis, owner menguji zona setelah login (4 November 2026)
 Canonical `dpl_YkYXautb…` (source `1cd513a`; STATUS). Cek ulang widget asli: `TV_REAL=1 npx playwright test e2e/chart-zone-real.spec.ts` (butuh jaringan dan Supabase lokal).
 

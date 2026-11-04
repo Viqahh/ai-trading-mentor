@@ -1,3 +1,5 @@
+> **D-94 ketepatan jawaban berita, 4 November 2026 (belum rilis; Production masih `1cd513a`).** Validasi angka per section, kesimpulan lebih dulu, klaim sebelum candle dan klaim membaca artikel dibatasi, keterangan cuplikan indeks; prompt `news-s3` (spec NEWS-SEARCH). Offline saja, tanpa Brave/model. Regression salah rujukan, sumber bertentangan, sesudah candle dan bukti kurang gagal pada `81d8d81`.
+
 > **D-94 koreksi zona chart dirilis ke Production, 4 November 2026 (flag berita tetap `on`).** Source `1cd513ac50bd6df89bf1caf0c49c66bd6a3392b5` (Codex ACCEPT); [CI 41780099667](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41780099667) hijau attempt 1.
 > - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).
 > - Staged `--skip-domain` dari `git archive` SHA itu: `dpl_YkYXautbB68h8piwKmU3oTnigTWS` (`…-k6rr2mxau-…`), Ready; 6 trace, audit 9 nilai / 741 file nihil; 150 file source identik hash Git, tanpa path privat. Canonical tetap `dpl_BQtmWGaW…` selama staged.

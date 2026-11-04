@@ -360,7 +360,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
     const LESSON = JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, sections: [{ kind: "SUMMARY", text: "Support adalah area.", context_ids: [], evidence_refs: [] }],
       follow_up: null, evidence_refs: [], annotation_proposals: [], uncertainties: [] });
     const SYNTH = JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [],
-      sections: [{ kind: "SUMMARY", text: "Sumber melaporkan pengumuman resmi pada hari itu.", context_ids: [], evidence_refs: ["news:1"] },
+      sections: [{ kind: "SUMMARY", text: "Belum cukup bukti untuk memastikan penyebab pada waktu tersebut. Sumber melaporkan pengumuman resmi pada hari itu.", context_ids: [], evidence_refs: ["news:1"] },
         { kind: "INTERPRETATION", text: "Pengumuman itu mungkin berkaitan dengan pergerakan, tetapi kedekatan waktu bukan bukti sebab.", context_ids: [], evidence_refs: ["news:1"] }],
       uncertainties: ["Waktu publikasi pasti belum diketahui."] });
     const source = (q: string) => [{ title: `Official update (${q.split(" ")[0]})`, url: "https://www.sec.gov/a", description: "Company announcement.", pageDate: null, beforeCandle: false }];
@@ -400,7 +400,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       const again = await ask("Kenapa BTC turun 2026-10-28 jam 09:30 UTC?");
       expect([again.searches, again.env.news?.cached, again.env.news?.searchUsd, again.calls]).toEqual([[], true, 0, ["SYNTH"]]);
       const none = await ask("Kenapa BTC turun 2026-10-29 jam 09:30 UTC?");
-      expect([none.searches.length, none.calls, none.env.content!.sections[0].text]).toEqual([1, [], "Tidak ditemukan sumber yang cukup untuk menjelaskan pergerakan itu."]);
+      expect([none.searches.length, none.calls, none.env.content!.sections[0].text]).toEqual([1, [], "Belum cukup bukti untuk memastikan penyebab pada waktu tersebut. Tidak ditemukan sumber yang cukup untuk menjelaskan pergerakan itu."]);
     });
 
     it("an invalid synthesis (primary + one repair) keeps the source list with a note; the turn completes", async () => {
@@ -412,7 +412,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
         expected_state_version: await version(t.conversation_id), preferences_revision: 0 }, { ...deps(bad), newsSearch: async (q) => source(q) });
       // D-94 smoke f0869788: the fallback notice is the summary itself, next to the sources.
       expect([env.status, calls, env.content!.sections[0].text, env.news?.sources.length]).toEqual(["COMPLETED", ["PRIMARY", "REPAIR"],
-        "Ringkasan otomatis belum lolos pemeriksaan, jadi yang ditampilkan hanya daftar sumber di bawah. Kedekatan waktu bukan bukti penyebab harga bergerak.", 1]);
+        "Belum cukup bukti untuk memastikan penyebab pada waktu tersebut. Ringkasan otomatis belum lolos pemeriksaan, jadi yang ditampilkan hanya daftar sumber di bawah. Kedekatan waktu bukan bukti penyebab harga bergerak.", 1]);
     });
 
     it("D-94 smoke: only home/quote pages found → limited list with a short explanation, no model call", async () => {
@@ -424,7 +424,7 @@ describe("TA3 image turns: lifecycle through runTurn", () => {
       const env = await runTurn(db, A, t.conversation_id, { client_turn_id: crypto.randomUUID(), action: "ASK", message: "Kenapa Tesla turun 2026-10-28 jam 21:30 WIB?", contexts: [],
         expected_state_version: await version(t.conversation_id), preferences_revision: 0 }, { ...deps(pr.p), newsSearch: hubs });
       expect([pr.seen, env.news?.sources.length, env.news?.sources.every((x) => x.relevant === false)]).toEqual([[], 2, true]);
-      expect(env.content!.sections[0].text).toMatch(/^Tidak ditemukan artikel yang membahas aset ini di sekitar waktu candle/);
+      expect(env.content!.sections[0].text).toMatch(/^Belum cukup bukti untuk memastikan penyebab pada waktu tersebut\. Tidak ditemukan artikel yang membahas aset ini di sekitar waktu candle/);
     });
 
     it.each([["LABEL", "Bitcoin BTC"], ["CLAIM", "Ethereum ETH"], ["UNKNOWN", null]] as const)("image: after RESOLVE %s the search uses the original message and the effective symbol", async (choice, asset) => {

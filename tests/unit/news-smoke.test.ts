@@ -1,7 +1,7 @@
 // D-94 Production smoke (29 Oct 2026, turns 56882956 Tesla and f0869788 BTC), replayed offline from the stored Brave
 // results (titles/snippets as returned, shortened). No network, no model.
 import { describe, expect, it } from "vitest";
-import { bindNews, checkNewsDraft, cleanText, extractFields, newsOutcome, numberKey, routeNews, symbolAsset, zonedTime, type NewsPlan, type NewsSource } from "@/mentor/news";
+import { bindNews, buildNewsPrompt, checkNewsDraft, NOT_ENOUGH, cleanText, extractFields, newsOutcome, numberKey, routeNews, symbolAsset, zonedTime, type NewsPlan, type NewsRequest, type NewsSource } from "@/mentor/news";
 import { INITIAL_STATE } from "@/mentor/contracts/turn";
 
 const src = (url: string, title: string, description: string, pageDate: string): NewsSource => ({ url, title, description, pageDate, beforeCandle: true });
@@ -51,15 +51,15 @@ describe("D-94 smoke regressions", () => {
     const news = bindNews(btcPlan, BTC, false);
     const base = newsOutcome(INITIAL_STATE, btcPlan, news);
     const draft = (summary: string) => JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [],
-      sections: [{ kind: "SUMMARY", text: summary, context_ids: [], evidence_refs: ["news:1", "news:2"] },
+      sections: [{ kind: "SUMMARY", text: summary, context_ids: [], evidence_refs: ["news:1", "news:2", "news:3"] },
         { kind: "INTERPRETATION", text: "Keputusan The Fed mungkin ikut memengaruhi sentimen, tetapi sumber terbit setelah candle.", context_ids: [], evidence_refs: ["news:1"] }],
       uncertainties: ["Waktu kejadian pasti belum diketahui."] });
     const errs = (summary: string) => { const r = checkNewsDraft(draft(summary), news, base); return r.ok ? [] : r.errors; };
     expect(errs("Untuk candle 28 Oktober 2026 pukul 09:30 UTC, sumber melaporkan Bitcoin diperdagangkan sekitar 81.000 dolar setelah keputusan The Fed.")).toEqual([]);
     expect(errs("Pada 9.30 UTC sumber menyebut harga di atas 81,000 dan naik 1.2 persen.")).toEqual([]);
-    expect(errs("Sumber menyebut Bitcoin sekitar 82.000 dolar.")).toEqual(["Angka 82.000 tidak ada di sumber"]);
-    expect(errs("Pada 09:45 UTC Bitcoin bergerak.")).toEqual(["Angka 09:45 tidak ada di sumber"]);
-    expect(errs("Sumber menyebut Bitcoin turun 50% saat candle.")).toEqual(["Angka 50 tidak ada di sumber"]); // only in an unrelated home page
+    expect(errs("Sumber menyebut Bitcoin sekitar 82.000 dolar.")).toEqual(["Angka 82.000 tidak ada di sumber yang dicantumkan"]);
+    expect(errs("Pada 09:45 UTC Bitcoin bergerak.")).toEqual(["Angka 09:45 tidak ada di sumber yang dicantumkan"]);
+    expect(errs("Sumber menyebut Bitcoin turun 50% saat candle.")).toEqual(["Angka 50 tidak ada di sumber yang dicantumkan"]); // only in an unrelated home page
     expect(numberKey("80.790,70")).toBe(numberKey("80,790.70"));
   });
 
@@ -82,8 +82,8 @@ describe("numberKey keeps value and precision (Codex review of 1e0df67)", () => 
     const base = newsOutcome(INITIAL_STATE, p, news);
     const errs = (text: string) => { const r = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [],
       sections: [{ kind: "SUMMARY", text, context_ids: [], evidence_refs: ["news:1"] }], uncertainties: ["Waktu kejadian belum diketahui."] }), news, base); return r.ok ? [] : r.errors; };
-    expect(errs("Bitcoin turun 125 persen.")).toEqual(["Angka 125 tidak ada di sumber"]);
-    expect(errs("Bitcoin turun 5 persen.")).toEqual(["Angka 5 tidak ada di sumber"]);
+    expect(errs("Bitcoin turun 125 persen.")).toEqual(["Angka 125 tidak ada di sumber yang dicantumkan"]);
+    expect(errs("Bitcoin turun 5 persen.")).toEqual(["Angka 5 tidak ada di sumber yang dicantumkan"]);
     expect(errs("Sumber melaporkan Bitcoin turun 0,125 persen di dekat 81.000 dolar pada 09:30 UTC.")).toEqual([]);
   });
 });
@@ -183,5 +183,93 @@ describe("bare hours 1–12: the offered labels, their values and the reply agre
     expect(extractFields("jam 1 dini hari").clock).toBe("01:00");
     expect(extractFields("jam 1 siang").clock).toBe("13:00");
     expect(routeNews(`${BASE} 1 UTC?`)).not.toMatchObject({ clarify: expect.stringContaining("malam (13:00)") });
+  });
+});
+
+// Codex review of 81d8d810: a number belongs to the sources its section cites; conclusion first; reported facts apart from their
+// possible link to the price; before-candle claims only from sources shown to predate the candle; snippets are not articles.
+describe("news answer accuracy (offline fixtures, no Brave or model)", () => {
+  const plan = (m: string) => routeNews(m) as Extract<NewsPlan, { query: string }>;
+  const ask = plan("Ada berita apa terkait BTC pada 28 Oktober 2026 jam 09:30 UTC?");
+  const cause = plan("Kenapa Bitcoin turun pada 28 Oktober 2026 jam 09:30 UTC?");
+  const SRC = [
+    src("https://example.com/2026/10/28/a", "Bitcoin slips", "Bitcoin slipped to $80,100 on Oct 28.", "2026-10-28T08:00:00Z"),
+    src("https://example.org/2026/10/28/b", "Bitcoin steadies", "Bitcoin held near $79,600 on Oct 28.", "2026-10-28T11:00:00Z"),
+    src("https://example.net/2026/10/28/c", "Bitcoin in focus", "Bitcoin traders watch $78,000.", "2026-10-28"),
+  ];
+  const before = 0, after = 1, unknown = 2;
+  const sec = (kind: string, text: string, refs: number[]) => ({ kind, text, context_ids: [], evidence_refs: refs.map((i) => `news:${i + 1}`) });
+  const check = (p: Extract<NewsPlan, { query: string }>, sections: object[], uncertainties = ["Waktu kejadian belum diketahui."]) => {
+    const news = bindNews(p, SRC, false);
+    const r = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [], sections, uncertainties }), news, newsOutcome(INITIAL_STATE, p, news));
+    return r.ok ? [] : r.errors;
+  };
+  const NOT_NUM = (n: string) => `Angka ${n} tidak ada di sumber yang dicantumkan`;
+  const BEFORE_ERR = "Hanya sumber dengan available_before_candle true yang boleh disebut tersedia sebelum candle";
+
+  it("wrong number reference: a number only in source 2 cannot be cited to source 1 (Codex repro)", () => {
+    expect(check(ask, [sec("SUMMARY", "Sumber melaporkan Bitcoin di $79,600.", [before])])).toEqual([NOT_NUM("79,600")]);
+    expect(check(ask, [sec("SUMMARY", "Sumber melaporkan Bitcoin di $79,600.", [after])])).toEqual([]);
+    expect(check(ask, [sec("SUMMARY", "Bitcoin di $80,100.", [before]), sec("INTERPRETATION", "Level $80,100 mungkin diperhatikan pelaku pasar.", [after])])).toEqual([NOT_NUM("80,100")]);
+  });
+  it("uncertainties cite nothing: no source price, even one a section cited; request and page times stay allowed", () => {
+    expect(check(ask, [sec("SUMMARY", "Bitcoin di $80,100.", [before])], ["Harga $80,100 belum dikonfirmasi."])).toEqual([NOT_NUM("80,100")]);
+    expect(check(ask, [sec("SUMMARY", "Bitcoin di $80,100.", [before])], ["Kejadian sekitar 09:30 UTC belum dikonfirmasi; halaman bertanggal 2026-10-28."])).toEqual([]);
+  });
+  it("the request and candle times stay allowed in any section, and numberKey formats still match", () => {
+    expect(check(ask, [sec("SUMMARY", "Pada 28 Oktober 2026 pukul 09:30 UTC, sumber menyebut 80.100 dolar.", [before])])).toEqual([]);
+    expect(check(ask, [sec("SUMMARY", "Sumber menyebut 80.200 dolar.", [before])])).toEqual([NOT_NUM("80.200")]);
+  });
+  it("conflicting sources: both numbers need both sources cited", () => {
+    expect(check(ask, [sec("SUMMARY", "Sumber memberi angka berbeda: $80,100 dan $79,600.", [before, after])])).toEqual([]);
+    expect(check(ask, [sec("SUMMARY", "Sumber memberi angka berbeda: $80,100 dan $79,600.", [before])])).toEqual([NOT_NUM("79,600")]);
+    expect(buildNewsPrompt("x", bindNews(ask, SRC, false)).system).toMatch(/angka berbeda.*jangan memilih salah satu/s);
+  });
+  it("a source after the candle or of unknown time is no evidence of being available before it", () => {
+    for (const i of [after, unknown]) {
+      expect(check(ask, [sec("SUMMARY", "Laporan ini sudah tersedia sebelum candle.", [i])])).toEqual([BEFORE_ERR]);
+      expect(check(ask, [sec("SUMMARY", "Laporan ini belum terbukti tersedia sebelum candle.", [i])])).toEqual([]);
+    }
+    expect(check(ask, [sec("SUMMARY", "Laporan ini sudah tersedia sebelum candle.", [before])])).toEqual([]);
+    expect(check(ask, [sec("SUMMARY", "Keduanya sudah beredar.", [before, after])])).toEqual([BEFORE_ERR]); // a mix does not qualify
+    expect(check(ask, [sec("SUMMARY", "Ada laporan.", [before])], ["Sumber sudah tersedia sebelum candle."])).toEqual([BEFORE_ERR]);
+    const data = JSON.parse(buildNewsPrompt("x", bindNews(ask, SRC, false)).input).DATA.sources;
+    expect(data.map((s: { page_timing: string }) => s.page_timing)).toEqual(["sebelum_candle", "sesudah_candle", "tidak_diketahui"]);
+  });
+  it("insufficient evidence: the exact sentence first; a cause question citing only later or undated sources cannot conclude otherwise", () => {
+    const need = `Kalimat pertama SUMMARY wajib: ${NOT_ENOUGH}`;
+    expect(check(cause, [sec("SUMMARY", "Bitcoin mungkin turun karena sentimen.", [after])])).toEqual([need]);
+    expect(check(cause, [sec("SUMMARY", "Bitcoin mungkin turun karena sentimen.", [unknown])])).toEqual([need]);
+    expect(check(cause, [sec("SUMMARY", `${NOT_ENOUGH} Sumber melaporkan Bitcoin di $79,600.`, [after]), sec("INTERPRETATION", "Laporan itu mungkin berkaitan, tetapi terbit sesudah candle.", [after])])).toEqual([]);
+    expect(check(cause, [sec("SUMMARY", "Laporan sebelumnya mungkin berkaitan dengan penurunan itu. Sumber melaporkan Bitcoin di $80,100.", [before])])).toEqual([]);
+    expect(check(cause, [sec("SUMMARY", "Ada laporan sebelumnya.", [before])])).toEqual([need]); // conclusion not hedged
+    expect(check(cause, [sec("SUMMARY", NOT_ENOUGH, [])])).toEqual([]);
+    expect(check(ask, [sec("SUMMARY", "Sumber tidak membahasnya.", [])])).toEqual(["SUMMARY wajib cite sumber"]);
+    expect(check(ask, [sec("SUMMARY", NOT_ENOUGH, []), sec("INTERPRETATION", "Mungkin karena sentimen.", [before])])).toEqual(["Sumber belum cukup: jangan menulis INTERPRETATION"]);
+    expect(check(ask, [sec("INTERPRETATION", "Mungkin karena sentimen.", [before]), sec("SUMMARY", "Ada laporan.", [before])])).toEqual(["SUMMARY berisi kesimpulan dan harus di urutan pertama"]);
+  });
+  it("the plain source list also leads with the sentence on a cause question, only there", () => {
+    const n = bindNews(cause, SRC, false);
+    for (const out of [newsOutcome(INITIAL_STATE, cause, n), newsOutcome(INITIAL_STATE, cause, n, false, true), newsOutcome(INITIAL_STATE, cause, bindNews(cause, [], false))]) expect(out.content.sections[0].text.startsWith(`${NOT_ENOUGH} `)).toBe(true);
+    expect(newsOutcome(INITIAL_STATE, ask, bindNews(ask, SRC, false)).content.sections[0].text).not.toContain(NOT_ENOUGH);
+    expect(newsOutcome(INITIAL_STATE, cause, n, true).content.sections[0].text).toMatch(/^Pencarian berita belum tersedia/); // no search ran: nothing was weighed
+  });
+  it("snippets are not articles: disclosed on every answer with sources, and no claim of having read them", () => {
+    const disclosed = /hanya memakai judul dan cuplikan indeks pencarian; isi artikel belum dibaca atau diverifikasi/;
+    const n = bindNews(ask, SRC, false), base = newsOutcome(INITIAL_STATE, ask, n);
+    expect(base.content.uncertainties.join(" ")).toMatch(disclosed);
+    expect(newsOutcome(INITIAL_STATE, ask, n, false, true).content.uncertainties.join(" ")).toMatch(disclosed);
+    expect(newsOutcome(INITIAL_STATE, ask, bindNews(ask, [], false)).content.uncertainties.join(" ")).not.toMatch(disclosed);
+    const r = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [], sections: [sec("SUMMARY", "Ada laporan.", [before])], uncertainties: ["Waktu belum diketahui."] }), n, base);
+    expect(r.ok && r.outcome.content.uncertainties.join(" ")).toMatch(disclosed);
+    const READ = "Jangan mengklaim isi artikel sudah dibaca atau diverifikasi";
+    for (const t of ["Setelah membaca artikel, Bitcoin turun.", "Aku sudah memverifikasi laporan ini.", "Isi artikel menyebut Bitcoin turun.", "Laporan ini terverifikasi."]) expect(check(ask, [sec("SUMMARY", t, [before])])).toEqual([READ]);
+    expect(check(ask, [sec("SUMMARY", "Isi laporan belum dibaca dan belum terverifikasi.", [before])])).toEqual([]);
+  });
+  it("a continued cause question keeps the cause flag from the original message", () => {
+    const first = routeNews("Kenapa Bitcoin turun pada 28 Oktober jam 09:30 UTC?") as { request: NewsRequest };
+    const next = routeNews("2026", { prior: first.request }) as Extract<NewsPlan, { query: string }>;
+    expect(bindNews(next, SRC, false).cause).toBe(true);
+    expect(bindNews(ask, SRC, false).cause).toBeUndefined();
   });
 });

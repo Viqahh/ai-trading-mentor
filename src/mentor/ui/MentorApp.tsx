@@ -755,6 +755,7 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
   const c = t.envelope?.content;
   const context=t.envelope?.contexts.find(c=>c.source_type==="PLATFORM_DATA");
   const imageCtx = imageOf(t);
+  const newsLabels:Partial<Record<string,string>>={SUMMARY:"Kesimpulan dan fakta dari sumber",INTERPRETATION:"Kemungkinan kaitan dengan harga"};
   const labels={SUMMARY:"Ringkasan",OBSERVATION:"Observasi",INTERPRETATION:"Interpretasi",SCENARIO:"Skenario",INVALIDATION:"Invalidation",LEARNING_NOTE:"Catatan belajar",FEEDBACK:"Feedback"};
   return (
     <>
@@ -783,7 +784,7 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
             {c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
           </div>
           {context && <p className="small muted">Market time: {context.market_time} · UTC</p>}
-          {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx || t.envelope?.news) && <strong className="small">{labels[sec.kind]}</strong>}<SectionText text={sec.text} />
+          {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx || t.envelope?.news) && <strong className="small">{(t.envelope?.news && newsLabels[sec.kind]) || labels[sec.kind]}</strong>}<SectionText text={sec.text} />
             {t.envelope?.news && sec.evidence_refs.length > 0 && <p className="small muted">Sumber: {sec.evidence_refs.map((r) => r.replace("news:", "")).join(", ")}</p>}</div>)}
           {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} />}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}

@@ -189,14 +189,14 @@ describe("question-triggered news", () => {
       ["uncited fact", { sections: [{ kind: "SUMMARY", text: "Tesla menarik kembali kendaraan.", context_ids: [], evidence_refs: [] }] }, "SUMMARY wajib cite sumber"],
       ["unknown ref", { sections: [{ kind: "SUMMARY", text: "Ada recall.", context_ids: [], evidence_refs: ["news:9"] }] }, "evidence_ref tidak dikenal: news:9"],
       ["certain cause", { sections: [{ kind: "INTERPRETATION", text: "Recall itu menyebabkan harga turun.", context_ids: [], evidence_refs: ["news:1"] }] }, "Jangan menyatakan sebab pasti"],
-      ["invented number", { sections: [{ kind: "SUMMARY", text: "Saham turun 7 persen.", context_ids: [], evidence_refs: ["news:1"] }] }, "Angka 7 tidak ada di sumber"],
+      ["invented number", { sections: [{ kind: "SUMMARY", text: "Saham turun 7 persen.", context_ids: [], evidence_refs: ["news:1"] }] }, "Angka 7 tidak ada di sumber yang dicantumkan"],
       ["url in text", { sections: [{ kind: "SUMMARY", text: "Lihat https://x.test untuk recall.", context_ids: [], evidence_refs: ["news:1"] }] }, "Jangan menulis URL di teks"],
       ["follow-up", { follow_up: "Mau beli?" }, "follow_up harus null"],
       ["no uncertainty", { uncertainties: [] }, "uncertainties wajib diisi"],
       ["interpretation only, uncited and certain (Codex HOLD)", { sections: [{ kind: "INTERPRETATION", text: "Pengumuman itu memicu penurunan harga.", context_ids: [], evidence_refs: [] }] }, "SUMMARY wajib ada"],
       ["uncited interpretation", { sections: [{ kind: "SUMMARY", text: "Ada recall.", context_ids: [], evidence_refs: ["news:1"] }, { kind: "INTERPRETATION", text: "Recall itu mungkin berpengaruh.", context_ids: [], evidence_refs: [] }] }, "INTERPRETATION wajib cite sumber"],
       ["unhedged interpretation", { sections: [{ kind: "SUMMARY", text: "Ada recall.", context_ids: [], evidence_refs: ["news:1"] }, { kind: "INTERPRETATION", text: "Pengumuman itu memicu penurunan harga.", context_ids: [], evidence_refs: ["news:1"] }] }, "INTERPRETATION wajib memakai bahasa ketidakpastian"],
-      ["interpretation after 'not enough'", { sections: [{ kind: "SUMMARY", text: "Sumber belum cukup membahas pergerakan itu.", context_ids: [], evidence_refs: [] }, { kind: "INTERPRETATION", text: "Mungkin karena recall.", context_ids: [], evidence_refs: ["news:1"] }] }, "Sumber belum cukup: jangan menulis INTERPRETATION"],
+      ["interpretation after 'not enough'", { sections: [{ kind: "SUMMARY", text: "Belum cukup bukti untuk memastikan penyebab pada waktu tersebut.", context_ids: [], evidence_refs: [] }, { kind: "INTERPRETATION", text: "Mungkin karena recall.", context_ids: [], evidence_refs: ["news:1"] }] }, "Sumber belum cukup: jangan menulis INTERPRETATION"],
       ["other section", { sections: [{ kind: "SCENARIO", text: "Jika naik.", context_ids: [], evidence_refs: ["news:1"] }] }, "section SCENARIO tidak diizinkan"],
     ])("rejects %s", (_, o, error) => {
       const r = checkNewsDraft(draft(o), news, base);
@@ -204,7 +204,7 @@ describe("question-triggered news", () => {
       if (!r.ok) expect(r.errors).toContain(error);
     });
     it("allows an uncited 'sources are not enough' summary and hedged negatives", () => {
-      expect(checkNewsDraft(draft({ sections: [{ kind: "SUMMARY", text: "Sumber yang ditemukan belum cukup membahas pergerakan itu.", context_ids: [], evidence_refs: [] }] }), news, base).ok).toBe(true);
+      expect(checkNewsDraft(draft({ sections: [{ kind: "SUMMARY", text: "Belum cukup bukti untuk memastikan penyebab pada waktu tersebut.", context_ids: [], evidence_refs: [] }] }), news, base).ok).toBe(true);
       expect(checkNewsDraft(draft({ uncertainties: ["Belum terbukti menyebabkan pergerakan."] }), news, base).ok).toBe(true);
     });
     it("prompt keeps sources as data with refs and the three times; no URLs are sent", () => {

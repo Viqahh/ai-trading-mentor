@@ -192,6 +192,30 @@ describe("Production budget with real additive SQL", () => {
     await pg.query("select mentor_ai_record_usage($1,'OK',0,'{}')", [id]);
     expect(await state()).toMatchObject({ http: 1, committed: 0.1 });
   });
+  it("D-96: a free COUNT adds nothing to committed but still uses the HTTP limit; old rows and unknown costs keep their reservation", async () => {
+    // A row from before D-96: reservation 0.024, cost empty.
+    const old = crypto.randomUUID();
+    expect(await reserve({ 1: old, 6: 0.024, 8: 0.05 })).toBe("OK");
+    await pg.query("select mentor_ai_record_usage($1,'OK',null,'{}')", [old]);
+    expect(await state()).toMatchObject({ http: 1, generations: 0, committed: 0.024 });
+    const free = crypto.randomUUID();
+    expect(await reserve({ 1: free, 6: 0, 8: 0.01 })).toBe("OK");
+    await pg.query("select mentor_ai_record_usage($1,'OK',0,'{}')", [free]);
+    expect(await state()).toMatchObject({ http: 2, generations: 0, committed: 0.024 }); // old reservation kept; free COUNT adds 0
+    const unknown = crypto.randomUUID();
+    expect(await reserve({ 1: unknown, 2: "GENERATE", 6: 0.003, 7: 1, 8: 0.003 })).toBe("OK");
+    await pg.query("select mentor_ai_record_usage($1,'FAILED',null,'{}')", [unknown]);
+    expect(await state()).toMatchObject({ http: 3, committed: 0.027 }); // an empty cost is not zero
+    await pg.exec("update mentor_ai_scopes set scope_http=3 where prefix='OWNER-PRODUCTION'");
+    expect(await reserve({ 6: 0, 7: 1, 8: 0 })).toBe("REQUESTS"); // free, and still refused by the HTTP limit
+    await pg.exec("update mentor_ai_scopes set scope_http=250,enabled=false where prefix='OWNER-PRODUCTION'");
+    expect(await reserve({ 6: 0, 7: 1, 8: 0 })).toBe("DISABLED"); // kill switch
+    await pg.exec("update mentor_ai_scopes set enabled=true,production_expires_at=now()-interval '1 second' where prefix='OWNER-PRODUCTION'");
+    expect(await reserve({ 6: 0, 7: 1, 8: 0 })).toBe("DISABLED"); // expiry
+    await pg.exec("update mentor_ai_scopes set production_expires_at=now()+interval '1 day',scope_generations=1 where prefix='OWNER-PRODUCTION'");
+    expect(await reserve({ 6: 0, 8: 0.01 })).toBe("GENERATIONS"); // a COUNT reserving a generation still counts it
+    expect(await http()).toBe(3);
+  });
   it("keeps old Preview conversation binding and denies browser roles the Production RPCs and consents", async () => {
     await pg.exec("insert into mentor_ai_scopes(prefix,enabled,scope_http,scope_generations,flow_http) values('OLD',true,14,7,'{\"TEXT\":4}')");
     const q = `select mentor_ai_reserve($1,'COUNT','OLD-TEXT#1','OLD',$2,'test','gpt-6-luna',0.01,1,0.01,10000,10000,'{}') r`;

@@ -11,8 +11,8 @@ Dari turn `0c98b158`. Hanya prompt dan tampilan; jangan menambah validator atau 
 ## Pekerjaan terpisah: pencatatan versi prompt sintesis (belum dikerjakan)
 Versi prompt sintesis tidak tercatat pada turn; kolom `prompt_version` berisi `ta2-p14`/`ta3-p19`, jadi `news-s*` hanya bisa disimpulkan dari deployment yang aktif.
 
-## Pekerjaan terpisah: pemeriksaan reservasi COUNT (belum dikerjakan)
-Reservasi COUNT tanpa biaya aktual tetap dihitung sebagai committed (`coalesce(cost_usd, reserved_usd)`). Pada turn `0c98b158`: COUNT USD0,024 terhitung, GENERATE aktual USD0,0004714. Committed jadi jauh di atas biaya nyata. Mulai dari pemeriksaan; perubahan ledger butuh keputusan terpisah.
+## D-96 COUNT gratis — review (5 November 2026)
+Review diff. Rilis hanya atas instruksi owner; approval baru berlaku saat dideploy. Sesudah rilis, COUNT baru harus `reserved_usd` 0 dan `cost_usd` 0, sedangkan 88 baris lama dan committed lama tetap (DECISIONS D-96). Owner sebaiknya mencocokkan biaya dengan Usage Dashboard OpenAI.
 
 ## Pekerjaan terpisah: jeda sesaat pada E2E CI (belum dikerjakan)
 Tiga kegagalan pada batas waktu pendek, 4 November; penyebab belum terbukti dan lokasinya berbeda, jadi jangan disebut satu bug atau flake tanpa bukti:

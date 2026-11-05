@@ -48,7 +48,7 @@ function setup(change = {}, reservation = "OK") {
 
 describe("Production permit", () => {
   it("explains an image-only cost block while text and chart remain usable, without reserving or calling AI", async () => {
-    const { live, providerFetch, order } = setup({ http: 68, generations: 34, committed: 4.9 });
+    const { live, providerFetch, order } = setup({ http: 68, generations: 34, committed: 4.95 }); // D-96: left USD0,05, between the worst TEXT (0,0048) and IMAGE (0,0904)
     const access = await live.access(owner);
     expect(access.flows).toEqual(["TEXT", "CHART", "CONFIRM"]);
     expect(access.reason).toMatch(/anggaran biaya.*analisis gambar baru/);

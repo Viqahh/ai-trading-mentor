@@ -1,3 +1,12 @@
+# D-96 — COUNT gratis untuk request baru; ledger lama dipertahankan (5 November 2026, menunggu review)
+
+Audit baca-saja menemukan USD2,112 dari committed USD2,2586438 adalah reservasi 88 baris COUNT (USD0,024 per baris, `cost_usd` kosong); biaya GENERATE terhitung USD0,1466438. Reservasi itu benar saat tarif COUNT tidak diketahui, tetapi [Help Center OpenAI](https://help.openai.com/en/articles/4936856-understanding-and-counting-tokens) kini menyatakan endpoint itu gratis (dibaca 5 November 2026; satu sumber resmi, belum dicocokkan dengan tagihan). Owner memilih tarif COUNT 0 untuk request baru dan opsi A: ledger lama tidak diubah.
+
+- `input_token_count_usd_per_request: 0` hanya di `evals/openai-approval-production.json`; hanya nilai 0 eksplisit yang menghasilkan `cost_usd: 0`, termasuk COUNT gagal. Tarif lain tetap `null` dan reservasinya tetap dihitung; field tidak ada tetap ditolak; GENERATE tanpa usage tetap mempertahankan reservasi. Biaya kosong bukan nol.
+- COUNT tetap dihitung terhadap batas HTTP. USD5, 125 generasi, expiry, dan kill switch tidak berubah.
+- **Committed historis masih mencakup reservasi COUNT lama dan bukan biaya aktual.** Sisa USD di panel tetap konservatif. Biaya GENERATE adalah token provider × harga approval, belum dicocokkan dengan tagihan; Brave di luar ledger ini.
+- Batas terburuk per turn sesudah rilis: TEXT USD0,0048 (sebelumnya 0,0528), IMAGE USD0,0904 (sebelumnya 0,1624). Angka lama di dokumen sebelumnya adalah riwayat.
+
 # D-95 — batas periode Production 21 hari (4 November 2026, diterapkan)
 
 Owner menyetujui perpanjangan AI Production sampai 11 November 2026 11:22:00 UTC. `mentor_production_state` membatasi expiry paling lama 14 hari sejak aktivasi, sehingga mengubah expiry saja membuat akses tetap nonaktif. Owner memilih menaikkan batas menjadi 21 hari lewat migration; menggeser aktivasi atau menghapus batas ditolak. Ini mengganti angka 14 hari dari D-74; total USD5 / 250 HTTP / 125 generation dan seluruh pemakaian tercatat tetap. Tidak ada perpanjangan otomatis; expiry berubah hanya lewat keputusan owner. Teks persetujuan awal di `evals/openai-approval-production.json` adalah catatan sejarah D-74 dan tidak diubah.

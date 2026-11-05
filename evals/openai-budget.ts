@@ -32,7 +32,7 @@ const approvalFields = {
   price_per_1m_output_usd: z.number().positive(), // output_tokens already include reasoning tokens
   worst_input_tokens_per_request: z.number().int().positive(), // approved ceiling; each request's official count must be ≤ this
   // Reservation per COUNT request. Absent = COUNT not authorized: its pricing/permissions were not stated in the official
-  // docs read on 12 Oct 2026, so the owner sets this only after verifying them (0 only if documented free).
+  // docs read on 12 Oct 2026, so the owner sets this only after verifying them (0 only if documented free; D-96: then a COUNT settles at 0).
   input_token_count_usd_per_request: z.number().min(0).optional(),
   // Mixed roles (TA3 observer/tutor): every approved model with its explicit Standard prices. Absent = legacy single
   // model (`model` + top-level prices). When present it must repeat `model` with the same prices.
@@ -257,13 +257,14 @@ export function budgetedProvider(inner: Provider, o: { approval: BudgetApproval;
       (code) => code === "REQUESTS" ? `sisa request approval OpenAI tidak cukup untuk ${what}`
         : code === "COST" ? `sisa biaya approval OpenAI tidak cukup untuk ${withGenerate ? "COUNT + GENERATE terburuk" : "COUNT"}` : `budget menolak (${code})`);
     counts++;
+    const countCost = countUsd === 0 ? 0 : null; // only an approval stating COUNT is free settles at 0; otherwise price unknown: reservation kept
     try {
       const n = await o.count(req, req.timeoutMs);
-      await logUsage(countId, "COUNT", { outcome: "OK", input_tokens: n, cost_usd: null }); // COUNT price unknown: reservation kept
+      await logUsage(countId, "COUNT", { outcome: "OK", input_tokens: n, cost_usd: countCost });
       return n;
     } catch (e) {
       const pe = e instanceof ProviderError ? e : new ProviderError("UNKNOWN", String(e));
-      await logUsage(countId, "COUNT", { outcome: pe.cls, http_status: pe.httpStatus, cost_usd: null });
+      await logUsage(countId, "COUNT", { outcome: pe.cls, http_status: pe.httpStatus, cost_usd: countCost });
       throw new ProviderError(pe.cls, `COUNT gagal${withGenerate ? ", generation tidak dikirim" : ""}: ${pe.message}`, pe.httpStatus, pe.diag);
     }
   };

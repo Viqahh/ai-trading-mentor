@@ -33,5 +33,4 @@ Diperbarui 29 Oktober 2026 (review 2) agar sesuai perilaku kode.
 - [x] Image path mock: pembacaan terikat, tutor dilewati; guard konflik/ownership/D-66 tetap pada pipeline.
 - [x] CI source `019de13` PASS: lint/typecheck, 675 unit, 106 DB, 19 UI, upload 3/3, E2E 90/90, build/trace/audit ([run 40699069371](https://github.com/Viqahh/ai-trading-mentor/actions/runs/40699069371)); test D-93 tetap utuh dan hijau saat flag off. HEAD final menambah atribusi UI saja; lihat checks PR untuk CI final.
 - [x] Review 2 (29 Okt): prioritas field terbaru, klarifikasi→kelanjutan lewat `news_request`, offset pecahan dan pergantian tanggal, symbol efektif setelah RESOLVE, sintesis bersumber + fallback; regression `runTurn` gagal pada `fb67c16`.
-- [ ] Kualitas hasil nyata dan smoke Production setelah aktivasi terpisah.
-- [ ] Kualitas hasil pencarian/model nyata: menunggu credential, persetujuan smoke dan review setelah deploy terpisah.
+- [x] Smoke Production dan kualitas nyata: owner menerima untuk beta terbatas pada turn `0c98b158` (5 November 2026, `news-s6`). Satu turn; frekuensi repair/fallback belum diukur. **D-94 ditutup**; perapian kecil ada di WORK-NEXT.

@@ -1,3 +1,7 @@
+> **D-94 ditutup untuk beta terbatas, 5 November 2026.** Owner menerima fungsi berita setelah menilai turn `0c98b158` ("Berita terbaru silver", 07:59:44 UTC) dari data tersimpan, tanpa panggilan tambahan. Canonical tetap `dpl_7xCF2wVf…` (source `97f56a8`, `news-s6`); PR tetap draft.
+> - Fakta cocok dengan sumber yang dirujuk pada kelima SUMMARY dan INTERPRETATION; urutan Selasa → jam Asia Rabu → perdagangan Eropa Rabu → jam Asia Kamis didukung isi sumber. 1 panggilan model, tanpa repair atau fallback; 1 pencarian Brave USD0,005; GENERATE USD0,0004714. Penilaian ini memakai judul dan cuplikan, bukan isi artikel; satu turn tidak mengukur frekuensi repair atau fallback.
+> - Kekurangan pembuka, atribusi gabungan, istilah dan penyajian berulang dicatat sebagai perapian kecil di WORK-NEXT. Versi prompt, reservasi COUNT dan jeda CI tetap pekerjaan terpisah, belum dikerjakan.
+
 > **D-94 tanggal, urutan dan atribusi berita dirilis ke Production, 5 November 2026 (flag berita tetap `on`, prompt `news-s6`).** Source `97f56a8dfe806f0d1c610d25f51623afb2333a4b` (Codex ACCEPT); [CI 41957851588](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41957851588) hijau attempt 1.
 > - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).
 > - Staged `--skip-domain` dari `git archive` SHA itu: `dpl_7xCF2wVfGu1DCcKRqCcZJN6rdHGb` (`…-8kazahsfk-…`), Ready; 6 trace, audit 9 nilai / 741 file nihil; 151 file source identik hash Git, tanpa path privat. Canonical tetap `dpl_54wZpbYu…` selama staged.

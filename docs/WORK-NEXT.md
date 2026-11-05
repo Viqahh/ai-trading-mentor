@@ -1,13 +1,18 @@
-## D-94 tanggal, urutan dan atribusi — dirilis, percobaan nyata terpisah (5 November 2026)
-Canonical `dpl_7xCF2wVf…` (source `97f56a8`, flag `on`, `news-s6`; STATUS). Percobaan nyata hanya atas instruksi owner, dan pastikan akses aktif (expiry 11 Nov 11:22:00 UTC). Nilai dari turn tersimpan: tanggal laporan, pembedaan dari waktu pencarian dan harga sekarang, dasar urutan, satu SUMMARY per laporan, repair/fallback (`provider_calls`).
+## D-94 ditutup (5 November 2026)
+Owner menerima fungsi berita untuk beta terbatas setelah turn `0c98b158` (STATUS). Bagian D-94 lebih lama di bawah adalah riwayat, bukan langkah berikutnya. Canonical `dpl_7xCF2wVf…` (source `97f56a8`, `news-s6`); PR tetap draft. Expiry AI Production 11 Nov 11:22:00 UTC, dan batas 21 hari sudah terpakai.
 
-## D-94 hasil waktu belum terverifikasi — dirilis, owner mencoba sekali (5 November 2026)
-Canonical `dpl_54wZpbYu…` (source `10821dc`, flag `on`, `news-s5`; STATUS). Owner mencoba sekali "Berita terbaru silver". Bila bermasalah, periksa turn tersimpan dulu (`.scratch/news-smoke-eval.sh`, baca saja) tanpa meminta pencarian ulang. Nilai kesimpulan, kecocokan rujukan, keterangan waktu, dan repair/fallback (`provider_calls`).
+## Pekerjaan terpisah: perapian kecil jawaban berita (belum dikerjakan)
+Dari turn `0c98b158`. Hanya prompt dan tampilan; jangan menambah validator atau memperluas fitur:
+- **Pembuka:** SUMMARY pertama hanya menyebut arah berubah dan kalimat keduanya tidak informatif. Pembuka belum menyebut laporan terbaru, tanggalnya, waktu pencarian, dan bahwa harga di laporan bukan harga saat ini (aturan 11 belum terpenuhi).
+- **Atribusi gabungan:** satu SUMMARY merujuk `news:2` dan `news:3` serta memakai "Laporan lain" (aturan 13 belum terpenuhi). Isinya benar.
+- **Istilah:** jawaban memakai "pemilihan paruh waktu" dan "pemilu paruh waktu"; seragamkan menjadi "pemilu sela".
+- **Penyajian berulang:** judul "Kesimpulan dan fakta dari sumber" tampil lima kali, dan waktu belum terverifikasi disebut di pembuka serta di beberapa butir ketidakpastian.
 
-## Pekerjaan terpisah: observabilitas berita dan ledger (belum dikerjakan, 5 November 2026)
-Temuan dari turn `8a9737d0`; jangan digabung dengan perubahan prompt:
-- Versi prompt sintesis (`news-s5`, kini `NEWS_PROMPT_VERSION`) tidak tercatat pada turn; kolom `prompt_version` berisi `ta2-p14`, jadi versi sintesis hanya bisa disimpulkan dari deployment.
-- Reservasi COUNT tanpa biaya aktual tetap dihitung sebagai committed (USD0,024 pada turn itu, `coalesce(cost_usd, reserved_usd)`), sedangkan GENERATE aktual USD0,0002956. Committed jadi jauh di atas biaya nyata. Perubahan ledger butuh keputusan terpisah.
+## Pekerjaan terpisah: pencatatan versi prompt sintesis (belum dikerjakan)
+Versi prompt sintesis tidak tercatat pada turn; kolom `prompt_version` berisi `ta2-p14`/`ta3-p19`, jadi `news-s*` hanya bisa disimpulkan dari deployment yang aktif.
+
+## Pekerjaan terpisah: pemeriksaan reservasi COUNT (belum dikerjakan)
+Reservasi COUNT tanpa biaya aktual tetap dihitung sebagai committed (`coalesce(cost_usd, reserved_usd)`). Pada turn `0c98b158`: COUNT USD0,024 terhitung, GENERATE aktual USD0,0004714. Committed jadi jauh di atas biaya nyata. Mulai dari pemeriksaan; perubahan ledger butuh keputusan terpisah.
 
 ## Pekerjaan terpisah: jeda sesaat pada E2E CI (belum dikerjakan)
 Tiga kegagalan pada batas waktu pendek, 4 November; penyebab belum terbukti dan lokasinya berbeda, jadi jangan disebut satu bug atau flake tanpa bukti:

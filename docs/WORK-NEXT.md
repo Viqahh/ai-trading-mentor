@@ -1,5 +1,12 @@
-## D-94 hasil waktu belum terverifikasi — review (4 November 2026)
-Review diff (`news-s5`). Rilis hanya atas instruksi. Sesudahnya owner menguji ulang berita terbaru: kini ada satu sintesis model bila sumber relevan bertanggal, jadi nilai kesimpulan, kecocokan rujukan, keterangan waktu, dan repair/fallback.
+## D-94 hasil waktu belum terverifikasi — dirilis, owner mencoba sekali (5 November 2026)
+Canonical `dpl_54wZpbYu…` (source `10821dc`, flag `on`, `news-s5`; STATUS). Owner mencoba sekali "Berita terbaru silver". Bila bermasalah, periksa turn tersimpan dulu (`.scratch/news-smoke-eval.sh`, baca saja) tanpa meminta pencarian ulang. Nilai kesimpulan, kecocokan rujukan, keterangan waktu, dan repair/fallback (`provider_calls`).
+
+## Pekerjaan terpisah: jeda sesaat pada E2E CI (belum dikerjakan)
+Tiga kegagalan pada batas waktu pendek, 4 November; penyebab belum terbukti dan lokasinya berbeda, jadi jangan disebut satu bug atau flake tanpa bukti:
+- `ced2178` run 41784843930, `e2e/m3.spec.ts:325`: `page.reload` menunggu `load`.
+- `dc6f286` run 41795330103, `e2e/mentor.spec.ts:660`: `GET conversations` 4,3 s, `next.js` 4,1 s.
+- `f7f83dc` run 41859300368, `e2e/mentor.spec.ts:1206`: `GET preferences` belum dijawab, sekitar 5,7 s antara verifikasi sesi dan selesainya `mentor_rate_hit`.
+Langkah pertama: tambah log durasi per tahap di sisi server pada run CI agar kejadian berikutnya menunjukkan komponen yang tersendat. Jangan menaikkan timeout atau menambah retry untuk menutupi gejala. Sampai itu selesai, periksa trace pada tiap kegagalan.
 
 ## D-95 diterapkan — owner menguji berita (4 November 2026)
 AI Production aktif sampai 11 Nov 11:22:00 UTC (STATUS). Owner menguji "berita terbaru silver" sendiri; batas keras 21 hari sudah tercapai pada expiry ini, jadi perpanjangan lagi butuh keputusan dan migration baru.

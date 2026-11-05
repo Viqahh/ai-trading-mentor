@@ -1,5 +1,5 @@
-## D-94 tanggal, urutan dan atribusi — review (5 November 2026)
-Review diff (`news-s6`). Rilis dan percobaan berbayar hanya atas instruksi owner. Sesudahnya nilai dari turn tersimpan: tanggal laporan, pembedaan dari waktu pencarian dan harga sekarang, dasar urutan, satu SUMMARY per laporan.
+## D-94 tanggal, urutan dan atribusi — dirilis, percobaan nyata terpisah (5 November 2026)
+Canonical `dpl_7xCF2wVf…` (source `97f56a8`, flag `on`, `news-s6`; STATUS). Percobaan nyata hanya atas instruksi owner, dan pastikan akses aktif (expiry 11 Nov 11:22:00 UTC). Nilai dari turn tersimpan: tanggal laporan, pembedaan dari waktu pencarian dan harga sekarang, dasar urutan, satu SUMMARY per laporan, repair/fallback (`provider_calls`).
 
 ## D-94 hasil waktu belum terverifikasi — dirilis, owner mencoba sekali (5 November 2026)
 Canonical `dpl_54wZpbYu…` (source `10821dc`, flag `on`, `news-s5`; STATUS). Owner mencoba sekali "Berita terbaru silver". Bila bermasalah, periksa turn tersimpan dulu (`.scratch/news-smoke-eval.sh`, baca saja) tanpa meminta pencarian ulang. Nilai kesimpulan, kecocokan rujukan, keterangan waktu, dan repair/fallback (`provider_calls`).

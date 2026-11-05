@@ -1,4 +1,12 @@
-> **D-94 tanggal, urutan dan atribusi berita, 5 November 2026 (belum rilis; Production masih `10821dc`).** Prompt `news-s6` dari tinjauan turn `8a9737d0`; validator, batas panggilan dan budget tidak berubah. Offline saja, tanpa Brave/model; perilaku model nyata belum diukur.
+> **D-94 tanggal, urutan dan atribusi berita dirilis ke Production, 5 November 2026 (flag berita tetap `on`, prompt `news-s6`).** Source `97f56a8dfe806f0d1c610d25f51623afb2333a4b` (Codex ACCEPT); [CI 41957851588](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41957851588) hijau attempt 1.
+> - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).
+> - Staged `--skip-domain` dari `git archive` SHA itu: `dpl_7xCF2wVfGu1DCcKRqCcZJN6rdHGb` (`…-8kazahsfk-…`), Ready; 6 trace, audit 9 nilai / 741 file nihil; 151 file source identik hash Git, tanpa path privat. Canonical tetap `dpl_54wZpbYu…` selama staged.
+> - Guard staged (`vercel curl`) dan canonical sesudah alias: `/login` `/signup` 200, `/` `/learn` 307 login, `/api/mentor/live` 401, CSP `frame-src` widget sama.
+> - Snapshot sebelum/sesudah alias identik: aktivasi, USD5 / 250 HTTP / 125 gen, member, consent, switch true, expiry 11 Nov 11:22:00 UTC, kedua akun `enabled` true; 174 request dan usage (hash baris sama; terakhir 5 Nov 03:17:34 UTC, pemakaian di luar rollout), 87 gen, committed USD2,2341724; 93 turn. Tanpa panggilan Brave/model.
+> - Kualitas `news-s6` pada model nyata belum diukur; percobaan nyata terpisah.
+> - Rollback: `vercel alias set https://ai-trading-mentor-production-6vh4vuia4-viqahhs-projects.vercel.app ai-trading-mentor-production.vercel.app` (`dpl_54wZpbYu…`, `10821dc`).
+
+> **D-94 tanggal, urutan dan atribusi berita, 5 November 2026 (dirilis, lihat atas).** Prompt `news-s6` dari tinjauan turn `8a9737d0`; validator, batas panggilan dan budget tidak berubah. Offline saja, tanpa Brave/model; perilaku model nyata belum diukur.
 
 > **D-94 hasil waktu belum terverifikasi dirilis ke Production, 5 November 2026 (flag berita tetap `on`, prompt `news-s5`).** Source `10821dc56a317cdb52a7cc0f84c70e0d6dd54a41` (Codex ACCEPT); [CI 41862745714](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41862745714) hijau attempt 1.
 > - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).

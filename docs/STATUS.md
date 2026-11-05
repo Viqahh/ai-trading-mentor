@@ -1,3 +1,5 @@
+> **D-94 tanggal, urutan dan atribusi berita, 5 November 2026 (belum rilis; Production masih `10821dc`).** Prompt `news-s6` dari tinjauan turn `8a9737d0`; validator, batas panggilan dan budget tidak berubah. Offline saja, tanpa Brave/model; perilaku model nyata belum diukur.
+
 > **D-94 hasil waktu belum terverifikasi dirilis ke Production, 5 November 2026 (flag berita tetap `on`, prompt `news-s5`).** Source `10821dc56a317cdb52a7cc0f84c70e0d6dd54a41` (Codex ACCEPT); [CI 41862745714](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41862745714) hijau attempt 1.
 > - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).
 > - Staged `--skip-domain` dari `git archive` SHA itu: `dpl_54wZpbYuAaNsgb33LH556MN7trrj` (`…-6vh4vuia4-…`), Ready; 6 trace, audit 9 nilai / 741 file nihil; 151 file source identik hash Git, tanpa path privat. Canonical tetap `dpl_2hx8VAKA…` selama staged.

@@ -719,3 +719,87 @@ describe("'hari ini' is frozen across a clarification (offline, no Brave or mode
     expect(late).not.toHaveProperty("freshness"); // the date-based range of a dated query
   });
 });
+
+// Turn 8a9737d0 (5 Nov 2026, "Berita terbaru silver"), replayed offline with the stored snippets shortened. A model is not called:
+// these prove what the synthesis receives and which answers the unchanged validator lets through, not what a model will write.
+describe("reports in different directions: dates, order and attribution (offline, no Brave or model)", () => {
+  const AT = Date.parse("2026-11-05T02:34:03.924Z");
+  const stored = (title: string, slug: string, description: string, pageDate: string) => ({ title, url: `https://www.fxstreet.com/news/${slug}`, description, pageDate, beforeCandle: false });
+  const SILVER = [
+    stored("Silver forecast: XAG/USD near $49.00, one-year lows", "silver-trades-near-4900-202611040452", "Silver extends losses for a second day, around $49.20 during Asian hours on Wednesday; a one-year low of $48.62 on November 3.", "2026-11-04T04:52:24"),
+    stored("What drives Silver price almost 4% on Wednesday?", "silver-rallies-202611040722", "Silver surges almost 4% to near $51.85 in the European trade on Wednesday after the US midterm elections.", "2026-11-04T07:28:28"),
+    stored("Silver forecast: can XAG/USD hold near YTD low?", "silver-near-ytd-low-202611030754", "Renewed selling on Tuesday pushed Silver back towards last week's low.", "2026-11-03T22:13:55"),
+    stored("Silver forecast: XAG/USD rallies to $52.00 amid lower yields, weak US Dollar", "silver-rallies-to-5200-202611040950", "Up more than 4% on the day so far, weekly highs at $52.00 after a fresh one-year low at $48.62 earlier.", "2026-11-04T10:24:24"),
+    stored("Silver forecast: XAG/USD reclaims $50", "silver-reclaims-50-202611021514", "Silver gains over 3.5%.", "2026-11-02T15:23:02"),
+  ];
+  const plan = routeNews("Berita terbaru silver", { now: AT }) as Extract<NewsPlan, { query: string }>;
+  const sec = (kind: string, text: string, refs: number[]) => ({ kind, text, context_ids: [], evidence_refs: refs.map((n) => `news:${n}`) });
+  const check = (news: ReturnType<typeof bindNews>, sections: object[], uncertainties = ["Waktu kejadian belum diketahui."]) => {
+    const r = checkNewsDraft(JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, follow_up: null, annotation_proposals: [], evidence_refs: [], sections, uncertainties }), news, newsOutcome(INITIAL_STATE, plan, news));
+    return r.ok ? [] : r.errors;
+  };
+  const news = bindNews(plan, SILVER, false);
+  const data = JSON.parse(buildNewsPrompt("Berita terbaru silver", news).input).DATA;
+  const ref = (start: string) => Number(data.sources.find((s: { title: string }) => s.title.startsWith(start)).ref.slice(5));
+  const [fall, rise, rally] = [ref("Silver forecast: XAG/USD near"), ref("What drives"), ref("Silver forecast: XAG/USD rallies")];
+
+  it("the prompt asks for report dates apart from the search time and today's price, order from the source text, and one attribution per report", () => {
+    const { system } = buildNewsPrompt("x", news);
+    expect(system).toMatch(/Sebut tanggal laporan yang dirangkum/);
+    expect(system).toMatch(/bedakan dari search_time_utc dan nyatakan bahwa harga di laporan bukan kondisi harga saat ini/);
+    expect(system).toMatch(/urutannya hanya bila title\/description mendukungnya/);
+    expect(system).toMatch(/page_date dan angka lain di luar isi sumber bukan dasar urutan/);
+    expect(system).toMatch(/tulis bahwa urutannya belum dapat dipastikan/);
+    expect(system).toMatch(/satu section SUMMARY per laporan dengan evidence_refs sumber laporan itu saja/);
+    expect(system).toMatch(/Jangan menyebut beberapa sumber sebagai satu "laporan lain"/);
+  });
+  it("the model gets the search time and report days, but no clock without a zone and no URL to order by", () => {
+    expect(data.search_time_utc).toBe("2026-11-05T02:34:03.924Z");
+    expect(data.sources.map((s: { page_date: string }) => s.page_date).sort()).toEqual(["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-04", "2026-11-04"]);
+    expect(JSON.stringify(data)).not.toMatch(/fxstreet|https?:|2026110\d{5}|04:52|07:28|10:24/);
+    const zoned = bindNews(plan, [{ ...SILVER[0], pageDate: "2026-11-04T04:52:24Z" }], false);
+    expect(JSON.parse(buildNewsPrompt("x", zoned).input).DATA.sources[0].page_date).toBe("2026-11-04T04:52:24Z"); // comparable: kept
+    expect(news.sources.find((s) => s.title.startsWith("What drives"))!.pageDate).toBe("2026-11-04T07:28:28"); // the panel still shows what was stored
+    const candle = routeNews("Ada berita apa soal silver 2026-11-04 jam 09:00 UTC?", { now: AT }) as Extract<NewsPlan, { query: string }>;
+    const d = JSON.parse(buildNewsPrompt("x", bindNews(candle, SILVER.slice(0, 1), false)).input).DATA;
+    expect([d.search_time_utc, d.mode, d.sources[0].page_date]).toEqual([null, "candle", "2026-11-04"]);
+  });
+  it("the wanted answer passes the unchanged validator: report dates, search date, order from the sessions, one section per report", () => {
+    expect(check(news, [
+      sec("SUMMARY", "Hasil pencarian 5 November memuat laporan bertanggal halaman 4 November; harganya bukan kondisi saat ini. Menurut isi sumber, penurunan terjadi pada sesi Asia dan kenaikan pada sesi Eropa hari Rabu.", [fall, rise]),
+      sec("SUMMARY", "Satu laporan menyebut silver sekitar $49.20 pada sesi Asia hari Rabu, dekat terendah satu tahun $48.62.", [fall]),
+      sec("SUMMARY", "Laporan kedua menyebut silver naik ke dekat $51.85 pada sesi Eropa setelah pemilu sela AS.", [rise]),
+      sec("SUMMARY", "Laporan ketiga menyebut reli ke $52.00 setelah terendah $48.62.", [rally]),
+      sec("INTERPRETATION", "Pemilu AS mungkin berkaitan dengan kenaikan itu, tetapi cuplikan tidak memastikan sebabnya.", [rise]),
+    ], ["Rentang waktu publikasi belum terverifikasi."])).toEqual([]);
+  });
+  it("one section per report keeps attribution checkable: a price under the wrong report fails, as in the merged wording", () => {
+    expect(check(news, [sec("SUMMARY", "Laporan ini menyebut $52.00.", [rise])])).toEqual(["Angka 52.00 tidak ada di sumber yang dicantumkan"]);
+    expect(check(news, [sec("SUMMARY", "Hasil bertanggal halaman 4 November.", [rise]), sec("SUMMARY", "Silver sekitar $49.20.", [rise])])).toEqual(["Angka 49.20 tidak ada di sumber yang dicantumkan"]);
+    expect(check(news, [sec("SUMMARY", "Hasil bertanggal halaman 9 November.", [rise])])).toEqual(["Angka 9 tidak ada di sumber yang dicantumkan"]);
+  });
+  it("control: different directions with no order in the text: only days reach the model, and the answer that says so passes", () => {
+    const plain = bindNews(plan, [
+      stored("Silver falls", "silver-falls-202611040100", "Silver fell 2% to $49.", "2026-11-04T01:00:00"),
+      stored("Silver rises", "silver-rises-202611041100", "Silver rose 3% to $52.", "2026-11-04T11:00:00"),
+    ], false);
+    const d = JSON.parse(buildNewsPrompt("x", plain).input).DATA;
+    expect(d.sources.map((s: { page_date: string }) => s.page_date)).toEqual(["2026-11-04", "2026-11-04"]); // nothing to read an order from
+    expect(JSON.stringify(d)).not.toMatch(/01:00|11:00|20261104/);
+    const up = Number(d.sources.find((s: { title: string }) => s.title === "Silver rises").ref.slice(5)), down = Number(d.sources.find((s: { title: string }) => s.title === "Silver falls").ref.slice(5));
+    expect(check(plain, [
+      sec("SUMMARY", "Laporan bertanggal halaman 4 November menunjukkan arah berbeda, dan urutannya belum dapat dipastikan.", [up, down]),
+      sec("SUMMARY", "Satu laporan menyebut silver turun ke $49.", [down]),
+      sec("SUMMARY", "Laporan lain menyebut silver naik ke $52.", [up]),
+    ])).toEqual([]);
+  });
+  it("limit, stated: the validator does not read meaning, so an order without support or merged wording is not rejected here", () => {
+    expect(check(news, [sec("SUMMARY", "Harga turun, kemudian melonjak; laporan lain menyebut hal serupa.", [fall, rise])])).toEqual([]);
+  });
+  it("order wording: the prompt steers away from the words the unchanged before-candle check refuses", () => {
+    const BEFORE = "Hanya sumber dengan available_before_candle true yang boleh disebut tersedia sebelum candle";
+    for (const t of ["Penurunan terjadi lebih dulu.", "Penurunan mendahului kenaikan.", "Harga turun sebelum kenaikan."]) expect(check(news, [sec("SUMMARY", t, [fall, rise])])).toEqual([BEFORE]);
+    for (const t of ["Harga turun, kemudian naik.", "Harga turun, setelah itu naik."]) expect(check(news, [sec("SUMMARY", t, [fall, rise])])).toEqual([]);
+    expect(buildNewsPrompt("x", news).system).toMatch(/tulis "kemudian" atau "setelah itu", bukan "lebih dulu", "mendahului" atau "sebelum penurunan\/kenaikan"/);
+  });
+});

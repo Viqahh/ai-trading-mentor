@@ -1,5 +1,13 @@
+## D-94 tanggal, urutan dan atribusi — review (5 November 2026)
+Review diff (`news-s6`). Rilis dan percobaan berbayar hanya atas instruksi owner. Sesudahnya nilai dari turn tersimpan: tanggal laporan, pembedaan dari waktu pencarian dan harga sekarang, dasar urutan, satu SUMMARY per laporan.
+
 ## D-94 hasil waktu belum terverifikasi — dirilis, owner mencoba sekali (5 November 2026)
 Canonical `dpl_54wZpbYu…` (source `10821dc`, flag `on`, `news-s5`; STATUS). Owner mencoba sekali "Berita terbaru silver". Bila bermasalah, periksa turn tersimpan dulu (`.scratch/news-smoke-eval.sh`, baca saja) tanpa meminta pencarian ulang. Nilai kesimpulan, kecocokan rujukan, keterangan waktu, dan repair/fallback (`provider_calls`).
+
+## Pekerjaan terpisah: observabilitas berita dan ledger (belum dikerjakan, 5 November 2026)
+Temuan dari turn `8a9737d0`; jangan digabung dengan perubahan prompt:
+- Versi prompt sintesis (`news-s5`, kini `NEWS_PROMPT_VERSION`) tidak tercatat pada turn; kolom `prompt_version` berisi `ta2-p14`, jadi versi sintesis hanya bisa disimpulkan dari deployment.
+- Reservasi COUNT tanpa biaya aktual tetap dihitung sebagai committed (USD0,024 pada turn itu, `coalesce(cost_usd, reserved_usd)`), sedangkan GENERATE aktual USD0,0002956. Committed jadi jauh di atas biaya nyata. Perubahan ledger butuh keputusan terpisah.
 
 ## Pekerjaan terpisah: jeda sesaat pada E2E CI (belum dikerjakan)
 Tiga kegagalan pada batas waktu pendek, 4 November; penyebab belum terbukti dan lokasinya berbeda, jadi jangan disebut satu bug atau flake tanpa bukti:

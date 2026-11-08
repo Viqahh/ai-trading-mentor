@@ -1,3 +1,6 @@
+## Audit kesiapan peluncuran publik — menunggu keputusan owner (8 November 2026)
+[Laporan](reviews/PUBLIC-LAUNCH-AUDIT-20261108.md), baca-saja. Berikutnya: keputusan angka kuota, siapa yang bisa mendaftar, periode setelah 11 Nov, anggaran, ketentuan. Lalu paket A (membership, kuota per akun, plafon bulanan, versi prompt per turn) dan paket B (teks). Belum ada perubahan Production.
+
 ## D-94 ditutup (5 November 2026)
 Owner menerima fungsi berita untuk beta terbatas setelah turn `0c98b158` (STATUS). Bagian D-94 lebih lama di bawah adalah riwayat, bukan langkah berikutnya. Canonical `dpl_7xCF2wVf…` (source `97f56a8`, `news-s6`); PR tetap draft. Expiry AI Production 11 Nov 11:22:00 UTC, dan batas 21 hari sudah terpakai.
 

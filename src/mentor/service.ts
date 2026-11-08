@@ -16,7 +16,7 @@ import { buildPrompt, checkAdditionalInstruction, HISTORY_TURNS, IMAGE_PROMPT_VE
 import { checkConfirmation, checkResolution, compatibleObservation, IMAGE_LEASE_SECONDS, imageBinding, observationMatches, observerConfig, RESOLVED_TURN, runImageAttempt, type ImageTrace, type ObserverConfig } from "./image-turn";
 import { priceConfirmable, reviewedImageSha256 } from "./context/reviewed-image";
 import { loadConfig, providerIdentity, type MentorConfig } from "./core/config";
-import type { LivePermit } from "./core/local-live";
+import type { Attempt, LivePermit } from "./core/local-live";
 import { generate, type Budget, type CallRecord, type GenerateResult } from "./core/generate";
 import { checkRequest, deterministicOutcome, needsProvider, type ImageOutcome, type Outcome } from "./core/state";
 import { checkDraft } from "./core/validate";
@@ -29,7 +29,7 @@ import { requireHistoricalAccess } from "./context/historical-access";
 import { processImage } from "./context/image";
 import { rpc } from "./storage/rpc";
 import { logError } from "./core/log";
-import { bindNews, buildNewsPrompt, cachedNews, checkNewsDraft, newsOutcome, routeNews, withImageTime, type NewsPlan, type NewsRequest, type NewsResult, type NewsSearch } from "./news";
+import { bindNews, buildNewsPrompt, cachedNews, checkNewsDraft, NEWS_PROMPT_VERSION, newsOutcome, routeNews, withImageTime, type NewsPlan, type NewsRequest, type NewsResult, type NewsSearch } from "./news";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
@@ -250,7 +250,9 @@ async function priorNewsRequest(db: SupabaseClient, userId: string, conversation
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number;
   newsSearch?: NewsSearch | null;
   /** Local real-provider permit (D-61 app smoke/trial): builds the budgeted provider per turn or refuses before claim. */
-  live?: LivePermit | null };
+  live?: LivePermit | null;
+  /** The claimed turn and attempt token, filled after the claim (beta reservations are bound to this worker). */
+  attempt?: Attempt };
 
 export async function runTurn(db: SupabaseClient, userId: string, conversationId: string, body: unknown, deps: TurnDeps): Promise<Envelope> {
   if (body && typeof body === "object" && "attachment_id" in body)
@@ -306,7 +308,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   const imageHash = callsProvider && deps.live && imageSel ? (await db.from("mentor_attachments").select("sha256").eq("id", imageSel.attachment_id)
     .eq("owner_id", userId).eq("conversation_id", conversationId).maybeSingle()).data : null;
   const provider = callsProvider && deps.live && !deps.cfg.useTestProvider
-    ? await deps.live.provider(userId, conversationId, imageSel?.confirmed ? "CONFIRM" : imageSel ? "IMAGE" : hasChart ? "CHART" : "TEXT", imageHash)
+    ? await deps.live.provider(userId, conversationId, imageSel?.confirmed ? "CONFIRM" : imageSel ? "IMAGE" : hasChart ? "CHART" : "TEXT", imageHash, deps.attempt)
     : deps.provider;
   if (callsProvider && !provider)
     throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI nyata belum aktif di server ini (tanpa izin uji lokal atau OPENAI_API_KEY).");
@@ -342,6 +344,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
 
   // From here on use the bound input stored on the turn (a retry keeps its original message/revision).
   const turn = claim.turn!;
+  if (deps.attempt) { deps.attempt.turnId = turn.id; deps.attempt.attemptToken = turn.attempt_token; }
   const state = claim.state!;
   const action = turn.action;
   const message = turn.user_message;
@@ -353,6 +356,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   let failure: MentorError | null = null;
   let news: NewsResult | null = null;
   let newsRequest: NewsRequest | null = null;
+  let newsPrompt: string | null = null;
   const trace: ImageTrace = { calls: [], modelUsed: null, modelResolved: null }; // image turns: survives a throw after a provider call
 
   try {
@@ -381,6 +385,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       if (news.failed || !news.sources.some((x) => x.relevant)) return base; // nothing relevant to summarise: no model call
       // One bounded synthesis with this turn's provider (already permitted and budgeted for the flow; ledger as any call).
       const found = news;
+      newsPrompt = NEWS_PROMPT_VERSION;
       const g = await generate(provider!, o.cfg, { ...buildNewsPrompt(o.message, found), jsonSchema: DRAFT_JSON_SCHEMA, budget: o.budget },
         (t) => checkNewsDraft(t, found, base), deps.now ?? Date.now);
       o.record(g);
@@ -464,6 +469,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     ...(outcome.image ? { image: outcome.image } : {}),
     ...(news ? { news } : {}),
     ...(newsRequest ? { news_request: newsRequest } : {}),
+    prompt_versions: { tutor: imageSel ? IMAGE_PROMPT_VERSION : PROMPT_VERSION, ...(newsPrompt ? { news: newsPrompt } : {}) },
     state: outcome.next,
     state_version: -1, // set atomically by mentor_finish_turn
     error: null,

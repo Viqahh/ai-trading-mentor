@@ -93,6 +93,26 @@ export const ProductionApproval = z.object({
     send_to_openai: z.literal(true), retention_terms: z.string().min(20) }).strict(),
 }).strict().refine(modelsOk, MODELS_MSG);
 export type ProductionApproval = z.infer<typeof ProductionApproval>;
+/** Package A invited beta (docs/phases/BETA-A.md): per-account action quotas, per-account and global monthly USD (OpenAI and
+ * Brave). No file = no beta spending; the numbers are the owner's decision and are not defaulted anywhere. */
+const quota = z.object({ day: z.number().int().positive(), month: z.number().int().positive() }).strict();
+export const BetaApproval = z.object({
+  ...approvalFields,
+  scope: z.literal("BETA"), synthetic_inputs_only: z.literal(false),
+  observer_model: z.string().min(1),
+  max_accounts: z.number().int().positive().max(7),
+  quotas: z.object({ TEXT: quota, IMAGE: quota, SEARCH: quota }).strict(),
+  account_month_usd: z.number().positive(), // per account, OpenAI + Brave
+  brave_usd_per_search: z.number().positive(),
+  max_cost_usd: z.number().positive(), // global per month (UTC), every scope and provider; the DB ceiling row caps it too
+  // max_requests (shared field) is not a beta limit: the beta path is limited by actions and USD, checked in the database.
+  data_permissions: z.object({ owner_uploads_qualitative: z.literal(true), send_to_openai: z.literal(true), retention_terms: z.string().min(20) }).strict(),
+}).strict().refine(modelsOk, MODELS_MSG);
+export type BetaApproval = z.infer<typeof BetaApproval>;
+export function loadBetaApproval(path: string): { approval: BetaApproval | null; reason: string | null } {
+  try { return load(BetaApproval, path); }
+  catch { return { approval: null, reason: "Approval beta tidak dapat dibaca." }; }
+}
 export function loadProductionApproval(path: string): { approval: ProductionApproval | null; reason: string | null } {
   try { return load(ProductionApproval, path); }
   catch { return { approval: null, reason: "Approval Production tidak dapat dibaca." }; }
@@ -100,7 +120,7 @@ export function loadProductionApproval(path: string): { approval: ProductionAppr
 /** What an app permit may run on: a synthetic approval (clear only) or an owner app trial; never an eval-only approval. */
 export type AppApproval = OpenAIApproval | AppTrialApproval;
 /** Either approval kind, for the shared budget/pricing code (callers decide which kind they load). */
-export type BudgetApproval = OpenAIApproval | RealImageApproval | AppTrialApproval | ProductionApproval;
+export type BudgetApproval = OpenAIApproval | RealImageApproval | AppTrialApproval | ProductionApproval | BetaApproval;
 type Prices = Pick<OpenAIApproval, "price_per_1m_input_usd" | "price_per_1m_output_usd">;
 /** Explicit approved prices of exactly this model, or null (unapproved model: never priced by fallback). */
 export const pricesFor = (a: BudgetApproval, model: string): Prices | null =>

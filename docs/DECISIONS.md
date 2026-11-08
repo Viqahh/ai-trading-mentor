@@ -1,3 +1,7 @@
+# D-97 — Paket A beta undangan diimplementasikan dengan flag mati (8 November 2026, menunggu review)
+
+Implementasi [BETA-A](phases/BETA-A.md) dengan tiga koreksi owner: Brave jalur lama ditutup lewat kode dan prasyarat env (bukan expiry), setiap reservasi beta mengikat turn, attempt token dan lease yang hidup, dan reservasi berbayar yang tercatat dihitung terpakai walaupun pengirimannya belum terbukti. Kuota dan plafon hanya dari approval `BETA` yang belum ada; tidak ada nilai default, dan angka USD20 dll. bukan izin pengeluaran. Versi prompt per turn dicatat di `envelope.prompt_versions` (tutor; sintesis berita bila berjalan); versi observer belum.
+
 # D-96 — COUNT gratis untuk request baru; ledger lama dipertahankan (5 November 2026, dirilis 8 November)
 
 Audit baca-saja menemukan USD2,112 dari committed USD2,2586438 adalah reservasi 88 baris COUNT (USD0,024 per baris, `cost_usd` kosong); biaya GENERATE terhitung USD0,1466438. Reservasi itu benar saat tarif COUNT tidak diketahui, tetapi [Help Center OpenAI](https://help.openai.com/en/articles/4936856-understanding-and-counting-tokens) kini menyatakan endpoint itu gratis (dibaca 5 November 2026; satu sumber resmi, belum dicocokkan dengan tagihan). Owner memilih tarif COUNT 0 untuk request baru dan opsi A: ledger lama tidak diubah.

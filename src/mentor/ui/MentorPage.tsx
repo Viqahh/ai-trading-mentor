@@ -1,6 +1,7 @@
 import { loadConfig } from "@/mentor/core/config";
 import { localLive, previewLive } from "@/mentor/core/local-live";
 import { productionLive } from "@/mentor/core/production-live";
+import { betaLive } from "@/mentor/core/beta-live";
 import { uploadCap } from "@/mentor/context/image";
 import { adminDb, sessionUserId } from "@/mentor/storage/supabase";
 import MentorApp from "@/mentor/ui/MentorApp";
@@ -10,7 +11,7 @@ import { historicalAccess } from "@/mentor/context/historical-access";
 /** Server part shared by Workspace (/) and Learning Hub (/learn): same permit answer, same conversation. */
 export default async function MentorPage({ view }: { view: "workspace" | "hub" }) {
   const cfg = loadConfig();
-  const live = cfg.useTestProvider ? null : localLive() ?? previewLive(process.env, adminDb()) ?? productionLive(process.env, adminDb());
+  const live = cfg.useTestProvider ? null : localLive() ?? previewLive(process.env, adminDb()) ?? betaLive(process.env, adminDb()) ?? productionLive(process.env, adminDb());
   // The UI offers only what a send would be allowed to do now; every send is still checked again on the server.
   const userId = live || Boolean(process.env.VERCEL_ENV) ? await sessionUserId() : null;
   // e2e only (test provider, never with a live permit): a cookie stands in for the permit's answer to test the permission UI.

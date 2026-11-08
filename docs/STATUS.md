@@ -1,3 +1,5 @@
+> **D-97 Paket A beta undangan, 8 November 2026 (belum rilis; flag mati; menunggu review).** Migration aditif, permit beta, Brave lewat ledger, kuota aksi per akun dan plafon bulanan; semua menolak sebelum HTTP tanpa approval `BETA`, baris scope, plafon, dan akun. Tanpa deploy, migration cloud, akun nyata, atau panggilan Brave/model. Migration hanya diterapkan ke Supabase lokal.
+
 > **D-96 COUNT gratis dirilis ke Production, 8 November 2026.** Source `8a3953b1633f53f7f7e1212bb88efd2592418f91` (Codex ACCEPT); [CI 41992412005](https://github.com/Viqahh/ai-trading-mentor/actions/runs/41992412005) hijau attempt 1. Canonical sejak 2026-11-08 06:52:22+00 UTC.
 > - Env tidak diubah (`updatedAt` terbaru tetap `MENTOR_NEWS_SEARCH_ENABLED` 29 Okt; nilai tidak dibaca).
 > - Staged `--skip-domain` dari `git archive` SHA itu: `dpl_69fY4B5CQdCz1rN16US2qSSeZxkP` (`…-2k8umcizq-…`), Ready; 6 trace, audit 9 nilai / 741 file nihil; 151 file source identik hash Git, termasuk `evals/openai-approval-production.json` (COUNT 0) dan `evals/openai-budget.ts`; tanpa path privat. Canonical tetap `dpl_7xCF2wVf…` selama staged.

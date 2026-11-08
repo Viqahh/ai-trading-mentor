@@ -652,6 +652,9 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                       {liveAccess.production ? "Saya setuju dengan ketentuan penggunaan AI" : liveAccess.trial ? "Saya setuju dengan ketentuan uji" : "Saya setuju dengan ketentuan pilot"}</button>
                   </div>
                 )}
+                {liveAccess.actions && liveAccess.flows.length > 0 && (
+                  <p className="small">AI tersedia · sisa hari ini: {liveAccess.actions.TEXT} pertanyaan · {liveAccess.actions.IMAGE} analisis gambar · {liveAccess.actions.SEARCH} pencarian berita</p>
+                )}
                 {liveAccess.left && liveAccess.flows.length > 0 && (
                   <details className="ai-budget">
                     <summary>AI tersedia · {liveAccess.left.http} request API tersisa</summary>

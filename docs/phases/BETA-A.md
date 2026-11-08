@@ -1,6 +1,6 @@
 # Paket A — beta undangan, kuota per akun (desain revisi 1, 8 November 2026)
 
-Status: **desain untuk review**, belum diimplementasikan. Revisi 1: plafon global untuk semua jalur pengeluaran, kuota sebagai aksi pengguna yang diambil secara atomik, aturan kapan aksi gagal memakai kuota, dan tes migration dengan kode lama. Tidak ada aktivasi biaya atau akses Production. Angka kuota adalah **usulan**, bukan persetujuan pengeluaran, dari [audit peluncuran](../reviews/PUBLIC-LAUNCH-AUDIT-20261108.md) dan dikunci di approval baru hanya setelah owner memutuskan.
+Status: **diimplementasikan, flag mati** (lihat bagian Implementasi di akhir). Desain revisi 1 di bawah tetap berlaku kecuali dikoreksi di bagian itu.
 
 ## Tujuan dan batas
 
@@ -152,3 +152,45 @@ Dijalankan di PGlite dengan semua migration termasuk yang baru:
 6. Apakah `MENTOR_SIGNUP_ALLOWLIST` tetap jadi mekanisme undangan (ya, dalam rancangan ini).
 
 Belum termasuk: signup publik terbuka, penyedia email transaksional, setting password Supabase, dan perapian teks (Paket B).
+
+## Implementasi (8 November 2026)
+
+Flag `MENTOR_BETA_ACCESS` mati; tidak ada file approval beta, baris scope `BETA`, baris plafon, atau akun beta. Tanpa ketiganya, jalur beta menolak sebelum HTTP.
+
+| Bagian | Isi |
+|---|---|
+| Migration `20261108000001_beta_access.sql` | Kolom `owner_id`, `provider`, `action_id` di ledger (baris lama: null/`openai`); `http` boleh `SEARCH`; tabel `mentor_beta_accounts`, `mentor_beta_consents`, `mentor_beta_actions`, `mentor_spend_ceiling`; `mentor_beta_state`, `mentor_beta_reserve`, `mentor_beta_consent`, `mentor_beta_add_account` (maksimal 7, hanya akun terverifikasi); trigger `mentor_ceiling_guard` di setiap insert ledger. |
+| `src/mentor/core/beta-live.ts` | Permit beta, pembungkus Brave, `pickNewsSearch`. |
+| `evals/openai-budget.ts` | Skema approval `BETA` (kuota per jenis aksi, biaya per akun, plafon bulanan, tarif Brave, maksimal 7 akun); tidak ada nilai default. |
+| Route, halaman, `runTurn` | Permit beta dipilih sebelum permit lama; `runTurn` mengisi identitas worker (turn + attempt token) sesudah claim; UI menampilkan sisa aksi hari ini. |
+
+Koreksi terhadap desain:
+
+1. **Brave jalur lama tidak lagi mengandalkan expiry.** Pada kode baru, jalur `OWNER-PRODUCTION` tidak pernah mencari berita. Beta menolak berjalan selama `MENTOR_NEWS_SEARCH_ENABLED=on`, sehingga env bersama itu harus mati sebelum aktivasi; deployment lama yang dipakai saat rollback membaca env yang sama dan juga tidak mencari. Berita beta memakai switch sendiri, `MENTOR_BETA_NEWS_ENABLED`, dan selalu lewat ledger.
+2. **Worker:** setiap reservasi beta memeriksa bahwa turn milik akun itu, masih `PENDING`, dengan attempt token yang sama dan lease yang masih hidup. Worker lama setelah turn diambil ulang ditolak `STALE_ATTEMPT` sebelum HTTP; worker baru melanjutkan aksi yang sama tanpa kuota tambahan.
+3. **Tercatat bukan berarti terkirim:** aksi terpakai begitu ada reservasi berbayar (GENERATE atau SEARCH) yang tercatat, terbukti terkirim atau tidak. Reservasi tanpa baris usage dilaporkan `uncertain`, dihitung dengan biaya reservasinya, dan tidak pernah dilepas otomatis. Aksi tanpa reservasi berbayar hanya menahan tempat selama lease turn masih hidup.
+4. Pengambilan aksi terjadi pada reservasi pertama aksi itu, di transaksi dan lock yang sama dengan pemeriksaan kuota dan biaya, bukan di RPC terpisah.
+5. Plafon untuk jalur lama dijaga oleh trigger insert ledger (bukan dengan mengganti fungsi lama); kode lama menerima error RPC dan menolak sebelum HTTP ("budget menolak (UNAVAILABLE)").
+
+### Aktivasi (semua keputusan owner; belum dilakukan)
+
+1. Matikan `MENTOR_NEWS_SEARCH_ENABLED` di Production lalu redeploy (menutup Brave jalur lama untuk deployment sekarang dan rollback).
+2. Terapkan migration di Production (aditif; tanpa baris plafon perilaku lama identik).
+3. Deploy kode ini dengan `MENTOR_BETA_ACCESS` mati.
+4. Owner memutuskan angka dan menulis `evals/openai-approval-beta.json` (lewat review dan deploy).
+5. Satu langkah admin yang direview: baris scope `BETA` (`enabled`, `beta_ends_at` opsional), baris `mentor_spend_ceiling`, dan akun undangan lewat `mentor_beta_add_account` setelah verifikasi email.
+6. Nyalakan `MENTOR_BETA_ACCESS` (dan `MENTOR_BETA_NEWS_ENABLED` bila berita dipakai), redeploy, lalu verifikasi baca-saja dari pemakaian pertama.
+
+### Rollback
+
+| Langkah | Efek |
+|---|---|
+| `mentor_beta_accounts.status = 'paused'` | Satu akun berhenti |
+| Scope `BETA` `enabled = false` | Semua akun beta berhenti |
+| `MENTOR_BETA_ACCESS` mati atau rollback deployment | Kembali ke jalur lama, yang sudah kedaluwarsa: AI mati untuk semua; Brave tetap tertutup karena `MENTOR_NEWS_SEARCH_ENABLED` mati |
+| Baris plafon tetap ada | Tetap mengikat semua insert ledger, termasuk kode lama |
+| Memulihkan AI di jalur lama | Keputusan owner dan migration baru |
+
+### Tes
+
+`tests/unit/beta-budget.test.ts` (PGlite, semua migration) dan `tests/unit/beta-live.test.ts` (permit dengan database tiruan). Termasuk worker lama setelah klaim diambil ulang, retry tanpa kuota ganda, crash sesudah reservasi, Brave, hapus percakapan, pergantian bulan dengan hash ledger, plafon atas jalur lama dan impor, serta kompatibilitas RPC lama. Tes `production-budget` yang ada lulus tanpa diubah.

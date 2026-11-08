@@ -2,12 +2,13 @@ import { cookies } from "next/headers";
 import { loadConfig } from "@/mentor/core/config";
 import { localLive, previewLive } from "@/mentor/core/local-live";
 import { productionLive } from "@/mentor/core/production-live";
+import { betaLive } from "@/mentor/core/beta-live";
 import { MentorError } from "@/mentor/contracts/errors";
 import { route } from "../handler";
 
 // What the live permit allows this account now (the UI refreshes it after every send) and, POST, the tester's consent.
 // Test provider: the e2e cookie stands in for the permit's answer (never with a live permit).
-const permit = (db: Parameters<typeof previewLive>[1]) => (loadConfig().useTestProvider ? null : localLive() ?? previewLive(process.env, db) ?? productionLive(process.env, db));
+const permit = (db: Parameters<typeof previewLive>[1]) => (loadConfig().useTestProvider ? null : localLive() ?? previewLive(process.env, db) ?? betaLive(process.env, db) ?? productionLive(process.env, db));
 
 export const GET = route(async ({ db, userId }) => {
   const live = permit(db);

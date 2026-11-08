@@ -34,8 +34,11 @@ export const FLOW_HTTP: Record<Flow, number> = { TEXT: 4, IMAGE: 6, CONFIRM: 4, 
 export const SCOPE_GENERATIONS = 7;
 export const SCOPE_HTTP = 14;
 
-export type LivePermit = { scope: keyof typeof PREFIX | "preview" | "production"; /** exact request Origin required (hosted) */ origin?: string;
-  provider: (userId: string, conversationId: string, flow: Flow, image: { sha256: string } | null) => Promise<Provider>;
+/** The worker's identity: set by runTurn right after the claim; the beta permit sends it with every reservation. */
+export type Attempt = { turnId?: string; attemptToken?: string };
+export type LivePermit = { scope: keyof typeof PREFIX | "preview" | "production" | "beta"; /** exact request Origin required (hosted) */ origin?: string;
+  provider: (userId: string, conversationId: string, flow: Flow, image: { sha256: string } | null, attempt?: Attempt) => Promise<Provider>;
+  /** beta only: Brave through the ledger, bound to the same worker */ search?: (userId: string, attempt: Attempt, inner: import("../news").NewsSearch) => import("../news").NewsSearch;
   /** for the UI: what a send would be allowed to do right now (the send itself re-checks everything) */
   access: (userId: string) => Promise<LiveAccess>;
   /** records the person's consent to the pilot terms on their own scope (preview only) */
@@ -48,7 +51,7 @@ export type LiveAccess = { flows: Flow[]; conversationId: string | null; reason:
   left?: { http: number; generations: number; usd: number } | null; consentRequired?: boolean;
   /** server-side hashes of the images a send may analyse (clear first; owner trial adds its permitted dataset images) */ imageSha256s?: string[] | null;
   /** owner app trial (D-67): the UI shows the trial terms instead of the pilot terms */ trial?: boolean;
-  production?: boolean; expiresAt?: string };
+  production?: boolean; expiresAt?: string; /** beta: this account's actions left today per kind */ actions?: { TEXT: number; IMAGE: number; SEARCH: number } };
 type ScopeState = { requests: number; committed: number; scopeHttp: number; unitHttp: number; scopeGens: number; bound: string | null;
   /** preview: the scope row's limits (owner-approved retests/trials set them in the DB); local: SCOPE_HTTP / SCOPE_GENERATIONS / FLOW_HTTP */
   scopeHttpMax?: number; scopeGensMax?: number; flowHttpMax?: number;

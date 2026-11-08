@@ -25,3 +25,10 @@ export const PRODUCTION_TERMS = [
   "Penyimpanan memakai database Production terpisah: draft gambar 24 jam, gambar terkirim 30 hari dengan pembersihan tiap jam. Percakapan disimpan sampai dihapus; cadangan mengikuti penyedia database.",
   "Batas biaya (USD), request dan panggilan model dipakai bersama oleh owner dan supervisor, lintas percakapan, termasuk pemakaian sebelumnya. AI berhenti saat salah satu batas atau masa aktif habis, meskipun saldo provider masih ada. Gagal dan perbaikan otomatis ikut dihitung; tidak ada perpanjangan otomatis atau jawaban tiruan.",
 ];
+
+/** D-97 invited beta: the same first four points as Production; limits per account, a shared monthly ceiling, no expiry. */
+export const BETA_TERMS = [
+  ...PRODUCTION_TERMS.slice(0, 4),
+  "Penyimpanan memakai database Production: draft gambar 24 jam, gambar terkirim 30 hari dengan pembersihan tiap jam. Percakapan disimpan sampai dihapus; cadangan mengikuti penyedia database.",
+  "Setiap akun undangan punya jatah harian dan bulanan sendiri untuk pertanyaan, analisis gambar, dan pencarian berita baru, serta batas biaya per akun. Ada juga satu batas biaya bulanan untuk semua akun (OpenAI dan Brave). AI berhenti saat salah satu batas habis atau beta dimatikan; menghapus percakapan tidak mengembalikan jatah.",
+];

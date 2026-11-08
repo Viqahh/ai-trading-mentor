@@ -95,9 +95,10 @@ export const ProductionApproval = z.object({
 export type ProductionApproval = z.infer<typeof ProductionApproval>;
 /** Package A invited beta (docs/phases/BETA-A.md): per-account action quotas, per-account and global monthly USD (OpenAI and
  * Brave). No file = no beta spending; the numbers are the owner's decision and are not defaulted anywhere. */
+const { max_requests: _requests, ...betaFields } = approvalFields; // eslint-disable-line @typescript-eslint/no-unused-vars -- not a beta limit
 const quota = z.object({ day: z.number().int().positive(), month: z.number().int().positive() }).strict();
 export const BetaApproval = z.object({
-  ...approvalFields,
+  ...betaFields,
   scope: z.literal("BETA"), synthetic_inputs_only: z.literal(false),
   observer_model: z.string().min(1),
   max_accounts: z.number().int().positive().max(7),
@@ -105,7 +106,7 @@ export const BetaApproval = z.object({
   account_month_usd: z.number().positive(), // per account, OpenAI + Brave
   brave_usd_per_search: z.number().positive(),
   max_cost_usd: z.number().positive(), // global per month (UTC), every scope and provider; the DB ceiling row caps it too
-  // max_requests (shared field) is not a beta limit: the beta path is limited by actions and USD, checked in the database.
+  // No max_requests: the beta path is limited by actions and USD, checked in the database (a file ledger refuses it).
   data_permissions: z.object({ owner_uploads_qualitative: z.literal(true), send_to_openai: z.literal(true), retention_terms: z.string().min(20) }).strict(),
 }).strict().refine(modelsOk, MODELS_MSG);
 export type BetaApproval = z.infer<typeof BetaApproval>;
@@ -246,7 +247,7 @@ export function budgetedProvider(inner: Provider, o: { approval: BudgetApproval;
   store?: BudgetStore }) {
   const a = o.approval;
   const now = o.now ?? Date.now;
-  const store = o.store ?? fileStore(o.usagePath ?? OPENAI_USAGE_PATH, a, o.beforeRequest);
+  const store = o.store ?? fileStore(o.usagePath ?? OPENAI_USAGE_PATH, { max_requests: "max_requests" in a ? a.max_requests : 0, max_cost_usd: a.max_cost_usd }, o.beforeRequest);
   let sent = 0;
   let counts = 0;
   const refuse = (why: string): never => { throw new ProviderError("QUOTA_OR_BILLING", `${why}; request tidak dikirim.`); };

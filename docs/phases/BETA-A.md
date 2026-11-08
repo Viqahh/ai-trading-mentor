@@ -172,14 +172,26 @@ Koreksi terhadap desain:
 4. Pengambilan aksi terjadi pada reservasi pertama aksi itu, di transaksi dan lock yang sama dengan pemeriksaan kuota dan biaya, bukan di RPC terpisah. Review `c66c937`: aksi yang belum terpakai diperiksa ulang kuotanya setiap kali dilanjutkan (tempatnya bisa sudah dilepas saat lease mati dan diambil aksi lain), dan mendapat tempat di hari/bulan saat itu; aksi yang sudah terpakai dilanjutkan tanpa kuota baru di hari/bulan asalnya.
 5. Plafon untuk jalur lama dijaga oleh trigger insert ledger (bukan dengan mengganti fungsi lama); kode lama menerima error RPC dan menolak sebelum HTTP ("budget menolak (UNAVAILABLE)").
 
-### Aktivasi (semua keputusan owner; belum dilakukan)
+### Konfigurasi yang disetujui owner (8 November 2026)
 
-1. Matikan `MENTOR_NEWS_SEARCH_ENABLED` di env Production, lalu buat deployment baru dari source yang sedang live (`8a3953b`) dan pindahkan canonical ke sana. Deployment lama yang membawa env `on` tidak dipakai lagi sebagai target rollback.
-2. Terapkan migration di Production (aditif; tanpa baris plafon perilaku lama identik).
-3. Deploy kode ini dengan `MENTOR_BETA_ACCESS` mati.
-4. Owner memutuskan angka dan menulis `evals/openai-approval-beta.json` (lewat review dan deploy).
-5. Satu langkah admin yang direview: baris scope `BETA` (`enabled`, `beta_ends_at` opsional), baris `mentor_spend_ceiling`, dan akun undangan lewat `mentor_beta_add_account` setelah verifikasi email.
-6. Nyalakan `MENTOR_BETA_ACCESS` (dan `MENTOR_BETA_NEWS_ENABLED` bila berita dipakai), redeploy, lalu verifikasi baca-saja dari pemakaian pertama.
+`evals/openai-approval-beta.json`: teks 10/hari–100/bulan, gambar 2/hari–10/bulan, pencarian berita baru 3/hari–30/bulan (hasil cache tidak memakai kuota pencarian, karena cache tidak menulis baris SEARCH); USD0,50 per akun per bulan; USD5 per bulan untuk semua akun, OpenAI dan Brave; sama untuk owner dan supervisor; maksimal 7 akun; tanpa expiry otomatis; kill switch tetap. File ini tidak mengaktifkan apa pun tanpa flag, scope, plafon, dan akun. Skema beta tidak punya `max_requests`: batas beta adalah aksi dan USD di database.
+
+Pada 8 November (baca-saja), ledger November sudah berisi USD0,3358147 (USD0,0478147 terukur + USD0,288 reservasi COUNT lama yang biayanya kosong). Plafon November menghitungnya, jadi sisa November saat aktivasi sekitar USD4,66. Brave jalur lama bulan ini (6 pencarian, estimasi USD0,03) tidak ada di ledger dan tidak terhitung.
+
+### Paket aktivasi (semua langkah menunggu go owner; belum dilakukan)
+
+SQL admin yang direview: [beta-activation.sql](beta-activation.sql).
+
+| # | Langkah | Detail | Verifikasi |
+|---|---|---|---|
+| 1 | Tutup berita jalur lama | Env Production `MENTOR_NEWS_SEARCH_ENABLED` dihapus/`off`; deployment **baru** dari source live (`8a3953b`), canonical dipindah. Deployment lama dengan env `on` tidak lagi menjadi target rollback | Guard, source hash, env berita mati di deployment baru |
+| 2 | Migration Production | `20261108000001_beta_access.sql`, satu transaksi + riwayat | Tanpa baris plafon: `mentor_production_state` dan ledger identik (hash) |
+| 3 | Deploy kode beta, flag mati | Source review final, `MENTOR_BETA_ACCESS` belum ada | Perilaku lama identik; tanpa permit beta |
+| 4 | SQL blok 1 | Scope `BETA` mati, plafon USD5, owner + supervisor | `mentor_beta_state` kedua akun: `member` true, `enabled` false |
+| 5 | Undangan | Owner memberi email untuk `MENTOR_SIGNUP_ALLOWLIST` (env, deployment baru); akun mendaftar dan verifikasi; SQL blok 2 per akun | `NOT_VERIFIED`/`FULL` menghentikan langkah |
+| 6 | Nyalakan | Env `MENTOR_BETA_ACCESS=on`, `MENTOR_BETA_NEWS_ENABLED=on`; deployment baru; SQL blok 3 | Baca-saja dari pemakaian pertama tiap akun (consent beta baru per akun, baris ledger dengan `owner_id` dan `action_id`) |
+
+Tidak ada pembelian paket layanan dalam langkah ini; Brave tetap pada paket yang ada.
 
 ### Rollback
 

@@ -1,7 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { betaLive, pickNewsSearch } from "@/mentor/core/beta-live";
+import { betaLive, limitsOf, pickNewsSearch } from "@/mentor/core/beta-live";
+import { loadBetaApproval } from "../../evals/openai-budget";
+import { BETA_TERMS } from "@/mentor/contracts/pilot";
 import { productionLive } from "@/mentor/core/production-live";
 import type { LivePermit } from "@/mentor/core/local-live";
 import type { ProviderRequest } from "@/mentor/providers/gemini";
@@ -19,7 +21,7 @@ const production = JSON.parse(readFileSync("evals/openai-approval-production.jso
 const approval = { ...production, scope: "BETA", allowed_units: ["BETA-TEXT#1", "BETA-IMAGE#1"], max_accounts: 7, max_cost_usd: 20,
   quotas: { TEXT: { day: 20, month: 200 }, IMAGE: { day: 3, month: 30 }, SEARCH: { day: 5, month: 150 } }, account_month_usd: 0.5,
   brave_usd_per_search: 0.005, data_permissions: { owner_uploads_qualitative: true, send_to_openai: true, retention_terms: production.data_permissions.retention_terms } };
-delete approval.duration_days; delete approval.production_members; delete approval.max_generations;
+delete approval.duration_days; delete approval.production_members; delete approval.max_generations; delete approval.max_requests;
 const fresh = () => ({ member: true, consented_at: "2026-11-08T00:00:00Z" as string | null, enabled: true, ends_at: null, ceiling_usd: 20 as number | null,
   month_spend: 0, account_month_usd: 0, actions: { TEXT: { day: 0, month: 0 }, IMAGE: { day: 0, month: 0 }, SEARCH: { day: 0, month: 0 } }, uncertain: 0 });
 let dir: string, approvalPath: string;
@@ -146,5 +148,30 @@ describe("old client against the new guard", () => {
     const old = productionLive({ ...env, MENTOR_BETA_ACCESS: undefined, MENTOR_HISTORICAL_PRODUCTION_ENABLED: "true" }, db)!;
     await expect((await old.provider(owner, conv, "TEXT", null))(request())).rejects.toThrow(/budget menolak \(UNAVAILABLE\)/);
     expect(providerFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("the owner-approved beta configuration (8 November 2026)", () => {
+  it("loads, and carries exactly the approved limits; COUNT free; no HTTP field pretending to be a limit", () => {
+    const { approval: a, reason } = loadBetaApproval("evals/openai-approval-beta.json");
+    expect(reason).toBeNull();
+    expect(limitsOf(a!)).toEqual({ TEXT: { day: 10, month: 100 }, IMAGE: { day: 2, month: 10 }, SEARCH: { day: 3, month: 30 }, account_month_usd: 0.5, month_usd: 5 });
+    expect([a!.max_accounts, a!.brave_usd_per_search, a!.input_token_count_usd_per_request, a!.model, a!.observer_model]).toEqual([7, 0.005, 0, "gpt-6-luna", "gpt-6-sol"]);
+    expect(a).not.toHaveProperty("max_requests");
+    const raw = JSON.parse(readFileSync("evals/openai-approval-beta.json", "utf8"));
+    expect(loadBetaApproval).toBeDefined();
+    for (const bad of [{ max_accounts: 8 }, { quotas: { ...raw.quotas, TEXT: { day: 0, month: 100 } } }, { max_requests: 250 }, { account_month_usd: 0 }]) {
+      writeFileSync(approvalPath, JSON.stringify({ ...raw, ...bad }));
+      expect(loadBetaApproval(approvalPath).approval).toBeNull();
+    }
+  });
+  it("the file alone does not switch anything on: flag off → no permit", () => {
+    expect(betaLive({ ...env, MENTOR_BETA_ACCESS: undefined }, {} as never, { approvalPath: "evals/openai-approval-beta.json" })).toBeNull();
+  });
+  it("a beta account sees the beta terms: per-account limits, one monthly ceiling, no expiry", async () => {
+    const { live } = setup({ state: { consented_at: null } });
+    expect(await live!.access(guest)).toMatchObject({ consentRequired: true, beta: true });
+    expect(BETA_TERMS.join(" ")).toMatch(/jatah harian dan bulanan sendiri/);
+    expect(BETA_TERMS.join(" ")).not.toMatch(/owner dan supervisor|masa aktif/);
   });
 });

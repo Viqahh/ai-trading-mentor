@@ -1,5 +1,5 @@
-## Paket A beta undangan — implementasi menunggu review (8 November 2026)
-[BETA-A](phases/BETA-A.md) bagian Implementasi: aktivasi enam langkah dan rollback. Flag mati; angka kuota/plafon belum disetujui. Perapian teks, versi prompt observer, dan diagnosis jeda CI ditunda.
+## Paket A beta undangan — approval dan paket aktivasi menunggu review (8 November 2026)
+Konfigurasi owner di `evals/openai-approval-beta.json`; paket aktivasi enam langkah di [BETA-A](phases/BETA-A.md) dan [SQL admin](phases/beta-activation.sql). Tiap langkah butuh go owner; belum ada perubahan Production.
 
 ## Audit kesiapan peluncuran publik — menunggu keputusan owner (8 November 2026)
 [Laporan](reviews/PUBLIC-LAUNCH-AUDIT-20261108.md), baca-saja. Berikutnya: keputusan angka kuota, siapa yang bisa mendaftar, periode setelah 11 Nov, anggaran, ketentuan. Lalu paket A (membership, kuota per akun, plafon bulanan, versi prompt per turn) dan paket B (teks). Belum ada perubahan Production.

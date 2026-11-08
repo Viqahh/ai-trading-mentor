@@ -51,7 +51,7 @@ export type LiveAccess = { flows: Flow[]; conversationId: string | null; reason:
   left?: { http: number; generations: number; usd: number } | null; consentRequired?: boolean;
   /** server-side hashes of the images a send may analyse (clear first; owner trial adds its permitted dataset images) */ imageSha256s?: string[] | null;
   /** owner app trial (D-67): the UI shows the trial terms instead of the pilot terms */ trial?: boolean;
-  production?: boolean; expiresAt?: string; /** beta: this account's actions left today per kind */ actions?: { TEXT: number; IMAGE: number; SEARCH: number } };
+  production?: boolean; /** invited beta (D-97): the beta terms */ beta?: boolean; expiresAt?: string; /** beta: this account's actions left today per kind */ actions?: { TEXT: number; IMAGE: number; SEARCH: number } };
 type ScopeState = { requests: number; committed: number; scopeHttp: number; unitHttp: number; scopeGens: number; bound: string | null;
   /** preview: the scope row's limits (owner-approved retests/trials set them in the DB); local: SCOPE_HTTP / SCOPE_GENERATIONS / FLOW_HTTP */
   scopeHttpMax?: number; scopeGensMax?: number; flowHttpMax?: number;

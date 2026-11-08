@@ -102,7 +102,7 @@ export function betaLive(env: Record<string, string | undefined>, db: SupabaseCl
   return {
     scope: "beta", origin: target.origin,
     async access(userId) {
-      const out: LiveAccess = { flows: [], conversationId: null, reason: null, production: true };
+      const out: LiveAccess = { flows: [], conversationId: null, reason: null, production: true, beta: true };
       try {
         const a = approval(), s = await state(userId);
         out.expiresAt = s.ends_at ?? undefined;

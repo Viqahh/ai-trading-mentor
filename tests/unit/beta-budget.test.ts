@@ -316,3 +316,27 @@ describe("old code against the new schema", () => {
     expect((await pg.query<{ g: boolean }>("select has_table_privilege('authenticated','mentor_beta_actions','select') g")).rows[0].g).toBe(false);
   });
 });
+
+describe("the reviewed activation SQL (docs/phases/beta-activation.sql), block 1", () => {
+  it("creates the beta scope switched off, the USD5 ceiling and the two current accounts; nothing can be spent yet; old rows unchanged", async () => {
+    const [ownerId, supId] = ["af9690ad-486a-4069-8163-40fb2a052447", "245dc373-7bf0-4b26-8124-70e8b8c8ebe1"];
+    await pg.query("insert into auth.users values ($1,now()),($2,now())", [ownerId, supId]);
+    expect((await oldReserve(undefined, 0.01)).rows[0].r).toBe("OK"); // an existing old-path row
+    const before = await ledgerHash();
+    const sql = readFileSync("docs/phases/beta-activation.sql", "utf8");
+    const block = sql.slice(sql.indexOf("begin;") + "begin;".length, sql.indexOf("commit;"));
+    await pg.exec(block); // inside this test's transaction (rolled back afterwards)
+    expect((await pg.query("select enabled, beta_ends_at from mentor_ai_scopes where prefix='BETA'")).rows).toEqual([{ enabled: false, beta_ends_at: null }]);
+    expect((await pg.query("select month_cap_usd::float cap, enabled from mentor_spend_ceiling")).rows).toEqual([{ cap: 5, enabled: true }]);
+    for (const id of [ownerId, supId]) expect(await state(id)).toMatchObject({ member: true, enabled: false, consented_at: null, ceiling_usd: 5 });
+    await pg.query("insert into mentor_conversations(id,owner_id,state) values (gen_random_uuid(),$1,'{}')", [ownerId]);
+    await pg.query("select mentor_beta_consent($1)", [ownerId]);
+    const c = (await pg.query<{ id: string }>("select id from mentor_conversations where owner_id=$1", [ownerId])).rows[0].id;
+    const t = { id: crypto.randomUUID(), token: crypto.randomUUID() };
+    await pg.query(`insert into mentor_turns(id,conversation_id,owner_id,client_turn_id,request_hash,action,user_message,context_refs,base_state_version,
+      preferences_revision,knowledge_version,prompt_version,response_schema_version,status,attempt_token,lease_expires_at)
+      values ($1,$2,$3,gen_random_uuid(),'h','ASK','q','[]',0,0,'k','p',1,'PENDING',$4,now()+interval '45 seconds')`, [t.id, c, ownerId, t.token]);
+    expect(await reserve(ownerId, t)).toBe("DISABLED"); // still off until block 3 and the flag
+    expect(await ledgerHash()).toEqual(before);
+  });
+});

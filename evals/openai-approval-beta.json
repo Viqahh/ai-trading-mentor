@@ -1,0 +1,57 @@
+{
+  "scope": "BETA",
+  "provider": "openai",
+  "approved_by": "viqah (owner)",
+  "approved_at": "2026-11-08",
+  "account_tier": "paid",
+  "synthetic_inputs_only": false,
+  "data_terms_decision": "Owner approved the D-97 invited beta configuration on 8 November 2026: text 10/day and 100/month, image 2/day and 10/month, new news searches 3/day and 30/month (a cached result does not use a search), USD0.50 per account per month and USD5 per month for all accounts together, OpenAI and Brave included; the same limits for owner and supervisor; at most 7 invited accounts in total; no automatic expiry; the kill switch stays. This file does not activate anything: Production activation and any paid plan are separate owner decisions.",
+  "data_permissions": {
+    "owner_uploads_qualitative": true,
+    "send_to_openai": true,
+    "retention_terms": "Production database only. Draft images 24 hours, sent images 30 days with hourly cleanup. Conversations until owner deletion; provider retention policy and database backups apply. In-app consent must be recorded before processing."
+  },
+  "model": "gpt-6-luna",
+  "observer_model": "gpt-6-sol",
+  "reasoning_effort": "low",
+  "fixtures_manifest_sha256": "6bbbc31e939686e63079fb33d60c6a58961a450da809c939842d356e60fcb190",
+  "allowed_units": [
+    "BETA-TEXT#1",
+    "BETA-IMAGE#1",
+    "BETA-SEARCH#1"
+  ],
+  "max_accounts": 7,
+  "quotas": {
+    "TEXT": {
+      "day": 10,
+      "month": 100
+    },
+    "IMAGE": {
+      "day": 2,
+      "month": 10
+    },
+    "SEARCH": {
+      "day": 3,
+      "month": 30
+    }
+  },
+  "account_month_usd": 0.5,
+  "max_cost_usd": 5,
+  "brave_usd_per_search": 0.005,
+  "price_per_1m_input_usd": 0.1,
+  "price_per_1m_output_usd": 0.5,
+  "worst_input_tokens_per_request": 12000,
+  "input_token_count_usd_per_request": 0,
+  "models": [
+    {
+      "model": "gpt-6-luna",
+      "price_per_1m_input_usd": 0.1,
+      "price_per_1m_output_usd": 0.5
+    },
+    {
+      "model": "gpt-6-sol",
+      "price_per_1m_input_usd": 2,
+      "price_per_1m_output_usd": 10
+    }
+  ]
+}

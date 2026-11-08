@@ -14,7 +14,7 @@ import TradingViewChart from "./TradingViewChart";
 import { ThemeSelect, Wordmark } from "./Appearance";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 import type { Flow, LiveAccess } from "../core/local-live";
-import { PILOT_TERMS, TRIAL_TERMS, PRODUCTION_TERMS } from "../contracts/pilot";
+import { BETA_TERMS, PILOT_TERMS, TRIAL_TERMS, PRODUCTION_TERMS } from "../contracts/pilot";
 import { OBSERVER_INCOMPLETE, OBSERVER_TRUNCATED } from "../contracts/errors";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
@@ -646,7 +646,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                 {liveAccess.consentRequired && (
                   <div>
                     <span className="step">{liveAccess.production ? "Ketentuan penggunaan AI" : liveAccess.trial ? "Ketentuan uji owner" : "Ketentuan pilot"}</span>
-                    <ul className="small">{(liveAccess.production ? PRODUCTION_TERMS : liveAccess.trial ? TRIAL_TERMS : PILOT_TERMS).map((t) => <li key={t}>{t}</li>)}</ul>
+                    <ul className="small">{(liveAccess.beta ? BETA_TERMS : liveAccess.production ? PRODUCTION_TERMS : liveAccess.trial ? TRIAL_TERMS : PILOT_TERMS).map((t) => <li key={t}>{t}</li>)}</ul>
                     <button type="button" className="primary" disabled={blocked}
                       onClick={() => api<LiveAccess>("/api/mentor/live", { method: "POST", body: "{}" }).then(setLiveAccess).catch((e: ApiErr) => setNotice(e.message))}>
                       {liveAccess.production ? "Saya setuju dengan ketentuan penggunaan AI" : liveAccess.trial ? "Saya setuju dengan ketentuan uji" : "Saya setuju dengan ketentuan pilot"}</button>

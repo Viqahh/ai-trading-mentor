@@ -11,8 +11,8 @@ Dari turn `0c98b158`. Hanya prompt dan tampilan; jangan menambah validator atau 
 ## Pekerjaan terpisah: pencatatan versi prompt sintesis (belum dikerjakan)
 Versi prompt sintesis tidak tercatat pada turn; kolom `prompt_version` berisi `ta2-p14`/`ta3-p19`, jadi `news-s*` hanya bisa disimpulkan dari deployment yang aktif.
 
-## D-96 COUNT gratis — review (5 November 2026)
-Review diff. Rilis hanya atas instruksi owner; approval baru berlaku saat dideploy. Sesudah rilis, COUNT baru harus `reserved_usd` 0 dan `cost_usd` 0, sedangkan 88 baris lama dan committed lama tetap (DECISIONS D-96). Owner sebaiknya mencocokkan biaya dengan Usage Dashboard OpenAI.
+## D-96 COUNT gratis — dirilis, verifikasi dari pemakaian berikutnya (8 November 2026)
+Canonical `dpl_69fY4B5C…` (source `8a3953b`; STATUS) sejak 2026-11-08 06:52:22+00 UTC. Pada pemakaian user berikutnya, jalankan `zsh .scratch/d96-count-check.sh` (baca saja): setiap COUNT baru harus `reserved_usd` 0 dan `cost_usd` 0, sedangkan 88 baris lama tetap. Jangan membuat panggilan khusus untuk menguji biaya. Expiry 11 Nov 11:22:00 UTC; bila tidak ada pemakaian sebelum itu, catat bahwa verifikasi tidak terjadi. Owner sebaiknya mencocokkan biaya dengan Usage Dashboard OpenAI.
 
 ## Pekerjaan terpisah: jeda sesaat pada E2E CI (belum dikerjakan)
 Tiga kegagalan pada batas waktu pendek, 4 November; penyebab belum terbukti dan lokasinya berbeda, jadi jangan disebut satu bug atau flake tanpa bukti:

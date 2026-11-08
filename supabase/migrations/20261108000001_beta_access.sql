@@ -151,17 +151,24 @@ begin
   if (st->>'account_month_usd')::numeric + p_need_usd > (p_limits->>'account_month_usd')::numeric then return 'ACCOUNT_COST'; end if;
 
   select * into act from public.mentor_beta_actions where turn_id = p_turn and kind = p_kind;
-  if not found then
+  if found and act.user_id <> p_owner then return 'OWNER'; end if;
+  -- An action already consumed (a paid reservation recorded) continues without new quota, in its own day and month.
+  -- A new action, or one not consumed yet, takes its place now: its place may have been released while its lease was
+  -- dead and taken by another action, so the quota is checked again, in today's window, without counting itself.
+  if not found or not exists (select 1 from public.mentor_ai_requests r where r.action_id = act.id and r.http in ('GENERATE', 'SEARCH')) then
     -- consumed actions of this kind, plus pending ones whose turn still holds a live lease (in flight)
     select count(*) filter (where a.claimed_at >= day0), count(*) into used_day, used_month
       from public.mentor_beta_actions a left join public.mentor_turns x on x.id = a.turn_id
-     where a.user_id = p_owner and a.kind = p_kind and a.claimed_at >= month0
+     where a.user_id = p_owner and a.kind = p_kind and a.claimed_at >= month0 and a.id is distinct from act.id
        and (exists (select 1 from public.mentor_ai_requests r where r.action_id = a.id and r.http in ('GENERATE', 'SEARCH'))
             or (x.status = 'PENDING' and x.lease_expires_at > now()));
     if used_day + 1 > (p_limits->p_kind->>'day')::int then return 'QUOTA_DAY'; end if;
     if used_month + 1 > (p_limits->p_kind->>'month')::int then return 'QUOTA_MONTH'; end if;
-    insert into public.mentor_beta_actions (turn_id, user_id, kind) values (p_turn, p_owner, p_kind) returning * into act;
-  elsif act.user_id <> p_owner then return 'OWNER';
+    if act.id is null then
+      insert into public.mentor_beta_actions (turn_id, user_id, kind) values (p_turn, p_owner, p_kind) returning * into act;
+    else
+      update public.mentor_beta_actions set claimed_at = now() where id = act.id returning * into act;
+    end if;
   end if;
 
   insert into public.mentor_ai_requests (id, http, unit, run_id, runner, model, reserved_usd, detail, owner_id, provider, action_id)

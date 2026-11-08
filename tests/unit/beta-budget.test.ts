@@ -158,6 +158,61 @@ describe("quota is per user action; every internal call is still a cost", () => 
     await pg.query("update mentor_turns set status='FAILED', lease_expires_at=null where id=$1", [a.id]); // a failed before any paid call
     expect(await reserve(guest, await turn(guest), { limits })).toBe("OK"); // its place is free again
   });
+  describe("review of c66c937: an action not consumed yet takes its place again when it resumes", () => {
+    const limits = { ...LIMITS, TEXT: { day: 1, month: 3 } };
+    const reclaim = async (t: { id: string }) => { const token = crypto.randomUUID();
+      await pg.query("update mentor_turns set status='PENDING', attempt_token=$2, lease_expires_at=now()+interval '45 seconds' where id=$1", [t.id, token]); return { id: t.id, token }; };
+    const consumed = async () => (await state(guest)).actions.TEXT;
+    it("repro: A COUNT, lease runs out, B uses the day's place, A resumes → refused; consumed stays 1", async () => {
+      await activate();
+      const a = await turn(guest);
+      expect(await reserve(guest, a, { http: "COUNT", reserved: 0, limits })).toBe("OK");
+      await pg.query("update mentor_turns set lease_expires_at=now()-interval '1 second' where id=$1", [a.id]); // A's worker died
+      expect(await reserve(guest, await turn(guest), { limits })).toBe("OK"); // B takes the released place
+      const a2 = await reclaim(a);
+      expect(await reserve(guest, a2, { limits })).toBe("QUOTA_DAY");
+      expect(await reserve(guest, a2, { http: "COUNT", reserved: 0, limits })).toBe("QUOTA_DAY");
+      expect(await consumed()).toEqual({ day: 1, month: 1 });
+    });
+    it("control: A resumes while its place is still free → OK, still one action", async () => {
+      await activate();
+      const a = await turn(guest);
+      expect(await reserve(guest, a, { http: "COUNT", reserved: 0, limits })).toBe("OK");
+      await pg.query("update mentor_turns set lease_expires_at=now()-interval '1 second' where id=$1", [a.id]);
+      expect(await reserve(guest, await reclaim(a), { limits })).toBe("OK");
+      expect(await consumed()).toEqual({ day: 1, month: 1 });
+      expect((await pg.query<{ n: number }>("select count(*)::int n from mentor_beta_actions")).rows[0].n).toBe(1);
+    });
+    it("control: a consumed action retried after a re-claim continues without a second quota, even at the limit", async () => {
+      await activate();
+      const a = await turn(guest);
+      expect(await reserve(guest, a, { limits })).toBe("OK"); // consumed: the day's place
+      await pg.query("update mentor_turns set lease_expires_at=now()-interval '1 second' where id=$1", [a.id]);
+      const a2 = await reclaim(a);
+      expect(await reserve(guest, a2, { http: "COUNT", reserved: 0, limits })).toBe("OK"); // repair of the same action
+      expect(await reserve(guest, a2, { limits })).toBe("OK");
+      expect(await consumed()).toEqual({ day: 1, month: 1 });
+      expect(await reserve(guest, await turn(guest), { limits })).toBe("QUOTA_DAY"); // a new action is still refused
+    });
+    it("day and month change: an unconsumed action resumed later counts in the new window; a consumed one stays in its own", async () => {
+      await activate();
+      const a = await turn(guest), b = await turn(guest);
+      expect(await reserve(guest, a, { http: "COUNT", reserved: 0, limits })).toBe("OK"); // not consumed
+      await pg.query("update mentor_turns set lease_expires_at=now()-interval '1 second' where id=$1", [a.id]); // its place is released
+      expect(await reserve(guest, b, { limits })).toBe("OK"); // consumed
+      // Both were claimed in the previous month (and day).
+      await pg.query("update mentor_beta_actions set claimed_at = date_trunc('month', now()) - interval '1 day'");
+      await pg.query("update mentor_ai_requests set at = date_trunc('month', now()) - interval '1 day'");
+      expect(await consumed()).toEqual({ day: 0, month: 0 });
+      expect(await reserve(guest, await reclaim(b), { limits })).toBe("OK"); // consumed: continues in its own month
+      expect(await consumed()).toEqual({ day: 0, month: 0 });
+      expect(await reserve(guest, await reclaim(a), { limits })).toBe("OK"); // unconsumed: takes today's place
+      expect(await consumed()).toEqual({ day: 1, month: 1 });
+      expect(await reserve(guest, await turn(guest), { limits })).toBe("QUOTA_DAY");
+      const lastMonth = await pg.query<{ n: number }>("select count(*)::int n from mentor_beta_actions where claimed_at < date_trunc('month', now())");
+      expect(lastMonth.rows[0].n).toBe(1); // b stays where it was consumed
+    });
+  });
   it("crash after a paid reservation: uncertain, counted as consumed and at the reserved cost, never released", async () => {
     await activate();
     const limits = { ...LIMITS, TEXT: { day: 1, month: 3 } };

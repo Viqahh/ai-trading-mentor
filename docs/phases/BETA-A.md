@@ -166,15 +166,15 @@ Flag `MENTOR_BETA_ACCESS` mati; tidak ada file approval beta, baris scope `BETA`
 
 Koreksi terhadap desain:
 
-1. **Brave jalur lama tidak lagi mengandalkan expiry.** Pada kode baru, jalur `OWNER-PRODUCTION` tidak pernah mencari berita. Beta menolak berjalan selama `MENTOR_NEWS_SEARCH_ENABLED=on`, sehingga env bersama itu harus mati sebelum aktivasi; deployment lama yang dipakai saat rollback membaca env yang sama dan juga tidak mencari. Berita beta memakai switch sendiri, `MENTOR_BETA_NEWS_ENABLED`, dan selalu lewat ledger.
+1. **Brave jalur lama tidak lagi mengandalkan expiry.** Pada kode baru, jalur `OWNER-PRODUCTION` tidak pernah mencari berita, dan beta menolak berjalan selama `MENTOR_NEWS_SEARCH_ENABLED=on` di deployment-nya. Env Vercel melekat pada tiap deployment saat dibuat: deployment lama yang sudah ada tetap membawa `MENTOR_NEWS_SEARCH_ENABLED=on` walaupun env proyek diubah. Karena itu rollback **tidak** boleh berupa alias ke deployment lama; rollback = deployment **baru** dari source lama, dibuat sesudah env proyek dimatikan (lihat Rollback). Berita beta memakai switch sendiri, `MENTOR_BETA_NEWS_ENABLED`, dan selalu lewat ledger.
 2. **Worker:** setiap reservasi beta memeriksa bahwa turn milik akun itu, masih `PENDING`, dengan attempt token yang sama dan lease yang masih hidup. Worker lama setelah turn diambil ulang ditolak `STALE_ATTEMPT` sebelum HTTP; worker baru melanjutkan aksi yang sama tanpa kuota tambahan.
 3. **Tercatat bukan berarti terkirim:** aksi terpakai begitu ada reservasi berbayar (GENERATE atau SEARCH) yang tercatat, terbukti terkirim atau tidak. Reservasi tanpa baris usage dilaporkan `uncertain`, dihitung dengan biaya reservasinya, dan tidak pernah dilepas otomatis. Aksi tanpa reservasi berbayar hanya menahan tempat selama lease turn masih hidup.
-4. Pengambilan aksi terjadi pada reservasi pertama aksi itu, di transaksi dan lock yang sama dengan pemeriksaan kuota dan biaya, bukan di RPC terpisah.
+4. Pengambilan aksi terjadi pada reservasi pertama aksi itu, di transaksi dan lock yang sama dengan pemeriksaan kuota dan biaya, bukan di RPC terpisah. Review `c66c937`: aksi yang belum terpakai diperiksa ulang kuotanya setiap kali dilanjutkan (tempatnya bisa sudah dilepas saat lease mati dan diambil aksi lain), dan mendapat tempat di hari/bulan saat itu; aksi yang sudah terpakai dilanjutkan tanpa kuota baru di hari/bulan asalnya.
 5. Plafon untuk jalur lama dijaga oleh trigger insert ledger (bukan dengan mengganti fungsi lama); kode lama menerima error RPC dan menolak sebelum HTTP ("budget menolak (UNAVAILABLE)").
 
 ### Aktivasi (semua keputusan owner; belum dilakukan)
 
-1. Matikan `MENTOR_NEWS_SEARCH_ENABLED` di Production lalu redeploy (menutup Brave jalur lama untuk deployment sekarang dan rollback).
+1. Matikan `MENTOR_NEWS_SEARCH_ENABLED` di env Production, lalu buat deployment baru dari source yang sedang live (`8a3953b`) dan pindahkan canonical ke sana. Deployment lama yang membawa env `on` tidak dipakai lagi sebagai target rollback.
 2. Terapkan migration di Production (aditif; tanpa baris plafon perilaku lama identik).
 3. Deploy kode ini dengan `MENTOR_BETA_ACCESS` mati.
 4. Owner memutuskan angka dan menulis `evals/openai-approval-beta.json` (lewat review dan deploy).
@@ -187,7 +187,8 @@ Koreksi terhadap desain:
 |---|---|
 | `mentor_beta_accounts.status = 'paused'` | Satu akun berhenti |
 | Scope `BETA` `enabled = false` | Semua akun beta berhenti |
-| `MENTOR_BETA_ACCESS` mati atau rollback deployment | Kembali ke jalur lama, yang sudah kedaluwarsa: AI mati untuk semua; Brave tetap tertutup karena `MENTOR_NEWS_SEARCH_ENABLED` mati |
+| `MENTOR_BETA_ACCESS` mati | Deployment baru dari source yang sama dengan flag mati; kembali ke jalur lama yang sudah kedaluwarsa: AI mati untuk semua, tanpa pencarian berita |
+| Rollback ke source lama | Deployment **baru** dari `git archive` SHA lama (mis. `8a3953b`), dibuat sesudah `MENTOR_NEWS_SEARCH_ENABLED` dimatikan di env proyek, diverifikasi (env berita mati, guard, source hash) lalu dijadikan canonical. Alias ke deployment lama yang sudah ada tidak dipakai, karena env-nya masih `on` |
 | Baris plafon tetap ada | Tetap mengikat semua insert ledger, termasuk kode lama |
 | Memulihkan AI di jalur lama | Keputusan owner dan migration baru |
 

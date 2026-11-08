@@ -1,3 +1,6 @@
+## Paket A beta undangan — desain menunggu review (8 November 2026)
+[Desain](phases/BETA-A.md): maksimal 5 akun baru, kuota per akun, plafon bulanan OpenAI + Brave, `owner_id` di ledger, rollback setelah expiry lama. Belum implementasi, aktivasi biaya, atau perubahan Production. Keputusan owner di bagian akhir desain.
+
 ## Audit kesiapan peluncuran publik — menunggu keputusan owner (8 November 2026)
 [Laporan](reviews/PUBLIC-LAUNCH-AUDIT-20261108.md), baca-saja. Berikutnya: keputusan angka kuota, siapa yang bisa mendaftar, periode setelah 11 Nov, anggaran, ketentuan. Lalu paket A (membership, kuota per akun, plafon bulanan, versi prompt per turn) dan paket B (teks). Belum ada perubahan Production.
 

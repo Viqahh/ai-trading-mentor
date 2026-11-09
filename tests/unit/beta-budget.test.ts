@@ -340,3 +340,31 @@ describe("the reviewed activation SQL (docs/phases/beta-activation.sql), block 1
     expect(await ledgerHash()).toEqual(before);
   });
 });
+
+describe("activation SQL block 1 is all or nothing", () => {
+  const sql = readFileSync("docs/phases/beta-activation.sql", "utf8");
+  const block = sql.slice(sql.indexOf("begin;") + "begin;".length, sql.indexOf("commit;"));
+  const [ownerId, supId] = ["af9690ad-486a-4069-8163-40fb2a052447", "245dc373-7bf0-4b26-8124-70e8b8c8ebe1"];
+  const count = async (q: string) => (await pg.query<{ n: number }>(q)).rows[0].n;
+  it.each([
+    ["the supervisor is not verified", "insert into auth.users values ('" + ownerId + "',now()),('" + supId + "',null)", /supervisor = NOT_VERIFIED/, 0],
+    ["the owner does not exist", "insert into auth.users values ('" + supId + "',now())", /owner = NOT_VERIFIED/, 0],
+    ["the owner is already a member", "insert into auth.users values ('" + ownerId + "',now()),('" + supId + "',now()); insert into mentor_beta_accounts(user_id) values ('" + ownerId + "')", /owner = EXISTS/, 1],
+  ])("%s: the block raises and leaves no scope, ceiling or new account", async (_label, arrange, why, accountsBefore) => {
+    await pg.exec(arrange as string);
+    const before = await ledgerHash();
+    await pg.exec("savepoint block1");
+    await expect(pg.exec(block)).rejects.toThrow(why as RegExp);
+    await pg.exec("rollback to savepoint block1"); // what COMMIT does after an error in the same transaction
+    expect(await count("select count(*)::int n from mentor_ai_scopes where prefix='BETA'")).toBe(0);
+    expect(await count("select count(*)::int n from mentor_spend_ceiling")).toBe(0);
+    expect(await count("select count(*)::int n from mentor_beta_accounts")).toBe(accountsBefore);
+    expect(await ledgerHash()).toEqual(before);
+  });
+  it("control: both verified → scope off, ceiling USD5, both accounts", async () => {
+    await pg.query("insert into auth.users values ($1,now()),($2,now())", [ownerId, supId]);
+    await pg.exec(block);
+    expect(await count("select count(*)::int n from mentor_beta_accounts")).toBe(2);
+    expect((await pg.query("select enabled from mentor_ai_scopes where prefix='BETA'")).rows[0]).toEqual({ enabled: false });
+  });
+});

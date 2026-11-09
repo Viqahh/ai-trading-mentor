@@ -15,12 +15,20 @@ begin;
 insert into public.mentor_ai_scopes (prefix, enabled, scope_http, scope_generations, flow_http, beta_ends_at)
   values ('BETA', false, 1, 1, '{}', null);                  -- no automatic expiry; kill switch = enabled
 insert into public.mentor_spend_ceiling (month_cap_usd) values (5); -- USD5 per month, OpenAI + Brave, every scope
-select public.mentor_beta_add_account('af9690ad-486a-4069-8163-40fb2a052447', 'owner');      -- expect OK
-select public.mentor_beta_add_account('245dc373-7bf0-4b26-8124-70e8b8c8ebe1', 'supervisor'); -- expect OK
+-- Any result other than OK raises, so the whole block (scope, ceiling, accounts) rolls back and COMMIT ends nothing.
+do $$
+declare r text;
+begin
+  r := public.mentor_beta_add_account('af9690ad-486a-4069-8163-40fb2a052447', 'owner');
+  if r is distinct from 'OK' then raise exception 'beta activation block 1: owner = %', r; end if;
+  r := public.mentor_beta_add_account('245dc373-7bf0-4b26-8124-70e8b8c8ebe1', 'supervisor');
+  if r is distinct from 'OK' then raise exception 'beta activation block 1: supervisor = %', r; end if;
+end $$;
 commit;
 
--- 2. Each invited account, only after its e-mail is verified (expect OK; NOT_VERIFIED / FULL stop here). At most 5.
--- select public.mentor_beta_add_account('<auth user id>', 'invite <n>');
+-- 2. Each invited account, only after its e-mail is verified (NOT_VERIFIED / EXISTS / FULL raise and add nothing). At most 5.
+-- do $$ declare r text; begin r := public.mentor_beta_add_account('<auth user id>', 'invite <n>');
+--   if r is distinct from 'OK' then raise exception 'beta invite = %', r; end if; end $$;
 
 -- 3. Switch on, together with MENTOR_BETA_ACCESS=on in a new deployment.
 -- update public.mentor_ai_scopes set enabled = true where prefix = 'BETA';

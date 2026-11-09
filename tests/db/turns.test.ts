@@ -1,6 +1,6 @@
 // Integration tests against the local Supabase stack (npm run db:start && npm run db:reset).
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MentorError } from "@/mentor/contracts/errors";
 import { DEFAULT_PREFERENCES } from "@/mentor/contracts/preferences";
 import { loadConfig } from "@/mentor/core/config";
@@ -89,6 +89,26 @@ beforeEach(async () => {
   logs.length = 0;
   await db.from("mentor_preference_revisions").delete().in("user_id", [A, B]);
   await db.from("mentor_usage_daily").delete().in("user_id", [A, B]);
+});
+
+describe("economic calendar turns", () => {
+  it("keeps the calendar answer in history without calling the model or Brave, including on replay", async () => {
+    const conv = await createConversation(db, A);
+    const request = body(conv, { message: "High impact news hari ini apa?" });
+    const model = counting(good());
+    const newsSearch = vi.fn(async () => []);
+    const economicCalendar = vi.fn(async () => ({ events: ["Fixture calendar event"], omitted: 0 }));
+    const turnDeps = { ...deps(model.p), economicCalendar, newsSearch };
+    const first = await runTurn(db, A, conv.conversation_id, request, turnDeps);
+    const replay = await runTurn(db, A, conv.conversation_id, request, turnDeps);
+    expect(first.economic_calendar).toBe(true);
+    expect(first.content?.sections[0].text).toContain("Fixture calendar event");
+    expect(replay).toEqual(first);
+    expect((await getConversation(db, A, conv.conversation_id, null)).turns[0].envelope?.economic_calendar).toBe(true);
+    expect(economicCalendar).toHaveBeenCalledTimes(1);
+    expect(newsSearch).not.toHaveBeenCalled();
+    expect(model.seen).toHaveLength(0);
+  });
 });
 
 describe("backend-only access", () => {

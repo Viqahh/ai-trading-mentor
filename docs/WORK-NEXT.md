@@ -1,5 +1,5 @@
-## Paket A beta undangan — approval dan paket aktivasi menunggu review (8 November 2026)
-Konfigurasi owner di `evals/openai-approval-beta.json`; paket aktivasi enam langkah di [BETA-A](phases/BETA-A.md) dan [SQL admin](phases/beta-activation.sql). Tiap langkah butuh go owner; belum ada perubahan Production.
+## Paket A beta undangan — paket rollout menunggu persetujuan (9 November 2026)
+[Rollout enam gate](phases/BETA-ROLLOUT.md), masing-masing dengan go owner, verifikasi dan rollback sendiri; [SQL admin](phases/beta-activation.sql) blok 1 kini all-or-nothing. Belum ada perubahan Production.
 
 ## Audit kesiapan peluncuran publik — menunggu keputusan owner (8 November 2026)
 [Laporan](reviews/PUBLIC-LAUNCH-AUDIT-20261108.md), baca-saja. Berikutnya: keputusan angka kuota, siapa yang bisa mendaftar, periode setelah 11 Nov, anggaran, ketentuan. Lalu paket A (membership, kuota per akun, plafon bulanan, versi prompt per turn) dan paket B (teks). Belum ada perubahan Production.

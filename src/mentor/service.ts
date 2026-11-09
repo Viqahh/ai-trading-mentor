@@ -351,13 +351,14 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   const state = claim.state!;
   const action = turn.action;
   const message = turn.user_message;
+  const calendarRequest = turn.context_refs.every((c) => c.source_type === "TEXT_ONLY")
+    ? routeEconomicCalendar(action, message) : null;
   let outcome: ImageOutcome | null = null;
   let calls: CallRecord[] = [];
   let modelUsed: string | null = null;
   let modelResolved: string | null = null; // model the provider reported (may differ from the requested one)
   let fallbackReason: string | null = null;
   let failure: MentorError | null = null;
-  let isEconomicCalendar = false;
   let news: NewsResult | null = null;
   let newsRequest: NewsRequest | null = null;
   let newsPrompt: string | null = null;
@@ -365,12 +366,6 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
 
   try {
     // D-94: a clarifying news turn right before this one may be continued; nothing else in history fills a field.
-    const calendarRequest = turn.context_refs.every((c) => c.source_type === "TEXT_ONLY")
-      ? routeEconomicCalendar(action, message) : null;
-    if (calendarRequest) {
-      outcome = await answerEconomicCalendar(state, (deps.now ?? Date.now)(), calendarRequest, deps.economicCalendar ?? null);
-      isEconomicCalendar = true;
-    }
     const prior = !calendarRequest && deps.newsSearch ? await priorNewsRequest(db, userId, conversationId, turn.id) : null;
     const newsFor = (act: Action, msg: string, symbol?: string | null, resolved = false) =>
       !calendarRequest && deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(act) ? routeNews(msg, { prior, symbol, resolved, now: (deps.now ?? Date.now)() }) : null;
@@ -426,12 +421,14 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
         });
         ({ outcome, failure } = r);
       }
-    } else if (!calendarRequest) {
+    } else {
       const bound = turn.context_refs.find(c => c.source_type === "PLATFORM_DATA");
       if (bound) snapshot = await getSnapshot(db, userId, bound.snapshot_id!, conversationId);
       checkContextBinding(state, action, snapshot?.context ?? null);
       if (turn.attempt_count === 1) checkRequest(state, action, message); // state may have moved since the pre-read
-      if (!needsProvider(action, message, Boolean(snapshot))) {
+      if (calendarRequest) {
+        outcome = await answerEconomicCalendar(state, (deps.now ?? Date.now)(), calendarRequest, deps.economicCalendar ?? null);
+      } else if (!needsProvider(action, message, Boolean(snapshot))) {
         outcome = deterministicOutcome(state, action);
         outcome.next = bindOutcomeState(state, outcome.next, snapshot?.context ?? null);
       } else if (newsPlan) {
@@ -477,7 +474,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     annotations: outcome.annotations ?? [],
     ...(outcome.evidence ? { evidence: outcome.evidence } : {}),
     ...(outcome.image ? { image: outcome.image } : {}),
-    ...(isEconomicCalendar ? { economic_calendar: true as const } : {}),
+    ...(calendarRequest ? { economic_calendar: true as const } : {}),
     ...(news ? { news } : {}),
     ...(newsRequest ? { news_request: newsRequest } : {}),
     prompt_versions: { tutor: imageSel ? IMAGE_PROMPT_VERSION : PROMPT_VERSION, ...(newsPrompt ? { news: newsPrompt } : {}) },

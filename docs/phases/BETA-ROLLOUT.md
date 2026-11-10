@@ -21,6 +21,18 @@ Efek: berita mati untuk semua (jalur lama sudah tidak boleh mencari). Rollback g
 
 Rollback gate 2: tidak diperlukan selama tidak ada baris plafon (perilaku lama identik). Bila tetap harus dibatalkan, migration pembalik terpisah yang direview (drop trigger dan objek baru); kolom baru pada ledger dibiarkan.
 
+Hasil gate 1 dan 2: gate 1 selesai 10 November (canonical `dpl_AXjoQVbQaiN2gQLy34BFWWfyWSWw`, source `8a3953b`, env berita dihapus, state identik). Migration gate 2 diterapkan 10 November 02:47 UTC; semua cek lulus kecuali satu: default ACL Supabase memberi `EXECUTE` `mentor_ceiling_guard()` ke `PUBLIC`/`anon`/`authenticated` (fungsi trigger lama tidak), dan `mentor_beta_add_account` ke `service_role`. Gate berhenti; diperbaiki di gate 2b.
+
+## Gate 2b — koreksi ACL (sebelum gate 3)
+
+1. Snapshot baca-saja (`ACL`, katalog, state).
+2. Terapkan `supabase/migrations/20261110000001_beta_acl_fix.sql` dalam satu transaksi + baris `schema_migrations` (pola gate 2). Isinya hanya `revoke`/`grant`; `20261108000001` tidak diubah.
+3. Verifikasi: `mentor_ceiling_guard()` ACL `{postgres, service_role}`; `mentor_beta_add_account` ACL `{postgres}` (SQL admin blok 1 dijalankan `postgres`, pemilik fungsi); definisi fungsi, trigger, constraint, kolom, hash ledger dan state kedua akun identik.
+
+Tidak diubah di gate 2b: hak tabel. `service_role` punya hak tulis penuh pada keempat tabel beta lewat default ACL; runtime hanya butuh tulis pada `mentor_beta_actions` dan `mentor_beta_consents` (fungsi `security invoker`), baca pada `mentor_beta_accounts` dan `mentor_spend_ceiling`. Pengetatan hak tabel = keputusan owner terpisah.
+
+Rollback gate 2b: tidak diperlukan (hanya mencabut hak yang tidak dipakai runtime); bila perlu, `grant` yang sama dikembalikan lewat migration yang direview.
+
 ## Gate 3 — kode beta, flag mati
 
 1. Deployment baru dari SHA beta final, env tanpa `MENTOR_BETA_ACCESS`.

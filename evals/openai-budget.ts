@@ -32,7 +32,7 @@ const approvalFields = {
   price_per_1m_output_usd: z.number().positive(), // output_tokens already include reasoning tokens
   worst_input_tokens_per_request: z.number().int().positive(), // approved ceiling; each request's official count must be ≤ this
   // Reservation per COUNT request. Absent = COUNT not authorized: its pricing/permissions were not stated in the official
-  // docs read on 12 Oct 2026, so the owner sets this only after verifying them (0 only if documented free).
+  // docs read on 12 Oct 2026, so the owner sets this only after verifying them (0 only if documented free; D-96: then a COUNT settles at 0).
   input_token_count_usd_per_request: z.number().min(0).optional(),
   // Mixed roles (TA3 observer/tutor): every approved model with its explicit Standard prices. Absent = legacy single
   // model (`model` + top-level prices). When present it must repeat `model` with the same prices.
@@ -81,10 +81,47 @@ export const AppTrialApproval = z.object({
   ...approvalFields,
 }).strict().refine(modelsOk, MODELS_MSG);
 export type AppTrialApproval = z.infer<typeof AppTrialApproval>;
+/** D-75: separate owner Production grant; never accepted by an eval or Preview loader. */
+export const ProductionApproval = z.object({
+  ...approvalFields,
+  scope: z.literal("OWNER_PRODUCTION"), synthetic_inputs_only: z.literal(false),
+  observer_model: z.string().min(1),
+  duration_days: z.literal(14), max_generations: z.number().int().positive().max(125),
+  production_members: z.literal(2), // D-85: owner + one supervisor share this grant; the smoke sub-cap is retired
+  max_requests: z.number().int().positive().max(250), max_cost_usd: z.number().positive().max(5),
+  data_permissions: z.object({ historical_chart: z.literal(true), owner_uploads_qualitative: z.literal(true),
+    send_to_openai: z.literal(true), retention_terms: z.string().min(20) }).strict(),
+}).strict().refine(modelsOk, MODELS_MSG);
+export type ProductionApproval = z.infer<typeof ProductionApproval>;
+/** Package A invited beta (docs/phases/BETA-A.md): per-account action quotas, per-account and global monthly USD (OpenAI and
+ * Brave). No file = no beta spending; the numbers are the owner's decision and are not defaulted anywhere. */
+const { max_requests: _requests, ...betaFields } = approvalFields; // eslint-disable-line @typescript-eslint/no-unused-vars -- not a beta limit
+const quota = z.object({ day: z.number().int().positive(), month: z.number().int().positive() }).strict();
+export const BetaApproval = z.object({
+  ...betaFields,
+  scope: z.literal("BETA"), synthetic_inputs_only: z.literal(false),
+  observer_model: z.string().min(1),
+  max_accounts: z.number().int().positive().max(7),
+  quotas: z.object({ TEXT: quota, IMAGE: quota, SEARCH: quota }).strict(),
+  account_month_usd: z.number().positive(), // per account, OpenAI + Brave
+  brave_usd_per_search: z.number().positive(),
+  max_cost_usd: z.number().positive(), // global per month (UTC), every scope and provider; the DB ceiling row caps it too
+  // No max_requests: the beta path is limited by actions and USD, checked in the database (a file ledger refuses it).
+  data_permissions: z.object({ owner_uploads_qualitative: z.literal(true), send_to_openai: z.literal(true), retention_terms: z.string().min(20) }).strict(),
+}).strict().refine(modelsOk, MODELS_MSG);
+export type BetaApproval = z.infer<typeof BetaApproval>;
+export function loadBetaApproval(path: string): { approval: BetaApproval | null; reason: string | null } {
+  try { return load(BetaApproval, path); }
+  catch { return { approval: null, reason: "Approval beta tidak dapat dibaca." }; }
+}
+export function loadProductionApproval(path: string): { approval: ProductionApproval | null; reason: string | null } {
+  try { return load(ProductionApproval, path); }
+  catch { return { approval: null, reason: "Approval Production tidak dapat dibaca." }; }
+}
 /** What an app permit may run on: a synthetic approval (clear only) or an owner app trial; never an eval-only approval. */
 export type AppApproval = OpenAIApproval | AppTrialApproval;
 /** Either approval kind, for the shared budget/pricing code (callers decide which kind they load). */
-export type BudgetApproval = OpenAIApproval | RealImageApproval | AppTrialApproval;
+export type BudgetApproval = OpenAIApproval | RealImageApproval | AppTrialApproval | ProductionApproval | BetaApproval;
 type Prices = Pick<OpenAIApproval, "price_per_1m_input_usd" | "price_per_1m_output_usd">;
 /** Explicit approved prices of exactly this model, or null (unapproved model: never priced by fallback). */
 export const pricesFor = (a: BudgetApproval, model: string): Prices | null =>
@@ -210,7 +247,7 @@ export function budgetedProvider(inner: Provider, o: { approval: BudgetApproval;
   store?: BudgetStore }) {
   const a = o.approval;
   const now = o.now ?? Date.now;
-  const store = o.store ?? fileStore(o.usagePath ?? OPENAI_USAGE_PATH, a, o.beforeRequest);
+  const store = o.store ?? fileStore(o.usagePath ?? OPENAI_USAGE_PATH, { max_requests: "max_requests" in a ? a.max_requests : 0, max_cost_usd: a.max_cost_usd }, o.beforeRequest);
   let sent = 0;
   let counts = 0;
   const refuse = (why: string): never => { throw new ProviderError("QUOTA_OR_BILLING", `${why}; request tidak dikirim.`); };
@@ -241,13 +278,14 @@ export function budgetedProvider(inner: Provider, o: { approval: BudgetApproval;
       (code) => code === "REQUESTS" ? `sisa request approval OpenAI tidak cukup untuk ${what}`
         : code === "COST" ? `sisa biaya approval OpenAI tidak cukup untuk ${withGenerate ? "COUNT + GENERATE terburuk" : "COUNT"}` : `budget menolak (${code})`);
     counts++;
+    const countCost = countUsd === 0 ? 0 : null; // only an approval stating COUNT is free settles at 0; otherwise price unknown: reservation kept
     try {
       const n = await o.count(req, req.timeoutMs);
-      await logUsage(countId, "COUNT", { outcome: "OK", input_tokens: n, cost_usd: null }); // COUNT price unknown: reservation kept
+      await logUsage(countId, "COUNT", { outcome: "OK", input_tokens: n, cost_usd: countCost });
       return n;
     } catch (e) {
       const pe = e instanceof ProviderError ? e : new ProviderError("UNKNOWN", String(e));
-      await logUsage(countId, "COUNT", { outcome: pe.cls, http_status: pe.httpStatus, cost_usd: null });
+      await logUsage(countId, "COUNT", { outcome: pe.cls, http_status: pe.httpStatus, cost_usd: countCost });
       throw new ProviderError(pe.cls, `COUNT gagal${withGenerate ? ", generation tidak dikirim" : ""}: ${pe.message}`, pe.httpStatus, pe.diag);
     }
   };

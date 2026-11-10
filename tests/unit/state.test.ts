@@ -33,11 +33,12 @@ describe("state machine (backend-owned)", () => {
     expect(applyDraft(INITIAL_STATE, "GUIDE_ME", draft({ follow_up: "Satu? Dua?" })).ok).toBe(false);
   });
 
-  it("answer to pending is assessed before advancing", () => {
+  it("answer to pending is assessed before advancing; only CORRECT advances (D-78)", () => {
     expect(applyDraft(guiding, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: null })).ok).toBe(false);
     const o = ok(applyDraft(guiding, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "PARTIAL", follow_up: "Lalu?" })));
     expect(o.content.mode).toBe("GUIDE");
-    expect(o.next.pending).toMatchObject({ step: 2, question: "Lalu?" });
+    expect(o.next.pending).toMatchObject({ step: 1, question: "Lalu?" });
+    expect(ok(applyDraft(guiding, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "CORRECT", follow_up: "Lalu?" }))).next.pending).toMatchObject({ step: 2, question: "Lalu?" });
     const done = ok(applyDraft(guiding, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "CORRECT" })));
     expect(done.next).toMatchObject({ learning_state: "COMPLETE", pending: null });
   });
@@ -92,7 +93,7 @@ describe("state machine (backend-owned)", () => {
   });
 
   it("guide continuation: non-null follow_up must be exactly one question to become the next step", () => {
-    const ans = (follow_up: string | null) => applyDraft(guiding, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "PARTIAL", follow_up }));
+    const ans = (follow_up: string | null) => applyDraft(guiding, "ASK", draft({ turn_intent: "ANSWER_TO_PENDING", assessment: "CORRECT", follow_up }));
     expect(ans("Lanjut ke materi berikutnya.").ok).toBe(false); // statement, not a question
     expect(ans("Apa itu close? Dan wick?").ok).toBe(false);
     expect(ok(ans("Kapan breakout perlu ditinjau ulang?")).next.pending).toMatchObject({ step: 2 });

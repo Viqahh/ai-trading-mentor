@@ -3,7 +3,7 @@
 // (Mailpit, port 54324) — nothing is sent for real. Server allowlist on this test server: "@m2.example.test".
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "./fixtures";
 
 process.loadEnvFile(".env.local");
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -31,7 +31,12 @@ async function link(to: string, count = 1): Promise<string> {
 async function submitEmail(page: Page, path: string, email: string, button: RegExp) {
   await page.goto(path);
   await page.getByLabel("Email").fill(email);
+  // Wait for the app's answer like a user would (the page shows it): CI run 40279156545 opened the e-mail link while
+  // POST /api/auth/signup was still in flight (verify 44.614 s, POST done ~44.65 s) and local Auth refused the token.
+  // A request the test drops on purpose (F2) settles too: response() is then null.
+  const sent = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname.startsWith("/api/auth/"));
   await page.getByRole("button", { name: button }).click();
+  await (await sent).response();
 }
 async function setPassword(page: Page, pw: string) {
   await page.locator("input[name=password]").fill(pw);
@@ -114,7 +119,7 @@ test("resend: works for an unverified account; the 4th request for one address w
   await new Promise((r) => setTimeout(r, 1500));
   expect((await mails(email)).length).toBe(before);
   await submitEmail(page, "/signup/resend", email, /Kirim ulang/);
-  await expect(page.locator("p.error")).toContainText("Terlalu banyak permintaan");
+  await expect(page.locator("p.error")).toHaveText(/^Terlalu banyak permintaan\. Coba lagi dalam \d+ (detik|menit)\.$/); // wait from Retry-After
 });
 
 test("links: a used verification link and a tampered one end on login with one neutral notice", async ({ page }) => {

@@ -5,8 +5,8 @@ import { DRAFT_JSON_SCHEMA, type Action, type LearningState, type MetadataConfli
 import type { Preferences } from "./contracts/preferences";
 import { buildImagePrompt, buildObserverPrompt, OBSERVATION_JSON_SCHEMA, OBSERVATION_SCHEMA_VERSION, OBSERVER_VERSION, type HistoryItem } from "./core/compile";
 import { providerIdentity, type MentorConfig } from "./core/config";
-import { generate, newImageBudget, type CallRecord, type GenerateResult } from "./core/generate";
-import { metadataOutcome, resolvedBaseState, unreadableOutcome, type ImageOutcome } from "./core/state";
+import { generate, newImageBudget, type Budget, type CallRecord, type GenerateResult } from "./core/generate";
+import { metadataOutcome, resolvedBaseState, unreadableOutcome, type ImageOutcome, type Outcome } from "./core/state";
 import { checkImageDraft, checkObservation } from "./core/validate";
 import { IMAGE_OUTPUT_POLICY, priceConfirmable } from "./context/reviewed-image";
 import { bindOutcomeState } from "./context/historical";
@@ -81,29 +81,77 @@ export function checkResolution(state: LearningState, resolution: NonNullable<Tu
   return p.conflicts;
 }
 
-/** Latest resolution per field from COMPLETED resolve turns: a resolved field never raises the same conflict again. */
+/**
+ * Latest resolution per field from finished resolve turns: a resolved field never raises the same conflict again. A resolve
+ * turn may finish as NEEDS_CONTEXT (D-94: the original news question then asks for a missing detail); its choice still holds.
+ */
+export const RESOLVED_TURN = ["COMPLETED", "NEEDS_CONTEXT"];
 export async function effectiveResolutions(db: SupabaseClient, userId: string, snapshotId: string): Promise<MetadataResolution[]> {
   const { data, error } = await db.from("mentor_image_resolutions")
     .select("field, choice, value, observation_id, turn_id, created_at, mentor_turns!inner(status)")
-    .eq("owner_id", userId).eq("snapshot_id", snapshotId).eq("mentor_turns.status", "COMPLETED").order("created_at");
+    .eq("owner_id", userId).eq("snapshot_id", snapshotId).in("mentor_turns.status", RESOLVED_TURN).order("created_at");
   if (error) throw new Error(error.message);
   const latest = new Map<string, MetadataResolution>();
   for (const r of data ?? []) latest.set(r.field, { field: r.field, choice: r.choice, value: r.value, observation_id: r.observation_id, turn_id: r.turn_id });
   return [...latest.values()];
 }
 
+// D-93: conservative metadata comparison. A claim only skips the conflict question when it cannot contradict the label;
+// nothing is confirmed here (the claim stays a claim, the label stays unconfirmed). Unknown text → exact match or conflict.
 const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+// ponytail: explicit names seen on chart legends (Smartin case: "Bitcoin / TetherUS"); extend only from a real case.
+const ASSET_NAMES: Record<string, string> = { BITCOIN: "BTC", ETHEREUM: "ETH", TETHER: "USDT", TETHERUS: "USDT" };
+// A part keeps its punctuation (".P" stays a marker); only a mapped name is replaced by its ticker.
+const asset = (s: string) => ASSET_NAMES[norm(s)] ?? s.toUpperCase().replace(/\s+/g, "");
+/** "BINANCE:BTC/USDT" → exchange BINANCE, parts [BTC, USDT]; "BTCUSDT" stays one part (no split guessing). */
+function symbolParts(s: string) {
+  const m = s.match(/^\s*([A-Za-z0-9_]+)\s*:(.+)$/);
+  const raw = (m ? m[2] : s).split("/").map((p) => p.trim()).filter(Boolean);
+  return { exchange: m ? norm(m[1]) : null, raw, parts: raw.map(asset) };
+}
+/** A plain quote: letters/digits only, no perpetual marker (".P", "Perpetual", "PERP" stay instrument types). */
+const plainQuote = (q: string) => /^[A-Za-z0-9]+$/.test(q) && !/PERP/i.test(q);
+/**
+ * Same instrument part by part (base/quote boundaries kept; joined text is never evidence), or the claim/label names only
+ * the base asset of the other's plain spot-looking pair (more complete, not contradicting). Anything else → conflict.
+ */
+export function symbolsCompatible(claim: string, label: string) {
+  const a = symbolParts(claim), b = symbolParts(label);
+  if (a.exchange && b.exchange && a.exchange !== b.exchange) return false;
+  if (a.parts.length === b.parts.length) return a.parts.every((p, i) => p === b.parts[i]);
+  const [one, pair] = a.parts.length === 1 ? [a, b] : [b, a];
+  return one.parts.length === 1 && pair.parts.length === 2 && one.parts[0] === pair.parts[0] && plainQuote(pair.raw[1]);
+}
+// Case matters only for m (minute) vs M (month); minutes and hours convert, other units compare as written.
+const TF_UNITS: Record<string, [string, number]> = { m: ["min", 1], min: ["min", 1], h: ["min", 60], H: ["min", 60], d: ["D", 1], D: ["D", 1], w: ["W", 1], W: ["W", 1], M: ["M", 1], mo: ["M", 1] };
+function timeframe(s: string) {
+  const m = s.trim().match(/^(\d{1,4})\s*([a-zA-Z]{1,3})$/);
+  const u = m && TF_UNITS[m[2]];
+  return u ? `${Number(m[1]) * u[1]}${u[0]}` : null;
+}
+/** 1h = 60m = 1H; 1m ≠ 1M; a bare number ("60") or an unknown unit only equals the same text. */
+export function timeframesEqual(claim: string, label: string) {
+  const a = timeframe(claim), b = timeframe(label);
+  return a && b ? a === b : claim.trim() === label.trim();
+}
+
 export function detectConflicts(snap: ImageSnapshot, obs: StoredObservation, resolved: MetadataResolution[]): MetadataConflict[] {
   const out: MetadataConflict[] = [];
   for (const field of ["symbol", "timeframe"] as const) {
     const claimed = snap.user_claimed[field];
     const labelId = field === "symbol" ? obs.payload.symbol_label : obs.payload.timeframe_label;
     const label = obs.payload.readable_labels.find((l) => l.id === labelId);
-    if (!claimed || !label || resolved.some((r) => r.field === field) || norm(claimed) === norm(label.text)) continue;
+    if (!claimed || !label || resolved.some((r) => r.field === field)) continue;
+    if (field === "symbol" ? symbolsCompatible(claimed, label.text) : timeframesEqual(claimed, label.text)) continue;
     out.push({ field, claimed, label_id: label.id, label_text: label.text, observation_id: obs.id });
   }
   return out;
 }
+
+/** Answers an image turn from news instead of the tutor, or null to keep the tutor path. */
+export type NewsAnswer = (n: { observation: ImageObservation; action: Action; message: string; symbol: string | null;
+  /** this attempt re-runs the original message after the user resolved the symbol: the resolution wins over that message */ resolved: boolean; budget: Budget;
+  record: (g: GenerateResult<unknown>) => void }) => Promise<Outcome | null>;
 
 /** Provider calls made so far in this attempt; owned by the caller so a throw after a provider call keeps them for finish/log. */
 export type ImageTrace = { calls: CallRecord[]; modelUsed: string | null; modelResolved: string | null };
@@ -170,6 +218,7 @@ export async function runImageAttempt(a: {
   db: SupabaseClient; userId: string; conversationId: string; turn: Turn; snapshotId: string; state: LearningState;
   selector: ImageSelector; resolution: TurnRequest["resolution"]; provider: Provider; cfg: MentorConfig;
   prefs: () => Promise<Preferences>; history: () => Promise<HistoryItem[]>; now: () => number; trace: ImageTrace;
+  newsAnswer?: NewsAnswer;
 }): Promise<ImageAttempt> {
   const io = dbImageIO(a.db, a.userId, a.conversationId, a.turn, a.snapshotId, a.prefs, a.history);
   return observeAndTeach({ ...a, io, action: a.turn.action, message: a.turn.user_message });
@@ -179,6 +228,7 @@ export async function runImageAttempt(a: {
 export async function observeAndTeach(a: {
   io: ImageIO; snapshotId: string; action: Action; message: string; state: LearningState;
   selector: ImageSelector; resolution: TurnRequest["resolution"]; provider: Provider; cfg: MentorConfig; now: () => number; trace: ImageTrace;
+  newsAnswer?: NewsAnswer;
 }): Promise<ImageAttempt> {
   const { io, snapshotId, state, cfg, now, trace } = a;
   const budget = newImageBudget(now());
@@ -222,11 +272,7 @@ export async function observeAndTeach(a: {
   const qualitative = !(await priceConfirmable(snap.fixture_hash));
   checkConfirmation(a.selector, obs, !qualitative);
 
-  // 3. Quality gate: no tutor for an unreadable image or a non-chart.
-  if (obs.payload.quality === "UNREADABLE" || obs.payload.quality === "NOT_A_CHART")
-    return done({ ...unreadableOutcome(state, state.mode, obs.payload.uncertainties, obs.payload.quality === "NOT_A_CHART"), image: image(obs) });
-
-  // 4. Metadata: conflict → METADATA pending (no tutor); RESOLVE → store choices, then run the original action.
+  // 3. Metadata: conflict → METADATA pending (no tutor); RESOLVE → store choices, then run the original action.
   let resolutions = await io.resolutions();
   let tutorState = state;
   let action = a.action;
@@ -250,11 +296,27 @@ export async function observeAndTeach(a: {
       return done({ ...metadataOutcome(state, { action: a.action, message: a.message }, conflicts, binding), image: image(obs, resolutions) });
   }
 
-  // 5. Tutor: validated observation only (as untrusted data), never the image bytes.
+  // News (D-94): on the original action/message after RESOLVE and the effective symbol (UNKNOWN → none, never the old claim).
+  const symbolRes = resolutions.find((r) => r.field === "symbol");
+  const symbol = symbolRes ? (symbolRes.choice === "UNKNOWN" ? null : symbolRes.value) : snap.user_claimed.symbol;
+  const found = a.newsAnswer ? await a.newsAnswer({ observation: obs.payload, action, message, symbol, resolved: a.action === "RESOLVE_IMAGE_METADATA" && Boolean(symbolRes),
+    budget, record: (g) => track(g, "TUTOR") }) : null;
+  if (found) {
+    found.next = bindOutcomeState(tutorState, found.next, binding);
+    found.content.sections.unshift({ kind: "OBSERVATION", text: "Gambar terlampir; pembacaan visual tidak memastikan waktu atau penyebab candle.", context_ids: [], evidence_refs: [] });
+    return done({ ...found, image: image(obs, resolutions) });
+  }
+
+  // An unreadable image cannot ground a chart answer, but a news question may still use explicit user time/asset.
+  if (obs.payload.quality === "UNREADABLE" || obs.payload.quality === "NOT_A_CHART")
+    return done({ ...unreadableOutcome(state, state.mode, obs.payload.uncertainties, obs.payload.quality === "NOT_A_CHART"), image: image(obs) });
+
+  // 4. Tutor: validated observation only (as untrusted data), never the image bytes.
   const lessons = retrieve(`${message} ${tutorState.pending?.question ?? ""}`);
   const confirmedLabelIds = a.selector.confirmed?.label_ids ?? [];
   const prompt = buildImagePrompt({ state: tutorState, action, message, prefs: await io.prefs(), lessons, history: await io.history(),
-    context: snap.context, userClaimed: snap.user_claimed, observationId: obs.id, observation: obs.payload, confirmedLabelIds, resolutions, qualitative });
+    context: snap.context, userClaimed: snap.user_claimed, observationId: obs.id, observation: obs.payload, confirmedLabelIds, resolutions, qualitative,
+    newsEnabled: Boolean(a.newsAnswer) });
   const ctx = { state: tutorState, action, lessonIds: lessons.map((l) => l.id), context: snap.context, observationId: obs.id, observation: obs.payload, confirmedLabelIds, qualitative };
   const g = await generate(a.provider, { ...cfg, primaryTimeoutMs: TUTOR_TIMEOUT_MS, fallbackEnabled: false },
     { ...prompt, jsonSchema: DRAFT_JSON_SCHEMA, budget }, (t) => checkImageDraft(t, ctx), now);

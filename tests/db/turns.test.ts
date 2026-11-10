@@ -350,7 +350,7 @@ describe("learning flow with the test double", () => {
     };
     expect((await run({ action: "GUIDE_ME", message: "" })).state).toMatchObject({ mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { step: 1 } });
     const ans = await run({ message: "Wick tidak bertahan sampai close" });
-    expect(ans.content).toMatchObject({ mode: "GUIDE", assessment: "PARTIAL" });
+    expect(ans.content).toMatchObject({ mode: "GUIDE", assessment: "CORRECT" }); // test double; D-78: only CORRECT advances
     expect(ans.state.pending!.step).toBe(2);
     const off = await run({ message: "Pertanyaan lain: apa itu leverage?" });
     expect(off.content).toMatchObject({ mode: "QUESTION", assessment: null });

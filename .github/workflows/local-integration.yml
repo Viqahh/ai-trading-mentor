@@ -21,6 +21,7 @@ jobs:
       MENTOR_TEST_PROVIDER: "1"
       MENTOR_FALLBACK_ENABLED: "false"
       MENTOR_PREVIEW_LIVE: "off"
+      MENTOR_PRODUCTION_LIVE: "off"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -44,11 +45,39 @@ jobs:
       - run: npm test
       - name: Supabase database integration tests
         run: npm run test:db
+      - name: Real component UI with mocked HTTP
+        run: npm run test:ta2-ui
+      - name: Keep mobile reading screenshots (mock data only)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-reading-screenshots
+          path: .scratch/mobile-reading/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Keyboard upload regression (three fresh browser contexts)
         run: >-
           npm run test:e2e -- --grep "TA3 image: keyboard upload" --repeat-each=3 --reporter=line
       - name: Baseline browser E2E
         run: npm run test:e2e -- --reporter=line
+      # Diagnosis only (CI 40344465348): local auth/kong/db/rest container logs, timestamped and sanitised, kept with the
+      # Playwright artifact. No env, no docker inspect, no cloud logs. continue-on-error: a missing container never hides the failure.
+      - name: Keep local Supabase container logs of a failed run
+        if: failure()
+        continue-on-error: true
+        run: |
+          mkdir -p test-results/supabase-logs
+          for svc in auth kong db rest; do
+            name=$(docker ps -a --format '{{.Names}}' | grep -E "^supabase_${svc}_" | head -1 || true)
+            if [ -z "$name" ]; then echo "container for $svc not found" > "test-results/supabase-logs/$svc.log"; continue; fi
+            docker logs --timestamps "$name" 2>&1 | sed -E \
+              -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/[JWT]/g' \
+              -e 's/([Bb]earer )[A-Za-z0-9._~+\/=-]+/\1[REDACTED]/g' \
+              -e 's/\b((access_token|refresh_token|token|token_hash|code|apikey|api_key|password|secret|otp)["'"'"']?[=:] ?["'"'"']?)[^"'"'"'&, ]+/\1[REDACTED]/gI' \
+              -e 's/\b((set-)?cookie["'"'"']?: ?["'"'"']?)[^"'"'"']+/\1[REDACTED]/gI' \
+              > "test-results/supabase-logs/$svc.log" || echo "logs for $svc unavailable" >> "test-results/supabase-logs/$svc.log"
+          done
       - name: Keep Playwright traces and error context of failed tests
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

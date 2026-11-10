@@ -2,6 +2,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { useState } from "react";
 import { safeNext } from "../auth/policy";
+import { ThemeSelect, Wordmark } from "./Appearance";
 
 
 export default function LoginForm({ notice }: { notice: string | null }) {
@@ -20,8 +21,9 @@ export default function LoginForm({ notice }: { notice: string | null }) {
   }
   return (
     <main className="login">
+      <header className="auth-theme"><ThemeSelect /></header>
       <form onSubmit={submit} aria-labelledby="login-title">
-        <h1 id="login-title">AI Trading Mentor</h1>
+        <h1 id="login-title"><Wordmark /></h1>
         <p className="muted">Prototype lokal · akun pengembangan</p>
         <label>
           Email

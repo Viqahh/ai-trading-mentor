@@ -11,6 +11,7 @@ type Props = {
   save: (config: Preferences, expectedRevision: number) => Promise<Saved>;
 };
 
+const LEVELS = [["beginner", "Beginner — Pemula"], ["intermediate", "Intermediate — Menengah"], ["expert", "Expert — Lanjutan"]] as const;
 const STYLES = [["simple", "Sederhana"], ["balanced", "Seimbang"], ["technical", "Teknis"]] as const;
 const LENGTHS = [["concise", "Ringkas"], ["standard", "Standar"], ["detailed", "Detail"]] as const;
 const BEHAVIORS = [
@@ -90,6 +91,15 @@ export default function RulesDrawer({ open, prefs, onClose, onSaved, save }: Pro
         <h2 id="rules-title">Preferensi Mentor</h2>
         <p className="muted small">Mengatur cara mentor mengajar. Aturan dasar (tanpa signal, ketidakpastian tetap disebut) selalu berlaku.</p>
 
+        <fieldset aria-describedby="level-help">
+          <legend>Tingkat materi</legend>
+          {LEVELS.map(([v, l]) => (
+            <label key={v} className="opt">
+              <input type="radio" name="level" checked={(draft.learning_level ?? "beginner") === v} onChange={() => set("learning_level", v)} /> {l}
+            </label>
+          ))}
+          <p id="level-help" className="muted small">Mengatur titik awal dan kedalaman materi. Mentor tetap membantu dari dasar saat kamu bingung; level tidak naik otomatis.</p>
+        </fieldset>
         <fieldset>
           <legend>Gaya penjelasan</legend>
           {STYLES.map(([v, l]) => (

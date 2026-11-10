@@ -2,28 +2,36 @@
 import { useEffect, useRef } from "react";
 import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, type UTCTimestamp, type Time } from "lightweight-charts";
 import type { Annotation, HistoricalSnapshot } from "../contracts/context";
+import { useTheme } from "./Appearance";
+
+// D-92: canvas colours per theme (the canvas cannot read CSS variables). Market up/down colours stay; surfaces follow the theme.
+const CHART = {
+  dark: { bg: "#1e1d20", text: "#b4afa5", grid: "#333034", up: "#50b89d", down: "#d97875", ref: "#5fb394" },
+  light: { bg: "#efebe1", text: "#5c584f", grid: "#ddd6c6", up: "#1f7a5c", down: "#b3443d", ref: "#05513d" },
+};
 
 const utc = (t: Time) => typeof t === "number" ? new Date(t * 1000).toISOString().slice(5, 16).replace('T',' ') + " UTC" : String(t);
 export default function HistoricalChart({ snapshot: s, annotations }: { snapshot: HistoricalSnapshot; annotations: Annotation[] }) {
   const canvas = useRef<HTMLDivElement>(null);
+  const c = CHART[useTheme()];
   useEffect(() => {
     const chart = createChart(canvas.current!, { autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "#161616" }, textColor: "#b9b5aa", attributionLogo: true },
-      grid: { vertLines: { color: "#292929" }, horzLines: { color: "#292929" } },
+      layout: { background: { type: ColorType.Solid, color: c.bg }, textColor: c.text, attributionLogo: true },
+      grid: { vertLines: { color: c.grid }, horzLines: { color: c.grid } },
       handleScroll: false, handleScale: false, localization: { timeFormatter: utc },
       timeScale: { timeVisible: true, secondsVisible: false, tickMarkFormatter: (t: Time) => typeof t === "number" ? new Date(t * 1000).toISOString().slice(11,16) : utc(t) },
     });
-    const series = chart.addSeries(CandlestickSeries, { upColor: "#50b89d", downColor: "#d97875", borderVisible: false,
-      wickUpColor: "#50b89d", wickDownColor: "#d97875", priceFormat: { type: "price", precision: 8, minMove: 0.00000001 } });
+    const series = chart.addSeries(CandlestickSeries, { upColor: c.up, downColor: c.down, borderVisible: false,
+      wickUpColor: c.up, wickDownColor: c.down, priceFormat: { type: "price", precision: 8, minMove: 0.00000001 } });
     series.setData(s.candles.map(c => ({ time: Date.parse(c.time) / 1000 as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close })));
-    for (const a of s.user_annotations) series.createPriceLine({ price: a.price, color: "#d4af57", lineWidth: 1, axisLabelVisible: true, title: "Reference pendidikan" });
+    for (const a of s.user_annotations) series.createPriceLine({ price: a.price, color: c.ref, lineWidth: 1, axisLabelVisible: true, title: "Reference pendidikan" });
     createSeriesMarkers(series, annotations.filter(a=>a.snapshot_id===s.context.snapshot_id).map(a=>({
       time: Date.parse(a.time)/1000 as UTCTimestamp, price:a.price, position:"atPriceMiddle" as const,
-      shape:"circle" as const, color:"#d4af57", text:String(a.number), id:a.evidence_ref,
+      shape:"circle" as const, color:c.ref, text:String(a.number), id:a.evidence_ref,
     })));
     const fit = () => chart.timeScale().fitContent(); fit(); chart.timeScale().subscribeSizeChange(fit);
     return () => { chart.timeScale().unsubscribeSizeChange(fit); chart.remove(); };
-  }, [s, annotations]);
+  }, [s, annotations, c]);
   return <section className="historical" aria-label="Chart historis">
     <header><strong>{s.context.symbol} · {s.context.timeframe} · UTC</strong><br/>
       <span className="chip gold">Historical chart data</span> <span className="small">{s.context.market_time}</span>

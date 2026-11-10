@@ -1,17 +1,20 @@
 "use client";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
-import type { Action, Envelope, LearningState } from "../contracts/turn";
+import { PRACTICE_NEXT, type Action, type Envelope, type LearningState } from "../contracts/turn";
 import { activeQuestionTurnId } from "./pending";
 import { IMAGE_MAX_POLLS, MAX_POLLS, POLL_MS, startPolling } from "./poll";
-import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, Toggle, UnavailableNote, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
+import { cleanText, zonedTime } from "../news";
+import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSelector, isImageBinding, MAX_IMAGE_BYTES, MetadataCard, Toggle, UnavailableNote, ZoomImage, contentUrl, type Att, type Choice, type ImageView } from "./ImageUI";
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
+import TradingViewChart from "./TradingViewChart";
+import { ThemeSelect, Wordmark } from "./Appearance";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 import type { Flow, LiveAccess } from "../core/local-live";
-import { PILOT_TERMS, TRIAL_TERMS } from "../contracts/pilot";
+import { BETA_TERMS, PILOT_TERMS, TRIAL_TERMS, PRODUCTION_TERMS } from "../contracts/pilot";
 import { OBSERVER_INCOMPLETE, OBSERVER_TRUNCATED } from "../contracts/errors";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
@@ -79,10 +82,35 @@ const store = {
   },
 };
 
+// A document navigation intentionally remounts all chart/image/pending state for the selected conversation.
+const openConversation = (id: string) => {
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- SPA reuse would carry the previous chart and draft into another conversation
+  window.location.assign(`/?c=${encodeURIComponent(id)}`);
+};
+
 const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c.source_type === "UPLOADED_IMAGE");
 
+/** D-89: Check feedback labels become headings; line breaks become paragraphs; "- " lines become a list. Plain text otherwise. */
+const FEEDBACK_HEAD = /^(Yang tepat|Yang perlu diperbaiki|Contoh perbaikan):\s*/;
+function SectionText({ text }: { text: string }) {
+  const head = text.match(FEEDBACK_HEAD);
+  const lines = (head ? text.slice(head[0].length) : text).split("\n").map((l) => l.trim()).filter(Boolean);
+  const blocks: (string | string[])[] = [];
+  for (const l of lines) {
+    if (!l.startsWith("- ")) blocks.push(l);
+    else if (Array.isArray(blocks.at(-1))) (blocks.at(-1) as string[]).push(l.slice(2));
+    else blocks.push([l.slice(2)]);
+  }
+  return (
+    <div className={head ? "feedback-block" : undefined}>
+      {head && <h4>{head[1]}</h4>}
+      {blocks.map((b, i) => (Array.isArray(b) ? <ul key={i}>{b.map((x, j) => <li key={j}>{x}</li>)}</ul> : <p key={i}>{b}</p>))}
+    </div>
+  );
+}
+
 /** Live-test flows in the person's words (no unit names). */
-const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar" };
+const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "analisis gambar baru", CONFIRM: "konfirmasi label gambar", CHART: "chart historis" };
 
 
 /** M3 desktop split: mentor share of the workspace width (%), with limits so both panes stay readable. */
@@ -93,9 +121,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number; historicalEnabled?: boolean }) {
   const [mentorPct, setMentorPct] = useState(SPLIT.start);
   const [mentorOpen, setMentorOpen] = useState(true);
-  // Mobile chart collapse: the user's choice wins; until then the chart is open only while it is the context in use
-  // and the screen is tall enough (a short phone or an open keyboard collapses it).
-  const short = useSyncExternalStore(onShortChange, () => matchMedia(SHORT).matches, () => false);
+  // Separate mobile cards have their own room; only context or an explicit toggle collapses the chart.
   const [chartPick, setChartPick] = useState<boolean | null>(null);
   const [ctxOpen, setCtxOpen] = useState(false); // mobile: snapshot details behind "Detail"
   const mainRef = useRef<HTMLElement>(null);
@@ -104,6 +130,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   // Keyboard users keep their place: focus moves to the control that undoes the collapse/expand.
   const toggleMentor = (open: boolean) => { setMentorOpen(open); setTimeout(() => (open ? closeMentorRef : openMentorRef).current?.focus()); };
   const [email, setEmail] = useState<string | null>(null);
+  const [recent, setRecent] = useState<{ id: string; title: string | null; created_at: string }[]>([]);
   useEffect(() => {
     createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!).auth.getUser()
       .then(({ data }) => setEmail(data.user?.email ?? null)).catch(() => {});
@@ -124,6 +151,8 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   const [rulesOpen, setRulesOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<HistoricalSnapshot | null>(null);
   const [useChart, setUseChart] = useState(false);
+  // D-86: what the chart card shows. Viewing never changes the mentor's context; only the historical example can be used by it.
+  const [chartSource, setChartSource] = useState<"tradingview" | "historical">("tradingview");
   const [contextLoading, setContextLoading] = useState(false);
   // Guard submissions immediately, before React commits the disabled controls.
   const contextLoadRef = useRef(false);
@@ -154,6 +183,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
       const selected = await api<HistoricalSnapshot>(path, init);
       setSnapshot(selected);
       setUseChart(true);
+      setChartSource("historical"); // a loaded/restored historical context is shown where the mentor's context is
       return selected;
     } catch (e) {
       setNotice((e as ApiErr).message ?? "Gagal memuat chart.");
@@ -215,10 +245,11 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
 
   // Statuses, not just length: PENDING → COMPLETED via polling adds the answer without a new turn.
   const turnsKey = conv?.turns.map((t) => t.status).join() ?? "";
+  const followLatest = useRef(true);
   useEffect(() => {
-    // Scroll only the conversation pane; scrolling the page would push the composer off-screen on small viewports.
+    // Scroll history inside its card, never the page. Preserve an older message being read during polling.
     const c = convRef.current;
-    if (c) c.scrollTop = c.scrollHeight;
+    if (c && (window.matchMedia("(min-width: 1024px)").matches || busy || followLatest.current)) c.scrollTop = c.scrollHeight;
   }, [turnsKey, busy]);
 
   // Refresh while a turn is PENDING (after Cancel or a reload mid-turn). Bounded; transient fetch errors
@@ -252,6 +283,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
         : null;
     req = { ...req, contexts: req.contexts ?? (req.action === "EXIT_GUIDE" ? [] : imageCtx ?? (useChart && snapshot ? selectors([snapshot.context]) : [])) };
     const sentImage = req.contexts?.[0]?.source_type === "UPLOADED_IMAGE" ? req.contexts[0].attachment_id : null;
+    followLatest.current = true;
     setBusy(req);
     setFailed(null);
     setNotice(null);
@@ -371,7 +403,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   const metadata = s?.pending?.kind === "METADATA"; // only RESOLVE or Keluar until answered
   const draftAtt = conv?.draft ?? null;
   const activeImage = !draftAtt && imageId ? conv?.images?.find((i) => i.snapshot_id === imageId) ?? null : null;
-  const chartOpen = chartPick ?? (!short && useChart && !draftAtt && !activeImage);
+  const chartOpen = chartPick ?? (useChart && !draftAtt && !activeImage);
   // The reading used by the latest answer on this image = the compatible observation the server reuses.
   const activeObsId = activeImage ? [...(conv?.turns ?? [])].reverse().find((t) => imageOf(t)?.snapshot_id === activeImage.snapshot_id && t.envelope?.image?.observation_id)?.envelope?.image?.observation_id : null;
   const activeObservation = activeImage?.observations.find((o) => o.id === activeObsId) ?? null;
@@ -390,7 +422,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   // Only approved images go to OpenAI (server-checked hashes); another image would be refused, so it is not offered.
   const sendImage = draftAtt ?? activeImage?.attachment;
   const foreignImage = Boolean(liveAccess?.imageSha256s && (nextFlow === "IMAGE" || nextFlow === "CONFIRM") && !liveAccess.imageSha256s.includes(sendImage?.sha256 ?? ""));
-  const liveBlocked = Boolean(liveAccess) && (nextFlow === "CHART" || !liveAccess!.flows.includes(nextFlow) || foreignImage);
+  const liveBlocked = Boolean(liveAccess) && (!liveAccess!.flows.includes(nextFlow) || foreignImage);
   const canUpload = imageEnabled && (!liveAccess || liveAccess.flows.includes("IMAGE"));
   const testConv = liveAccess?.conversationId ?? null;
   const pendingBinding=s?.pending?.context_binding;
@@ -411,17 +443,36 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   return (
     <div className="app">
       <header className="topbar">
-        <Link className="logo" href="/" aria-label="AI Trading Mentor">AI <i>Trading </i><span>Mentor</span></Link>
+        <Link className="logo" href="/"><Wordmark /></Link>
         <nav className="nav" aria-label="Navigasi utama">
           <Link href="/" aria-current={view === "workspace" ? "page" : undefined}>Workspace</Link>
           <Link href="/learn" aria-current={view === "hub" ? "page" : undefined}>Learning Hub</Link>
         </nav>
         {testProvider && <span className="badge warn">TEST PROVIDER · bukan AI nyata</span>}
-        {liveScope && <span className="badge warn">{liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
-        <details className="account">
+        {liveScope && <span className="badge warn">{liveScope === "production" ? "Akses beta · OpenAI" : liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
+        <details className="account" onToggle={(e) => {
+          if (e.currentTarget.open) api<{ conversations: typeof recent }>("/api/mentor/conversations")
+            .then(r => setRecent(r.conversations ?? [])).catch(() => {});
+        }}>
           <summary aria-label="Menu akun">{(email ?? "?").slice(0, 2).toUpperCase()}</summary>
           <div className="menu">
             {email && <p className="small muted">{email}</p>}
+            <p className="small muted">Tema</p>
+            <ThemeSelect />
+            <button type="button" disabled={blocked || Boolean(testConv)} onClick={async () => {
+              try {
+                const c = await api<{ conversation_id: string }>("/api/mentor/conversations", { method: "POST", body: "{}" });
+                openConversation(c.conversation_id);
+              } catch (e) { setNotice((e as ApiErr).message); }
+            }}>Percakapan baru</button>
+            {recent.length > 0 && <label className="small">Riwayat · 25 percakapan terbaru
+              <select aria-label="Buka percakapan" disabled={blocked || Boolean(testConv)} value="" onChange={e => {
+                if (e.target.value) openConversation(e.target.value);
+              }}>
+                <option value="">Pilih percakapan</option>
+                {recent.map(c => <option key={c.id} value={c.id}>{c.title || `${new Date(c.created_at).toLocaleString("id-ID")} · ${c.id.slice(0, 6)}`}</option>)}
+              </select>
+            </label>}
             <Link href="/forgot">Ganti password</Link>
             <button
               type="button"
@@ -436,7 +487,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
         </details>
       </header>
       <main ref={mainRef} className={view === "hub" ? "hub" : `workspace${mentorOpen ? "" : " mentor-closed"}${panel ? " composer-open" : ""}`} style={{ "--mentor-w": `${mentorPct}%` } as React.CSSProperties}>
-        {view === "workspace" && <section className={`chart${snapshot ? " has-chart" : ""}${chartOpen ? "" : " chart-collapsed"}`} aria-label="Chart historis">
+        {view === "workspace" && <section className={`chart chart-${chartSource}${snapshot ? " has-chart" : ""}${chartOpen ? "" : " chart-collapsed"}`} aria-label="Area chart">
           <div className="greeting">
             <div>
               <p className="eyebrow">Workspace belajar</p>
@@ -445,14 +496,20 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             {!mentorOpen && <button type="button" ref={openMentorRef} className="open-mentor" onClick={() => toggleMentor(true)}>Buka mentor</button>}
           </div>
           <div className="tabs" role="group" aria-label="Pilih chart">
-            {historicalEnabled && <button type="button" aria-pressed={Boolean(snapshot && useChart && !draftAtt && !activeImage)} onClick={() => { setImageId(null); loadChart(); }} disabled={blocked}>Muat chart historis</button>}
-            {snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
-            {snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
+            {/* View only: the widget never becomes the mentor's context. */}
+            <button type="button" className="show-tradingview" aria-pressed={chartSource === "tradingview"} onClick={() => setChartSource("tradingview")}>Chart TradingView</button>
+            {historicalEnabled && <button type="button" className="load-historical" aria-pressed={chartSource === "historical" && Boolean(snapshot && useChart && !draftAtt && !activeImage)} onClick={() => { setImageId(null); setChartSource("historical"); loadChart(); }} disabled={blocked}>Contoh chart untuk belajar</button>}
+            {!historicalEnabled && <span className="small muted">Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor.</span>}
+            {chartSource === "historical" && snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
+            {chartSource === "historical" && snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
           </div>
-          {snapshot ? <div id="chart-body" className="chart-body"><HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /></div> : <div className="chart-empty">
+          {chartSource === "historical" && historicalEnabled && <p className="small muted example-note">Data lama yang tetap, bukan live. Mentor bisa membahas contoh ini langsung tanpa screenshot.</p>}
+          {/* Kept mounted while the historical example is shown: switching back never recreates the widget. */}
+          <div className="tv-body" hidden={chartSource !== "tradingview"}><TradingViewChart /></div>
+          {chartSource === "historical" && (snapshot ? <div id="chart-body" className="chart-body"><HistoricalChart snapshot={snapshot} annotations={displayedAnnotations} /></div> : <div className="chart-empty">
             <h2 id="chart-title">Chart historis untuk belajar</h2>
-            <p>{historicalEnabled ? "Muat 16 candle WETH/USDC historis, atau unggah screenshot chart lewat mentor." : "Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor."}</p>
-          </div>}
+            <p>{historicalEnabled ? "Contoh belajar: 16 candle WETH/USDC historis yang bisa dipakai mentor sebagai konteks. Untuk chart lain, unggah screenshot lewat mentor." : "Chart historis belum tersedia untuk akun ini. Kamu tetap bisa belajar konsep lewat mentor."}</p>
+          </div>)}
         </section>}
         {view === "workspace" && mentorOpen && (
           // WAI-ARIA window splitter: value = mentor share of the width; arrows/Home/End move it; pointer drag on desktop.
@@ -475,10 +532,10 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             }} />
         )}
 
-        <aside className="panel" aria-label="AI Trading Mentor">
+        <aside className="panel" aria-label="Mentor">
           <div className="panel-head">
             <span className="mark" aria-hidden="true">✦</span>
-            <h1>AI Trading Mentor</h1>
+            <h1>Mentor</h1>
             <button type="button" onClick={() => setRulesOpen(true)} aria-haspopup="dialog">Custom Rules</button>
             {view === "workspace" && <button type="button" ref={closeMentorRef} className="close-mentor" aria-label="Tutup mentor" title="Tutup mentor" onClick={() => toggleMentor(false)}>✕</button>}
             <p className="muted small head-note">Untuk belajar, bukan rekomendasi jual atau beli.</p>
@@ -489,13 +546,13 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
               {useChart && snapshot && !draftAtt && !activeImage && <button type="button" className="ctx-toggle disclosure" aria-expanded={ctxOpen} aria-controls="ctx-more" onClick={() => setCtxOpen((o) => !o)}>Detail<span className="chev" aria-hidden="true">▾</span></button>}
               {useChart && snapshot && !draftAtt && !activeImage && <span id="ctx-more" className="small muted ctx-more">Snapshot {snapshot.context.market_time} · bukan data live{view === "hub" && <> · <Link href="/">lihat di Workspace</Link> · <button type="button" className="inline" disabled={blocked} onClick={() => setUseChart(false)}>Belajar tanpa chart</button></>}</span>}
               <span className="ctx-foot">
-                <span className="small muted ta4">Pin &amp; Compare · belum tersedia (TA4)</span>
                 {rulesActive && <span className="chip gold">Custom rules active</span>}
               </span>
             </div>
           </div>
 
-          <div className="conversation" aria-live="polite" ref={convRef}>
+          <div className="conversation" aria-live="polite" role="region" aria-label="Riwayat percakapan" tabIndex={0} ref={convRef}
+            onScroll={(e) => { const c = e.currentTarget; followLatest.current = c.scrollHeight - c.scrollTop - c.clientHeight < 48; }}>
             {!hasTurns && (
               <div className="welcome">
                 {!conv && !notice && <p className="muted" role="status">Memuat percakapan…</p>}
@@ -544,12 +601,22 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             )}
             {(awaiting || clarifying) && (
               <div className="guide" aria-label="Pertanyaan aktif">
-                <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode === "QUESTION" ? "ASK" : s!.pending!.mode]}` : `Langkah ${s!.pending!.step}`}</span>
+                <span className="step">{clarifying ? `Klarifikasi sebelum ${ACTION_LABEL[s!.pending!.mode === "GUIDE" ? "GUIDE_ME" : s!.pending!.mode === "QUESTION" ? "ASK" : s!.pending!.mode]}` : s!.pending!.mode === "PRACTICE" ? "Soal latihan" : s!.pending!.mode === "CHECK_ANALYSIS" ? "Analisis untuk diperiksa" : `Langkah ${s!.pending!.step}`}</span>
                 <p>{s!.pending!.question}</p>
                 {mismatch && <p role="alert">Pertanyaan memakai snapshot lama. <button type="button" disabled={blocked} onClick={()=>showSnapshot(pendingBinding!.snapshot_id)}>Pulihkan chart panduan</button></p>}
                 <div className="row">
                   {!clarifying && <button type="button" onClick={() => send("EXPLAIN_DIRECTLY")} disabled={blocked}>Jelaskan saja</button>}
                   <button type="button" onClick={() => send("EXIT_GUIDE")} disabled={blocked}>Keluar</button>
+                </div>
+              </div>
+            )}
+            {/* D-89: after a graded Practice the user picks the next exercise; nothing is sent until a click (one ordinary PRACTICE turn). */}
+            {s?.mode === "PRACTICE" && s.learning_state === "COMPLETE" && !s.pending && (
+              <div className="guide" aria-label="Lanjutkan latihan">
+                <span className="step">Latihan selesai</span>
+                <div className="row">
+                  <button type="button" onClick={() => send("PRACTICE", PRACTICE_NEXT.similar)} disabled={blocked || liveBlocked}>{PRACTICE_NEXT.similar}</button>
+                  <button type="button" onClick={() => send("PRACTICE", PRACTICE_NEXT.next)} disabled={blocked || liveBlocked}>{PRACTICE_NEXT.next}</button>
                 </div>
               </div>
             )}
@@ -575,27 +642,34 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             onDrop={(e) => { e.preventDefault(); setDragging(false); if (canUpload && !blocked && !metadata) upload(e.dataTransfer.files[0]); }}
           >
             {liveAccess && (
-              <div className="guide" role="status" aria-label="Status uji AI nyata">
+              <div className="guide" role="status" aria-label={liveAccess.production ? "Status AI" : "Status uji AI nyata"}>
                 {liveAccess.consentRequired && (
                   <div>
-                    <span className="step">{liveAccess.trial ? "Ketentuan uji owner" : "Ketentuan pilot"}</span>
-                    <ul className="small">{(liveAccess.trial ? TRIAL_TERMS : PILOT_TERMS).map((t) => <li key={t}>{t}</li>)}</ul>
+                    <span className="step">{liveAccess.production ? "Ketentuan penggunaan AI" : liveAccess.trial ? "Ketentuan uji owner" : "Ketentuan pilot"}</span>
+                    <ul className="small">{(liveAccess.beta ? BETA_TERMS : liveAccess.production ? PRODUCTION_TERMS : liveAccess.trial ? TRIAL_TERMS : PILOT_TERMS).map((t) => <li key={t}>{t}</li>)}</ul>
                     <button type="button" className="primary" disabled={blocked}
                       onClick={() => api<LiveAccess>("/api/mentor/live", { method: "POST", body: "{}" }).then(setLiveAccess).catch((e: ApiErr) => setNotice(e.message))}>
-                      {liveAccess.trial ? "Saya setuju dengan ketentuan uji" : "Saya setuju dengan ketentuan pilot"}</button>
+                      {liveAccess.production ? "Saya setuju dengan ketentuan penggunaan AI" : liveAccess.trial ? "Saya setuju dengan ketentuan uji" : "Saya setuju dengan ketentuan pilot"}</button>
                   </div>
                 )}
-                {liveAccess.left && liveAccess.flows.length > 0 && (
-                  <p className="small">Tersedia: {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(", ")}. Sisa jatah bersama: {liveAccess.left.http} request API ·{" "}
-                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Gagal dan perbaikan otomatis ikut mengurangi jatah.
-                    {liveAccess.flows.includes("IMAGE") && <> <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a></>}</p>
+                {liveAccess.actions && liveAccess.flows.length > 0 && (
+                  <p className="small">AI tersedia · sisa hari ini: {liveAccess.actions.TEXT} pertanyaan · {liveAccess.actions.IMAGE} analisis gambar · {liveAccess.actions.SEARCH} pencarian berita</p>
                 )}
+                {liveAccess.left && liveAccess.flows.length > 0 && (
+                  <details className="ai-budget">
+                    <summary>AI tersedia · {liveAccess.left.http} request API tersisa</summary>
+                  <p className="small">Tersedia: {liveAccess.flows.map((f) => FLOW_TEXT[f]).join(", ")}. Sisa jatah bersama: {liveAccess.left.http} request API ·{" "}
+                    {liveAccess.left.generations} panggilan model · USD {liveAccess.left.usd.toFixed(4)}. Batas ini dipakai bersama oleh semua akun beta dan berlaku bersamaan; AI berhenti saat salah satunya tidak cukup, meskipun saldo provider masih ada. Sisa panggilan model bukan jumlah jawaban yang dijamin. Gagal dan perbaikan otomatis ikut mengurangi jatah.</p>
+                  </details>
+                )}
+                {liveAccess.flows.length > 0 && liveAccess.reason && !liveBlocked && <p className="small">{liveAccess.reason}</p>}
+                {liveAccess.left && !liveAccess.production && liveAccess.flows.includes("IMAGE") && <a href="/api/mentor/live/test-image" download="clear.png">Unduh gambar uji (clear.png)</a>}
                 {foreignImage ? (
                   <p>{liveAccess.trial
                     ? "Uji ini hanya menganalisis clear.png dan gambar dataset yang disetujui (dicocokkan dari isi gambar); gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar yang disetujui."
                     : "Preview ini hanya menganalisis gambar uji clear.png; gambar ini tidak dikirim ke OpenAI. Hapus gambar ini, lalu kirim pertanyaan teks atau pakai gambar uji."}</p>
                 ) : liveAccess.consentRequired ? null : liveAccess.flows.length === 0 ? (
-                  <p>Uji AI nyata sedang tidak tersedia: {liveAccess.reason ?? "tidak ada izin aktif."} Pesan tidak dikirim ke AI dan tidak diganti jawaban tiruan.</p>
+                  <p>{liveAccess.production ? "AI nyata sedang tidak tersedia:" : "Uji AI nyata sedang tidak tersedia:"} {liveAccess.reason ?? "tidak ada izin aktif."} Pesan tidak dikirim ke AI dan tidak diganti jawaban tiruan.</p>
                 ) : liveAccess.flows.length === 1 && liveAccess.flows[0] === "CONFIRM" ? (
                   <>
                     <span className="step">Uji konfirmasi label</span>
@@ -613,7 +687,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                     )}
                   </>
                 ) : liveBlocked ? (
-                  <p>{nextFlow === "CHART" ? "Chart historis tidak memakai AI nyata di preview ini. Pilih Belajar tanpa chart." : `Pesan seperti ini (${FLOW_TEXT[nextFlow]}) sedang tidak tersedia${liveAccess.reason ? `: ${liveAccess.reason}` : "."}`}</p>
+                  <p>{nextFlow === "CHART" && !liveAccess.production ? "Chart historis tidak memakai AI nyata di preview ini. Pilih Belajar tanpa chart." : `Pesan seperti ini (${FLOW_TEXT[nextFlow]}) sedang tidak tersedia${liveAccess.reason ? `: ${liveAccess.reason}` : "."}`}</p>
                 ) : null}
               </div>
             )}
@@ -652,8 +726,8 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                 </>
               ) : (
                 <>
-                  <button type="button" disabled aria-describedby="upload-reason" title={imageEnabled ? "Uji AI nyata saat ini tidak mencakup analisis gambar baru." : "Upload gambar belum diaktifkan."}>Upload image</button>
-                  <span id="upload-reason" className="sr-only">{imageEnabled ? "Uji AI nyata saat ini tidak mencakup analisis gambar baru." : "Upload gambar belum diaktifkan di server ini."}</span>
+                  <button type="button" disabled aria-describedby="upload-reason" title={imageEnabled ? liveAccess?.reason ?? "Analisis gambar baru sedang tidak tersedia." : "Upload gambar belum diaktifkan."}>Upload image</button>
+                  <span id="upload-reason" className="sr-only">{imageEnabled ? liveAccess?.reason ?? "Analisis gambar baru sedang tidak tersedia." : "Upload gambar belum diaktifkan di server ini."}</span>
                 </>
               )}
               {hasTurns && <Toggle open={modeOpen} onToggle={() => setPanel(modeOpen ? null : "mode")} controls="mode-panel" disabled={metadata} label={`Pilih mode, aktif: ${MODE_NAME[s!.mode]}`}>
@@ -679,20 +753,18 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
   );
 }
 
-const SHORT = "(max-width: 1023px) and (max-height: 719px)";
-const onShortChange = (cb: () => void) => { const q = matchMedia(SHORT); q.addEventListener("change", cb); return () => q.removeEventListener("change", cb); };
 
 function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, image }: { t: Turn; hub: boolean; retry: TurnReq | null; onRetry: (r: TurnReq) => void; onSnapshot: (id:string)=>void; busy: boolean; hideFollowUp: boolean; image?: ImageView }) {
   const c = t.envelope?.content;
   const context=t.envelope?.contexts.find(c=>c.source_type==="PLATFORM_DATA");
   const imageCtx = imageOf(t);
+  const newsLabels:Partial<Record<string,string>>={SUMMARY:"Kesimpulan dan fakta dari sumber",INTERPRETATION:"Kemungkinan kaitan dengan harga"};
   const labels={SUMMARY:"Ringkasan",OBSERVATION:"Observasi",INTERPRETATION:"Interpretasi",SCENARIO:"Skenario",INVALIDATION:"Invalidation",LEARNING_NOTE:"Catatan belajar",FEEDBACK:"Feedback"};
   return (
     <>
       <div className="msg user">
         {imageCtx && image && (image.attachment.available
-          // eslint-disable-next-line @next/next/no-img-element -- private, session-checked route
-          ? <img src={contentUrl(image.snapshot_id)} alt="Gambar chart yang dikirim" className="thumb small-thumb" />
+          ? <ZoomImage src={contentUrl(image.snapshot_id)} alt="Gambar chart yang dikirim" label="Perbesar gambar riwayat" className="thumb small-thumb" />
           : <UnavailableNote att={image.attachment} />)}
         {t.user_message || <em>{ACTION_LABEL[t.action]}</em>}
       </div>
@@ -715,9 +787,20 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
             {c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
           </div>
           {context && <p className="small muted">Market time: {context.market_time} · UTC</p>}
-          {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx) && <strong className="small">{labels[sec.kind]}</strong>}<p>{sec.text}</p></div>)}
+          {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx || t.envelope?.news) && <strong className="small">{(t.envelope?.news && newsLabels[sec.kind]) || labels[sec.kind]}</strong>}<SectionText text={sec.text} />
+            {t.envelope?.news && sec.evidence_refs.length > 0 && <p className="small muted">Sumber: {sec.evidence_refs.map((r) => r.replace("news:", "")).join(", ")}</p>}</div>)}
           {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} />}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
+          {t.envelope?.news && <details open><summary>{t.envelope.news.eventDay ? `Kejadian ${t.envelope.news.eventDay.date} · dicari ${t.envelope.news.candleTime} UTC` : t.envelope.news.latestHours ? `Berita terbaru · dicari ${t.envelope.news.candleTime} UTC · jendela ${t.envelope.news.latestHours} jam terakhir` : `Hasil pencarian berita · waktu candle ${t.envelope.news.candleTime} UTC`} · estimasi biaya pencarian ${t.envelope.news.searchUsd.toFixed(3)}{t.envelope.news.cached ? " (cache)" : ""}</summary>
+            <p className="small muted">{t.envelope.news.timeBasis === "image_reading" ? "Waktu diambil dari pembacaan label gambar yang belum dikonfirmasi. " : ""}{t.envelope.news.assumedYear ? `Tahun ${t.envelope.news.assumedYear} diasumsikan karena pesan tidak menyebut tahun. ` : ""}{t.envelope.news.zoneAssumed ? "“Hari ini” dibaca menurut Asia/Jakarta karena pesan tidak menyebut zona. " : ""}Tanggal halaman dapat berarti publikasi atau perubahan. Waktu kejadian dan publikasi pasti belum terverifikasi{t.envelope.news.latestHours ? "." : "; tautan ini tidak membuktikan penyebab candle."}</p>
+            {/* Plain text only (cleaned again for rows stored before the D-94 smoke fixes); a time without a zone is never "before the candle". */}
+            <ol>{t.envelope.news.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{cleanText(source.title)}</a>
+              {source.pageDate && <> · tanggal halaman: {source.pageDate}{zonedTime(source.pageDate) ? "" : " (zona waktu tidak disebut)"}</>}
+              {t.envelope?.news?.latestHours ? "" : source.beforeCandle && zonedTime(source.pageDate) ? " · timestamp halaman sebelum candle" : " · belum terbukti tersedia saat candle"}
+              {source.timeUnverified ? " · waktu publikasi belum terverifikasi" : source.timeUnknown ? " · tanpa tanggal, tidak dipakai di ringkasan" : source.relevant === false && " · halaman umum atau di luar waktu, tidak dipakai di ringkasan"}
+              {source.description && <p className="small">Cuplikan indeks: {cleanText(source.description)}</p>}</li>)}</ol>
+            <p className="small muted">Pencarian oleh <a href="https://brave.com/search/api/" target="_blank" rel="noopener noreferrer">Brave Search API</a>.</p>
+          </details>}
           {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
           {c.follow_up && !hideFollowUp && <p className="follow">{c.follow_up}</p>}
         </div>

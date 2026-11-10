@@ -6,7 +6,7 @@ User dapat melihat chart tetapi sering tidak tahu bukti apa yang perlu diperiksa
 
 Produk adalah mentor pembelajaran trading di dalam workspace chart existing. Ia membantu user mengamati bukti, menjelaskan konsep, menguji reasoning, dan memahami ketidakpastian. Keberhasilan diukur dari kualitas belajar dan konsistensi konteks, bukan profit, win rate atau akurasi prediksi harga.
 
-Persona meliputi user baru, user yang menguasai sebagian topik, dan user lebih tua yang membutuhkan teks serta kontrol nyaman. Tidak ada kewajiban memilih Beginner/Intermediate/Advanced. Preferensi cara menjelaskan terpisah dari kemampuan yang disimpulkan.
+Persona meliputi user baru, user yang menguasai sebagian topik, dan user lebih tua yang membutuhkan teks serta kontrol nyaman. Tidak ada kewajiban memilih level. D-80 menambah pilihan Beginner/Intermediate/Expert di Custom Rules untuk kedalaman awal, dengan default ramah pemula; tidak ada kenaikan level otomatis atau klaim kemampuan dari pilihan tersebut. Preferensi cara menjelaskan terpisah dari kemampuan yang disimpulkan.
 
 ## 2. Posisi terhadap proyek lain
 - VSignal: menghasilkan analisis/signal melalui engine tersendiri.
@@ -36,6 +36,7 @@ Integrasi VSignal adalah expansion dan tidak menjadi prasyarat MVP.
 | FR-11 | Pin dan compare | Pin adalah chart pembanding; active chart tetap mengikuti tab; dua sumber tidak dicampur | TA4 |
 | FR-12 | History dan retry | Conversation milik user; refresh memulihkan pesan tervalidasi; retry tidak membuat dua pesan atau menghapus input | TA1 |
 | FR-13 | Pemisahan sumber | Active chart data / Historical chart data / Uploaded image tampil jujur; text-only tidak punya chip palsu | TA1–TA4 |
+| FR-14 | Berita sesuai pertanyaan | Pencarian hanya untuk pertanyaan fakta eksternal terkait pergerakan; sumber aktual dan batas waktu/kausalitas tampil; tanpa feed | D-94 |
 
 ## 5. Custom Rules
 Nama kontrol pada UI tetap **Custom Rules**, dengan judul panel “Preferensi Mentor”.
@@ -49,7 +50,7 @@ Default dan precedence ada di MENTOR-CONTRACT.md. Tidak ada pilihan aggressive r
 ## 6. Scope topik
 Fundamental trading, struktur market, candlestick, support/resistance, indikator, risk management, psikologi, penjelasan strategi, review reasoning dan chart.
 Contoh risk-reward matematis hipotetis boleh; instruksi trading personal untuk akun user, entry/TP/SL sebagai signal, eksekusi broker dan janji hasil tidak termasuk.
-News terkini, pajak, personal finance, stock fundamental dan pencarian web otomatis tidak termasuk MVP.
+Pajak, personal finance dan stock fundamental tidak termasuk MVP. D-94 menambahkan pencarian berita terpicu pertanyaan terkait pergerakan pasar, dengan batas pada [spesifikasi D-94](phases/NEWS-SEARCH.md); feed permanen dan pencarian otomatis tetap tidak termasuk.
 
 ## 7. Non-goals
 Tidak membangun website trading baru, engine VSignal kedua, prediksi ML sendiri, broker/MT5 integration, real-time price infrastructure, strategi profit otomatis, fine-tuning, voice, lesson catalog besar, adaptive scoring atau knowledge-gap memory lintas chat.

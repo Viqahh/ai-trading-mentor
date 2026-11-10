@@ -3,6 +3,7 @@
 // (draft, images, observations and resolutions come back from GET conversation, so a refresh restores them).
 import type { ContextSelector, ImageObservation, ImageTurnInfo } from "../contracts/context";
 import type { MetadataConflict } from "../contracts/turn";
+import { useRef } from "react";
 
 export type Att = {
   attachment_id: string; status: "DRAFT" | "SENT" | "EXPIRED" | "DELETED"; mime: string; byte_size: number; width: number; height: number;
@@ -39,6 +40,36 @@ export function metadataText(img: ImageView): string {
   return `symbol ${one("symbol")} · timeframe ${one("timeframe")}`;
 }
 
+/** What the reading saw for symbol/timeframe (never confirmed by itself) and what it could not read. */
+export function readingText(observation: { payload: ImageObservation } | null): string[] {
+  if (!observation) return [];
+  const o = observation.payload;
+  const read = [o.symbol_label, o.timeframe_label].map((id) => o.readable_labels.find((l) => l.id === id)?.text).filter(Boolean);
+  return [read.length ? `Terbaca di gambar (belum dikonfirmasi): ${read.join(" · ")}` : "Symbol/timeframe tidak terbaca di gambar",
+    ...(o.uncertainties.length ? [`Belum diketahui: ${o.uncertainties.join(" ")}`] : [])];
+}
+
+/**
+ * Thumbnail that opens the same image larger in a native modal <dialog> (Escape closes, focus returns to the thumbnail).
+ * Only shows the already-loaded image: no upload and no model call. Helps the user check legibility, not the observer.
+ */
+export function ZoomImage({ src, alt, label, className }: { src: string; alt: string; label: string; className: string }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" className="zoom-thumb" aria-label={label} onClick={() => ref.current?.showModal()}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- private, session-checked route; not optimizable */}
+        <img src={src} alt={alt} className={className} />
+      </button>
+      <dialog ref={ref} className="zoom" aria-label={alt} onClick={(e) => { if (e.target === e.currentTarget) ref.current?.close(); }}>
+        <button type="button" className="zoom-close" onClick={() => ref.current?.close()}>Tutup</button>
+        {/* eslint-disable-next-line @next/next/no-img-element -- same private route as the thumbnail */}
+        <img src={src} alt="" />
+      </dialog>
+    </>
+  );
+}
+
 export function UnavailableNote({ att }: { att: Att }) {
   return <span className="chip small warn-chip">{att.status === "DELETED" ? "Gambar dihapus" : "Gambar kedaluwarsa"} · tidak bisa dianalisis lagi</span>;
 }
@@ -49,8 +80,7 @@ export function DraftPreview({ att, claims, setClaims, onRemove, busy, removeRef
 }) {
   return (
     <div className="image-draft" aria-label="Gambar siap dikirim">
-      {/* eslint-disable-next-line @next/next/no-img-element -- private, session-checked route; not optimizable */}
-      <img src={contentUrl(att.attachment_id)} alt="Pratinjau gambar chart yang diunggah" className="thumb" />
+      <ZoomImage src={contentUrl(att.attachment_id)} alt="Pratinjau gambar chart yang diunggah" label="Perbesar pratinjau gambar" className="thumb" />
       <div className="image-meta">
         <span className="chip small">Belum dianalisis</span>
         <span className="small muted">{kb(att.byte_size)} · {att.width}×{att.height}px</span>
@@ -94,8 +124,7 @@ export function ActiveImage({ img, observation, sent, selected, setSelected, onS
     <div className="image-active" aria-label="Gambar yang dipakai">
       <div className="image-strip">
         {img.attachment.available
-          // eslint-disable-next-line @next/next/no-img-element -- private, session-checked route
-          ? <img src={contentUrl(img.snapshot_id)} alt="Gambar chart yang sedang dipakai" className="thumb small-thumb" />
+          ? <ZoomImage src={contentUrl(img.snapshot_id)} alt="Gambar chart yang sedang dipakai" label="Perbesar gambar yang dipakai" className="thumb small-thumb" />
           : <UnavailableNote att={img.attachment} />}
         <div className="image-status">
           <span className="chip small">Uploaded image · bukan data live</span>
@@ -109,6 +138,7 @@ export function ActiveImage({ img, observation, sent, selected, setSelected, onS
       {open === "detail" && (
         <div id="image-detail" className="disclosure-panel">
           <p className="small muted">{metadataText(img)} · diunggah {when(img.attachment.created_at)} (bukan tanggal chart)</p>
+          {readingText(observation).map((t) => <p key={t} className="small muted">{t}</p>)}
           {!img.price_confirmable && <p className="small muted" role="note">{QUALITATIVE_NOTE}</p>}
           <button type="button" onClick={onStop} disabled={busy}>Belajar tanpa gambar</button>
         </div>

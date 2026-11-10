@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 process.loadEnvFile(".env.local");
 const PASSWORD = process.env.DEV_USER_PASSWORD!;
@@ -15,11 +15,11 @@ async function login(page: Page, email = process.env.DEV_USER_A_EMAIL!) {
   await initialized;
   // The login page has the same h1; wait for the workspace itself (URL + mentor panel) so the session cookie exists.
   await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
-  await expect(page.getByRole("complementary", { name: "AI Trading Mentor" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Mentor", exact: true })).toBeVisible();
   // SSR visibility is not input readiness: wait for client initialization and any snapshot restore.
-  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeEnabled();
 }
-const panel = (page: Page) => page.getByRole("complementary", { name: "AI Trading Mentor" });
+const panel = (page: Page) => page.getByRole("complementary", { name: "Mentor", exact: true });
 
 test("signed-out: pages redirect to login, API returns 401", async ({ page, request }) => {
   await page.goto("/");
@@ -46,7 +46,7 @@ test("guide: one question, assessed answer, explain directly; refresh restores h
   await expect(guide.locator("p")).toHaveText(/\?$/);
   await page.getByLabel("Pesan").fill("Wick tidak bertahan sampai close");
   await page.getByRole("button", { name: "Kirim" }).click();
-  await expect(page.getByText("Sebagian tepat", { exact: true })).toBeVisible();
+  await expect(page.getByText("Tepat", { exact: true })).toBeVisible(); // test double: CORRECT (D-78: only CORRECT advances)
   await expect(guide.getByText("Langkah 2")).toBeVisible();
   await guide.getByRole("button", { name: "Jelaskan saja" }).click();
   await expect(page.getByLabel("Pertanyaan aktif")).toHaveCount(0);
@@ -218,7 +218,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { 
   });
 }
 
-test("U08 regression 390x844: long history, reload while PENDING, long polled answer stays reachable in the pane", async ({ page }) => {
+test("U08 regression 390x844: long history, reload while PENDING, long polled answer stays readable inside its scrolling card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   for (let i = 1; i <= 6; i++) {
@@ -231,20 +231,26 @@ test("U08 regression 390x844: long history, reload while PENDING, long polled an
   await page.waitForTimeout(400); // request reached the server (test provider takes 5 s)
   await page.reload();
   await expect(page.getByText("Sedang diproses…")).toBeVisible();
-  // Page offset after reload (Playwright action scrolling + browser restore); the app must not change it.
+  // Read earlier history while polling: the app must not jump away from the reader's position.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const pageY = await page.evaluate(() => window.scrollY);
   const end = page.getByText(/AKHIR JAWABAN PANJANG/);
   await expect(end).toBeVisible({ timeout: 10_000 }); // PENDING → COMPLETED via polling, turns.length unchanged
   await page.waitForTimeout(300);
-  // The test never scrolls the page: the composer must already be visible and the answer's end reachable inside the pane.
+  // D-83: page and chat scrolling are independent; a long answer stays inside the chat card.
   expect(await page.evaluate(() => window.scrollY)).toBe(pageY);
-  await expect(page.getByLabel("Pesan")).toBeInViewport();
-  const pane = await page.evaluate(() => {
-    const c = document.querySelector(".conversation")!;
-    return { atBottom: c.scrollTop + c.clientHeight >= c.scrollHeight - 2, scrollable: c.scrollHeight > c.clientHeight };
-  });
-  expect(pane).toEqual({ atBottom: true, scrollable: true });
+  const pane = await page.locator(".conversation").evaluate(c => ({
+    height: c.clientHeight, content: c.scrollHeight, font: parseFloat(getComputedStyle(c).fontSize),
+  }));
+  expect(pane.content).toBeGreaterThan(pane.height);
+  expect(pane.height).toBeGreaterThanOrEqual(360);
+  expect(pane.height).toBeLessThanOrEqual(600);
+  expect(pane.font).toBeGreaterThanOrEqual(17);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(844);
+  await end.scrollIntoViewIfNeeded();
   await expect(end).toBeInViewport();
+  await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
+  await expect(page.getByLabel("Pesan")).toBeInViewport();
 });
 
 test("active guide and quota error: chat retains space at 1024x768", async ({ page }) => {
@@ -279,7 +285,7 @@ test("active guide and quota error: chat retains space at 1024x768", async ({ pa
 });
 
 test('TA2 historical chart: explain, refresh, guide binding restore and exit',async({page})=>{
-  await login(page);await page.getByRole('button',{name:'Muat chart historis'}).click();
+  await login(page);await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
   await expect(page.locator('.historical-canvas canvas').first()).toBeVisible();
   await panel(page).getByRole('button',{name:'Explain Chart',exact:true}).click();
   await expect(panel(page).getByText('Observasi',{exact:true})).toBeVisible();
@@ -318,7 +324,7 @@ const openModes = async (page: Page) => {
 const freshConversation = async (page: Page) => {
   await page.evaluate(() => localStorage.removeItem("mentor.conversation"));
   await page.reload();
-  await expect(page.getByRole("button", { name: "Muat chart historis", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeEnabled();
 };
 
 test("default demo Guide: five distinct questions, automatic completion, refresh and Keluar", async ({ page }) => {
@@ -527,6 +533,19 @@ test("TA3 image: keyboard upload → preview → remove → drag-drop → send; 
   await expect(page.getByRole("button", { name: "Hapus gambar" })).toBeFocused();
   expect(turnPosts).toHaveLength(0); // upload only stores a draft
 
+  // D-93 zoom before Send: native modal, Escape closes, focus returns; nothing is uploaded or analysed.
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() !== "GET") posts.push(r.url()); });
+  const zoomDraft = page.getByRole("button", { name: "Perbesar pratinjau gambar" });
+  await zoomDraft.click();
+  const zoom = page.getByRole("dialog", { name: "Pratinjau gambar chart yang diunggah" });
+  await expect(zoom).toBeVisible();
+  await expect(zoom.getByRole("button", { name: "Tutup" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(zoom).toBeHidden();
+  await expect(zoomDraft).toBeFocused();
+  expect(posts).toEqual([]);
+
   await page.getByRole("button", { name: "Hapus gambar" }).click();
   await expect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Upload image" })).toBeFocused();
@@ -553,7 +572,18 @@ test("TA3 image: keyboard upload → preview → remove → drag-drop → send; 
   await expect(page.getByText("Uploaded image · bukan data live").first()).toBeVisible();
   await page.getByRole("button", { name: "Detail gambar" }).click();
   await expect(page.getByText(/symbol tidak diketahui · timeframe tidak diketahui/)).toBeVisible();
+  await expect(page.getByText("Terbaca di gambar (belum dikonfirmasi): BTCUSDT · 1h")).toBeVisible();
   await expect(page.getByAltText("Gambar chart yang dikirim")).toBeVisible();
+  // D-93 zoom after Send: the close button and Escape both return focus; no POST (no re-upload, no model call).
+  const sentPosts = posts.length;
+  const zoomSent = page.getByRole("button", { name: "Perbesar gambar riwayat" });
+  await zoomSent.click();
+  const big = page.getByRole("dialog", { name: "Gambar chart yang dikirim" });
+  await expect(big.locator("img")).toBeVisible();
+  await big.getByRole("button", { name: "Tutup" }).click();
+  await expect(big).toBeHidden();
+  await expect(zoomSent).toBeFocused();
+  expect(posts.length).toBe(sentPosts);
 
   await page.reload();
   await expect(page.getByAltText("Gambar chart yang dikirim")).toBeVisible();
@@ -641,6 +671,12 @@ test("TA3 image: reload mid-turn → bounded polling shows the image answer; 390
   await page.reload();
   await expect(page.getByText("Sedang diproses…")).toBeVisible();
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible({ timeout: 15_000 });
+  // D-83: a restored image answer stays inside the chat card; page scroll reaches its composer.
+  const reading = await page.locator(".conversation").evaluate(e => ({ height: e.clientHeight, content: e.scrollHeight, font: parseFloat(getComputedStyle(e).fontSize) }));
+  expect(reading.height).toBeGreaterThanOrEqual(360);
+  expect(reading.height).toBeLessThanOrEqual(600);
+  expect(reading.font).toBeGreaterThanOrEqual(17);
+  await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Pesan")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
@@ -826,8 +862,8 @@ test("UAT: Mode, Detail gambar and Periksa label are visible operable controls; 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.getByLabel("Pesan").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Pesan")).toBeInViewport();
-  // Not-yet-available TA4 controls explain themselves visibly instead of looking usable.
-  await expect(panel(page).getByText("Pin & Compare · belum tersedia (TA4)")).toBeVisible();
+  // Internal roadmap labels (TA4) are not shown to users.
+  await expect(panel(page).getByText(/TA4/)).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------- Codex review c1a6c29: two confirmation guards
@@ -1048,9 +1084,13 @@ test("D-68: the waiting message follows the real stage — reading the image unt
     return r.fulfill({ response: res });
   });
   await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  // The answer can only render after the held POST is released; wait for that instead of racing the 4.5 s hold
+  // against the assertion timeout (CI 40660447260 / 40712984855: hold + a 2.6 s conversation refetch > 5 s).
+  const held = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/turns"));
   await page.getByRole("button", { name: "Kirim" }).click();
   await expect(page.getByText("Membaca gambar…")).toBeVisible();
   await expect(page.getByText("Gambar sudah dibaca. Menyusun jawaban…")).toBeVisible();
+  await held;
   await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
   await page.getByLabel("Pesan").fill("Lalu?");
   await page.getByRole("button", { name: "Kirim" }).click();
@@ -1117,4 +1157,167 @@ test("owner trial UI: permitted dataset image analysed qualitatively, metadata c
   await access({ flows: [], conversationId: null, reason: "Jatah uji AI nyata untuk analisis gambar baru sudah habis. App tidak beralih ke provider tiruan.", trial: true });
   await page.reload();
   await expect(card).toContainText("Uji AI nyata sedang tidak tersedia: Jatah uji AI nyata untuk analisis gambar baru sudah habis.");
+});
+
+test("conversation menu: new conversation clears chart, history reopens it, another account cannot list it", async ({ page }) => {
+  await login(page);
+  const first = await page.evaluate(() => localStorage.getItem("mentor.conversation"));
+  expect(first).toBeTruthy();
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
+  await page.getByRole("button", { name: "Explain Chart", exact: true }).click();
+  await expect(page.getByText("Observasi", { exact: true }).first()).toBeVisible();
+  await page.getByLabel("Menu akun").click();
+  await page.getByRole("button", { name: "Percakapan baru", exact: true }).click();
+  await expect(page).toHaveURL(/\/\?c=[0-9a-f-]+$/);
+  await expect(page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true })).toBeEnabled();
+  const second = await page.evaluate(() => localStorage.getItem("mentor.conversation"));
+  expect(second).not.toBe(first);
+  await expect(page.getByText("Belajar konsep · tanpa chart", { exact: true }).first()).toBeVisible();
+  const listed = await (await page.request.get("/api/mentor/conversations")).json();
+  expect(listed.conversations.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining([first, second]));
+  await page.getByLabel("Menu akun").click();
+  await page.getByLabel("Buka percakapan").selectOption(first!);
+  await expect(page).toHaveURL(new RegExp(`c=${first}`));
+  await expect(page.getByText("WETH/USDC · 1h · Historical chart data", { exact: true }).first()).toBeVisible();
+  await page.context().clearCookies();
+  await page.evaluate(() => localStorage.clear());
+  await login(page, process.env.DEV_USER_B_EMAIL!);
+  const other = await (await page.request.get("/api/mentor/conversations")).json();
+  expect(other.conversations.some((c: { id: string }) => [first, second].includes(c.id))).toBe(false);
+  expect((await page.request.get(`/api/mentor/conversations/${first}`)).status()).toBe(404);
+});
+
+// ---------------------------------------------------------------- D-89 Practice label/continuation, structured Check (test provider = mock)
+const turnPosts = (page: Page) => {
+  const bodies: { action: string; message: string; contexts: { source_type: string; snapshot_id?: string }[] }[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/turns$/.test(new URL(r.url()).pathname)) bodies.push(r.postDataJSON()); });
+  return bodies;
+};
+const PQ = "Jika close kembali di bawah area, apa artinya untuk ide breakout?";
+const SIMILAR_Q = "Soal serupa: jika close kembali di atas area setelah breakdown, apa artinya untuk ide breakdown?";
+const NEXT_Q = "Latihan berikutnya: mengapa satu candle close belum cukup sebagai konfirmasi?";
+async function practiceToDone(page: Page, card = page.getByLabel("Pertanyaan aktif")) {
+  await expect(card.locator(".step")).toHaveText("Soal latihan"); // not "Langkah 1": Practice is not a Guide step
+  await page.getByLabel("Pesan").fill("Breakout melemah karena harga kembali ke bawah area.");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByLabel("Lanjutkan latihan")).toBeVisible();
+}
+
+test("D-89 Practice: own label; after grading two choices, no AI call until a click; one click = one PRACTICE turn with its own question", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  const posts = turnPosts(page);
+  await panel(page).getByRole("button", { name: "Practice", exact: true }).click(); // choosing the mode starts the exercise
+  const card = page.getByLabel("Pertanyaan aktif");
+  await expect(card.locator("p")).toHaveText(PQ);
+  await practiceToDone(page, card);
+  const next = page.getByLabel("Lanjutkan latihan");
+  await expect(next.getByRole("button")).toHaveText(["Coba soal serupa", "Latihan berikutnya"]);
+  await page.waitForTimeout(500); // the choices are on screen: still only the two sends so far
+  expect(posts.map((p) => p.action)).toEqual(["PRACTICE", "ASK"]);
+  await next.getByRole("button", { name: "Coba soal serupa" }).dblclick(); // a double click is one turn
+  await expect(card.locator("p")).toHaveText(SIMILAR_Q); // the mock answers from the compiled rule: the choice reached the prompt
+  expect(posts.slice(2)).toEqual([expect.objectContaining({ action: "PRACTICE", message: "Coba soal serupa" })]);
+  await expect(next).toHaveCount(0);
+  await practiceToDone(page, card);
+  await page.getByLabel("Lanjutkan latihan").getByRole("button", { name: "Latihan berikutnya" }).click();
+  await expect(card.locator("p")).toHaveText(NEXT_Q);
+  expect(posts.slice(4)).toEqual([expect.objectContaining({ action: "PRACTICE", message: "Latihan berikutnya" })]);
+});
+
+test("D-89 Practice continuation: a failed click keeps history and the typed draft, is not resent, and the choices stay", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  await panel(page).getByRole("button", { name: "Practice", exact: true }).click();
+  await practiceToDone(page);
+  const messages = await page.locator(".conversation .msg").count();
+  await page.getByLabel("Pesan").fill("draft saya belum dikirim");
+  let calls = 0;
+  await page.route("**/turns", (r) => { if (r.request().method() !== "POST") return r.continue(); calls++; return r.fulfill({ status: 503, contentType: "application/json",
+    body: JSON.stringify({ code: "PROVIDER_UNAVAILABLE", message: "Mentor sedang tidak tersedia.", retryable: true }) }); });
+  await page.getByLabel("Lanjutkan latihan").getByRole("button", { name: "Coba soal serupa" }).click();
+  await expect(page.getByRole("button", { name: "Coba lagi" })).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(calls).toBe(1); // no automatic resend
+  await expect(page.getByLabel("Pesan")).toHaveValue("draft saya belum dikirim");
+  expect(await page.locator(".conversation .msg:not(.error)").count()).toBeGreaterThanOrEqual(messages);
+  await expect(page.getByLabel("Lanjutkan latihan")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+});
+
+test("D-89 continuation keeps the chart binding; the choices never follow a Check feedback or a Guide step", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  const posts = turnPosts(page);
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
+  await expect(page.locator(".historical")).toBeVisible();
+  await panel(page).getByRole("button", { name: "Practice", exact: true }).click();
+  await practiceToDone(page);
+  await page.getByLabel("Lanjutkan latihan").getByRole("button", { name: "Latihan berikutnya" }).click();
+  await expect(page.getByLabel("Pertanyaan aktif").locator("p")).toHaveText(NEXT_Q);
+  const ctx = posts.map((p) => p.contexts?.[0]);
+  expect(ctx.map((c) => c?.source_type)).toEqual(["PLATFORM_DATA", "PLATFORM_DATA", "PLATFORM_DATA"]); // the example chart stays the context
+  expect(new Set(ctx.map((c) => c?.snapshot_id)).size).toBe(1);
+
+  await freshConversation(page);
+  await panel(page).getByRole("button", { name: "Check My Analysis" }).click();
+  await expect(page.getByLabel("Pertanyaan aktif").locator(".step")).toHaveText("Analisis untuk diperiksa");
+  await page.getByLabel("Pesan").fill("BTC pasti naik karena RSI oversold dan harga di atas support.");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByRole("heading", { name: "Yang perlu diperbaiki" })).toBeVisible();
+  await expect(page.getByLabel("Lanjutkan latihan")).toHaveCount(0);
+
+  await freshConversation(page);
+  await panel(page).getByRole("button", { name: "Guide Me", exact: true }).click();
+  await expect(page.getByLabel("Pertanyaan aktif").locator(".step")).toHaveText("Langkah 1");
+  await page.getByLabel("Pesan").fill("wick sempat dicapai, close harga akhir");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  await expect(page.getByLabel("Pertanyaan aktif").locator(".step")).toHaveText("Langkah 2");
+  await expect(page.getByLabel("Lanjutkan latihan")).toHaveCount(0);
+});
+
+test("D-89 Check feedback renders as labelled blocks with a list (desktop and mobile)", async ({ page }) => {
+  await login(page);
+  await freshConversation(page);
+  await panel(page).getByRole("button", { name: "Check My Analysis" }).click();
+  await page.getByLabel("Pesan").fill("BTC pasti naik karena RSI oversold dan harga di atas support.");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  const answer = page.locator(".msg.ai").last();
+  await expect(answer.getByRole("heading")).toHaveText(["Yang tepat", "Yang perlu diperbaiki", "Contoh perbaikan"]);
+  await expect(answer.locator(".feedback-block").nth(1).getByRole("listitem")).toHaveText(["kata 'pasti' terlalu kuat", "bukti pantulan belum disebut"]);
+  await expect(answer).not.toContainText("Yang tepat:"); // the label became a heading, not text
+  await page.setViewportSize({ width: 390, height: 844 });
+  await answer.scrollIntoViewIfNeeded();
+  await expect(answer.getByRole("heading", { name: "Contoh perbaikan" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+// ---------------------------------------------------------------- D-91 historical snapshot route vs image snapshots (HTTP, test provider)
+test("D-91 GET /api/mentor/snapshots: own historical 200, own image snapshot 404 (was 500), another account and bad ids 404 without data; image still opens", async ({ page, browser }) => {
+  await login(page);
+  await freshConversation(page);
+  const created = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/mentor/snapshots");
+  await page.getByRole("button", { name: "Contoh chart untuk belajar", exact: true }).click();
+  const hist = (await (await created).json()).context.snapshot_id as string;
+  await page.getByRole("button", { name: "Chart TradingView" }).click(); // back to the widget: the next send carries the image, not the chart
+  await pickFile(page, await imagePng(77));
+  const sent = page.waitForResponse((r) => r.request().method() === "POST" && /\/turns$/.test(new URL(r.url()).pathname));
+  await page.getByLabel("Pesan").fill("Apa yang terlihat?");
+  await page.getByRole("button", { name: "Kirim" }).click();
+  const img = ((await (await sent).request().postDataJSON()).contexts[0]).attachment_id as string;
+  await expect(page.getByText("[TEST PROVIDER] Pembacaan gambar: candle terakhir lebih tinggi.")).toBeVisible();
+  const get = async (p: Page, id: string) => { const r = await p.request.get(`/api/mentor/snapshots/${id}`); return { status: r.status(), body: await r.text() }; };
+  expect((await get(page, hist)).status).toBe(200);
+  const own = await get(page, img);
+  expect([own.status, JSON.parse(own.body).code]).toEqual([404, "NOT_FOUND"]);
+  const content = await page.request.get(`/api/mentor/attachments/${img}/content`);
+  expect([content.status(), content.headers()["content-type"]]).toEqual([200, "image/png"]); // the image's own route still works
+  const b = await (await browser.newContext()).newPage();
+  await login(b, process.env.DEV_USER_B_EMAIL!);
+  const random = await get(b, crypto.randomUUID());
+  for (const id of [hist, img, "not-a-uuid"]) {
+    const r = await get(b, id);
+    expect([r.status, r.body.length]).toEqual([404, random.body.length]); // same neutral answer as a random id
+    expect(r.body).not.toContain(id);
+  }
 });

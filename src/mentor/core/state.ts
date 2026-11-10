@@ -84,7 +84,7 @@ export function deterministicOutcome(state: LearningState, action: Action): Outc
         status: "NEEDS_CONTEXT",
         content: note(
           "EXPLAIN_CHART",
-          "Belum ada snapshot chart yang dipilih. Muat chart historis, atau tanyakan konsep yang ingin kamu pahami.",
+          "Belum ada chart untuk dijelaskan. Mentor tidak membaca widget TradingView; unggah screenshot chart, buka “Contoh chart untuk belajar”, atau tanyakan konsep yang ingin kamu pahami.",
         ),
         next: {
           mode: "EXPLAIN_CHART",
@@ -115,9 +115,12 @@ export function deterministicOutcome(state: LearningState, action: Action): Outc
 export function allowedIntents(state: LearningState, rawAction: Action): TurnIntent[] {
   const action = effectiveAction(state, rawAction);
   const base: TurnIntent[] = ["OUT_OF_SCOPE", "NEEDS_CLARIFICATION"];
-  if (action === "ASK") return isAwaiting(state) ? ["ANSWER_TO_PENDING", "NEW_QUESTION", ...base] : ["NEW_QUESTION", ...base];
+  if (action === "ASK") return isAwaiting(state) ? ["ANSWER_TO_PENDING", "HELP_WITH_PENDING", "NEW_QUESTION", ...base] : ["NEW_QUESTION", ...base];
   if (action === "CHECK_ANALYSIS") return ["ANSWER_TO_PENDING", ...base];
-  return ["NEW_QUESTION", ...base]; // GUIDE_ME, PRACTICE, EXPLAIN_DIRECTLY
+  // "Jelaskan saja" on a waiting question answers it; a clarification there kept the question and withheld the answer
+  // (D-88, Production ba42a2e8: two presses only repeated "belum ada data").
+  if (action === "EXPLAIN_DIRECTLY" && state.pending) return ["NEW_QUESTION", "OUT_OF_SCOPE"];
+  return ["NEW_QUESTION", ...base]; // GUIDE_ME, PRACTICE, EXPLAIN_DIRECTLY without a waiting question
 }
 
 const countQuestions = (s: string | null) => (s ? (s.match(/\?/g) ?? []).length : 0);
@@ -210,6 +213,13 @@ export function applyDraft(
     });
 
   // action === "ASK"
+  if (d.turn_intent === "HELP_WITH_PENDING") {
+    // Stuck on the waiting question: same mode and step, ungraded; the follow_up (the same question or a simpler form of it)
+    // becomes the active question so the next reply is graded against what was asked last.
+    const bad = oneQuestion();
+    if (bad) return bad;
+    return done("COMPLETED", state.mode, { ...state, pending: { ...state.pending!, question: d.follow_up! } });
+  }
   if (d.turn_intent === "NEW_QUESTION")
     // Off-topic question during a guide: answer as QUESTION, suspend pending (not graded).
     return done("COMPLETED", "QUESTION", {
@@ -237,7 +247,13 @@ export function applyDraft(
       suspended_pending: state.suspended_pending,
     });
   }
-  // GUIDE: next step only for exactly one question, else complete.
+  // GUIDE: a PARTIAL/INCORRECT answer stays on this step with one completing question (D-78; it used to advance the step).
+  if (d.assessment !== "CORRECT") {
+    if (countQuestions(d.follow_up) !== 1)
+      return { ok: false, errors: ["Guide: jawaban PARTIAL/INCORRECT tetap di langkah yang sama; follow_up wajib tepat satu pertanyaan yang melengkapi tujuan pertanyaan itu"] };
+    return done("COMPLETED", "GUIDE", { ...state, mode: "GUIDE", learning_state: "AWAITING_ANSWER", pending: { ...p, question: d.follow_up! } });
+  }
+  // CORRECT: next step only for exactly one question, else complete.
   if (d.follow_up !== null && countQuestions(d.follow_up) !== 1)
     return { ok: false, errors: ["Guide: follow_up langkah berikutnya wajib tepat satu pertanyaan, atau null untuk selesai"] };
   return done(

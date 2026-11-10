@@ -12,6 +12,8 @@ export const FOCUS_TOPICS = [
 export const Preferences = z
   .object({
     schema_version: z.literal(1),
+    // Optional for existing immutable preference revisions; no level means beginner.
+    learning_level: z.enum(["beginner", "intermediate", "expert"]).optional(),
     explanation_style: z.enum(["simple", "balanced", "technical"]),
     response_length: z.enum(["concise", "standard", "detailed"]),
     step_by_step: z.boolean(),
@@ -34,6 +36,7 @@ export type Preferences = z.infer<typeof Preferences>;
 
 export const DEFAULT_PREFERENCES: Preferences = {
   schema_version: 1,
+  learning_level: "beginner",
   explanation_style: "balanced",
   response_length: "concise",
   step_by_step: true,

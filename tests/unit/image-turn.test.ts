@@ -11,6 +11,7 @@ import { checkRequest, metadataOutcome, resolvedBaseState } from "@/mentor/core/
 import { checkImageDraft, checkObservation } from "@/mentor/core/validate";
 import { geminiProvider, type Provider, type ProviderRequest } from "@/mentor/providers/gemini";
 import { requestHashOf } from "@/mentor/service";
+import { symbolsCompatible, timeframesEqual } from "@/mentor/image-turn";
 
 const SNAP = "11111111-1111-4111-8111-111111111111";
 const OBS = "22222222-2222-4222-8222-222222222222";
@@ -70,7 +71,7 @@ describe("shared image budget (generate)", () => {
     const p: Provider = async () => (n++, { text: "{}", inputTokens: 1, outputTokens: 1 });
     const r = await generate(p, { ...loadConfig({}) }, { system: "s", input: "i", jsonSchema: {} }, () => ({ ok: false as const, errors: ["x"] }), () => 0);
     expect([r.ok, n]).toEqual([false, 2]);
-    expect(PROMPT_VERSION).toBe("ta2-p7");
+    expect(PROMPT_VERSION).toBe("ta2-p14");
   });
 });
 
@@ -173,7 +174,7 @@ describe("ta2-p6 Guide rule stays out of the image tutor prompt (ta3-p4)", () =>
         userClaimed: { symbol: null, timeframe: null }, observationId: OBS, observation: observation.outcome, confirmedLabelIds: [], resolutions: [], qualitative: false });
       expect(p.system).not.toContain("PERTANYAAN PANDUAN");
     }
-    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p12");
+    expect(IMAGE_PROMPT_VERSION).toBe("ta3-p19");
   });
 });
 
@@ -280,4 +281,23 @@ describe("INVALID output capture (synthetic evals only, opt-in)", () => {
     }
     if (!on.ok) expect(on.message).not.toContain("lbl-10");
   });
+});
+
+describe("D-93 metadata comparison: compatible claims skip the question, real differences still ask", () => {
+  it.each([
+    ["BTC", "Bitcoin / TetherUS", true], // Smartin b8180a71: base asset only, more complete label, not a confirmation
+    ["Bitcoin / TetherUS", "BTC", true], ["btc/usdt", "Bitcoin / TetherUS", true], ["BINANCE:BTCUSDT", "BTCUSDT", true], ["ETH", "Ethereum / TetherUS", true],
+    // Codex review of f34b3b5: an instrument marker blocks the base-only match, in both directions.
+    ["BTC", "BTC/USDT.P", false], ["BTC/USDT.P", "BTC", false], ["BTC", "Bitcoin / TetherUS Perpetual", false], ["Bitcoin / TetherUS Perpetual", "BTC", false],
+    ["BTC", "BTC/USDTPERP", false], ["BTC/USDT", "BTC/USDT.P", false], ["BTC/USDT.P", "BTC/USDTP", false],
+    // Base/quote boundaries are kept; joined text is never evidence of the same pair.
+    ["BTC/USDT", "BT/CUSDT", false], ["BT/CUSDT", "BTC/USDT", false], ["BTCUSDT", "Bitcoin / TetherUS", false], ["btc/usdt", "BTCUSDT", false],
+    ["BTC/USD", "Bitcoin / TetherUS", false], ["BTCUSD", "BTCUSDT", false], ["BTCUSDT.P", "BTCUSDT", false], ["BTCUSDT", "Bitcoin / TetherUS Perpetual", false],
+    ["BINANCE:BTCUSDT", "COINBASE:BTCUSDT", false], ["ETH", "Bitcoin / TetherUS", false], ["BTC", "BTCUSDT", false], ["XAU", "Gold", false], ["BTC", "Bitcoins / TetherUS", false],
+  ])("symbol %s vs label %s → compatible %s", (claim, label, ok) => expect(symbolsCompatible(claim, label)).toBe(ok));
+
+  it.each([
+    ["1H", "1h", true], ["60m", "1h", true], ["60min", "1H", true], ["240m", "4h", true], ["1D", "1d", true], ["1W", "1w", true], ["15m", "15m", true], ["60", "60", true],
+    ["1m", "1M", false], ["15M", "15m", false], ["1M", "1mo", true], ["60", "1h", false], ["1D", "24h", false], ["4h", "1h", false], ["1jam", "1h", false],
+  ])("timeframe %s vs label %s → equal %s", (claim, label, ok) => expect(timeframesEqual(claim, label)).toBe(ok));
 });

@@ -1,20 +1,53 @@
-/* TA6 M3 theme (Figma "AI Trading Mentor UI Design v2"): charcoal surfaces, sparing gold accent, regular/medium text. */
+/* D-92 A/URUM TRADE: Racing Green #05513D, Off Black #1A191B, Ivory #F5F2E9. data-theme (light | dark) is set before the first paint
+   by the script in app/layout.tsx; "system" resolves to one of them and follows the device. Text tokens meet WCAG AA on every surface
+   (Racing Green on Off Black is 1.9:1, so dark mode uses a lighter green for text/focus and keeps Racing Green for filled buttons). */
 :root {
-  --bg: #0f0f0f;
-  --surface: #151515;
-  --panel: #171716;
-  --ai: #1f1f1d;
-  --user: #2e2a20;
-  --line: #2a2926;
-  --border: #3a362e;
-  --text: #f2efe8;
-  --muted: #a9a59b;
-  --gold: #d4af57;
-  --gold-soft: rgb(212 175 87 / 0.12);
+  --bg: #1a191b;
+  --surface: #211f22;
+  --panel: #1e1d20;
+  --ai: #29272b;
+  --user: #22302a;
+  --user-border: #34473d;
+  --line: #333034;
+  --border: #48444a;
+  --hover-border: #6a656d;
+  --text: #f5f2e9;
+  --muted: #b4afa5;
+  --accent: #5fb394;
+  --accent-soft: rgb(95 179 148 / 0.14);
+  --accent-fill: #05513d;
+  --on-accent: #f5f2e9;
   --error: #ff8a80;
+  --warn-bg: #3d2c06;
+  --warn-text: #f2cc75;
+  --wm-main: #f5f2e9;
+  --wm-sub: #f5f2e9;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --r: 10px;
   color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f5f2e9;
+  --surface: #fbf9f4;
+  --panel: #efebe1;
+  --ai: #e9e4d8;
+  --user: #dfe8e2;
+  --user-border: #b9cdc2;
+  --line: #ddd6c6;
+  --border: #c4bba8;
+  --hover-border: #8f8774;
+  --text: #1a191b;
+  --muted: #5c584f;
+  --accent: #05513d;
+  --accent-soft: rgb(5 81 61 / 0.1);
+  --accent-fill: #05513d;
+  --on-accent: #f5f2e9;
+  --error: #a4231b;
+  --warn-bg: #f3e3b5;
+  --warn-text: #5a4100;
+  --wm-main: #05513d;
+  --wm-sub: #1a191b;
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -25,13 +58,13 @@ button {
   min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border);
   background: var(--ai); cursor: pointer; font-weight: 500;
 }
-button:hover:not(:disabled) { border-color: #5b5243; }
+button:hover:not(:disabled) { border-color: var(--hover-border); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-button.primary { background: var(--gold); color: #17140c; border-color: var(--gold); }
+button.primary { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent); }
 button.link { border: 0; background: none; text-decoration: underline; margin-left: auto; }
-button.inline { min-height: 0; padding: 0; border: 0; background: none; color: var(--gold); text-decoration: underline; font-weight: 400; }
-a { color: var(--gold); }
-:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button.inline { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; font-weight: 400; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .error { color: var(--error); }
@@ -39,24 +72,30 @@ a { color: var(--gold); }
 .row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .eyebrow { margin: 0; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
 .chip { display: inline-block; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; }
-.chip.gold { border-color: var(--gold); color: var(--gold); }
+.chip.gold { border-color: var(--accent); color: var(--accent); }
 .chip.small { font-size: 12px; padding: 2px 8px; }
-.badge.warn { background: #3d2c06; color: #f2cc75; padding: 3px 10px; border-radius: 6px; font-size: 12px; }
+.badge.warn { background: var(--warn-bg); color: var(--warn-text); padding: 3px 10px; border-radius: 6px; font-size: 12px; }
 
 /* ---------------------------------------------------------------- shell: top bar + one viewport, inner scroll only */
 .app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
 .topbar { display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s5); min-height: 60px; border-bottom: 1px solid var(--line); background: var(--bg); flex-wrap: wrap; }
-.logo { color: var(--text); text-decoration: none; font-weight: 500; letter-spacing: 0.04em; white-space: nowrap; }
-.logo span { color: var(--gold); }
-.logo i { font-style: normal; }
+.logo { text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; }
+.wordmark { display: inline-flex; align-items: baseline; gap: 6px; line-height: 1; }
+.wordmark-main { color: var(--wm-main); font-weight: 600; font-size: 18px; letter-spacing: 0.14em; }
+.wordmark-sub { color: var(--wm-sub); font-weight: 500; font-size: 11px; letter-spacing: 0.32em; }
+.theme-select { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.theme-select button { min-height: 44px; padding: 0 10px; font-weight: 400; }
+.theme-select button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 500; }
 .nav { display: flex; gap: var(--s1); }
 .nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s3); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .nav a:hover { color: var(--text); }
-.nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--gold); }
+.nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
 .account { margin-left: auto; position: relative; }
 .account > summary { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 50%; font-size: 13px; background: var(--ai); }
 .account > summary::after { content: none; }
 .account .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 220px; display: grid; gap: var(--s2); padding: var(--s3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
+.account .menu { max-width: calc(100vw - 24px); }
+.account .menu select { width: 100%; min-width: 0; max-width: 260px; }
 .account .menu p { margin: 0; overflow-wrap: anywhere; }
 .account .menu a { min-height: 44px; display: flex; align-items: center; }
 
@@ -71,14 +110,26 @@ a { color: var(--gold); }
 .greeting { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s3); padding: var(--s5) var(--s5) var(--s2); }
 .greeting h2 { margin: 2px 0 0; font-size: 22px; }
 .tabs { display: flex; gap: var(--s2); padding: var(--s2) var(--s5); overflow-x: auto; }
-.tabs button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+.tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .splitter { cursor: col-resize; background: var(--line); position: relative; touch-action: none; }
 .splitter::after { content: ""; position: absolute; inset: 0 3px; border-radius: 2px; }
-.splitter:hover::after, .splitter:focus-visible::after { background: var(--gold); }
+.splitter:hover::after, .splitter:focus-visible::after { background: var(--accent); }
 .chart-empty { display: grid; place-content: center; text-align: center; padding: var(--s5); color: var(--muted); margin: var(--s2) var(--s5) var(--s5); border: 1px dashed var(--border); border-radius: var(--r); }
 .chart-empty h2 { color: var(--text); font-size: 18px; }
 .historical { margin: var(--s2) var(--s5) var(--s5); padding: var(--s3); min-width: 0; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; display: grid; gap: var(--s2); align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .historical header { font-size: 15px; }
+/* D-86 TradingView widget (view only): fills the chart column on desktop; its own attribution stays visible. */
+.tv-body { display: flex; min-height: 0; margin: var(--s2) var(--s5) var(--s5); }
+.tv-body[hidden] { display: none; }
+.tv { display: flex; flex-direction: column; gap: var(--s2); flex: 1; min-width: 0; min-height: 0; }
+.tv-note, .example-note { margin: 0; color: var(--muted); }
+.tv-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s2); min-width: 0; }
+.tv-zone select { min-height: 44px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--r); padding: 0 var(--s2); }
+.example-note { padding: 0 var(--s5); }
+.chart:has(> .example-note) { grid-template-rows: auto auto auto minmax(0, 1fr); } /* the note is its own row; the chart keeps the 1fr row */
+.tv-frame { flex: 1; min-height: 420px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface); }
+.tv-frame tv-advanced-chart { display: block; width: 100%; height: 100%; }
+.tv-failed { margin: 0; padding: var(--s4); border: 1px dashed var(--border); border-radius: var(--r); }
 .chart-body { display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; }
 .disclosure.chart-toggle, .disclosure.ctx-toggle { display: none; } /* mobile-only controls; desktop has the splitter and close/open mentor */
 .historical-canvas { height: clamp(240px, 52vh, 560px); min-height: 220px; min-width: 0; }
@@ -89,9 +140,9 @@ summary, .disclosure {
   border: 1px solid var(--border); border-radius: 8px; background: var(--ai); cursor: pointer; list-style: none; font-weight: 500;
 }
 summary::-webkit-details-marker { display: none; }
-summary::after, .disclosure .chev { content: "▾"; color: var(--gold); transition: transform 0.15s; }
+summary::after, .disclosure .chev { content: "▾"; color: var(--accent); transition: transform 0.15s; }
 details[open] > summary::after, .disclosure[aria-expanded="true"] .chev { transform: rotate(180deg); }
-summary:hover, .disclosure:hover:not(:disabled) { border-color: var(--gold); }
+summary:hover, .disclosure:hover:not(:disabled) { border-color: var(--accent); }
 details[open] > summary { margin-bottom: 6px; }
 .disclosure-panel { max-height: 18dvh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: var(--s2); margin: 0; }
 .candle-table { max-width: 100%; overflow-x: auto; }
@@ -101,7 +152,7 @@ details[open] > summary { margin-bottom: 6px; }
 /* ---------------------------------------------------------------- mentor panel */
 .panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); background: var(--panel); min-height: 0; min-width: 0; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
-.panel-head .mark { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 8px; color: var(--gold); }
+.panel-head .mark { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 8px; color: var(--accent); }
 .panel-head h1 { flex: 1; min-width: 0; }
 .panel-head .head-note { flex-basis: 100%; }
 .panel-head h1 { font-size: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -109,8 +160,8 @@ details[open] > summary { margin-bottom: 6px; }
 .panel-head > button { white-space: nowrap; }
 .close-mentor { width: 44px; padding: 0; }
 .context { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
-.context-card { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--gold-soft); }
-.context-card > .small:not(.ta4) { flex-basis: 100%; }
+.context-card { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--accent-soft); }
+.context-card > .small { flex-basis: 100%; }
 .ctx-foot { display: contents; }
 .conversation { overflow-y: auto; padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: var(--s3); min-height: 0; overscroll-behavior: contain; }
 /* Keep long messages/active questions at their natural height inside the scroll pane. */
@@ -119,20 +170,22 @@ details[open] > summary { margin-bottom: 6px; }
 .welcome .actions, .modes .actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 .msg { padding: var(--s3); border-radius: var(--r); max-width: 100%; overflow-wrap: anywhere; }
 .msg p { margin: 4px 0; }
-.msg.user { background: var(--user); align-self: flex-end; border: 1px solid #4a4130; }
+.feedback-block h4 { margin: 10px 0 2px; font-size: 14px; color: var(--accent); }
+.msg .feedback-block ul { margin: 4px 0; padding-left: 1.2em; }
+.msg.user { background: var(--user); align-self: flex-end; border: 1px solid var(--user-border); }
 .msg.ai { background: var(--ai); border: 1px solid var(--line); }
 .msg.error { border: 1px solid var(--error); }
 .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.follow { border-left: 2px solid var(--gold); padding-left: var(--s2); }
+.follow { border-left: 2px solid var(--accent); padding-left: var(--s2); }
 .notice { color: var(--muted); font-size: 14px; }
 .guide { padding: var(--s2) var(--s4); border-top: 1px solid var(--line); }
 .guide p { margin: 4px 0 8px; }
-.step { color: var(--gold); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.step { color: var(--accent); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
 .composer { padding: var(--s2) var(--s4) var(--s3); border-top: 1px solid var(--line); display: grid; gap: var(--s2); background: var(--panel); }
 .composer textarea { width: 100%; height: 56px; min-height: 44px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); padding: var(--s2) var(--s3); resize: vertical; max-height: 160px; }
 .composer .row .primary { margin-left: auto; }
 .composer > .row { flex-wrap: nowrap; }
-.composer.drop { outline: 2px dashed var(--gold); outline-offset: -4px; }
+.composer.drop { outline: 2px dashed var(--accent); outline-offset: -4px; }
 .image-draft { display: flex; gap: var(--s2); align-items: flex-start; min-width: 0; }
 .image-active { display: grid; gap: 6px; min-width: 0; }
 .image-strip { display: flex; gap: var(--s2); align-items: center; min-width: 0; }
@@ -141,12 +194,17 @@ details[open] > summary { margin-bottom: 6px; }
 .thumb { max-width: 96px; max-height: 72px; border-radius: 6px; border: 1px solid var(--border); object-fit: contain; background: var(--bg); }
 .small-thumb { max-width: 64px; max-height: 48px; display: block; }
 .msg .small-thumb { margin-bottom: 4px; }
+.zoom-thumb { padding: 0; border: 0; background: none; min-height: 0; line-height: 0; cursor: zoom-in; border-radius: 6px; }
+.zoom { padding: var(--s2); border: 1px solid var(--border); border-radius: var(--r); background: var(--panel); color: var(--text); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+.zoom::backdrop { background: rgb(0 0 0 / 0.8); }
+.zoom img { display: block; max-width: calc(100vw - 40px); max-height: calc(100dvh - 96px); object-fit: contain; }
+.zoom-close { display: block; margin: 0 0 var(--s2) auto; }
 .claims { display: flex; flex-wrap: wrap; gap: 6px; }
 .claims label { display: grid; font-size: 12px; color: var(--muted); }
 .claims input { min-height: 44px; width: 9em; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; }
 .label-chips { border: 1px solid var(--border); border-radius: 8px; margin: 4px 0; padding: 4px 8px; }
 .label-chips .opt { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
-.label-chips input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--gold); }
+.label-chips input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
 /* Up to 30 readable labels scroll inside .disclosure-panel, so the chat pane and the input stay reachable (390×844). */
 .warn-chip { border-color: var(--error); color: var(--error); }
 
@@ -156,57 +214,65 @@ details[open] > summary { margin-bottom: 6px; }
 .drawer fieldset { border: 1px solid var(--border); border-radius: var(--r); margin: 0 0 var(--s3); padding: var(--s2) var(--s3); }
 .drawer legend { padding: 0 4px; color: var(--muted); font-size: 13px; }
 .drawer .opt { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
-.drawer input[type="radio"], .drawer input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--gold); }
+.drawer input[type="radio"], .drawer input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
 .drawer .block { display: grid; gap: 4px; margin-bottom: var(--s3); }
 .drawer textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); padding: var(--s2); }
 
 .login { display: grid; place-items: center; min-height: 100dvh; padding: var(--s4); }
+.auth-theme { justify-self: end; align-self: start; }
+.auth-brand { margin: 0; }
+.login h1 .wordmark-main { font-size: 24px; }
+.login h1 .wordmark-sub { font-size: 12px; }
 .login form, .login > div { display: grid; gap: var(--s3); width: min(380px, 100%); padding: var(--s5); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .login label { display: grid; gap: 4px; }
 .login input { min-height: 44px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; }
 
-/* ---------------------------------------------------------------- tablet/mobile: chart on top (collapsible), mentor below
-   Budget at 390×844: compact mentor chrome (one-row head, one-row context) so the conversation is the largest region;
-   the chart can collapse to its header (symbol · timeframe · Historical chart data · time). */
+/* ---------------------------------------------------------------- tablet/mobile: two cards, page scroll + independent chat scroll */
 @media (max-width: 1023px) {
-  .topbar { padding: var(--s1) var(--s3); gap: var(--s2); min-height: 52px; }
-  .nav a { padding: 0 var(--s2); font-size: 14px; }
-  .logo { font-size: 14px; letter-spacing: 0; }
-  .logo i { display: none; } /* "AI Mentor": logo, Workspace, Learning Hub and the account fit one row (sketch) */
-  .account > summary { width: 40px; height: 40px; min-height: 40px; }
-  .badge.warn { font-size: 11px; padding: 2px 8px; order: 5; }
-  /* One viewport normally; only when an open chart (min 200 px: tabs + header + canvas) and the mentor (chrome + 100 px)
-     cannot both fit does the page scroll, by exactly the overflow — neither the chart nor the chat is crushed. */
-  .workspace { display: flex; flex-direction: column; }
-  .workspace > .chart { flex: 0 1 auto; min-height: 0; }
-  .workspace > .chart.has-chart:not(.chart-collapsed) { min-height: 200px; }
-  .workspace > .panel { flex: 1 1 0; min-height: auto; } /* min-content = head + context + 100 px + composer */
-  .panel { grid-template-rows: auto auto minmax(100px, 1fr) auto; }
-  .conversation { contain: size; } /* its history never inflates the panel's minimum; it scrolls inside its row */
-  .workspace.mentor-closed .panel { display: grid; } /* collapse is a desktop control; the mentor always stays on mobile */
+  /* Two explicit rows avoid depending on system-font widths: brand/account, then navigation.
+     Access/test badges get their own row, so neither can push the account off-screen. */
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: var(--s1) var(--s3); gap: 6px; }
+  .topbar .logo { grid-column: 1; grid-row: 1; }
+  .topbar .account { grid-column: 2; grid-row: 1; margin-left: 0; }
+  .topbar .nav { grid-column: 1 / -1; grid-row: 2; min-width: 0; flex-wrap: wrap; }
+  .nav a { padding: 0 var(--s3); font-size: 15px; }
+  .topbar > .badge.warn { grid-column: 1 / -1; justify-self: start; }
+  /* D-83: the page moves between cards; history scrolls inside a generous chat viewport. */
+  .app { display: block; height: auto; min-height: 100dvh; }
+  .workspace, .hub { display: flex; flex-direction: column; gap: 20px; padding: 12px; }
+  .panel, .workspace.mentor-closed .panel { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .conversation { contain: none; height: clamp(360px, 60svh, 600px); min-height: 360px; flex: 0 0 auto; overflow-y: auto; overscroll-behavior-y: auto; font-size: 17px; line-height: 1.65; }
+  .msg { width: 100%; padding: 16px; }
+  .msg p { margin: 0 0 12px; }
+  .msg > div + div { margin-top: 12px; }
+  .conversation .guide { font-size: 17px; line-height: 1.65; }
   .splitter, .close-mentor, .open-mentor { display: none; }
   .hub { grid-template-columns: minmax(0, 1fr); }
 
-  /* Chart: capped, scrolls inside itself (never the page); collapsible to its header. */
-  .chart { max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--line); grid-template-rows: auto auto auto; }
+  /* The complete chart stays in page flow; collapse remains available. */
+  .chart { max-height: none; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; grid-template-rows: auto auto auto; }
+  .chart:has(> .example-note) { grid-template-rows: auto auto auto auto; }
+  .chart-body { overflow: visible; }
   .greeting { padding: var(--s3) var(--s3) 0; }
   .greeting .eyebrow { display: none; }
   .greeting h2 { font-size: 15px; }
   .has-chart .greeting { display: none; } /* the chart header names what is shown */
-  .tabs { padding: var(--s2) var(--s3) 0; }
+  .tabs { padding: var(--s2) var(--s3) 0; flex-wrap: wrap; overflow: visible; }
+  .tabs button { flex-shrink: 0; max-width: 100%; }
   .chart-empty { display: none; } /* no chart yet: greeting + chart picker only, the mentor gets the room */
-  .has-chart .tabs button[aria-pressed="true"] { display: none; } /* already loaded: the row holds the switch + collapse */
+  .has-chart .tabs .load-historical[aria-pressed="true"] { display: none; } /* already loaded: the row holds the switch + collapse */
   .disclosure.chart-toggle { display: inline-flex; align-items: center; margin-left: auto; white-space: nowrap; }
   .chart-collapsed .chart-body { display: none; }
+  .tv-body { margin: var(--s2) var(--s3) var(--s3); }
+  .tv-frame { flex: 0 0 auto; height: clamp(360px, 62svh, 560px); min-height: 0; }
   .chart-collapsed { padding-bottom: var(--s2); }
-  .historical { margin: var(--s2) var(--s3); padding: var(--s2); gap: var(--s1); overflow: visible; }
+  .historical { margin: var(--s2) 0; padding: var(--s3); border: 0; border-radius: 0; background: transparent; gap: var(--s1); overflow: visible; grid-template-columns: minmax(0, 1fr); }
+  .historical > * { min-width: 0; }
   .historical header { font-size: 13px; }
   .historical header br { display: none; } /* symbol · tf · UTC, Historical chart data and time on one line */
   .historical header .chip { margin-left: 4px; font-size: 12px; padding: 1px 8px; }
   .historical header .small { white-space: nowrap; }
-  .historical-canvas { height: clamp(120px, 18dvh, 170px); min-height: 0; }
-  /* While a composer panel (Mode / Detail gambar / Periksa label) is open, it gets the chart's room; closing it brings the chart back. */
-  .workspace.composer-open .chart { display: none; }
+  .historical-canvas { height: clamp(320px, 60svh, 480px); min-height: 320px; }
 
   /* Mentor chrome: one head row (disclaimer + Custom Rules), one context row (chip + Detail). */
   .panel-head, .context, .conversation { padding-left: var(--s3); padding-right: var(--s3); }
@@ -222,19 +288,11 @@ details[open] > summary { margin-bottom: 6px; }
   .disclosure.ctx-toggle { display: inline-flex; justify-self: end; }
   .ctx-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); }
   .context-card:not(.open) .ctx-more { display: none; }
-  .ctx-foot .ta4 { font-size: 12px; }
   .ctx-foot .chip.gold { font-size: 11px; padding: 1px 6px; }
-  .composer { padding: var(--s2) var(--s3); }
-  .composer textarea { height: 48px; min-height: 44px; }
+  .composer { padding: var(--s3) var(--s3) calc(var(--s4) + env(safe-area-inset-bottom, 0px)); }
+  .composer textarea { height: 72px; min-height: 56px; font-size: 16px; }
+  .ai-budget { margin: 0; }
+  .ai-budget summary { min-height: 44px; padding: 8px 12px; cursor: pointer; }
   .welcome h2 { font-size: 19px; }
 }
-/* Short viewports (small phones, or a phone with the keyboard open: interactive-widget=resizes-content):
-   while typing, the chart yields its room to the conversation and comes back on blur. */
-@media (max-width: 1023px) and (max-height: 719px) {
-  .chart { max-height: 34dvh; } /* opened by choice on a short screen; the mentor keeps chrome + 100 px (see .workspace) */
-  .historical-canvas { height: clamp(90px, 16dvh, 170px); }
-}
-@media (max-width: 1023px) and (max-height: 560px) {
-  .workspace:has(.composer textarea:focus) .chart { display: none; }
-  .composer textarea { height: 44px; }
-}
+

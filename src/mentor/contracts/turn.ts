@@ -118,9 +118,13 @@ export const TurnRequest = z
   .strict();
 export type TurnRequest = z.infer<typeof TurnRequest>;
 
-export const TURN_INTENTS = ["ANSWER_TO_PENDING", "NEW_QUESTION", "OUT_OF_SCOPE", "NEEDS_CLARIFICATION"] as const;
+// HELP_WITH_PENDING (D-78): the user is stuck on the waiting question ("aku masih bingung", asks what it means); stay on that
+// step, ungraded, instead of leaving the lesson (NEW_QUESTION) or forcing an assessment.
+export const TURN_INTENTS = ["ANSWER_TO_PENDING", "NEW_QUESTION", "OUT_OF_SCOPE", "NEEDS_CLARIFICATION", "HELP_WITH_PENDING"] as const;
 export type TurnIntent = (typeof TURN_INTENTS)[number];
 export const ASSESSMENTS = ["CORRECT", "PARTIAL", "INCORRECT"] as const;
+/** D-89: after a graded Practice the user may pick one of these; each is sent as the message of an ordinary PRACTICE turn. */
+export const PRACTICE_NEXT = { similar: "Coba soal serupa", next: "Latihan berikutnya" } as const;
 export const SECTION_KINDS = [
   "SUMMARY",
   "OBSERVATION",
@@ -184,12 +188,15 @@ export type Envelope = {
   annotations: Annotation[];
   evidence?: EvidenceFact[];
   image?: ImageTurnInfo;
+  news?: import("../news").NewsResult;
+  /** D-94: set on a clarifying news turn; the next turn may continue it */ news_request?: import("../news").NewsRequest;
+  /** Package A audit: the prompt versions this turn actually used (tutor always; news synthesis only when it ran) */ prompt_versions?: { tutor: string; news?: string };
   state: LearningState;
   state_version: number;
   error: null | { code: string; message: string; retryable: boolean };
 };
 
-export const RESPONSE_SCHEMA_VERSION = 2;
+export const RESPONSE_SCHEMA_VERSION = 3; // 3: HELP_WITH_PENDING in the draft schema (D-78)
 
 const ALLOWED_KEYWORDS = new Set([
   "type", "title", "description", "properties", "required", "additionalProperties",

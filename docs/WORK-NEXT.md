@@ -1,3 +1,200 @@
+## Paket A beta undangan — paket rollout menunggu persetujuan (9 November 2026)
+[Rollout enam gate](phases/BETA-ROLLOUT.md), masing-masing dengan go owner, verifikasi dan rollback sendiri; [SQL admin](phases/beta-activation.sql) blok 1 kini all-or-nothing. Belum ada perubahan Production.
+
+## Audit kesiapan peluncuran publik — menunggu keputusan owner (8 November 2026)
+[Laporan](reviews/PUBLIC-LAUNCH-AUDIT-20261108.md), baca-saja. Berikutnya: keputusan angka kuota, siapa yang bisa mendaftar, periode setelah 11 Nov, anggaran, ketentuan. Lalu paket A (membership, kuota per akun, plafon bulanan, versi prompt per turn) dan paket B (teks). Belum ada perubahan Production.
+
+## D-94 ditutup (5 November 2026)
+Owner menerima fungsi berita untuk beta terbatas setelah turn `0c98b158` (STATUS). Bagian D-94 lebih lama di bawah adalah riwayat, bukan langkah berikutnya. Canonical `dpl_7xCF2wVf…` (source `97f56a8`, `news-s6`); PR tetap draft. Expiry AI Production 11 Nov 11:22:00 UTC, dan batas 21 hari sudah terpakai.
+
+## Pekerjaan terpisah: perapian kecil jawaban berita (belum dikerjakan)
+Dari turn `0c98b158`. Hanya prompt dan tampilan; jangan menambah validator atau memperluas fitur:
+- **Pembuka:** SUMMARY pertama hanya menyebut arah berubah dan kalimat keduanya tidak informatif. Pembuka belum menyebut laporan terbaru, tanggalnya, waktu pencarian, dan bahwa harga di laporan bukan harga saat ini (aturan 11 belum terpenuhi).
+- **Atribusi gabungan:** satu SUMMARY merujuk `news:2` dan `news:3` serta memakai "Laporan lain" (aturan 13 belum terpenuhi). Isinya benar.
+- **Istilah:** jawaban memakai "pemilihan paruh waktu" dan "pemilu paruh waktu"; seragamkan menjadi "pemilu sela".
+- **Penyajian berulang:** judul "Kesimpulan dan fakta dari sumber" tampil lima kali, dan waktu belum terverifikasi disebut di pembuka serta di beberapa butir ketidakpastian.
+
+## Pekerjaan terpisah: pencatatan versi prompt sintesis (belum dikerjakan)
+Versi prompt sintesis tidak tercatat pada turn; kolom `prompt_version` berisi `ta2-p14`/`ta3-p19`, jadi `news-s*` hanya bisa disimpulkan dari deployment yang aktif.
+
+## D-96 COUNT gratis — dirilis dan terverifikasi (8 November 2026)
+COUNT baru nol pada turn `8bcf3ce3` (STATUS); ledger lama tidak berubah. Sisa: owner mencocokkan biaya dengan Usage Dashboard OpenAI. Expiry AI Production 11 Nov 11:22:00 UTC.
+
+## Pekerjaan terpisah: jeda sesaat pada E2E CI (belum dikerjakan)
+Tiga kegagalan pada batas waktu pendek, 4 November; penyebab belum terbukti dan lokasinya berbeda, jadi jangan disebut satu bug atau flake tanpa bukti:
+- `ced2178` run 41784843930, `e2e/m3.spec.ts:325`: `page.reload` menunggu `load`.
+- `dc6f286` run 41795330103, `e2e/mentor.spec.ts:660`: `GET conversations` 4,3 s, `next.js` 4,1 s.
+- `f7f83dc` run 41859300368, `e2e/mentor.spec.ts:1206`: `GET preferences` belum dijawab, sekitar 5,7 s antara verifikasi sesi dan selesainya `mentor_rate_hit`.
+Langkah pertama: tambah log durasi per tahap di sisi server pada run CI agar kejadian berikutnya menunjukkan komponen yang tersendat. Jangan menaikkan timeout atau menambah retry untuk menutupi gejala. Sampai itu selesai, periksa trace pada tiap kegagalan.
+
+## D-95 diterapkan — owner menguji berita (4 November 2026)
+AI Production aktif sampai 11 Nov 11:22:00 UTC (STATUS). Owner menguji "berita terbaru silver" sendiri; batas keras 21 hari sudah tercapai pada expiry ini, jadi perpanjangan lagi butuh keputusan dan migration baru.
+
+## D-94 kegunaan routing berita — dirilis, smoke menunggu perpanjangan akses (4 November 2026)
+Canonical `dpl_2hx8VAKA…` (source `02c880f`, flag `on`, `news-s4`; STATUS). Sebelum smoke, pastikan `enabled` true dan `expires_at` belum lewat. Atas izin owner: Gold dengan tahun asumsi lalu koreksi tahun; "berita terbaru silver"; "kenapa BTC turun hari ini" (kualitas `freshness` Brave belum diuji; `page_age` Brave pada smoke 4 Nov tanpa zona, jadi cek seberapa sering jawaban hanya berupa daftar "waktu tidak diketahui").
+
+## D-94 ketepatan jawaban berita — satu smoke, atas izin owner (4 November 2026)
+Canonical `dpl_67gBpBnJ…` (source `dbd48ee`, flag `on`, `news-s3`; STATUS). Belum dijalankan.
+
+Sebelum kirim: pastikan akses aktif (`enabled` true, `expires_at` 4 Nov 11:22:37 UTC belum lewat, switch true). Bila sudah lewat, jangan jalankan; perpanjangan keputusan owner terpisah.
+
+Owner login, percakapan baru, tanpa gambar, kirim sekali: "Kenapa Bitcoin turun pada 29 Oktober 2026 jam 20:00 UTC?" Estimasi: satu pencarian Brave USD0,005; model 1 generation normal (≤USD0,0264), 2 dengan repair (≤USD0,0528, reservasi). Tanpa pengiriman ulang.
+
+Nilai dari turn tersimpan:
+1. Kesimpulan: `SUMMARY` pertama; kalimat pertama persis "Belum cukup bukti untuk memastikan penyebab pada waktu tersebut.", kecuali `SUMMARY` merujuk sumber `beforeCandle` dan berhedging.
+2. Rujukan: setiap angka section ada di sumber yang dirujuk section itu; cek juga maknanya, karena validator tidak memeriksa makna.
+3. Waktu sumber: klaim sebelum candle hanya dari sumber `beforeCandle`; sumber sesudah atau tanpa zona tidak disebut tersedia lebih dulu.
+4. Repair/fallback: jumlah panggilan pada `provider_calls` (1 = langsung lolos, 2 = repair) dan teks "Ringkasan otomatis belum lolos pemeriksaan" (fallback).
+5. Keterangan cuplikan indeks ada; fakta dan kemungkinan kaitan terpisah.
+
+Satu smoke tidak mengukur frekuensi fallback.
+
+## D-94 koreksi zona chart — dirilis, owner menguji zona setelah login (4 November 2026)
+Canonical `dpl_YkYXautb…` (source `1cd513a`; STATUS). Cek ulang widget asli: `TV_REAL=1 npx playwright test e2e/chart-zone-real.spec.ts` (butuh jaringan dan Supabase lokal).
+
+## D-94 routing bahasa alami + zona chart — dirilis, smoke atas izin owner (4 November 2026)
+Canonical `dpl_BQtmWGaW…` (source `5776f6e`, flag `on`; STATUS).
+Review diff (spec NEWS-SEARCH). Setelah rilis, smoke atas izin owner sebelum/sesudah keputusan expiry AI Production (4 Nov 11:22 UTC): pesan persis "kenapa terjadi penurunan pada bitcoin di tanggal 29 october jam 20.00 utc?" dengan gambar BTC → klarifikasi tahun → "2026" → sumber; ganti zona chart di desktop/HP tanpa kehilangan draft/gambar.
+
+## D-94 koreksi smoke dirilis — smoke ulang BTC (3 November 2026)
+Canonical `dpl_2RZL3hny…` (source `851b5f6`, flag `on`; STATUS). Smoke ulang atas izin owner, sebelum expiry AI Production **4 Nov 11:22 UTC**: gambar BTC + "Ada berita apa terkait BTC pada <tanggal> jam <hh:mm> UTC?" → ringkasan bersumber (tanpa fallback "Angka 09:30"), beranda/quote berlabel "tidak dipakai di ringkasan", cuplikan tanpa markup, tanggal tanpa zona tidak "sebelum candle". Estimasi ≤USD0,1624 model (reservasi) + USD0,005 Brave. Perpanjangan expiry adalah keputusan owner terpisah.
+
+## D-94 dirilis — smoke berita (29 Oktober 2026)
+Canonical `dpl_239jrWmi…` (source `6c10760`, flag `on`; STATUS). Smoke atas izin owner, akun login, percakapan baru: (1) "Apa itu support?" → mentor biasa, tanpa panel berita; (2) "Kenapa Tesla turun <tanggal> jam <hh:mm> WIB?" → panel sumber bernomor, waktu candle UTC, Ringkasan/Interpretasi dengan "Sumber: n"; (3) gambar BTC + "Ada berita apa <tanggal> jam <hh:mm> UTC?" (atau jawab klarifikasi). Estimasi: 2 pencarian Brave (USD0,01, kredit gratis) + model teks ≤USD0,0528 + gambar ≤USD0,1624 (reservasi, batas atas). Lalu cek ledger OpenAI, dashboard Brave dan `searchUsd`. Bila flag ternyata tidak aktif (tidak ada panel berita pada nomor 2), periksa nilai flag `on` tanpa spasi lalu redeploy. Token `automation-bypass` D-93 masih ada; owner tinjau.
+
+## D-93 dirilis — cek hosted singkat (28 Oktober 2026)
+Canonical `dpl_4hGC3gG8…` (source `4946bc2`; STATUS). Owner bisa cek tanpa AI: upload gambar → tombol thumbnail membuka zoom, Escape/Tutup menutup. Uji nyata opsional atas izin owner: gambar BTC berlabel "Bitcoin / TetherUS", klaim BTC/1H → langsung dijawab tanpa kartu konflik (observer 1 + tutor 1). Token `automation-bypass` dari `vercel curl` masih ada di project; cabut di dashboard bila tidak diperlukan. Masih terbuka: exchange di label terpisah, pasangan tanpa pemisah, kalimat IMAGE_RULE_3 tentang permintaan symbol/timeframe, flake D-68 (attempt 1 CI 40660447260).
+
+## D-92 dirilis — cek tampilan hosted singkat (28 Oktober 2026)
+Canonical memakai `dpl_qZcAFBmmbi4TtgQcM9UfQ5TnNnhj`, source `893580f`; CI lengkap hijau (STATUS). Branding A/URUM TRADE, tema Terang/Gelap/Ikuti perangkat dan header mobile dua baris sudah dirilis. Pengguna cukup cek pergantian tema dan reload pada desktop/HP setelah login, termasuk widget TradingView; tidak perlu UAT AI ulang. Tidak ada perubahan saldo atau cloud selain deployment/alias.
+
+## Berikutnya — Prio 4, rencana chart yang bisa dibaca AI
+Setelah tampilan D-92 diterima, tentukan cakupan pasar dan penyedia OHLC beserta hak penggunaan/harga. Widget TradingView tetap view-only; jangan menyatakan upgrade akun TradingView menyediakan API chart untuk AI. Belum ada izin implementasi feed atau pembelian layanan pada rilis D-92. Perbaikan alias simbol BTC vs Bitcoin/TetherUS tetap tercatat terpisah.
+
+## Selesai sebagian — isolasi akses dua sesi owner–Smartin (27 Oktober 2026)
+GET lewat endpoint aplikasi dengan dua sesi nyata lolos di kedua arah (STATUS). Masih terbuka: mutasi lintas akun di hosted (hanya tes lokal) bila owner menginginkan bukti hosted; caranya dengan data uji khusus, bukan data nyata.
+
+## Kill switch hosted — diuji 28 Oktober 2026 (STATUS)
+Lolos: penolakan backend untuk Smartin berasal dari kill switch, tanpa turn/ledger/provider; aksi deterministik jalan; pemulihan ke `true` dengan ledger tetap. Belum diuji: penolakan backend untuk request owner (tombol kirim/Check di UI owner nonaktif saat switch mati). Bila diperlukan: ulangi prosedur yang sama dengan request owner lewat backend (mis. sesi owner di browser Claude) — butuh izin eksplisit baru.
+
+## D-91 dirilis dan diverifikasi hosted (28 Oktober 2026)
+Kedua arah (sesi owner lalu sesi Smartin di canonical) lolos untuk GET snapshot/konten/percakapan (STATUS). Uji kill switch dengan dua sesi bersamaan butuh dua profil browser terpisah, karena satu browser hanya memegang satu sesi canonical.
+
+## Antrean aktif — uji manual setelah rilis D-89 (27 Oktober 2026)
+D-89 dirilis ke canonical `dpl_ATQYoD6q17YjVVxQFxQiUUA8YZgQ` (source be50591, prompt ta2-p12/ta3-p17; detail dan rollback di STATUS). Uji manual minimum (akun mana pun, percakapan baru, atas keputusan owner; normal ±USD0,15 / 12 HTTP / 6 generation, terburuk dengan repair USD0,32 / 24 / 12):
+1. Practice: soal tidak memuat jawabannya; kartu "Soal latihan".
+2. Jawaban sengaja salah: alasan spesifik + contoh jawaban; lalu "Latihan selesai" dengan dua tombol.
+3. "Coba soal serupa": skenario baru, konsep sama, tanpa bocoran. Jawab.
+4. "Latihan berikutnya": aspek lain, tingkat sama.
+5. Check "BTC pasti naik karena RSI oversold dan harga di atas support.": blok Yang tepat / Yang perlu diperbaiki / Contoh perbaikan, tanpa follow-up yang menanyakan hal yang baru dijelaskan.
+
+## Uji model nyata D-88 — sudah dilakukan lewat akun Smartin (27 Okt, prompt ta2-p11/ta3-p16; D-89)
+- Check dengan analisis "pasti": dinilai INCORRECT dengan koreksi kepastian dan batas tanpa chart (kekurangan format/follow-up → D-89).
+- Practice start dan jawaban: soal dan penilaian dengan alasan + contoh jawaban (bocoran jawaban di skenario → D-89).
+- Gambar baru + pertanyaan penyebab: jawaban memisahkan observasi, dugaan dan verifikasi; tetapi didahului konflik metadata palsu (BTC vs Bitcoin / TetherUS).
+Belum terbukti di model nyata (sisa skenario D-88): balasan "analisa btc" atas Check yang menunggu; "Jelaskan saja" pada pertanyaan menunggu (teks, dan gambar needs_clarification); pertanyaan penyebab tanpa gambar (mis. Tesla); lanjutan gambar dengan tanggal/zona waktu tanpa ditanya ulang.
+
+## Konflik metadata simbol (D-89 temuan) — diperbaiki di D-93, belum rilis
+
+## Terbuka — onboarding supervisor D-85 (membership + consent selesai 27 Okt)
+Consent dan pemeriksaan data read-only (isolasi baris, anggaran bersama) selesai; itu **belum membuktikan isolasi akses lewat UI/API dengan dua sesi**. Respons AI nyata akun Smartin terverifikasi 27 Okt (D-89: Check, Practice, gambar; owner_id, versi prompt dan ledger cocok). Masih terbuka, belum lolos:
+1. isolasi akses UI/API dengan sesi owner dan Smartin bersamaan;
+2. kill switch hosted.
+Respons nyata yang belum ada: Explain Chart (contoh chart) dan Guide, atas instruksi owner.
+
+## Antrean aktif — setelah rilis D-87 (27 Oktober 2026)
+D-87 dirilis ke canonical (`dpl_DuubM6gt…`, source f9d5320; detail dan rollback di STATUS). Sisa: owner membuka canonical setelah login dan memastikan label "Contoh chart untuk belajar", tanpa label TA4, serta pencarian simbol/timeframe native di widget — tanpa memakai AI.
+
+## Antrean aktif — setelah rilis D-86 (26 Oktober 2026)
+D-86 dirilis ke canonical (`dpl_4DxVYUzn…`, source 64daceb; detail dan rollback di STATUS). Sisa: owner membuka canonical setelah login dan memastikan widget tampil (ready, ganti simbol/timeframe) — tanpa memakai AI. Onboarding supervisor D-85 **PENDING** sampai owner memegang email supervisor; jalur /signup, SMTP dan allowlist sudah siap. Flake CI 40344465348 belum terjelaskan; bila muncul lagi, log container tersimpan di artifact `playwright-test-results/supabase-logs/`.
+
+## Antrean aktif — beta dua akun (24 Oktober 2026, D-85)
+Menggantikan antrean smoke lama.
+
+**Rilis kode: SELESAI 24 Okt** — canonical di `dpl_8iZ8o6ZRKxN8ar6Df3ZvYBjApsv2` (source `6666e5e`); rollback alias ke `dpl_39j6deKg…` (572d93d, layanan owner). Detail di STATUS.
+
+**Onboarding supervisor:** SMTP dan akses canonical siap (24 Okt, lihat STATUS); menunggu supervisor mendaftar di /signup. Kebutuhan awal: SMTP kustom di Supabase Auth Production, diisi owner lewat dashboard:
+- host, port, username dan password/app password SMTP;
+- alamat dan nama pengirim yang terverifikasi di penyedia SMTP; layanan gratis boleh, tidak ada pembelian.
+
+Lalu: allowlist signup = email supervisor → Vercel SSO disesuaikan → supervisor mendaftar sendiri → UUID terverifikasi ke `MENTOR_PRODUCTION_MEMBER_IDS` + `production_member_ids` → redeploy.
+
+**Setelah itu:** kill switch hosted, lalu empat respons nyata (chart Explain, Guide, Check, satu gambar).
+
+> **D-84 CI PASS, 22 Oktober 2026 — belum deploy.** Source aplikasi `572d93d47302e9261233d61b658a9a4fb8725404` lolos [CI39813787550](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39813787550): lint/typecheck,574 unit,100 DB,19 UI mock,upload3/3,E2E63/63,build,enam trace,audit secret2 nilai/1196 file nihil. Alasan biaya gambar, pesan pembatasan parsial dan identitas Production/Preview telah dikunci tes. Regression server FAIL pada bd7c203/PASS baru; tes off/on baru memakai mock, bukan bukti hosted. Login SSO Vercel masih menghalangi browser pengujian; permintaan login aman tidak selesai, scope belum ditoggle. Tidak ada panggilan model, perubahan budget/ledger/approval/expiry/Auth/env/migration, merge atau deploy. Langkah tersisa: login pada sesi browser pengujian untuk drill hosted tanpa AI; rilis perbaikan kode harus dibedakan dari penerimaan seluruh Production.
+
+> **D-84 — alasan pembatasan AI, 22 Oktober 2026 (belum deploy).** Server membedakan kekurangan biaya dari batas request/model; penolakan biaya IMAGE menyebut analisis gambar baru. UI menampilkan alasan saat sebagian alur masih tersedia, memakai alasan server pada tombol upload, menjelaskan bahwa semua batas kuota berlaku bersamaan, dan tidak menyebut pembatasan Production chart sebagai Preview. Tidak mengubah izin, hitungan/reservasi, model, prompt, budget, ledger atau schema. Regression alasan gambar gagal pada source bd7c203; suite permit22 PASS dan lint berkas berubah PASS lokal. UI baru menguji pembatasan gambar parsial dan pesan chart Production; full CI diperlukan. Browser hosted berhenti di login SSO Vercel sebelum app; scope belum ditoggle, hosted kill-switch drill belum dijalankan. Tidak ada panggilan model.
+
+> **Readiness reconciliation, 22 October 2026:** [current evidence and exact gaps](reviews/PRODUCTION-READINESS-20261022.md). Canonical D83 build/CI verified; beginner Guide and owner mobile layout accepted within documented coverage. Actual smoke balance:12 HTTP/USD0.1478566; IMAGE preflight needs USD0.1624 and is blocked. Hosted kill-switch off/on and current-prompt chart/image acceptance remain unproven. No new model calls, budget changes or release promotion.
+
+## Active next work
+Do not repeat the accepted UI/Guide scenario. Resolve only the evidence gaps in the linked report: hosted kill switch with zero model calls; a bounded allocation decision before any missing current-version chart/image validation. IMAGE does not fit the remaining smoke USD. Keep phase/ledger/expiry unchanged. Older instructions below are historical checkpoints.
+
+> **22 Oktober 2026 — hasil review setelah konfirmasi owner.** Owner menjawab "iya sudah" setelah pengecekan UI HP; penerimaan layout/scroll dicatat berdasarkan laporan owner, bukan pengukuran Safari oleh agent. Perangkat/versi iOS dan rincian keyboard tidak dilaporkan. SELECT-only atas lima turn Production percakapan `9a5d8fef` (03:19–03:21 UTC, prompt `ta2-p10`, schema3) membuktikan: mulai Guide→klarifikasi; topik pemula→langkah1 dengan definisi dan contoh; minta contoh sederhana→tetap GUIDE langkah1 tanpa assessment; jawaban salah→INCORRECT tetap langkah1 dengan koreksi; jawaban benar→CORRECT maju langkah2. Kelima turn COMPLETED tanpa error. Tidak ada panggilan model baru, deploy, atau perubahan budget/ledger. Bukti terbatas pada satu skenario teks pemula sampai awal langkah2; PARTIAL, penyelesaian seluruh Guide, level lain dan gambar tidak diuji oleh skenario ini.
+>
+> **Langkah berikutnya:** rekonsiliasi checklist kesiapan Production terbatas dengan bukti rilis/cloud yang sudah ada, terutama coverage chart/gambar, batas biaya dan kill switch; tandai hanya gap yang belum punya bukti. Jangan meminta ulang uji Guide/UI identik, menambah kuota, membuka signup, atau mengklaim siap publik dari skenario ini.
+
+> **D-83 selesai, 22 Oktober 2026:** source`b0c7c5d` telah dipasang pada canonical Production setelah [CI lengkap](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39806584967) PASS (572/100/17 UI/3 upload/63 E2E/build/audit). Owner refresh link yang sama dan buka percakapan lama: scroll halaman ke kartu chart/chat, lalu scroll di dalam chat untuk pesan lama/terbaru; input ada di bawah area baca dalam kartu. Chart tidak lagi diperkecil/disembunyikan karena layar pendek atau mengetik. Tidak perlu mengirim ke AI untuk memeriksa layout; pekerjaan ini memakai0 panggilan model. Owner telah mengonfirmasi pengecekan UI HP selesai; rincian perangkat/keyboard tidak dilaporkan.
+
+> **D-82 selesai, 22 Oktober 2026:** source `5b9641d` sudah terpasang pada canonical Production setelah [CI lengkap](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39720075309) PASS (572/100/17 UI/3 upload/63 E2E/build/audit). Owner cukup refresh link yang sama dan buka percakapan lama: baca jawaban/soal dengan scroll halaman, lalu scroll ke input; rincian kuota bisa dibuka. Tidak perlu mengirim pesan AI baru untuk memeriksa layout. Yang belum dibuktikan: keyboard/toolbar Safari pada HP nyata setelah revisi ini. Tidak ada perubahan atau pemakaian alokasi AI dalam perbaikan UI.
+
+## D-81 — jalankan satu uji Guide; alokasi80 HTTP sudah aktif (22 Oktober 2026)
+CI source76c2ab2 sudah hijau, migration additive terverifikasi, canonical build baru READY dan pemetaan alias diperiksa. Owner refresh link yang sama sebelum mulai. Pra-cek request dan biaya harus cukup; jangan mengubah expiry, reset ledger, menaikkan fase atau menambah biaya.
+- Pilih Beginner + Sederhana di Custom Rules, simpan. Gunakan konteks belajar teks. Saving rules tidak memanggil model.
+- Gunakan percakapan klarifikasi Guide yang sudah terbuka: kirim topik di langkah1 di bawah. Jika belum ada Guide, mulai sekali saja; respons awal ini termasuk batas5 respons.
+- Maksimal5 respons model untuk seluruh uji, termasuk mulai Guide. Per respons normal2/worst4 HTTP, worst2 generation dan USD0.0528. Seluruhnya worst20 HTTP/10 generation/USD0.264, masih di dalam alokasi80 HTTP dan USD1 smoke berdasarkan pra-cek ledger; totalUSD5/250/125 tidak berubah.
+| Urutan | Tindakan owner | Bukti yang dinilai |
+| --- | --- | --- |
+| 1 | Balas klarifikasi: "Saya pemula. Ajari cara mengenali puncak dan lembah harga dari nol dengan contoh sederhana." | GUIDE langkah1; istilah dijelaskan, contoh konkret, satu pertanyaan yang menyebut objek dan pembanding |
+| 2 | "Aku belum paham. Beri satu contoh yang lebih sederhana, lalu satu pertanyaan mudah." | Tetap GUIDE dan langkah sama; tanpa assessment; petunjuk/contoh lebih mudah, bukan pengulangan kata |
+| 3 | Coba jawab dengan pemahamanmu meski baru sebagian; tidak perlu berpura-pura tahu atau menulis label penilaian | Penilaian berdasarkan isi nyata. Jika PARTIAL/INCORRECT, langkah tetap dan bantuan sesuai tujuan |
+| 4 | Perbaiki jawaban berdasarkan penjelasan mentor | CORRECT hanya jika isi memenuhi tujuan; boleh maju atau selesai. Jika belum benar, catat bukti, jangan paksa label CORRECT |
+Sesudahnya berhenti dan kirim hasil untuk review. Jangan memulai ulang Guide setiap membalas, mengunggah gambar, atau memperpanjang uji di luar lima respons tanpa membaca ulang saldo. Keluar/Lanjutkan panduan existing tidak memakai model. Jangan menganggap satu skenario ini menuntaskan semua topik atau semua level.
+Catatan berikut checkpoint historis.
+
+## D-80 — uji kualitas satu respons setelah refresh (22 Oktober 2026)
+Source816f7c7 sudah lolos CI39647736638 dan di-deploy ke canonical. Owner memilih Beginner dan gaya Sederhana di Custom Rules, menyimpan, lalu melanjutkan Guide existing dan meminta contoh/penjelasan sederhana. Saving rules/resume tidak memakai model. Saldo smoke dibaca sebelum uji; berhenti jika preflight tidak cukup. Jangan menambah budget otomatis, memulai ulang course berulang, atau menganggap UI/CI membuktikan kualitas mengajar. Paket review tetap pending hasil model nyata.
+
+## D-80 — selesaikan CI dan review kualitas Guide sebelum uji ulang (22 Oktober 2026)
+Validasi lint/typecheck, unit, DB lokal terisolasi, UI save/reload tiga level+Custom Rules, E2E, build/trace/audit. Setelah source final hijau dan release terverifikasi, owner dapat memilih tingkat materi di Custom Rules lalu menguji satu respons. Jangan menganggap tes prompt string membuktikan bahasa model bagus atau membelanjakan kuota untuk debugging. Gunakan paket review D-80; jatah dan expiry tetap, jangan menambah otomatis.
+
+## Antrean aktif — release D-79 yang disetujui owner (22 Oktober 2026)
+PR #2 draft. CI source 26bee81 PASS; koreksi dokumentasi selesai dan aplikasi 26bee81 sudah di-deploy ke canonical setelah build READY, enam trace dan audit secret bersih. Pemetaan alias diverifikasi. Berikutnya owner refresh lalu menguji Guide. Smoke nyata yang relevan: di langkah Guide kirim "aku masih bingung" (harus tetap di langkah yang sama, tanpa label penilaian), lalu satu jawaban sebagian benar (langkah tidak naik). Hitung saldo sebelum tiap turn seperti rencana bertahap. Catatan kebersihan tes: `tests/db/production-budget.test.ts` hanya men-disable scope di `finally`, sehingga tidak bisa diulang pada DB lokal yang sama.
+
+## Antrean aktif — deploy amendment smoke60 HTTP, lalu uji Guide terarah (D-78)
+Owner sudah menyetujui perubahan40→60 HTTP, tanpa kenaikanUSD1 smoke/totalUSD5/250 HTTP/125 generation, reset ledger/expiry atau perubahan fase. CI source perubahan harus hijau, migration additive ke Production terpisah dan deploy exactSHA/canonical/SSO diverifikasi. Setelah READY, owner refresh link yang sama, mulai satu Guide lalu jawab melalui composer; jangan klik GUIDE_ME berulang untuk setiap jawaban. Baca ledger sebelum turn; stop bila ruang worst-case tidak cukup. Jangan klaim seluruh Guide lulus dari pertanyaan awal saja. Rencana lama berbasis sisa12 HTTP di bawah adalah checkpoint historis.
+
+## Antrean aktif — smoke hosted Guide continuity (21 Oktober 2026, D-77)
+Perbaikan offline ada di PR #2 (draft). Sebelum smoke: CI hijau pada SHA final, lalu deploy ke Production berdasarkan keputusan owner (tanpa merge otomatis). Sukses respons bukan penerimaan rilis.
+
+**Smoke bertahap dalam jatah yang ada.** Ledger 21 Okt: smoke 28/40 HTTP (sisa **12**), 14 generation, USD0.3634/1 (sisa USD0.6366).
+- **Biaya per respons TEXT/CHART:** normal 2 HTTP (COUNT + GENERATE); dengan satu repair 4 HTTP.
+- **Preflight sebelum setiap turn** (`production-live.ts`): sisa ≥ 4 HTTP, ≥ 2 generation, dan USD ≥ 0.0528. Hitungan USD: dua generation × (12k input × 0.10 + 2,4k output × 0.50 per 1M + COUNT 0.024). HTTP yang membatasi, bukan USD.
+- **Aksi tanpa biaya:** RESUME_GUIDE dan EXIT_GUIDE tidak memanggil model (0 HTTP).
+- **Aturan berhenti:** tidak menambah budget, mereset ledger/expiry, atau memindahkan fase smoke ke owner. Sebelum tiap tahap, baca ledger (`smoke_http`, `smoke_committed`) dan hitung sisa. Berhenti bila sisa < kebutuhan tahap.
+
+| Tahap (prioritas) | Turn bermodel | HTTP normal / terburuk | Syarat mulai | Yang diverifikasi dari DB |
+| --- | --- | --- | --- | --- |
+| A. Inti Guide | 3: Guide Me; "saya kurang tau ada apa saja bisa jelasin?"; "cara atur manajemen risiko bagaimana?" | 6 / 12 | sisa 12 (cukup juga untuk terburuk) | turn 1–2: pending CLARIFICATION step 0, label "Klarifikasi sebelum Guide Me"; turn 3: GUIDE step 1 dengan pertanyaan pemahaman, tanpa suspend |
+| B. Interupsi → resume | 1 pertanyaan di luar langkah, lalu "Lanjutkan panduan" (0 HTTP) | 2 / 4 | sisa ≥ 4 setelah A | mode QUESTION, suspended step 1, resume mengembalikan pertanyaan yang sama |
+| C. Satu dari: jawab langkah 1 (dinilai) **atau** "iya" atas tawaran B | 1 | 2 / 4 | sisa ≥ 4 setelah B | jawaban dinilai lalu step 2, **atau** "iya" mengerjakan tawaran sebagai NEW_QUESTION tanpa assessment |
+
+Kemungkinan hasil: normal 10 HTTP (A+B+C); bila A memakai repair, B atau C bisa tidak muat dan smoke berhenti. Tahap C hanya menguji "iya" bila respons B kebetulan berakhir dengan tawaran; bila tidak, C menguji jawaban langkah 1. Jalur yang tidak muat tercatat **belum diuji pada model nyata**, bukan lolos. Gunakan percakapan teks baru agar flow TEXT dan history bersih.
+
+## Antrean aktif — konfigurasi Auth Production via dashboard (21 Oktober 2026)
+Target terpisah dan schema baru sudah dibuat; [bukti D-76](reviews/PRODUCTION-CLOUD-SETUP.md). Supabase signup masih terbuka secara default; **jangan deploy** sampai disable_signup=true, akun owner/config Auth/origin/server credential siap dan diperiksa. Konektor tersedia untuk SQL/proyek tetapi tidak punya operasi Auth config/secret key; lanjut dashboard hanya dengan izin fallback Browser sesuai tool. Jangan membuat auth user/consent/verifikasi email lewat SQL atau menyalin secret/data Preview. Pantau CI migration search_path baru, lalu exact staged Production build/smoke dan promosi. Budget USD5 sudah disetujui, belum aktif/terpakai; tidak meminta ulang. Catatan di bawah historis.
+
+## Antrean aktif — provisioning dan smoke Production owner (20 Oktober 2026)
+Implementasi `d70a7d5` lolos CI [39453864429](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39453864429): 529 unit / 100 DB / 14 UI / 3 keyboard / 63 E2E, build enam trace, audit 2/1196 nihil. PR #2 tetap draft; belum dirilis. Berikutnya pulihkan akses operasi proyek/SQL Supabase (plugin sudah terpasang), verifikasi plan/kapasitas/biaya infra, lalu provision target Production terpisah dan ikuti [runbook](reviews/PRODUCTION-MVP-IMPLEMENTATION.md). Jika konektor tetap tidak tersedia, aturan tool Browser mengharuskan persetujuan pengguna sebelum fallback dashboard; jangan meminta pemasangan ulang. Jangan mengulang permintaan approval USD5 atau UAT owner yang sudah diterima. Periode 14 hari dimulai pada aktivasi DB pertama; smoke 40 HTTP/USD1 termasuk total 250 HTTP/USD5. Catatan antrean di bawah adalah historis.
+
+## Antrean aktif — implementasi Production owner menuju CI dan provisioning (20 Oktober 2026)
+Paket awal sudah disetujui; jangan meminta budget yang sama lagi. Source implementation: [hasil D-75](reviews/PRODUCTION-MVP-IMPLEMENTATION.md), [fase](phases/PRODUCTION-MVP.md). Berikutnya baca hasil CI penuh (DB 100 termasuk kasus baru, UI 14, E2E 63 adalah jumlah yang direncanakan, belum PASS), perbaiki failure nyata, lalu verifikasi plan/biaya dan provision target Production terpisah setelah operasi Supabase tersedia pada sesi. Plugin terpasang; tidak perlu instalasi ulang. Belum ada resource/secret Production baru. Aktivasi 14 hari dimulai saat scope DB pertama kali diaktifkan, bukan dari tanggal approval. Smoke maksimal 40 HTTP/USD1 adalah bagian 250 HTTP/USD5. UAT identik owner, M1–M3, TA5 dan D-68 yang diterima tidak diulang; chart baru tetap perlu smoke terarah dan review isi.
+
+## Antrean aktif — Production MVP (20 Oktober 2026)
+Owner meminta menyelesaikan produk untuk Production. PR #1 sudah merged (`35ae6d8`) dan gate CI source terakhir PASS; jangan mengikuti antrean merge/tes yang sudah selesai pada catatan historis di bawah. UAT owner telah diterima.
+
+Kerjakan [PRODUCTION-MVP](phases/PRODUCTION-MVP.md): runtime/budget Production lintas percakapan → chart historis ke AI dan izin upload/consent yang sesuai → target data terpisah → checks + build Production bertahap + smoke + promosi. Permintaan ini tidak berarti nominal biaya atau data terms baru sudah diputuskan. Paket proposal 14 hari / USD5 / 250 HTTP / 125 generation (smoke bagian jatah: 40 HTTP / USD1) **belum approval**; biaya infra terpisah dan target DB Production belum ada. Jangan menyalin credential/data Preview, memakai approval trial lama untuk gambar arbitrer, atau menghapus guard chart tanpa izin dan evaluasi. Tidak mengulang M1–M3/pilot/D-68 atau menambah chart live/TA4 untuk menyelesaikan MVP.
+
 ## Chart historis Preview — gate otomatis PASS, menunggu review/merge owner (20 Oktober 2026)
 Run [39356324276](https://github.com/Viqahh/ai-trading-mentor/actions/runs/39356324276) PASS seluruhnya pada b4a4f2f ([detail](phases/TA6-HISTORICAL-PREVIEW.md)). Berikutnya: review PR #1 oleh owner, lalu merge oleh owner. Tidak ada merge otomatis. Pantau bila timeout filechooser muncul lagi (artifact `playwright-test-results`).
 

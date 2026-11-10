@@ -215,6 +215,66 @@ describe("OpenAI live budget: official input-token COUNT before every GENERATE (
     expect(Object.keys(count).sort()).toEqual(["input", "instructions", "model", "reasoning", "text"]);
   });
 
+  describe("D-96: a COUNT settles at 0 only under an approval stating it is free", () => {
+    const run = async (countUsd: number, count: Parameters<typeof route>[1] = counted(1200)) => {
+      const usagePath = join(dir(), "u.jsonl");
+      route(usagePath, count);
+      const b = budget(usagePath, { approval: approval({ input_token_count_usd_per_request: countUsd }) });
+      const out = await b.provider(req()).then(() => "OK", (e) => (e as Error).message);
+      return { out, b, L: lines(usagePath), totals: ledgerTotals(usagePath) };
+    };
+    it("free: reserves 0, settles at 0; committed holds only the generation; the HTTP is still counted", async () => {
+      const { L, b, totals } = await run(0);
+      expect(L[0]).toMatchObject({ http: "COUNT", reserved_usd: 0 });
+      expect(L[1]).toMatchObject({ http: "COUNT", outcome: "OK", input_tokens: 1200, cost_usd: 0 });
+      expect(totals).toMatchObject({ requests: 2, count_requests: 1, usage_unknown: 0 });
+      expect(totals.committed_usd).toBeCloseTo((1000 * 0.1 + 500 * 0.5) / 1e6, 12);
+      expect([b.sent(), b.http()]).toEqual([1, 2]);
+    });
+    it("free: a failed COUNT also settles at 0 and sends no generation", async () => {
+      const { out, L, totals } = await run(0, () => json({ error: { message: "x" } }, 400));
+      expect(out).toMatch(/COUNT gagal/);
+      expect(L.map((l) => [l.kind, l.http, l.cost_usd])).toEqual([["request", "COUNT", undefined], ["usage", "COUNT", 0]]);
+      expect(totals.committed_usd).toBe(0);
+    });
+    it("priced: the cost stays empty and the reservation stays committed, on success and on failure", async () => {
+      const ok = await run(0.0012);
+      expect(ok.L[1]).toMatchObject({ http: "COUNT", cost_usd: null });
+      expect(ok.totals).toMatchObject({ usage_unknown: 1 });
+      expect(ok.totals.committed_usd).toBeCloseTo(0.0012 + (1000 * 0.1 + 500 * 0.5) / 1e6, 12);
+      const failed = await run(0.0012, () => json({ error: { message: "x" } }, 400));
+      expect(failed.L[1]).toMatchObject({ http: "COUNT", cost_usd: null });
+      expect(failed.totals.committed_usd).toBeCloseTo(0.0012, 12);
+    });
+    it("absent: COUNT is not authorized and nothing is sent", async () => {
+      const usagePath = join(dir(), "u.jsonl");
+      const { f } = route(usagePath, counted());
+      const { input_token_count_usd_per_request: _, ...rest } = approval(); // eslint-disable-line @typescript-eslint/no-unused-vars
+      await expect(budget(usagePath, { approval: rest as OpenAIApproval }).provider(req())).rejects.toThrow(/COUNT input token belum diotorisasi/);
+      expect(f).not.toHaveBeenCalled();
+    });
+    it("free COUNT does not free a generation with unknown usage: its reservation stays", async () => {
+      const usagePath = join(dir(), "u.jsonl");
+      route(usagePath, counted(1200), () => json({ error: { message: "boom" } }, 500));
+      await budget(usagePath, { approval: approval({ input_token_count_usd_per_request: 0 }) }).provider(req()).catch(() => {});
+      const L = lines(usagePath);
+      expect(L.filter((l) => l.kind === "usage").map((l) => [l.http, l.cost_usd])).toEqual([["COUNT", 0], ["GENERATE", null]]);
+      expect(ledgerTotals(usagePath).committed_usd).toBeCloseTo((1200 * 0.1 + 2400 * 0.5) / 1e6, 12);
+    });
+    it("free COUNT still needs room in the HTTP limit, before anything is sent", async () => {
+      const usagePath = join(dir(), "u.jsonl");
+      const { f } = route(usagePath, counted());
+      await expect(budget(usagePath, { approval: approval({ input_token_count_usd_per_request: 0, max_requests: 1 }) }).provider(req())).rejects.toThrow(/sisa request approval/);
+      expect(f).not.toHaveBeenCalled();
+    });
+    it("only the Production approval states COUNT is free; its other limits are unchanged", () => {
+      const read = (f: string) => JSON.parse(readFileSync(`evals/${f}`, "utf8")) as Record<string, unknown>;
+      expect(read("openai-approval-production.json")).toMatchObject({ input_token_count_usd_per_request: 0, max_requests: 250, max_generations: 125, max_cost_usd: 5, duration_days: 14 });
+      for (const f of ["openai-approval-app-local.json", "openai-approval-cloud-preview.json", "openai-approval-observer-sol.json", "openai-approval-owner-trial.json", "openai-approval-real-image.json", "openai-approval.json"])
+        expect(read(f).input_token_count_usd_per_request).toBe(0.0012);
+    });
+  });
+
   it("every HTTP has its ledger line first; COUNT and GENERATE recorded separately; reservation from the official count; measured cost without double reasoning", async () => {
     const usagePath = join(dir(), "u.jsonl");
     const { http } = route(usagePath, counted(1200));

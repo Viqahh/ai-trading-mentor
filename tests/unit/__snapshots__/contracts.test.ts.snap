@@ -1,7 +1,8 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`preferences > compiles deterministically and keeps uncertainty even with risk_focus off 1`] = `
-"Gaya: Seimbang: istilah trading boleh dipakai, dijelaskan singkat saat pertama muncul.
+"Tingkat materi: Beginner (pemula): mulai dari satu konsep dasar; definisikan istilah sebelum memakainya. Beri contoh konkret sederhana sebelum meminta penerapan. Jangan mulai dari gabungan kondisi atau meminta bukti perubahan yang prasyaratnya belum diajarkan.
+Gaya: Seimbang: istilah trading boleh dipakai, dijelaskan singkat saat pertama muncul.
 Panjang target: sekitar 80–160 kata (panduan, bukan kewajiban).
 Susun penjelasan bertahap (bukan berarti menjadikan semua chat kuis).
 Tantang reasoning user secara spesifik; jangan menyetujui tanpa bukti.

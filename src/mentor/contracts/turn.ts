@@ -189,6 +189,7 @@ export type Envelope = {
   evidence?: EvidenceFact[];
   image?: ImageTurnInfo;
   news?: import("../news").NewsResult;
+  economic_calendar?: true;
   /** D-94: set on a clarifying news turn; the next turn may continue it */ news_request?: import("../news").NewsRequest;
   /** Package A audit: the prompt versions this turn actually used (tutor always; news synthesis only when it ran) */ prompt_versions?: { tutor: string; news?: string };
   state: LearningState;

@@ -780,15 +780,16 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
       {c && (
         <div className="msg ai">
           <div className="meta">
-            <span className="chip small">{imageCtx ? "Uploaded image · bukan data live" : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>
+            <span className="chip small">{t.envelope?.economic_calendar ? "Kalender ekonomi · WIB" : imageCtx ? "Uploaded image · bukan data live" : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>
             {context && (hub ? <Link href="/" className="small">Lihat chart di Workspace</Link>
               : <button type="button" onClick={()=>onSnapshot(context.snapshot_id!)} disabled={busy}>Lihat snapshot</button>)}
             {c.assessment && <span className="chip small gold">{ASSESSMENT[c.assessment]}</span>}
-            {c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
+            {!t.envelope?.economic_calendar && c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
           </div>
           {context && <p className="small muted">Market time: {context.market_time} · UTC</p>}
           {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx || t.envelope?.news) && <strong className="small">{(t.envelope?.news && newsLabels[sec.kind]) || labels[sec.kind]}</strong>}<SectionText text={sec.text} />
             {t.envelope?.news && sec.evidence_refs.length > 0 && <p className="small muted">Sumber: {sec.evidence_refs.map((r) => r.replace("news:", "")).join(", ")}</p>}</div>)}
+          {t.envelope?.economic_calendar && <p className="small"><a href="https://id.investing.com/economic-calendar" target="_blank" rel="noopener noreferrer">Buka kalender Investing.com Indonesia</a></p>}
           {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} />}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
           {t.envelope?.news && <details open><summary>{t.envelope.news.eventDay ? `Kejadian ${t.envelope.news.eventDay.date} · dicari ${t.envelope.news.candleTime} UTC` : t.envelope.news.latestHours ? `Berita terbaru · dicari ${t.envelope.news.candleTime} UTC · jendela ${t.envelope.news.latestHours} jam terakhir` : `Hasil pencarian berita · waktu candle ${t.envelope.news.candleTime} UTC`} · estimasi biaya pencarian ${t.envelope.news.searchUsd.toFixed(3)}{t.envelope.news.cached ? " (cache)" : ""}</summary>

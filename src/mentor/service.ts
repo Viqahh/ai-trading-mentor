@@ -31,6 +31,8 @@ import { rpc } from "./storage/rpc";
 import { logError } from "./core/log";
 import { bindNews, buildNewsPrompt, cachedNews, checkNewsDraft, NEWS_PROMPT_VERSION, newsOutcome, routeNews, withImageTime, type NewsPlan, type NewsRequest, type NewsResult, type NewsSearch } from "./news";
 
+import { answerEconomicCalendar, routeEconomicCalendar, type Calendar } from "./economic-calendar";
+
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
 
 const LEASE_SECONDS = 45; // > 30s attempt deadline; an expired lease is recovered on the next claim
@@ -249,6 +251,7 @@ async function priorNewsRequest(db: SupabaseClient, userId: string, conversation
 
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number;
   newsSearch?: NewsSearch | null;
+  economicCalendar?: Calendar | null;
   /** Local real-provider permit (D-61 app smoke/trial): builds the budgeted provider per turn or refuses before claim. */
   live?: LivePermit | null;
   /** The claimed turn and attempt token, filled after the claim (beta reservations are bound to this worker). */
@@ -348,6 +351,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   const state = claim.state!;
   const action = turn.action;
   const message = turn.user_message;
+  const calendarRequest = turn.context_refs.every((c) => c.source_type === "TEXT_ONLY")
+    ? routeEconomicCalendar(action, message) : null;
   let outcome: ImageOutcome | null = null;
   let calls: CallRecord[] = [];
   let modelUsed: string | null = null;
@@ -361,9 +366,9 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
 
   try {
     // D-94: a clarifying news turn right before this one may be continued; nothing else in history fills a field.
-    const prior = deps.newsSearch ? await priorNewsRequest(db, userId, conversationId, turn.id) : null;
+    const prior = !calendarRequest && deps.newsSearch ? await priorNewsRequest(db, userId, conversationId, turn.id) : null;
     const newsFor = (act: Action, msg: string, symbol?: string | null, resolved = false) =>
-      deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(act) ? routeNews(msg, { prior, symbol, resolved, now: (deps.now ?? Date.now)() }) : null;
+      !calendarRequest && deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(act) ? routeNews(msg, { prior, symbol, resolved, now: (deps.now ?? Date.now)() }) : null;
     const answerNews = async (plan: NewsPlan, o: { message: string; timeBasis: "user" | "image_reading"; cfg: MentorConfig; budget?: Budget;
       record: (g: GenerateResult<unknown>) => void }): Promise<Outcome> => {
       if ("clarify" in plan) { newsRequest = plan.request; return newsOutcome(state, plan, null); }
@@ -421,7 +426,9 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       if (bound) snapshot = await getSnapshot(db, userId, bound.snapshot_id!, conversationId);
       checkContextBinding(state, action, snapshot?.context ?? null);
       if (turn.attempt_count === 1) checkRequest(state, action, message); // state may have moved since the pre-read
-      if (!needsProvider(action, message, Boolean(snapshot))) {
+      if (calendarRequest) {
+        outcome = await answerEconomicCalendar(state, (deps.now ?? Date.now)(), calendarRequest, deps.economicCalendar ?? null);
+      } else if (!needsProvider(action, message, Boolean(snapshot))) {
         outcome = deterministicOutcome(state, action);
         outcome.next = bindOutcomeState(state, outcome.next, snapshot?.context ?? null);
       } else if (newsPlan) {
@@ -467,6 +474,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     annotations: outcome.annotations ?? [],
     ...(outcome.evidence ? { evidence: outcome.evidence } : {}),
     ...(outcome.image ? { image: outcome.image } : {}),
+    ...(calendarRequest ? { economic_calendar: true as const } : {}),
     ...(news ? { news } : {}),
     ...(newsRequest ? { news_request: newsRequest } : {}),
     prompt_versions: { tutor: imageSel ? IMAGE_PROMPT_VERSION : PROMPT_VERSION, ...(newsPrompt ? { news: newsPrompt } : {}) },

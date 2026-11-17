@@ -1,6 +1,6 @@
 # Paket rollout beta undangan (D-97) — untuk disetujui
 
-Status: **rencana, belum dijalankan**. Tidak ada perubahan Production sampai owner memberi go per gate. Source beta: `36dfcae` (atau SHA final sesudah review). Production sekarang: canonical `dpl_69fY4B5C…` (source `8a3953b`, D-96), jalur lama `OWNER-PRODUCTION` kedaluwarsa 11 November 2026 11:22 UTC.
+Status: **gate 1–4 dan 6 selesai; gate 5 ditunda**. Beta aktif untuk owner dan supervisor sejak 11 November 2026 08:42 UTC. Source beta final: `24dc5b50e132d3692a622712fc4baa0ac7b8d3fe`; canonical `dpl_Gf6ZszT9xBsgxZS1cyRQgcBJE7Xw`. Jalur lama `OWNER-PRODUCTION` kedaluwarsa 11 November 2026 11:22 UTC dan tidak dipakai lagi. Hasil tiap gate ada di bawah bagiannya masing-masing.
 
 Aturan untuk semua gate: deployment hanya dari `git archive` SHA persis lewat `vercel deploy --prod --skip-domain`; verifikasi source hash, build log (trace dan audit secret) dan guard sebelum alias; snapshot state + hash ledger sebelum dan sesudah; tanpa panggilan Brave/model oleh agen; setiap gate punya rollback sendiri. Alias **tidak pernah** diarahkan ke deployment lama yang masih membawa `MENTOR_NEWS_SEARCH_ENABLED=on`.
 
@@ -40,6 +40,16 @@ Rollback gate 2b: tidak diperlukan (hanya mencabut hak yang tidak dipakai runtim
 
 Rollback gate 3: deployment baru dari `8a3953b` (env berita tetap mati).
 
+Hasil gate 3 (10 November 08:46 UTC): canonical `dpl_7o3CA3zY3HW8z8qCr5jXJbgyVVtS` dari `24dc5b5`, CI 42550534209 attempt 1. Flag `MENTOR_BETA_ACCESS`, `MENTOR_BETA_NEWS_ENABLED` dan `MENTOR_NEWS_SEARCH_ENABLED` tidak ada di env. 6 trace (turns, `/`, `/learn`, live memuat `evals/openai-approval-beta.json`), audit 9 nilai / 741 file nihil, 154 file source identik hash Git tanpa path privat, guard sama, snapshot dan katalog identik.
+
+## Gate 3b — hak tabel beta (sebelum gate 4)
+
+Migration `20261110000002_beta_table_acl.sql` membatasi `service_role` ke apa yang dipakai RPC: `SELECT` pada keempat tabel, `INSERT` pada `mentor_beta_consents` dan `mentor_beta_actions`, `UPDATE (claimed_at)` pada `mentor_beta_actions`. Hak `postgres` tetap; `anon` dan `authenticated` tetap nol.
+
+Diterapkan 11 November 06:02 UTC dari blob commit `7bc9392`, satu transaksi + baris `schema_migrations`. Diuji dulu di Supabase lokal dengan role asli ([beta-table-acl.sql](../../tests/db/beta-table-acl.sql)): consent, reservasi baru dan retry, trigger plafon tetap jalan; `service_role` ditolak menulis akun dan plafon; blok 1 tetap lulus sebagai `postgres` dalam transaksi uji yang di-rollback. Uji itu gagal tanpa migration. Query verifikasi `aclexplode` mencakup hak level kolom dan `MAINTAIN` (Production PostgreSQL 17.11).
+
+Rollback gate 3b: `grant` yang dicabut dikembalikan lewat migration yang direview.
+
 ## Gate 4 — SQL blok 1 (scope beta mati, plafon USD5, owner + supervisor)
 
 1. Preflight blok 0 dari [beta-activation.sql](beta-activation.sql).
@@ -47,6 +57,8 @@ Rollback gate 3: deployment baru dari `8a3953b` (env berita tetap mati).
 3. Verifikasi: `mentor_beta_state` kedua akun `member` true, `enabled` false, `ceiling_usd` 5; ledger identik.
 
 Rollback gate 4: `delete` baris akun beta, plafon dan scope `BETA` (belum ada pemakaian). Selama scope mati, tidak ada pengeluaran.
+
+Hasil gate 4 (11 November 06:04:54 UTC, blok 1 dijalankan owner): 2 akun aktif (`owner`, `supervisor`), plafon USD5 nyala, scope `BETA` ada dan **mati**, tanpa aksi atau consent. `mentor_beta_state` kedua akun `member` true, `enabled` false, `ceiling_usd` 5. Hash ledger identik (178 baris, request `d9b1d72f…`, usage `6d8e184b…`).
 
 ## Gate 5 — undangan (maksimal 5 akun baru)
 
@@ -56,6 +68,8 @@ Rollback gate 4: `delete` baris akun beta, plafon dan scope `BETA` (belum ada pe
 
 Rollback gate 5: hapus email dari allowlist (deployment baru); `mentor_beta_accounts.status = 'paused'` untuk akun yang sudah ditambahkan.
 
+Status gate 5: **ditunda** atas keputusan owner. Belum ada email undangan, `MENTOR_SIGNUP_ALLOWLIST` belum diset, dan beta tetap dua akun.
+
 ## Gate 6 — nyalakan
 
 1. Env `MENTOR_BETA_ACCESS=on` dan, bila berita dipakai, `MENTOR_BETA_NEWS_ENABLED=on`; deployment baru dari SHA yang sama, verifikasi seperti gate 3.
@@ -64,9 +78,17 @@ Rollback gate 5: hapus email dari allowlist (deployment baru); `mentor_beta_acco
 
 Rollback gate 6, dari yang paling ringan: jeda satu akun; scope `BETA` mati; deployment baru dengan flag mati. Ketiganya membuat AI berhenti, bukan kembali ke jalur lama (sudah kedaluwarsa).
 
+Hasil gate 6 (11 November 2026): `MENTOR_BETA_ACCESS=on` diset, kedua flag berita **tetap tidak ada**. Canonical `dpl_Gf6ZszT9xBsgxZS1cyRQgcBJE7Xw` dari `24dc5b5` pukul 08:16 UTC; 6 trace dengan `evals/openai-approval-beta.json`, audit nihil, 154 file source identik hash Git, guard sama, snapshot identik (scope masih mati saat itu). Blok 3 dijalankan owner; scope `BETA` `enabled` true, `beta_ends_at` null.
+
+Uji teks pertama (baca-saja, bukan panggilan khusus agen): owner 08:39 dan supervisor 08:42 UTC. Consent tercatat untuk keduanya; satu aksi `TEXT` per turn; tiap turn memberi dua baris ledger `runner='beta'`, `unit='BETA-TEXT#1'`, `provider='openai'`, dengan `owner_id` dan `action_id` terisi. COUNT `reserved_usd` 0 dan `cost_usd` 0; GENERATE owner USD0,0004108, supervisor USD0,0004312. Owner memakai dua turn lagi 12 November. Per 17 November: 4 aksi `TEXT` (owner 3, supervisor 1), 8 baris beta, semua ber-usage `OK`, `uncertain` 0, `account_month_usd` owner USD0,0014491 dan supervisor USD0,0004312, `month_spend` USD0,337695 dari plafon USD5.
+
+**Belum dilakukan:** uji gambar (`IMAGE`) oleh kedua akun. Jalur berita beta (`SEARCH`) sengaja mati, jadi belum pernah dipakai.
+
 ## Waktu
 
 Gate 1–4 bisa dijalankan sebelum 11 November 11:22 UTC tanpa mengubah akses siapa pun. Bila gate 6 belum dinyalakan sebelum waktu itu, AI owner dan supervisor berhenti di antaranya.
+
+Terlaksana: gate 6 menyala 11 November 08:42 UTC, sekitar 2,5 jam sebelum jalur lama kedaluwarsa, jadi tidak ada jeda akses.
 
 ## Keputusan owner per gate
 

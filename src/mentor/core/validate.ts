@@ -157,6 +157,10 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   const confirmedNums = labelNums(true);
   const unconfirmed = labelNums(false).filter((n) => !confirmedNums.includes(n));
   const priceLabels = new Set(o.readable_labels.filter((l) => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG").map((l) => imageRef(l.id)));
+  // D-97: a SYMBOL/TIMEFRAME label the user has not confirmed may be mentioned as an unconfirmed reading, never written out:
+  // its digits are already forbidden above, this covers the letters ("WETH/USDC"). The app prints the exact text itself.
+  const unconfirmedMeta = o.readable_labels.filter((l) => !confirmed.has(l.id) && (l.kind === "SYMBOL" || l.kind === "TIMEFRAME") && /\p{L}/u.test(l.text))
+    .map((l) => l.text).filter((t) => !o.readable_labels.some((l) => confirmed.has(l.id) && l.text === t));
   const errors: string[] = [];
   const refs = [...d.evidence_refs, ...d.sections.flatMap((s) => s.evidence_refs)];
   for (const r of refs) if (!ctx.lessonIds.includes(r) && !evidence.has(r)) errors.push(`evidence_ref tidak dikenal: ${r}`);
@@ -167,6 +171,9 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
     for (const tok of numberTokens(t)) if (numberReadings(tok).some((n) => unconfirmed.includes(n))) errors.push(`Angka ${tok} berasal dari label gambar yang belum dikonfirmasi`);
     // any Unicode numeric character (fullwidth, Arabic-Indic, Devanagari, superscript, Roman…), not only the ASCII price tokens
     if (ctx.qualitative) for (const tok of t.match(/\p{N}+/gu) ?? []) errors.push(`Angka ${tok} tidak boleh ditulis: gambar ini hanya dijelaskan secara kualitatif`);
+    for (const m of unconfirmedMeta)
+      if (new RegExp(`(?<![\\p{L}\\p{N}])${m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(t))
+        errors.push(`Teks label ${m} berasal dari label gambar yang belum dikonfirmasi`);
     if (SIGNAL.test(t)) errors.push("Signal/entry tidak diizinkan");
   }
   for (const s of d.sections) {

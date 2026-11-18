@@ -1,0 +1,196 @@
+{
+  "source": "Production beta turn b1d2d8b4 (18 Nov 2026), fixtures/ta3/clear.png; observer ta3-o4 / gpt-6-sol",
+  "observation": {
+    "quality": "CLEAR",
+    "observations": [
+      {
+        "id": "obs-1",
+        "region": {
+          "h": 0.552,
+          "w": 0.816,
+          "x": 0.05,
+          "y": 0.212
+        },
+        "description": "Chart menampilkan candle hijau dan merah pada latar gelap."
+      },
+      {
+        "id": "obs-2",
+        "region": {
+          "h": 0.306,
+          "w": 0.034,
+          "x": 0.103,
+          "y": 0.215
+        },
+        "description": "Candle merah panjang terlihat di bagian kiri chart."
+      },
+      {
+        "id": "obs-3",
+        "region": {
+          "h": 0.176,
+          "w": 0.301,
+          "x": 0.152,
+          "y": 0.386
+        },
+        "description": "Beberapa candle kecil berada di sekitar garis harga 2300 hingga 2320."
+      },
+      {
+        "id": "obs-4",
+        "region": {
+          "h": 0.252,
+          "w": 0.395,
+          "x": 0.471,
+          "y": 0.512
+        },
+        "description": "Candle di bagian kanan berada lebih rendah daripada candle di bagian kiri."
+      },
+      {
+        "id": "obs-5",
+        "region": {
+          "h": 0.157,
+          "w": 0.146,
+          "x": 0.832,
+          "y": 0.626
+        },
+        "description": "Candle paling kanan berwarna merah dan berada di dekat penanda harga merah."
+      }
+    ],
+    "symbol_label": "lbl-1",
+    "uncertainties": [],
+    "readable_labels": [
+      {
+        "id": "lbl-1",
+        "kind": "SYMBOL",
+        "text": "WETH/USDC",
+        "region": {
+          "h": 0.046,
+          "w": 0.139,
+          "x": 0.041,
+          "y": 0.039
+        }
+      },
+      {
+        "id": "lbl-2",
+        "kind": "TIMEFRAME",
+        "text": "1h",
+        "region": {
+          "h": 0.046,
+          "w": 0.027,
+          "x": 0.2,
+          "y": 0.039
+        }
+      },
+      {
+        "id": "lbl-3",
+        "kind": "OTHER",
+        "text": "Uniswap V2",
+        "region": {
+          "h": 0.046,
+          "w": 0.123,
+          "x": 0.247,
+          "y": 0.039
+        }
+      },
+      {
+        "id": "lbl-4",
+        "kind": "PRICE_AXIS",
+        "text": "2360",
+        "region": {
+          "h": 0.037,
+          "w": 0.047,
+          "x": 0.883,
+          "y": 0.111
+        }
+      },
+      {
+        "id": "lbl-5",
+        "kind": "PRICE_AXIS",
+        "text": "2340",
+        "region": {
+          "h": 0.037,
+          "w": 0.047,
+          "x": 0.883,
+          "y": 0.235
+        }
+      },
+      {
+        "id": "lbl-6",
+        "kind": "PRICE_AXIS",
+        "text": "2280",
+        "region": {
+          "h": 0.037,
+          "w": 0.047,
+          "x": 0.883,
+          "y": 0.607
+        }
+      },
+      {
+        "id": "lbl-7",
+        "kind": "PRICE_AXIS",
+        "text": "2240",
+        "region": {
+          "h": 0.037,
+          "w": 0.047,
+          "x": 0.883,
+          "y": 0.856
+        }
+      },
+      {
+        "id": "lbl-8",
+        "kind": "TIME_AXIS",
+        "text": "00:00",
+        "region": {
+          "h": 0.037,
+          "w": 0.043,
+          "x": 0.045,
+          "y": 0.889
+        }
+      },
+      {
+        "id": "lbl-9",
+        "kind": "TIME_AXIS",
+        "text": "03:00",
+        "region": {
+          "h": 0.037,
+          "w": 0.044,
+          "x": 0.201,
+          "y": 0.889
+        }
+      },
+      {
+        "id": "lbl-10",
+        "kind": "TIME_AXIS",
+        "text": "12:00",
+        "region": {
+          "h": 0.037,
+          "w": 0.044,
+          "x": 0.671,
+          "y": 0.889
+        }
+      },
+      {
+        "id": "lbl-11",
+        "kind": "TIME_AXIS",
+        "text": "15:00",
+        "region": {
+          "h": 0.037,
+          "w": 0.044,
+          "x": 0.827,
+          "y": 0.889
+        }
+      },
+      {
+        "id": "lbl-12",
+        "kind": "PRICE_TAG",
+        "text": "2257.83",
+        "region": {
+          "h": 0.046,
+          "w": 0.1,
+          "x": 0.877,
+          "y": 0.737
+        }
+      }
+    ],
+    "timeframe_label": "lbl-2",
+    "needs_clarification": false
+  }
+}

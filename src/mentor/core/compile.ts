@@ -317,6 +317,21 @@ function axisLabelRule(o: ImageObservation, mode: Action, pending: boolean): str
   const what = missing.map((x) => x.name).join(" dan ");
   return `\nKETERBATASAN LABEL SUMBU: image_observation_untrusted tidak memuat label ${missing.map((x) => x.kind).join(" maupun ")}; PRICE_TAG bukan skala harga dan TIMEFRAME bukan sumbu waktu. Tulis di uncertainties bahwa label/skala ${what} tidak tersedia atau tidak terbaca dalam pembacaan gambar ini, sehingga ${missing.map((x) => x.unsure).join(" dan ")} tidak dapat dipastikan. Jangan menyimpulkan bahwa sumbu tidak ada atau gambar terpotong. Penjelasan kualitatif tetap boleh, tanpa menebak angka. Bila user meminta penjelasan umum chart atau menanyakan level harga atau waktu, follow_up boleh berisi satu permintaan screenshot yang menampilkan label sumbu ${what} dengan jelas (satu-satunya pertanyaan), kecuali permintaan serupa sudah ada di history atau user menanyakan penyebab pergerakan (screenshot lain tidak mengungkap penyebab). Untuk pertanyaan spesifik lain (mis. arti label atau istilah), jawab pertanyaannya tanpa permintaan screenshot.`;
 }
+/**
+ * D-97: the reading found a SYMBOL/TIMEFRAME label the user has not confirmed and no resolution settles that field.
+ * "Read but unconfirmed" is not "unreadable": saying it cannot be read hides the reading and leaves the user no next step
+ * (Production turn b1d2d8b4). The label still certifies nothing, so the text stays qualitative and cites the label's ref;
+ * the app prints the exact text next to the answer and in "Periksa label".
+ */
+function unconfirmedMetaRule(o: ImageObservation, confirmedIds: string[], resolutions: MetadataResolution[]): string {
+  const fields = [["symbol", o.symbol_label], ["timeframe", o.timeframe_label]] as const;
+  const open = fields.filter(([field, id]) => id && !confirmedIds.includes(id)
+    && !resolutions.some((r) => r.field === field) && o.readable_labels.some((l) => l.id === id));
+  if (!open.length) return "";
+  const refs = open.map(([, id]) => imageRef(id!)).join(" dan ");
+  const what = open.map(([field]) => field).join(" dan ");
+  return `\nKANDIDAT ${what.toUpperCase()} BELUM DIKONFIRMASI: pembacaan gambar memuat label ${what} (${refs}) yang belum dikonfirmasi user. Jangan menulis bahwa ${what} tidak terbaca, tidak tersedia atau tidak dapat dipastikan dari gambar: yang benar adalah terbaca tetapi belum dikonfirmasi, jadi belum dipakai sebagai fakta. Sebut itu secara kualitatif tanpa menyalin teks atau angka labelnya (aplikasi menampilkan teks persisnya), dan isi evidence_refs section itu dengan ref label tersebut. Bila user menanyakan ${what} atau identitas chart, follow_up berisi tepat satu ajakan agar user mengonfirmasi label itu lewat "Periksa label" pada gambar (satu-satunya pertanyaan), kecuali permintaan yang sama sudah ada di history. Jangan menganggapnya terverifikasi dan jangan menebak field lain dari label ini.`;
+}
 /** Only when a confirmed label is a price whose format is not resolved, or SYMBOL/TIMEFRAME metadata with digits only. */
 function numberFormatRule(o: ImageObservation, confirmedIds: string[]): string {
   const ls = o.readable_labels.filter((l) => confirmedIds.includes(l.id));
@@ -351,7 +366,8 @@ export function buildImagePrompt(a: {
     ? "\nPEMBACA GAMBAR MEMINTA KLARIFIKASI (observer_needs_clarification), tetapi giliran ini tidak boleh bertanya balik. Prioritas: jawab bagian yang dapat dijawab dari pembacaan gambar dan tulis batas buktinya di uncertainties; jangan mengarang pengamatan yang tidak ada di image_observation_untrusted. Bila uncertainties menyebut beberapa panel chart utama: jangan menganalisis, membandingkan atau menggabungkan panel; jelaskan di uncertainties bahwa panel yang dimaksud belum jelas dan jawab secara umum tanpa membaca panel tertentu. follow_up null."
     : "\nPEMBACA GAMBAR MEMINTA KLARIFIKASI (observer_needs_clarification): jelaskan keterbatasannya singkat dan ajukan tepat SATU pertanyaan klarifikasi (turn_intent NEEDS_CLARIFICATION bila diizinkan). Bila informasi yang dibutuhkan sudah ditulis user di pesan atau history, atau pertanyaan yang sama sudah diajukan di history, jangan bertanya lagi: jawab bagian yang bisa dijawab dengan keterbatasannya. Bila uncertainties menyebut beberapa panel chart utama: jangan menganalisis, membandingkan atau menggabungkan panel; follow_up adalah satu permintaan agar user memilih atau mengirim satu panel chart.";
   const axis = axisLabelRule(a.observation, mode, Boolean(a.state.pending));
-  const format = numberFormatRule(a.observation, a.confirmedLabelIds) + (a.qualitative ? QUALITATIVE_RULE : "");
+  const format = numberFormatRule(a.observation, a.confirmedLabelIds) + (a.qualitative ? QUALITATIVE_RULE : "")
+    + unconfirmedMetaRule(a.observation, a.confirmedLabelIds, a.resolutions);
   const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${modeRules(a.state, mode, a.message)}${clarify}${clarificationReply(a.state, a.action)}${axis}${format}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const confirmed = new Set(a.confirmedLabelIds);
   const o = a.observation;

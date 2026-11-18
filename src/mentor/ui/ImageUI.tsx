@@ -50,6 +50,20 @@ export function readingText(observation: { payload: ImageObservation } | null): 
 }
 
 /**
+ * D-97: symbol/timeframe the reading found but nobody confirmed, with the one step that makes them facts. Shown under the
+ * answer so a turn cannot leave the user with "tidak dapat dipastikan" while the reading sits in a collapsed panel.
+ * Empty once the field has an effective resolution: then `metadataText` states it as a fact with its provenance.
+ */
+export function unconfirmedMetaText(img: ImageView | undefined): string | null {
+  const o = (img?.observations.find((x) => x.active) ?? img?.observations.at(-1))?.payload;
+  if (!o) return null;
+  const open = ([["symbol", o.symbol_label], ["timeframe", o.timeframe_label]] as const)
+    .filter(([field]) => !img!.resolutions.some((r) => r.field === field && r.effective))
+    .map(([, id]) => o.readable_labels.find((l) => l.id === id)?.text).filter(Boolean);
+  return open.length ? `Terbaca di gambar, belum dikonfirmasi: ${open.join(" · ")} — centang di "Periksa label" lalu kirim, agar dipakai sebagai fakta.` : null;
+}
+
+/**
  * Thumbnail that opens the same image larger in a native modal <dialog> (Escape closes, focus returns to the thumbnail).
  * Only shows the already-loaded image: no upload and no model call. Helps the user check legibility, not the observer.
  */
@@ -199,6 +213,7 @@ export function ImageFacts({ info, img }: { info: ImageTurnInfo; img: ImageView 
       {info.resolutions.length > 0 && (
         <p className="small muted">Metadata: {info.resolutions.map((r) => `${r.field} ${r.value ?? "tidak diketahui"} (${r.choice === "LABEL" ? "label gambar, dipilih user" : r.choice === "CLAIM" ? "klaim user" : "tidak diketahui"})`).join(" · ")}</p>
       )}
+      {unconfirmedMetaText(img) && <p className="small muted" role="note">{unconfirmedMetaText(img)}</p>}
       {info.evidence.length > 0 && (
         <details>
           <summary>Bukti gambar</summary>

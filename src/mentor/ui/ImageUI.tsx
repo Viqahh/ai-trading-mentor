@@ -52,13 +52,14 @@ export function readingText(observation: { payload: ImageObservation } | null): 
 /**
  * D-97: symbol/timeframe the reading found but nobody confirmed, with the one step that makes them facts. Shown under the
  * answer so a turn cannot leave the user with "tidak dapat dipastikan" while the reading sits in a collapsed panel.
- * Empty once the field has an effective resolution: then `metadataText` states it as a fact with its provenance.
+ * Empty once this turn confirmed that label or the field has an effective resolution: then the answer and `metadataText`
+ * may state it as a fact with its provenance.
  */
-export function unconfirmedMetaText(img: ImageView | undefined): string | null {
+export function unconfirmedMetaText(img: ImageView | undefined, confirmedLabelIds: string[] = []): string | null {
   const o = (img?.observations.find((x) => x.active) ?? img?.observations.at(-1))?.payload;
   if (!o) return null;
   const open = ([["symbol", o.symbol_label], ["timeframe", o.timeframe_label]] as const)
-    .filter(([field]) => !img!.resolutions.some((r) => r.field === field && r.effective))
+    .filter(([field, id]) => !img!.resolutions.some((r) => r.field === field && r.effective) && !(id && confirmedLabelIds.includes(id)))
     .map(([, id]) => o.readable_labels.find((l) => l.id === id)?.text).filter(Boolean);
   return open.length ? `Terbaca di gambar, belum dikonfirmasi: ${open.join(" · ")} — centang di "Periksa label" lalu kirim, agar dipakai sebagai fakta.` : null;
 }
@@ -206,14 +207,15 @@ export function MetadataCard({ question, conflicts, choices, setChoices, onSubmi
 }
 
 /** Image facts under a mentor answer: source, metadata resolutions and cited readings (confirmed or not). */
-export function ImageFacts({ info, img }: { info: ImageTurnInfo; img: ImageView | undefined }) {
+export function ImageFacts({ info, img, confirmedLabelIds = [] }: { info: ImageTurnInfo; img: ImageView | undefined; confirmedLabelIds?: string[] }) {
+  const unconfirmed = unconfirmedMetaText(img, confirmedLabelIds);
   return (
     <>
       {img && !img.attachment.available && <UnavailableNote att={img.attachment} />}
       {info.resolutions.length > 0 && (
         <p className="small muted">Metadata: {info.resolutions.map((r) => `${r.field} ${r.value ?? "tidak diketahui"} (${r.choice === "LABEL" ? "label gambar, dipilih user" : r.choice === "CLAIM" ? "klaim user" : "tidak diketahui"})`).join(" · ")}</p>
       )}
-      {unconfirmedMetaText(img) && <p className="small muted" role="note">{unconfirmedMetaText(img)}</p>}
+      {unconfirmed && <p className="small muted" role="note">{unconfirmed}</p>}
       {info.evidence.length > 0 && (
         <details>
           <summary>Bukti gambar</summary>

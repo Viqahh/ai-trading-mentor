@@ -88,6 +88,39 @@ describe("validator keeps the price and provenance rules while the candidate is 
   });
 });
 
+describe("the new ban leaves the user's own metadata alone", () => {
+  const draft = (text: string, refs: string[] = []) => JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, annotation_proposals: [],
+    uncertainties: [], evidence_refs: [], follow_up: null,
+    sections: [{ kind: "SUMMARY", text, context_ids: [context.context_id], evidence_refs: refs }] });
+  const check = (text: string, o: Partial<Parameters<typeof checkImageDraft>[1]> = {}) => checkImageDraft(text,
+    { state: INITIAL_STATE, action: "ASK", lessonIds: [], context, observationId, observation, confirmedLabelIds: [], qualitative: false, ...o });
+
+  it("a LABEL resolution lets the answer name the value the user chose", () => {
+    expect(check(draft("Symbol WETH/USDC yang kamu pilih dari label dipakai sebagai identitas chart.")).ok).toBe(false);
+    expect(check(draft("Symbol WETH/USDC yang kamu pilih dari label dipakai sebagai identitas chart."),
+      { resolutions: [res("symbol", "LABEL", "WETH/USDC")] }).ok).toBe(true);
+  });
+
+  it("a CLAIM resolution and a plain user claim keep their attribution", () => {
+    expect(check(draft("Aset WETH/USDC yang kamu sebut dipakai sebagai konteks."),
+      { resolutions: [res("symbol", "CLAIM", "WETH/USDC")] }).ok).toBe(true);
+    expect(check(draft("Aset WETH/USDC yang kamu sebut dipakai sebagai konteks."),
+      { userClaimed: { symbol: "WETH/USDC", timeframe: null } }).ok).toBe(true);
+  });
+
+  it("UNKNOWN keeps the field unknown but never makes the rejected text unsayable", () => {
+    const r = check(draft("Symbol chart ini belum diketahui, jadi penjelasannya tetap visual."),
+      { resolutions: [res("symbol", "UNKNOWN", null)] });
+    expect(r.ok).toBe(true);
+    // the label text itself is still not an established fact for a field nobody settled
+    expect(check(draft("Timeframe pada label adalah WETH/USDC."), { resolutions: [res("symbol", "UNKNOWN", null)] }).ok).toBe(false);
+  });
+
+  it("the ban does not fire on a longer word that merely contains the label text", () => {
+    expect(check(draft("Pembacaan ini bukan tentang WETH/USDCX atau aset lain.")).ok).toBe(true);
+  });
+});
+
 describe("UI shows the candidates under the answer, with the one step", () => {
   it("names both readings as unconfirmed and points at Periksa label", () => {
     expect(unconfirmedMetaText(view() as never)).toBe(

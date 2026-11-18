@@ -89,6 +89,11 @@ const openConversation = (id: string) => {
 };
 
 const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c.source_type === "UPLOADED_IMAGE");
+/** Labels this very message confirmed (its stored request), so its own facts block can tell confirmed from candidate. */
+const confirmedOf = (t: Turn) => {
+  const sel = t.request?.contexts[0];
+  return sel?.source_type === "UPLOADED_IMAGE" ? sel.confirmed?.label_ids ?? [] : [];
+};
 
 /** D-89: Check feedback labels become headings; line breaks become paragraphs; "- " lines become a list. Plain text otherwise. */
 const FEEDBACK_HEAD = /^(Yang tepat|Yang perlu diperbaiki|Contoh perbaikan):\s*/;
@@ -789,7 +794,7 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
           {context && <p className="small muted">Market time: {context.market_time} · UTC</p>}
           {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx || t.envelope?.news) && <strong className="small">{(t.envelope?.news && newsLabels[sec.kind]) || labels[sec.kind]}</strong>}<SectionText text={sec.text} />
             {t.envelope?.news && sec.evidence_refs.length > 0 && <p className="small muted">Sumber: {sec.evidence_refs.map((r) => r.replace("news:", "")).join(", ")}</p>}</div>)}
-          {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} />}
+          {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} confirmedLabelIds={confirmedOf(t)} />}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
           {t.envelope?.news && <details open><summary>{t.envelope.news.eventDay ? `Kejadian ${t.envelope.news.eventDay.date} · dicari ${t.envelope.news.candleTime} UTC` : t.envelope.news.latestHours ? `Berita terbaru · dicari ${t.envelope.news.candleTime} UTC · jendela ${t.envelope.news.latestHours} jam terakhir` : `Hasil pencarian berita · waktu candle ${t.envelope.news.candleTime} UTC`} · estimasi biaya pencarian ${t.envelope.news.searchUsd.toFixed(3)}{t.envelope.news.cached ? " (cache)" : ""}</summary>
             <p className="small muted">{t.envelope.news.timeBasis === "image_reading" ? "Waktu diambil dari pembacaan label gambar yang belum dikonfirmasi. " : ""}{t.envelope.news.assumedYear ? `Tahun ${t.envelope.news.assumedYear} diasumsikan karena pesan tidak menyebut tahun. ` : ""}{t.envelope.news.zoneAssumed ? "“Hari ini” dibaca menurut Asia/Jakarta karena pesan tidak menyebut zona. " : ""}Tanggal halaman dapat berarti publikasi atau perubahan. Waktu kejadian dan publikasi pasti belum terverifikasi{t.envelope.news.latestHours ? "." : "; tautan ini tidak membuktikan penyebab candle."}</p>

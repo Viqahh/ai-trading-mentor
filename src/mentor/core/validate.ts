@@ -1,6 +1,6 @@
 import { TutorDraft, type Action, type LearningState } from "../contracts/turn";
 import { applyDraft, type ImageOutcome, type Outcome } from "./state";
-import { ImageObservation, labelNumber, maskReading, numberReadings, numberTokens, readNumber, type HistoricalSnapshot, type EvidenceFact, type ImageContext, type ImageEvidence } from "../contracts/context";
+import { ImageObservation, labelNumber, maskReading, numberReadings, numberTokens, readNumber, type HistoricalSnapshot, type EvidenceFact, type ImageContext, type ImageEvidence, type MetadataResolution } from "../contracts/context";
 import { bindOutcomeState, evidenceMap, resolveAnnotations } from "../context/historical";
 
 export const MAX_WORDS = 600;
@@ -112,6 +112,8 @@ export const imageRef = (id: string) => `img:${id}`;
 export type ImageCheckContext = {
   state: LearningState; action: Action; lessonIds: string[];
   context: ImageContext; observationId: string; observation: ImageObservation; confirmedLabelIds: string[];
+  /** D-97: what the user settled (LABEL/CLAIM/UNKNOWN) and claimed; a value the user owns is theirs to be told, label or not */
+  resolutions?: MetadataResolution[]; userClaimed?: { symbol: string | null; timeframe: string | null } | null;
   /** D-66: set by the image pipeline from the image hash (not the reviewed clear fixture) → no number token in any prose */
   qualitative: boolean;
 };
@@ -159,8 +161,12 @@ export function checkImageDraft(text: string, ctx: ImageCheckContext): { ok: tru
   const priceLabels = new Set(o.readable_labels.filter((l) => l.kind === "PRICE_AXIS" || l.kind === "PRICE_TAG").map((l) => imageRef(l.id)));
   // D-97: a SYMBOL/TIMEFRAME label the user has not confirmed may be mentioned as an unconfirmed reading, never written out:
   // its digits are already forbidden above, this covers the letters ("WETH/USDC"). The app prints the exact text itself.
+  // A value the user settled (LABEL or CLAIM) or claimed themselves stays writable: the answer attributes it to them, and
+  // UNKNOWN keeps the field unknown without making the text secret knowledge.
+  const owned = (t: string) => [...(ctx.resolutions ?? []).map((r) => r.value), ctx.userClaimed?.symbol, ctx.userClaimed?.timeframe]
+    .some((v) => v != null && v.toLowerCase() === t.toLowerCase());
   const unconfirmedMeta = o.readable_labels.filter((l) => !confirmed.has(l.id) && (l.kind === "SYMBOL" || l.kind === "TIMEFRAME") && /\p{L}/u.test(l.text))
-    .map((l) => l.text).filter((t) => !o.readable_labels.some((l) => confirmed.has(l.id) && l.text === t));
+    .map((l) => l.text).filter((t) => !owned(t) && !o.readable_labels.some((l) => confirmed.has(l.id) && l.text === t));
   const errors: string[] = [];
   const refs = [...d.evidence_refs, ...d.sections.flatMap((s) => s.evidence_refs)];
   for (const r of refs) if (!ctx.lessonIds.includes(r) && !evidence.has(r)) errors.push(`evidence_ref tidak dikenal: ${r}`);

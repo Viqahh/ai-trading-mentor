@@ -82,7 +82,22 @@ Hasil gate 6 (11 November 2026): `MENTOR_BETA_ACCESS=on` diset, kedua flag berit
 
 Uji teks pertama (baca-saja, bukan panggilan khusus agen): owner 08:39 dan supervisor 08:42 UTC. Consent tercatat untuk keduanya; satu aksi `TEXT` per turn; tiap turn memberi dua baris ledger `runner='beta'`, `unit='BETA-TEXT#1'`, `provider='openai'`, dengan `owner_id` dan `action_id` terisi. COUNT `reserved_usd` 0 dan `cost_usd` 0; GENERATE owner USD0,0004108, supervisor USD0,0004312. Owner memakai dua turn lagi 12 November. Per 17 November: 4 aksi `TEXT` (owner 3, supervisor 1), 8 baris beta, semua ber-usage `OK`, `uncertain` 0, `account_month_usd` owner USD0,0014491 dan supervisor USD0,0004312, `month_spend` USD0,337695 dari plafon USD5.
 
-**Belum dilakukan:** uji gambar (`IMAGE`) oleh kedua akun. Jalur berita beta (`SEARCH`) sengaja mati, jadi belum pernah dipakai.
+**Belum dilakukan:** uji gambar (`IMAGE`) oleh kedua akun.
+
+## Berita beta — dinyalakan 17 November 2026
+
+`MENTOR_BETA_NEWS_ENABLED=on`; `MENTOR_NEWS_SEARCH_ENABLED` tetap tidak ada (jalur lama menyala akan membuat jalur beta menolak). Canonical `dpl_6CbocaGMb7XEhdt7cdVoqKJegML6` dari `24dc5b5` pukul 14:32 UTC; verifikasi sama seperti gate 6 (6 trace, audit nihil, 154 file source identik, guard, snapshot identik). Tarif approval `brave_usd_per_search` USD0,005, kuota `SEARCH` 3/hari dan 30/bulan.
+
+Smoke test berita **PASS untuk supervisor** 17 November 14:53–14:54 UTC, turn `3874158c` ("berita terbaru yang memengaruhi harga emas hari ini"), baca-saja:
+- Satu pencarian baru (`cached: false`), `provider='brave'`, unit `BETA-SEARCH#1`, reservasi dan biaya USD0,005, `result_count` 5, `owner_id` dan `action_id` terisi.
+- Satu turn memakai **dua aksi**: satu `SEARCH` dan satu `TEXT` (desainnya memang begitu).
+- Satu **repair**: panggilan model pertama `INVALID` ("SUMMARY wajib cite sumber", "Ringkasan 222 kata terlalu panjang"), repair `OK`. `attempt_count` 1, tanpa fallback. Kuota aksi terpotong sekali, biaya model dua kali: USD0,0004559 + USD0,0005904; kedua COUNT nol dengan `input_matches_count` true.
+- **Total turn USD0,0060463.** `account_month_usd` supervisor USD0,0064775 dari USD0,50; `month_spend` USD0,3437413 dari USD5; `uncertain` 0.
+- Isi jawaban dan tanggal cocok dengan kelima sumber tersimpan (semua https, 16–17 November, dalam jendela 24 jam); semua `timeUnverified` true dan jawaban menyebut itu di tiap bagian.
+
+**Berita untuk owner belum diuji.** Tarif Brave di dashboard belum dicocokkan dengan USD0,005 yang dibukukan.
+
+Rollback berita beta: hapus `MENTOR_BETA_NEWS_ENABLED` lalu deployment **baru** dari SHA yang sama (env mengikat saat build); teks beta tetap hidup.
 
 ## Waktu
 

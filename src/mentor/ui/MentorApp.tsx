@@ -89,10 +89,15 @@ const openConversation = (id: string) => {
 };
 
 const imageOf = (t: Turn) => (t.contexts ?? t.envelope?.contexts)?.find((c) => c.source_type === "UPLOADED_IMAGE");
-/** Labels this very message confirmed (its stored request), so its own facts block can tell confirmed from candidate. */
+/**
+ * Labels this very message confirmed (its stored request), so its own facts block can tell confirmed from candidate.
+ * Only when the confirmation is bound to the reading this answer used: label ids of another observation say nothing about
+ * this one (ids repeat across readings), so the candidate stays offered rather than silently counted as confirmed.
+ */
 const confirmedOf = (t: Turn) => {
   const sel = t.request?.contexts[0];
-  return sel?.source_type === "UPLOADED_IMAGE" ? sel.confirmed?.label_ids ?? [] : [];
+  const c = sel?.source_type === "UPLOADED_IMAGE" ? sel.confirmed : null;
+  return c && c.observation_id === t.envelope?.image?.observation_id ? c.label_ids : [];
 };
 
 /** D-89: Check feedback labels become headings; line breaks become paragraphs; "- " lines become a list. Plain text otherwise. */

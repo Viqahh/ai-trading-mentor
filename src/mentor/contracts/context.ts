@@ -74,6 +74,20 @@ export type ImageEvidence = {
   kind: "OBSERVATION" | "LABEL"; text: string; numeric: number | null; confirmed: boolean;
 };
 export type MetadataResolution = { field: "symbol" | "timeframe"; choice: "LABEL" | "CLAIM" | "UNKNOWN"; value: string | null; observation_id: string; turn_id: string };
+export const META_FIELDS = ["symbol", "timeframe"] as const;
+/**
+ * D-97 review: the metadata in force for one field. A resolution supersedes the first claim — UNKNOWN included, which
+ * settles the field as unknown — and the claim counts only while no resolution exists for it (same order as
+ * `metadataText` shows the user). Shared by the validator exemption, the prompt's confirmation invitation and the UI
+ * candidate line, so none of them offers or forbids what another already settled.
+ */
+export const effectiveMeta = (field: (typeof META_FIELDS)[number], resolutions: MetadataResolution[],
+  claimed?: { symbol: string | null; timeframe: string | null } | null): { settled: boolean; value: string | null } => {
+  const r = resolutions.filter((x) => x.field === field).at(-1);
+  if (r) return { settled: true, value: r.value };
+  const value = claimed?.[field] ?? null;
+  return { settled: value !== null, value };
+};
 export type ImageTurnInfo = {
   observation_id: string | null; quality: ImageObservation["quality"] | null;
   evidence: ImageEvidence[]; resolutions: MetadataResolution[];

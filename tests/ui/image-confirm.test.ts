@@ -26,6 +26,7 @@ const ANSWER = "Label WETH/USDC dan 1h yang kamu konfirmasi dipakai sebagai iden
 
 let server: ViteDevServer, browser: Browser, page: Page, dir: string, url: string;
 let resolutions: (MetadataResolution & { effective: boolean; turn_id: string })[], turns: object[], pageErrors: string[], lastConfirmed: string[];
+let observations: { id: string; payload: ImageObservation; active: boolean }[];
 const convId = "62116a85-b174-4421-8d09-e4722e687509";
 
 beforeAll(async () => {
@@ -46,6 +47,7 @@ afterAll(async () => { await browser?.close(); await server?.close(); if (dir) r
 
 beforeEach(async () => {
   resolutions = []; pageErrors = []; lastConfirmed = [];
+  observations = [{ id: OBS, payload: observation, active: true }];
   const first = { turn_id: crypto.randomUUID(), client_turn_id: crypto.randomUUID(), action: "ASK", user_message: "Simbol dan timeframe apa?",
     status: "COMPLETED", contexts: [context], request: { contexts: [{ source_type: "UPLOADED_IMAGE", attachment_id: SNAP, user_symbol: null, user_timeframe: null, confirmed: null }], resolution: null },
     envelope: { request_id: crypto.randomUUID(), turn_id: crypto.randomUUID(), conversation_id: convId, status: "COMPLETED", contexts: [context],
@@ -63,7 +65,7 @@ beforeEach(async () => {
     const image = { snapshot_id: SNAP, attachment: { attachment_id: SNAP, status: "SENT", mime: "image/png", byte_size: PNG.length, width: 960, height: 540,
         created_at: "2026-11-18T02:51:07.561Z", sent_at: "2026-11-18T02:51:41.427Z", expires_at: "2126-01-01T00:00:00.000Z", available: true, sha256: "x" },
       context, user_claimed: { symbol: null, timeframe: null }, price_confirmable: true,
-      observations: [{ id: OBS, payload: observation, active: true }], resolutions };
+      observations, resolutions };
     const conversation = () => ({ conversation_id: convId, state: INITIAL_STATE, state_version: turns.length, turns, next_cursor: null, images: [image], draft: null });
     if (p.endsWith("/live")) return reply({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: convId, reason: null, production: true });
     if (p.endsWith("/preferences")) return reply({ config: DEFAULT_PREFERENCES, revision: 0 });
@@ -106,7 +108,7 @@ describe("image → candidate → confirm → answer", () => {
     await browserExpect(page.getByRole("status").filter({ hasText: "2 label dikonfirmasi" })).toBeVisible();
     // the new answer confirmed both labels, so only the earlier answer (which confirmed nothing) still offers the step
     await browserExpect(page.getByText(CANDIDATES)).toHaveCount(1);
-    await browserExpect(page.locator(".msg.mentor").filter({ hasText: ANSWER }).getByText(CANDIDATES)).toHaveCount(0);
+    await browserExpect(page.locator(".msg.ai").filter({ hasText: ANSWER }).getByText(CANDIDATES)).toHaveCount(0);
   });
 
   it("the same answer is refused by the server when nothing was confirmed", async () => {
@@ -114,6 +116,22 @@ describe("image → candidate → confirm → answer", () => {
     await page.getByRole("button", { name: "Kirim" }).click();
     await browserExpect(page.getByText(/Teks label WETH\/USDC berasal dari label gambar yang belum dikonfirmasi/)).toBeVisible();
     expect(lastConfirmed).toEqual([]);
+  });
+
+  it("offers the reading this answer used, not a newer observation that reuses the same label ids", async () => {
+    // A second attempt read the same chart as XAUUSD/4h under the same label ids. The stored answer cited OBS, so its
+    // candidate line stays its own reading; the newer reading belongs to the next answer, not to history.
+    const relabel = (sym: string, tf: string) => ({ ...observation, readable_labels: observation.readable_labels.map((l) =>
+      (l.id === "lbl-1" ? { ...l, text: sym } : l.id === "lbl-2" ? { ...l, text: tf } : l)) });
+    const OBS2 = "9f1d0a2b-4c3e-4f56-8a7b-0c1d2e3f4a5b";
+    observations = [{ id: OBS, payload: observation, active: false }, { id: OBS2, payload: relabel("XAUUSD", "4h"), active: true }];
+    // a confirmation bound to the other reading says nothing about this answer's labels: the step stays offered
+    (turns[0] as { request: { contexts: Record<string, unknown>[] } }).request.contexts[0].confirmed = { observation_id: OBS2, label_ids: ["lbl-1", "lbl-2"] };
+    await page.reload();
+    await browserExpect(page.getByRole("button", { name: "Periksa label (7)" })).toBeVisible();
+    const answer = page.locator(".msg.ai").filter({ hasText: "Pembacaan gambar memuat label" });
+    await browserExpect(answer.getByText(CANDIDATES)).toBeVisible();
+    await browserExpect(answer.getByText(/XAUUSD|4h/)).toHaveCount(0); // the newer reading is not this answer's provenance
   });
 
   it("an UNKNOWN resolution does not offer the rejected label again", async () => {

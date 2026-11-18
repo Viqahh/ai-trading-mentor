@@ -18,7 +18,7 @@ const context = ImageContext.parse({ context_id: `ctx_img_${snapshotId.slice(0, 
 const ASKED = "Dari gambar chart ini saja, sebutkan simbol, timeframe, label harga pada sumbu, harga terakhir yang tertera, dan jumlah candle yang terlihat.";
 const res = (field: "symbol" | "timeframe", choice: "LABEL" | "CLAIM" | "UNKNOWN", value: string | null): MetadataResolution =>
   ({ field, choice, value, observation_id: observationId, turn_id: "t" });
-const prompt = (o: { confirmedLabelIds?: string[]; resolutions?: MetadataResolution[] } = {}) => buildImagePrompt({
+const prompt = (o: { confirmedLabelIds?: string[]; resolutions?: MetadataResolution[]; userClaimed?: { symbol: string | null; timeframe: string | null } } = {}) => buildImagePrompt({
   state: INITIAL_STATE, action: "ASK", message: ASKED, prefs: DEFAULT_PREFERENCES, lessons: [], history: [], context,
   userClaimed: { symbol: null, timeframe: null }, observationId, observation, confirmedLabelIds: [], resolutions: [], qualitative: false, ...o });
 const view = (o: { confirmed?: boolean; resolutions?: { field: "symbol" | "timeframe"; effective: boolean }[] } = {}) => ({
@@ -50,6 +50,15 @@ describe("prompt", () => {
     expect(prompt({ confirmedLabelIds: ["lbl-1", "lbl-2"] }).system).not.toContain("BELUM DIKONFIRMASI:");
     const resolved = [res("symbol", "LABEL", "WETH/USDC"), res("timeframe", "UNKNOWN", null)];
     expect(prompt({ resolutions: resolved }).system).not.toContain("BELUM DIKONFIRMASI:");
+  });
+
+  it("does not ask again for metadata the user already wrote, and a resolution still outranks that claim", () => {
+    const claimed = { symbol: "XAUUSD", timeframe: null };
+    const s = prompt({ userClaimed: claimed }).system;
+    expect(s).toContain("KANDIDAT TIMEFRAME BELUM DIKONFIRMASI"); // timeframe is still open
+    expect(s).not.toContain("KANDIDAT SYMBOL");
+    // UNKNOWN settles symbol as unknown; the dropped claim does not reopen the invitation either
+    expect(prompt({ userClaimed: claimed, resolutions: [res("symbol", "UNKNOWN", null)] }).system).not.toContain("KANDIDAT SYMBOL");
   });
 
   it("names only the field that is still open", () => {
@@ -116,25 +125,51 @@ describe("the new ban leaves the user's own metadata alone", () => {
     expect(check(draft("Timeframe pada label adalah WETH/USDC."), { resolutions: [res("symbol", "UNKNOWN", null)] }).ok).toBe(false);
   });
 
+  it("a resolution supersedes the first claim, UNKNOWN and a replacing CLAIM alike", () => {
+    const userClaimed = { symbol: "WETH/USDC", timeframe: null }; // the user first claimed what the label also reads
+    const d = draft("Symbol WETH/USDC dipakai sebagai identitas chart ini.");
+    expect(check(d, { userClaimed }).ok).toBe(true); // their own claim, no resolution yet
+    expect(check(d, { userClaimed, resolutions: [res("symbol", "UNKNOWN", null)] }).ok).toBe(false); // settled as unknown
+    expect(check(d, { userClaimed, resolutions: [res("symbol", "CLAIM", "XAUUSD")] }).ok).toBe(false); // replaced by another value
+    expect(check(draft("Aset XAUUSD yang kamu sebut dipakai sebagai konteks."),
+      { userClaimed, resolutions: [res("symbol", "CLAIM", "XAUUSD")] }).ok).toBe(true); // the value now in force
+  });
+
   it("the ban does not fire on a longer word that merely contains the label text", () => {
     expect(check(draft("Pembacaan ini bukan tentang WETH/USDCX atau aset lain.")).ok).toBe(true);
   });
 });
 
 describe("UI shows the candidates under the answer, with the one step", () => {
+  const text = (img: unknown, obsId?: string | null, confirmed?: string[]) => unconfirmedMetaText(img as never, obsId, confirmed);
+
   it("names both readings as unconfirmed and points at Periksa label", () => {
-    expect(unconfirmedMetaText(view() as never)).toBe(
+    expect(text(view(), observationId)).toBe(
       'Terbaca di gambar, belum dikonfirmasi: WETH/USDC · 1h — centang di "Periksa label" lalu kirim, agar dipakai sebagai fakta.');
   });
 
   it("drops a field once its resolution is effective, and says nothing when both are settled", () => {
-    expect(unconfirmedMetaText(view({ resolutions: [{ field: "symbol", effective: true }] }) as never)).toContain("1h");
-    expect(unconfirmedMetaText(view({ resolutions: [{ field: "symbol", effective: true }] }) as never)).not.toContain("WETH/USDC");
-    expect(unconfirmedMetaText(view({ resolutions: [{ field: "symbol", effective: true }, { field: "timeframe", effective: true }] }) as never)).toBeNull();
+    expect(text(view({ resolutions: [{ field: "symbol", effective: true }] }), observationId)).toContain("1h");
+    expect(text(view({ resolutions: [{ field: "symbol", effective: true }] }), observationId)).not.toContain("WETH/USDC");
+    expect(text(view({ resolutions: [{ field: "symbol", effective: true }, { field: "timeframe", effective: true }] }), observationId)).toBeNull();
+  });
+
+  it("drops a field the user already wrote, while no resolution replaces that claim", () => {
+    expect(text({ ...view(), user_claimed: { symbol: "XAUUSD", timeframe: null } }, observationId)).toBe(
+      'Terbaca di gambar, belum dikonfirmasi: 1h — centang di "Periksa label" lalu kirim, agar dipakai sebagai fakta.');
+  });
+
+  it("names the reading this answer used, not another observation that reuses the same label ids", () => {
+    const relabel = (t: string) => ({ ...observation, readable_labels: observation.readable_labels.map((l) => (l.id === "lbl-1" ? { ...l, text: t } : l)) });
+    const img = { ...view(), observations: [{ id: observationId, payload: observation, active: false }, { id: "obs-2", payload: relabel("XAUUSD"), active: true }] };
+    expect(text(img, observationId)).toContain("WETH/USDC");
+    expect(text(img, observationId)).not.toContain("XAUUSD");
+    expect(text(img, "obs-2")).toContain("XAUUSD"); // the newer answer quotes its own reading
+    expect(text(img, "obs-gone")).toBeNull(); // provenance unprovable → offer nothing
   });
 
   it("says nothing without an image or a reading", () => {
-    expect(unconfirmedMetaText(undefined)).toBeNull();
-    expect(unconfirmedMetaText({ ...view(), observations: [] } as never)).toBeNull();
+    expect(text(undefined, observationId)).toBeNull();
+    expect(text({ ...view(), observations: [] }, observationId)).toBeNull();
   });
 });

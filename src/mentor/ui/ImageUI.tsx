@@ -1,7 +1,7 @@
 "use client";
 // TA3 §6 presentational pieces. State and requests live in MentorApp; the server is the source of truth
 // (draft, images, observations and resolutions come back from GET conversation, so a refresh restores them).
-import type { ContextSelector, ImageObservation, ImageTurnInfo } from "../contracts/context";
+import { effectiveMeta, type ContextSelector, type ImageObservation, type ImageTurnInfo } from "../contracts/context";
 import type { MetadataConflict } from "../contracts/turn";
 import { useRef } from "react";
 
@@ -52,14 +52,19 @@ export function readingText(observation: { payload: ImageObservation } | null): 
 /**
  * D-97: symbol/timeframe the reading found but nobody confirmed, with the one step that makes them facts. Shown under the
  * answer so a turn cannot leave the user with "tidak dapat dipastikan" while the reading sits in a collapsed panel.
- * Empty once this turn confirmed that label or the field has an effective resolution: then the answer and `metadataText`
- * may state it as a fact with its provenance.
+ * Empty once this turn confirmed that label or the field is settled (effectiveMeta: resolution, else the user's claim):
+ * then the answer and `metadataText` may state it as a fact with its provenance.
+ * `observationId` is the reading the answer used, so an older answer keeps quoting its own reading (provenance) instead of
+ * a newer observation's labels; without one the active reading is used (the live image, which has no answer yet).
  */
-export function unconfirmedMetaText(img: ImageView | undefined, confirmedLabelIds: string[] = []): string | null {
-  const o = (img?.observations.find((x) => x.active) ?? img?.observations.at(-1))?.payload;
+export function unconfirmedMetaText(img: ImageView | undefined, observationId?: string | null, confirmedLabelIds: string[] = []): string | null {
+  const obs = observationId ? img?.observations.find((x) => x.id === observationId)
+    : img?.observations.find((x) => x.active) ?? img?.observations.at(-1);
+  const o = obs?.payload;
   if (!o) return null;
+  const settled = img!.resolutions.filter((r) => r.effective);
   const open = ([["symbol", o.symbol_label], ["timeframe", o.timeframe_label]] as const)
-    .filter(([field, id]) => !img!.resolutions.some((r) => r.field === field && r.effective) && !(id && confirmedLabelIds.includes(id)))
+    .filter(([field, id]) => !effectiveMeta(field, settled, img!.user_claimed).settled && !(id && confirmedLabelIds.includes(id)))
     .map(([, id]) => o.readable_labels.find((l) => l.id === id)?.text).filter(Boolean);
   return open.length ? `Terbaca di gambar, belum dikonfirmasi: ${open.join(" · ")} — centang di "Periksa label" lalu kirim, agar dipakai sebagai fakta.` : null;
 }
@@ -208,7 +213,7 @@ export function MetadataCard({ question, conflicts, choices, setChoices, onSubmi
 
 /** Image facts under a mentor answer: source, metadata resolutions and cited readings (confirmed or not). */
 export function ImageFacts({ info, img, confirmedLabelIds = [] }: { info: ImageTurnInfo; img: ImageView | undefined; confirmedLabelIds?: string[] }) {
-  const unconfirmed = unconfirmedMetaText(img, confirmedLabelIds);
+  const unconfirmed = unconfirmedMetaText(img, info.observation_id, confirmedLabelIds);
   return (
     <>
       {img && !img.attachment.available && <UnavailableNote att={img.attachment} />}

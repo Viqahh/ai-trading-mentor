@@ -2,7 +2,7 @@ import type { Preferences } from "../contracts/preferences";
 import { PRACTICE_NEXT, type Action, type Content, type LearningState } from "../contracts/turn";
 import type { Lesson } from "../knowledge/retrieve";
 import { allowedIntents, effectiveAction } from "./state";
-import { ImageObservation, labelNumber, labelValueStatus, type HistoricalSnapshot, type Annotation, type ImageContext, type MetadataResolution } from "../contracts/context";
+import { effectiveMeta, ImageObservation, labelNumber, labelValueStatus, type HistoricalSnapshot, type Annotation, type ImageContext, type MetadataResolution } from "../contracts/context";
 import { z } from "zod";
 import { closeRelations } from "../context/historical";
 import { imageRef } from "./validate";
@@ -323,10 +323,13 @@ function axisLabelRule(o: ImageObservation, mode: Action, pending: boolean): str
  * (Production turn b1d2d8b4). The label still certifies nothing, so the text stays qualitative and cites the label's ref;
  * the app prints the exact text next to the answer and in "Periksa label".
  */
-function unconfirmedMetaRule(o: ImageObservation, confirmedIds: string[], resolutions: MetadataResolution[]): string {
+function unconfirmedMetaRule(o: ImageObservation, confirmedIds: string[], resolutions: MetadataResolution[],
+  claimed: { symbol: string | null; timeframe: string | null }): string {
   const fields = [["symbol", o.symbol_label], ["timeframe", o.timeframe_label]] as const;
+  // Settled = a resolution (UNKNOWN included) or, while there is none, the user's own claim: never ask again for what the
+  // user already answered. Same order as the validator exemption and the UI candidate line (effectiveMeta).
   const open = fields.filter(([field, id]) => id && !confirmedIds.includes(id)
-    && !resolutions.some((r) => r.field === field) && o.readable_labels.some((l) => l.id === id));
+    && !effectiveMeta(field, resolutions, claimed).settled && o.readable_labels.some((l) => l.id === id));
   if (!open.length) return "";
   const refs = open.map(([, id]) => imageRef(id!)).join(" dan ");
   const what = open.map(([field]) => field).join(" dan ");
@@ -367,7 +370,7 @@ export function buildImagePrompt(a: {
     : "\nPEMBACA GAMBAR MEMINTA KLARIFIKASI (observer_needs_clarification): jelaskan keterbatasannya singkat dan ajukan tepat SATU pertanyaan klarifikasi (turn_intent NEEDS_CLARIFICATION bila diizinkan). Bila informasi yang dibutuhkan sudah ditulis user di pesan atau history, atau pertanyaan yang sama sudah diajukan di history, jangan bertanya lagi: jawab bagian yang bisa dijawab dengan keterbatasannya. Bila uncertainties menyebut beberapa panel chart utama: jangan menganalisis, membandingkan atau menggabungkan panel; follow_up adalah satu permintaan agar user memilih atau mengirim satu panel chart.";
   const axis = axisLabelRule(a.observation, mode, Boolean(a.state.pending));
   const format = numberFormatRule(a.observation, a.confirmedLabelIds) + (a.qualitative ? QUALITATIVE_RULE : "")
-    + unconfirmedMetaRule(a.observation, a.confirmedLabelIds, a.resolutions);
+    + unconfirmedMetaRule(a.observation, a.confirmedLabelIds, a.resolutions, a.userClaimed);
   const system = `${policy}\n\nMODE SAAT INI (${mode}):\n${MODE_RULES[mode]}${modeRules(a.state, mode, a.message)}${clarify}${clarificationReply(a.state, a.action)}${axis}${format}\n\nPREFERENSI GAYA:\n${compilePreferences(a.prefs)}`;
   const confirmed = new Set(a.confirmedLabelIds);
   const o = a.observation;

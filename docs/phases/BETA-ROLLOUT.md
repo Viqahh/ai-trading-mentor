@@ -82,7 +82,7 @@ Hasil gate 6 (11 November 2026): `MENTOR_BETA_ACCESS=on` diset, kedua flag berit
 
 Uji teks pertama (baca-saja, bukan panggilan khusus agen): owner 08:39 dan supervisor 08:42 UTC. Consent tercatat untuk keduanya; satu aksi `TEXT` per turn; tiap turn memberi dua baris ledger `runner='beta'`, `unit='BETA-TEXT#1'`, `provider='openai'`, dengan `owner_id` dan `action_id` terisi. COUNT `reserved_usd` 0 dan `cost_usd` 0; GENERATE owner USD0,0004108, supervisor USD0,0004312. Owner memakai dua turn lagi 12 November. Per 17 November: 4 aksi `TEXT` (owner 3, supervisor 1), 8 baris beta, semua ber-usage `OK`, `uncertain` 0, `account_month_usd` owner USD0,0014491 dan supervisor USD0,0004312, `month_spend` USD0,337695 dari plafon USD5.
 
-**Belum dilakukan:** uji gambar (`IMAGE`) oleh kedua akun.
+Uji gambar pertama (owner, 18 November 02:51 UTC, turn `b1d2d8b4`, fixture `fixtures/ta3/clear.png`): jalur `IMAGE` **berjalan benar secara teknis**, tapi jawaban ke user tidak memakai label yang sudah terbaca. Rinciannya di bawah.
 
 ## Berita beta — dinyalakan 17 November 2026
 
@@ -98,6 +98,18 @@ Smoke test berita **PASS untuk supervisor** 17 November 14:53–14:54 UTC, turn 
 **Berita untuk owner belum diuji.** Tarif Brave di dashboard belum dicocokkan dengan USD0,005 yang dibukukan.
 
 Rollback berita beta: hapus `MENTOR_BETA_NEWS_ENABLED` lalu deployment **baru** dari SHA yang sama (env mengikat saat build); teks beta tetap hidup.
+
+## Uji gambar beta — 18 November 2026 (owner)
+
+Turn `b1d2d8b4`, fixture `fixtures/ta3/clear.png` (`REVIEWED`, sintetis, 960×540). Hash simpanan berbeda dari berkas asli karena upload selalu di-encode ulang ke PNG oleh sharp; identitas dipastikan dari dimensi dan isi label, bukan hash.
+
+**Ledger, kuota dan biaya — PASS:**
+- Empat baris `BETA-IMAGE#1`, satu `action_id` `c37b3ffb`, `owner_id` owner. Observer `gpt-6-sol` COUNT 0 lalu GENERATE USD0,01207 (reservasi USD0,02328); tutor `gpt-6-luna` COUNT 0 lalu GENERATE USD0,0006376. Total **USD0,0127076**, jauh di bawah batas terburuk approval USD0,0904 per aksi.
+- Satu aksi `IMAGE` (1/2 hari, 1/10 bulan), tanpa repair, `attempt_count` 1, tanpa fallback. `uncertain` 0. Owner `account_month_usd` USD0,0141567 dari USD0,50; `month_spend` USD0,3564489 dari USD5.
+
+**Observasi visual — cocok dengan ground truth manifest:** `quality` CLEAR; observer membaca `WETH/USDC`, `1h`, `Uniswap V2`, empat label sumbu harga (2360, 2340, 2280, 2240 — maksimal 4 memang aturan prompt), empat label waktu termasuk `15:00`, dan price tag `2257.83`. Semuanya sama persis dengan manifest. Jumlah candle (16) tidak dihitung observer.
+
+**Temuan terbuka:** jawaban ke user menyatakan simbol, timeframe, label harga dan harga terakhir "tidak dapat dipastikan", padahal semuanya sudah terbaca. Itu konsekuensi aturan `IMAGE_RULE_3`: angka label hanya boleh disebut bila ada di `confirmed_labels`, dan `resolutions` turn ini kosong karena user belum mengonfirmasi label. Masalahnya `follow_up` juga `null`, jadi turn berakhir tanpa menawarkan konfirmasi dan hasil pembacaan tidak pernah sampai ke user. Uji lanjutan: konfirmasi simbol/timeframe lebih dulu (alur `CONFIRM`, dihitung sebagai aksi `TEXT`), lalu tanya ulang.
 
 ## Waktu
 

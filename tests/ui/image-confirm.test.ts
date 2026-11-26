@@ -26,6 +26,7 @@ const ANSWER = "Label WETH/USDC dan 1h yang kamu konfirmasi dipakai sebagai iden
 
 let server: ViteDevServer, browser: Browser, page: Page, dir: string, url: string;
 let resolutions: (MetadataResolution & { effective: boolean; turn_id: string })[], turns: object[], pageErrors: string[], lastConfirmed: string[];
+let uploadDraft: object | null;
 let observations: { id: string; payload: ImageObservation; active: boolean }[];
 const convId = "62116a85-b174-4421-8d09-e4722e687509";
 
@@ -46,7 +47,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); await server?.close(); if (dir) rmSync(dir, { recursive: true, force: true }); });
 
 beforeEach(async () => {
-  resolutions = []; pageErrors = []; lastConfirmed = [];
+  resolutions = []; pageErrors = []; lastConfirmed = []; uploadDraft = null;
   observations = [{ id: OBS, payload: observation, active: true }];
   const first = { turn_id: crypto.randomUUID(), client_turn_id: crypto.randomUUID(), action: "ASK", user_message: "Simbol dan timeframe apa?",
     status: "COMPLETED", contexts: [context], request: { contexts: [{ source_type: "UPLOADED_IMAGE", attachment_id: SNAP, user_symbol: null, user_timeframe: null, confirmed: null }], resolution: null },
@@ -66,7 +67,12 @@ beforeEach(async () => {
         created_at: "2026-11-18T02:51:07.561Z", sent_at: "2026-11-18T02:51:41.427Z", expires_at: "2126-01-01T00:00:00.000Z", available: true, sha256: "x" },
       context, user_claimed: { symbol: null, timeframe: null }, price_confirmable: true,
       observations, resolutions };
-    const conversation = () => ({ conversation_id: convId, state: INITIAL_STATE, state_version: turns.length, turns, next_cursor: null, images: [image], draft: null });
+    const conversation = () => ({ conversation_id: convId, state: INITIAL_STATE, state_version: turns.length, turns, next_cursor: null, images: [image], draft: uploadDraft });
+    if (p.endsWith("/attachments") && req.method() === "POST") {
+      uploadDraft = { attachment_id: SNAP, status: "DRAFT", mime: "image/png", byte_size: PNG.length, width: 960, height: 540,
+        created_at: "2026-11-26T00:00:00.000Z", sent_at: null, expires_at: "2126-01-01T00:00:00.000Z", available: true };
+      return reply(uploadDraft);
+    }
     if (p.endsWith("/live")) return reply({ flows: ["TEXT", "IMAGE", "CONFIRM"], conversationId: convId, reason: null, production: true });
     if (p.endsWith("/preferences")) return reply({ config: DEFAULT_PREFERENCES, revision: 0 });
     if (p.endsWith("/turns") && req.method() === "POST") {
@@ -91,6 +97,25 @@ beforeEach(async () => {
 afterEach(async () => { expect(pageErrors).toEqual([]); await page?.close(); });
 
 describe("image → candidate → confirm → answer", () => {
+  it("uploads clear.png bytes to a draft and preview without sending a turn; distinguishes network and HTTP errors", async () => {
+    let turnPosts = 0;
+    page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/turns")) turnPosts++; });
+    await page.route("**/attachments", (r) => r.abort("failed"));
+    await page.locator('input[type="file"]').setInputFiles({ name: "clear.png", mimeType: "image/png", buffer: PNG });
+    await browserExpect(page.getByRole("alert").filter({ hasText: "Koneksi upload gagal" })).toBeVisible();
+    await page.unroute("**/attachments");
+    await page.route("**/attachments", (r) => r.fulfill({ status: 413, contentType: "application/json", body: JSON.stringify({ code: "FILE_TOO_LARGE", message: "Gambar melebihi 4 MB." }) }));
+    await page.locator('input[type="file"]').setInputFiles({ name: "clear.png", mimeType: "image/png", buffer: PNG });
+    await browserExpect(page.getByRole("alert").filter({ hasText: "Gambar melebihi 4 MB." })).toBeVisible();
+    await page.unroute("**/attachments");
+    const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/attachments"));
+    await page.locator('input[type="file"]').setInputFiles({ name: "clear.png", mimeType: "image/png", buffer: PNG });
+    expect((await sent).postDataBuffer()).toEqual(PNG);
+    await browserExpect(page.getByAltText("Pratinjau gambar chart yang diunggah")).toBeVisible();
+    await browserExpect(page.getByText("Belum dianalisis")).toBeVisible();
+    expect(turnPosts).toBe(0);
+  });
+
   it("shows the reading as an unconfirmed candidate under the answer, with the step that makes it a fact", async () => {
     await browserExpect(page.getByText(CANDIDATES)).toBeVisible();
     await browserExpect(page.getByRole("status").filter({ hasText: "Label belum dikonfirmasi" })).toBeVisible();

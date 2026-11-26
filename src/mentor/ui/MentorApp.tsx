@@ -361,9 +361,14 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
     setUploading(true);
     try {
       // Upload only validates and stores a draft; no analysis happens before Send.
-      const res = await fetch(`/api/mentor/conversations/${conv.conversation_id}/attachments`, { method: "POST", headers: { "content-type": file.type }, body: file });
-      if (!res.ok) throw await res.json().catch(() => ({ message: "Upload gagal." }));
-      await loadConv(conv.conversation_id);
+      const bytes = await file.arrayBuffer().catch(() => { throw new Error("Gambar tidak dapat dibaca dari perangkat. Simpan salinan lokal lalu pilih ulang."); });
+      const res = await fetch(`/api/mentor/conversations/${conv.conversation_id}/attachments`, { method: "POST", headers: { "content-type": file.type }, body: bytes })
+        .catch(() => { throw new Error("Koneksi upload gagal. Periksa jaringan lalu coba lagi."); });
+      if (!res.ok) {
+        const error = await res.json().catch(() => null) as ApiErr | null;
+        throw new Error(error?.code && error.message ? error.message : `Upload gagal (HTTP ${res.status}).`);
+      }
+      await loadConv(conv.conversation_id).catch(() => { throw new Error("Gambar tersimpan, tetapi pratinjau belum dimuat. Muat ulang halaman."); });
       setTimeout(() => removeRef.current?.focus());
     } catch (e) {
       setUploadError((e as ApiErr).message ?? "Upload gagal.");

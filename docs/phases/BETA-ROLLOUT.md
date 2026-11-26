@@ -1,8 +1,14 @@
 # Paket rollout beta undangan (D-97) — untuk disetujui
 
-Status: **gate 1–4 dan 6 selesai; gate 5 ditunda**. Beta aktif untuk owner dan supervisor sejak 11 November 2026 08:42 UTC. Source beta final: `24dc5b50e132d3692a622712fc4baa0ac7b8d3fe`; canonical `dpl_Gf6ZszT9xBsgxZS1cyRQgcBJE7Xw`. Jalur lama `OWNER-PRODUCTION` kedaluwarsa 11 November 2026 11:22 UTC dan tidak dipakai lagi. Hasil tiap gate ada di bawah bagiannya masing-masing.
+Status: **gate 1–4 dan 6 selesai; gate 5 ditunda; UAT gambar owner 26 November PASS**. Beta aktif untuk owner dan supervisor sejak 11 November 2026 08:42 UTC. Source beta awal: `24dc5b50e132d3692a622712fc4baa0ac7b8d3fe`; canonical terkini `dpl_8r9aq3c4cWRUNGix43NCvp7FJALh` (source `5953f9ed99790ff850e4fc6130c79567c63748cb`). Jalur lama `OWNER-PRODUCTION` kedaluwarsa 11 November 2026 11:22 UTC dan tidak dipakai lagi. Hasil tiap gate ada di bawah bagiannya masing-masing.
 
 Aturan untuk semua gate: deployment hanya dari `git archive` SHA persis lewat `vercel deploy --prod --skip-domain`; verifikasi source hash, build log (trace dan audit secret) dan guard sebelum alias; snapshot state + hash ledger sebelum dan sesudah; tanpa panggilan Brave/model oleh agen; setiap gate punya rollback sendiri. Alias **tidak pernah** diarahkan ke deployment lama yang masih membawa `MENTOR_NEWS_SEARCH_ENABLED=on`.
+
+## UAT gambar owner — 26 November 2026
+
+Perbaikan metadata `5d7c376` dirilis lebih dulu. Safari kemudian menampilkan “Load failed” sebelum POST upload mencapai Vercel. Probe endpoint tanpa sesi mencapai 401, sehingga kegagalan tersebut tidak membuktikan masalah auth, payload atau storage. Commit `5953f9e` membaca byte file sebelum `fetch` dan membedakan gagal baca file, jaringan, HTTP dan preview. Penyebab internal Safari tidak terekam. Setelah staged build READY (156 file cocok Git, enam trace, audit secret nihil), guard dan snapshot database/katalog lulus, canonical diarahkan ke `dpl_8r9aq3c4cWRUNGix43NCvp7FJALh`; env beta/news tetap sesuai. Rollback kode: alias kembali ke `dpl_ADdMDuDuA41nJSHcSAkJ2GN9ytkW`, yang berisiko mengembalikan kegagalan upload Safari.
+
+Owner mengunggah `fixtures/ta3/clear.png` di Safari: POST attachments 200, GET preview 200, PNG 960×540 tersimpan sebagai draft; upload saja tidak membuat request model. Turn `fe68f281` menyebut WETH/USDC dan 1h sebagai label terbaca yang belum dikonfirmasi. Turn `9a4ba594` mengirim `lbl-1`/`lbl-2` pada observation `6712953c` yang sama dan menjawab keduanya sebagai label terkonfirmasi tanpa meminta konfirmasi ulang. Owner menerima kedua jawaban. Satu aksi IMAGE dan satu TEXT, semua enam baris ledger selesai `OK`; biaya aktual USD0,0154853, COUNT USD0, `uncertain` 0. Rincian source, tes, guard, kuota, biaya dan batas cakupan ada di [STATUS](../STATUS.md). UAT ini menerima fixture dan akun owner tersebut; gambar lain belum dinilai.
 
 ## Gate 1 — tutup berita jalur lama (env + deployment baru, source lama)
 

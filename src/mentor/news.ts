@@ -220,7 +220,7 @@ function finish(f: Extracted, request: NewsRequest, now: number): NewsPlan {
 
 /**
  * The news path for this turn, or null for the normal mentor answer (D-94 review 2).
- * - A new request uses only its own text (plus the image's effective symbol): history never fills a field silently.
+ * - A new request uses its own text (plus the image's effective symbol); only an explicit news follow-up carries prior fields.
  * - An explicit news request may ask one clarifying question; a cause question searches only when complete.
  * - A continuation needs a clarifying news turn right before it (`prior`) and a message that supplies a field;
  *   the newest value of each field wins.
@@ -232,8 +232,9 @@ export function routeNews(message: string, o: { prior?: NewsRequest | null; symb
   const specific = asksCause(message) && (timeGiven(own) || Boolean(own.today));
   const topic = marketTopic(message);
   const named = asksNews(message) || asksLatest(message) || asksMarket(message) || asksComparison(message);
-  const followUp = o.prior?.followUp && !/^\s*apa itu\b/i.test(message) && /\b(?:lalu|bagaimana|kenapa|mengapa|faktor|dampak|berikutnya|dibanding|itu|tersebut|sekarang|hari ini)\b/i.test(message);
-  const latest = !timeGiven(own) && (asksLatest(message) || (!own.today && (asksMarket(message) || asksComparison(message) || followUp || (asksCause(message) && Boolean(own.asset) && !/\b(?:chart|candle|bagian ini|naik turun|turun naik)\b/i.test(message)))));
+  const followUp = Boolean(o.prior?.followUp && (/^\s*(?:lalu|terus|selanjutnya)\s+(?:apa\s+(?:yang perlu diperhatikan|dampaknya|implikasinya|berikutnya)|bagaimana\s+(?:dampaknya|prospeknya|kelanjutannya))\b/i.test(message)
+    || /\b(?:berita|laporan|pergerakan|harga|aset|pasar|market)\s+(?:ini|itu|tersebut|tadi)\b|\b(?:dampaknya|implikasinya|prospeknya)\b/i.test(message)));
+  const latest = !timeGiven(own) && (asksLatest(message) || (!own.today && (asksMarket(message) || asksComparison(message) || (asksCause(message) && Boolean(own.asset) && !/\b(?:chart|candle|bagian ini|naik turun|turun naik)\b/i.test(message)))));
   if (named || asksCause(message) || followUp) {
     const sym = o.symbol ? symbolAsset(o.symbol) : undefined;
     const symbol = sym?.asset;
@@ -242,11 +243,15 @@ export function routeNews(message: string, o: { prior?: NewsRequest | null; symb
     const { asset: mine, ambiguous, instrument: written, oilUnclear, ...rest } = own;
     const f: Extracted = o.resolved ? { ...rest, ...(ambiguous && ambiguous !== "aset" ? { ambiguous } : {}), ...(symbol ? { asset: symbol } : {}) }
       : { ...(symbol && !oilUnclear ? { asset: symbol } : {}), ...(mine ? { asset: mine } : {}), ...rest, ...(written ? { instrument: written } : {}), ...(oilUnclear ? { oilUnclear } : {}), ...(ambiguous ? { ambiguous } : {}) };
+    if (followUp) {
+      Object.assign(f, { ...o.prior!.fields, ...f });
+      if (timeGiven(own) || own.today) delete f.latestHours;
+      if (mine && mine !== o.prior!.fields.asset && !written) delete f.instrument;
+    }
     if (topic && !o.resolved && (!mine || topic === "Gold XAU Silver XAG")) { f.asset = topic; delete f.ambiguous; }
-    else if (!f.asset && followUp && !oilUnclear) f.asset = o.prior!.fields.asset;
     if (sym && f.asset === symbol && (o.resolved || !written)) f.instrument = sym.instrument;
     if (latest) f.latestHours = latestWindow(message);
-    if (f.today) f.todayAt = now;
+    if (own.today) f.todayAt = now;
     const plan = finish(f, { message, fields: strip(f) }, now);
     return "query" in plan || named || specific ? plan : null;
   }
@@ -545,7 +550,8 @@ export function checkNewsDraft(text: string, news: NewsResult, base: Outcome): {
     if (/\b(?:harga|diperdagangkan)\b[^.!?]{0,70}(?:\$|USD|Rp\.?|\d)/i.test(s.text) &&
       !cited.some((x) => /\b(?:spot|futures?|berjangka|broker)\b/i.test(`${x.title} ${x.description}`) && /\b20\d{2}-\d{2}-\d{2}\b/.test(`${x.title} ${x.description}`) && /\b\d{1,2}:\d{2}\s*(?:UTC|GMT|WIB|WITA|WIT|Z)\b/i.test(`${x.title} ${x.description}`)))
       errors.push("Angka harga perlu jenis instrumen dan waktu harga berzona dalam sumber");
-    if (/\b(?:harga|kuotasi)\s+(?:live|real[- ]?time)\b(?!\s+(?:tidak|belum)\b)/i.test(s.text)) errors.push("Berita tidak membuktikan harga live");
+    const deniedLive = /\b(?:tidak\s+(?:ada|memiliki|punya|tersedia)|belum\s+(?:ada|tersedia|terverifikasi))\s+(?:harga|kuotasi)\s+(?:live|real[- ]?time)\b|\b(?:harga|kuotasi)\s+(?:live|real[- ]?time)\s+(?:tidak|belum)\s+(?:ada|tersedia|terverifikasi)\b/gi;
+    if (/\b(?:harga|kuotasi)\s+(?:live|real[- ]?time)\b/i.test(s.text.replace(deniedLive, ""))) errors.push("Berita tidak membuktikan harga live");
     if (news.query.startsWith("financial markets trading news") && /\b(?:paling ramai|volume (?:tertinggi|tinggi)|arus dana (?:terbesar|besar)|peringkat (?:pertama|teratas))\b/i.test(s.text))
       errors.push("Hasil berita tidak membuktikan peringkat, volume, atau arus dana seluruh pasar");
     if (cited.some((x) => x.timeUnverified) && RECENT_CLAIM.test(s.text.replace(NEGATED_RECENT, ""))) errors.push("Sumber dengan waktu belum terverifikasi tidak boleh disebut pasti terbit dalam periode pencarian");

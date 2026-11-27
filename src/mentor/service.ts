@@ -238,16 +238,27 @@ export function requestHashOf(req: Pick<TurnRequest, "action" | "message" | "con
     : c.source_type), ...(resolution ? [resolution] : [])])).digest("hex");
 }
 
-/** The news request a clarifying news turn left (status NEEDS_CONTEXT), if that turn is the latest one before this turn. */
-async function priorNewsRequest(db: SupabaseClient, userId: string, conversationId: string, turnId: string): Promise<NewsRequest | null> {
+/** Continue only the immediately preceding news turn, within this owner and conversation. */
+export async function priorNewsRequest(db: SupabaseClient, userId: string, conversationId: string, turnId: string): Promise<NewsRequest | null> {
   const { data, error } = await db.from("mentor_turns").select("status, envelope").eq("owner_id", userId).eq("conversation_id", conversationId)
     .neq("id", turnId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
   if (data?.status === "NEEDS_CONTEXT") return data.envelope?.news_request ?? null;
   if (data?.status !== "COMPLETED" || !data.envelope?.news) return null;
-  if (data.envelope.news.assumedYear && data.envelope.news_request) return { ...data.envelope.news_request, yearOnly: true };
-  const asset = data.envelope.news.query.replace(/ (?:\d{4}-\d{2}-\d{2} market announcement|latest) news$/, "");
-  return { message: data.envelope.news.query, fields: { asset }, followUp: true };
+  if (data.envelope.news.assumedYear && data.envelope.news_request) return { ...data.envelope.news_request,
+    fields: { ...data.envelope.news_request.fields, year: data.envelope.news.assumedYear }, yearOnly: true, followUp: true };
+  const news = data.envelope.news as NewsResult;
+  const asset = news.query.replace(/ (?:\d{4}-\d{2}-\d{2} market announcement|latest) news$/, "");
+  const fields: NewsRequest["fields"] = { asset, ...(news.instrument ? { instrument: news.instrument } : {}),
+    ...(news.latestHours ? news.eventDay ? { today: true, todayAt: Date.parse(news.candleTime), zoneMinutes: news.eventDay.zoneMinutes }
+      : { latestHours: news.latestHours }
+      : news.asked ? { date: news.asked.date, clock: news.asked.clock, zoneMinutes: news.asked.zoneMinutes }
+      : { date: news.candleTime.slice(0, 10), clock: news.candleTime.slice(11, 16), zoneMinutes: 0 }) };
+  return { message: news.query, fields, followUp: true };
+}
+
+export function serviceNewsPlan(enabled: boolean, action: Action, message: string, prior: NewsRequest | null, now: number, symbol?: string | null, resolved = false) {
+  return enabled && ["ASK", "EXPLAIN_DIRECTLY"].includes(action) ? routeNews(message, { prior, symbol, resolved, now }) : null;
 }
 
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number;
@@ -366,7 +377,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     // D-94: a clarifying news turn right before this one may be continued; nothing else in history fills a field.
     const prior = deps.newsSearch ? await priorNewsRequest(db, userId, conversationId, turn.id) : null;
     const newsFor = (act: Action, msg: string, symbol?: string | null, resolved = false) =>
-      deps.newsSearch && ["ASK", "EXPLAIN_DIRECTLY"].includes(act) ? routeNews(msg, { prior, symbol, resolved, now: (deps.now ?? Date.now)() }) : null;
+      serviceNewsPlan(Boolean(deps.newsSearch), act, msg, prior, (deps.now ?? Date.now)(), symbol, resolved);
     const answerNews = async (plan: NewsPlan, o: { message: string; timeBasis: "user" | "image_reading"; cfg: MentorConfig; budget?: Budget;
       record: (g: GenerateResult<unknown>) => void }): Promise<Outcome> => {
       if ("clarify" in plan) { newsRequest = plan.request; return newsOutcome(state, plan, null); }

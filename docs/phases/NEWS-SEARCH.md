@@ -2,6 +2,12 @@
 
 ## D-98 — pengalaman berita market (26 November 2026, lokal untuk review)
 
+**Koreksi review 27 November 2026.** Kelanjutan berita perlu penanda kelanjutan yang bermakna; pertanyaan konsep mandiri tetap ke tutor. Service mempertahankan waktu, instrumen, dan tanggal kejadian turn berita sebelumnya bila follow-up masih merujuknya. Guard harga live menerima “tidak memiliki”, “tidak ada”, dan “belum tersedia”, tetapi menolak klaim afirmatif; validasi angka/ref tidak berubah.
+
+- [x] Repro sebelum fix: 3 tes unit baru gagal pada `115eb217` (konsep, waktu historis, penyangkalan live).
+- [x] Setelah fix: 267/267 tes unit terdampak, typecheck dan lint berkas berubah PASS; service selection diuji dengan DB mock.
+- [ ] Tes integrasi DB lokal tidak dapat dimulai karena akun uji lokal tidak tersedia; review/deploy tetap terpisah.
+
 Permintaan owner memperluas routing pertanyaan terkini ke aset, forex/makro, perbandingan gold/silver, topik yang ramai diberitakan, dan follow-up dari turn berita terakhir di percakapan yang sama. Pencarian tetap satu Brave Web Search per turn, dengan cache per owner/percakapan. Pertanyaan candle bertanggal tetap memakai aturan D-94; “berita hari ini” tetap jendela terbaru, sedangkan pertanyaan sebab “hari ini” memakai tanggal hari itu tanpa mengarang jam candle. Tidak ada feed harga live atau scanner.
 
 Prompt `news-s7` meminta jawaban langsung, singkat sesuai pertanyaan, dengan sumber relevan. Validator menerima SUMMARY valid tanpa daftar ketidakpastian wajib, tetapi tetap memeriksa ref, angka per sumber, klaim sebab, dan menolak angka harga tanpa jenis instrumen serta tanggal/jam berzona di cuplikan. UI memberi tautan sumber inline bernomor; provenance dan waktu pencarian tetap tersimpan serta tampil dalam “Sumber & detail” yang terlipat. Data hanya judul/cuplikan indeks, bukan isi artikel. Aturan lama di bawah yang membatasi routing, mewajibkan uncertainties, atau mengharuskan satu SUMMARY per laporan digantikan oleh bagian ini.

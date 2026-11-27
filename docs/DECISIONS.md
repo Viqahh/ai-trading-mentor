@@ -1,3 +1,5 @@
+> **D-98 koreksi review, 27 November 2026.** Follow-up berita kini memerlukan rujukan kelanjutan yang nyata; kata umum seperti “bagaimana”, “kenapa”, atau “itu” tidak cukup. Service membawa waktu/instrumen dari turn berita sebelumnya untuk kelanjutan historis. Validator mengecualikan penyangkalan harga live yang jelas dari guard klaim afirmatif, tanpa mengubah validasi angka dan sumber. Perubahan terbatas pada dua regresi review `115eb217`.
+
 > **D-98 — pengalaman berita market, 26 November 2026.** Permintaan owner memperluas D-94 dari berita per aset dan candle ke pertanyaan market terkini, topik makro, perbandingan, dan follow-up dalam percakapan. Jalur Brave, batas satu pencarian/turn, cache, reservasi, ledger, dan validasi sumber tetap dipakai. Kontrak presentasi berubah: jawaban langsung dengan sitasi tautan, detail pencarian terlipat; prompt dan validator diselaraskan agar SUMMARY ringkas yang bersumber tetap valid. Tidak menambah feed harga live, scanner, provider, atau database.
 
 # D-97 — Paket A beta undangan diimplementasikan dengan flag mati (8 November 2026, menunggu review)

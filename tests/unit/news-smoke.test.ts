@@ -56,8 +56,8 @@ describe("D-94 smoke regressions", () => {
         { kind: "INTERPRETATION", text: "Keputusan The Fed mungkin ikut memengaruhi sentimen, tetapi sumber terbit setelah candle.", context_ids: [], evidence_refs: ["news:1"] }],
       uncertainties: ["Waktu kejadian pasti belum diketahui."] });
     const errs = (summary: string) => { const r = checkNewsDraft(draft(summary), news, base); return r.ok ? [] : r.errors; };
-    expect(errs("Untuk candle 28 Oktober 2026 pukul 09:30 UTC, sumber melaporkan Bitcoin diperdagangkan sekitar 81.000 dolar setelah keputusan The Fed.")).toEqual([]);
-    expect(errs("Pada 9.30 UTC sumber menyebut harga di atas 81,000 dan naik 1.2 persen.")).toEqual([]);
+    expect(errs("Untuk candle 28 Oktober 2026 pukul 09:30 UTC, sumber melaporkan Bitcoin diperdagangkan sekitar 81.000 dolar setelah keputusan The Fed.")).toContain("Angka harga perlu jenis instrumen dan waktu harga berzona dalam sumber");
+    expect(errs("Pada 9.30 UTC sumber menyebut harga di atas 81,000 dan naik 1.2 persen.")).toContain("Angka harga perlu jenis instrumen dan waktu harga berzona dalam sumber");
     expect(errs("Sumber menyebut Bitcoin sekitar 82.000 dolar.")).toEqual(["Angka 82.000 tidak ada di sumber yang dicantumkan"]);
     expect(errs("Pada 09:45 UTC Bitcoin bergerak.")).toEqual(["Angka 09:45 tidak ada di sumber yang dicantumkan"]);
     expect(errs("Sumber menyebut Bitcoin turun 50% saat candle.")).toEqual(["Angka 50 tidak ada di sumber yang dicantumkan"]); // only in an unrelated home page
@@ -66,7 +66,7 @@ describe("D-94 smoke regressions", () => {
 
   it("the fallback notice is the summary itself, next to the sources", () => {
     const news = bindNews(btcPlan, BTC, false);
-    expect(newsOutcome(INITIAL_STATE, btcPlan, news, false, true).content.sections[0].text).toMatch(/^Ringkasan otomatis belum lolos pemeriksaan/);
+    expect(newsOutcome(INITIAL_STATE, btcPlan, news, false, true).content.sections[0].text).toMatch(/^Saya belum bisa merangkum sumber/);
   });
 });
 
@@ -265,7 +265,7 @@ describe("news answer accuracy (offline fixtures, no Brave or model)", () => {
     const n = bindNews(cause, SRC, false);
     for (const out of [newsOutcome(INITIAL_STATE, cause, n), newsOutcome(INITIAL_STATE, cause, n, false, true), newsOutcome(INITIAL_STATE, cause, bindNews(cause, [], false))]) expect(out.content.sections[0].text.startsWith(`${NOT_ENOUGH} `)).toBe(true);
     expect(newsOutcome(INITIAL_STATE, ask, bindNews(ask, SRC, false)).content.sections[0].text).not.toContain(NOT_ENOUGH);
-    expect(newsOutcome(INITIAL_STATE, cause, n, true).content.sections[0].text).toMatch(/^Pencarian berita belum tersedia/); // no search ran: nothing was weighed
+    expect(newsOutcome(INITIAL_STATE, cause, n, true).content.sections[0].text).toMatch(/^Pencarian berita sedang gagal/); // no search ran: nothing was weighed
   });
   it("snippets are not articles: disclosed on every answer with sources, and no claim of having read them", () => {
     const disclosed = /hanya memakai judul dan cuplikan indeks pencarian; isi artikel belum dibaca atau diverifikasi/;
@@ -463,7 +463,7 @@ describe("news routing usability (offline, no Brave or model)", () => {
     expect(route("Kenapa BTC turun 2026-10-28 jam 09:30 UTC?")).toMatchObject({ query: "Bitcoin BTC 2026-10-28 market announcement news", candleTime: "2026-10-28T09:30:00.000Z" });
     expect(route("Kenapa Tesla turun 28 Oktober 2026 jam 21:30 WIB?")).toMatchObject({ query: "Tesla TSLA 2026-10-28 market announcement news", candleTime: "2026-10-28T14:30:00.000Z" });
     expect(route("Ada berita apa soal Tesla?")).toMatchObject({ clarify: "Tanggal candle atau peristiwa yang kamu maksud kapan?" });
-    expect(route("Kenapa harga bitcoin turun?")).toBeNull();
+    expect(route("Kenapa harga bitcoin turun?")).toHaveProperty("query", "Bitcoin BTC latest news");
     expect(route("Apa itu support?")).toBeNull();
     expect(route("gold", {})).toBeNull(); // no news request, no continuation
   });
@@ -745,13 +745,13 @@ describe("reports in different directions: dates, order and attribution (offline
 
   it("the prompt asks for report dates apart from the search time and today's price, order from the source text, and one attribution per report", () => {
     const { system } = buildNewsPrompt("x", news);
-    expect(system).toMatch(/Sebut tanggal laporan yang dirangkum/);
-    expect(system).toMatch(/bedakan dari search_time_utc dan nyatakan bahwa harga di laporan bukan kondisi harga saat ini/);
+    expect(system).toMatch(/bedakan tanggal halaman dari tanggal kejadian/);
+    expect(system).toMatch(/Jangan mengklaim harga live dari berita/);
     expect(system).toMatch(/urutannya hanya bila title\/description mendukungnya/);
     expect(system).toMatch(/page_date dan angka lain di luar isi sumber bukan dasar urutan/);
     expect(system).toMatch(/tulis bahwa urutannya belum dapat dipastikan/);
-    expect(system).toMatch(/satu section SUMMARY per laporan dengan evidence_refs sumber laporan itu saja/);
-    expect(system).toMatch(/Jangan menyebut beberapa sumber sebagai satu "laporan lain"/);
+    expect(system).toMatch(/Cukup 1–3 SUMMARY singkat/);
+    expect(system).toMatch(/2–4 sumber paling relevan/);
   });
   it("the model gets the search time and report days, but no clock without a zone and no URL to order by", () => {
     expect(data.search_time_utc).toBe("2026-11-05T02:34:03.924Z");

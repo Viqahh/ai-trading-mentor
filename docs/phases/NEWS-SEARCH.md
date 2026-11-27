@@ -1,5 +1,15 @@
 # D-94 — pencarian berita sesuai pertanyaan
 
+## D-98 — pengalaman berita market (26 November 2026, lokal untuk review)
+
+Permintaan owner memperluas routing pertanyaan terkini ke aset, forex/makro, perbandingan gold/silver, topik yang ramai diberitakan, dan follow-up dari turn berita terakhir di percakapan yang sama. Pencarian tetap satu Brave Web Search per turn, dengan cache per owner/percakapan. Pertanyaan candle bertanggal tetap memakai aturan D-94; “berita hari ini” tetap jendela terbaru, sedangkan pertanyaan sebab “hari ini” memakai tanggal hari itu tanpa mengarang jam candle. Tidak ada feed harga live atau scanner.
+
+Prompt `news-s7` meminta jawaban langsung, singkat sesuai pertanyaan, dengan sumber relevan. Validator menerima SUMMARY valid tanpa daftar ketidakpastian wajib, tetapi tetap memeriksa ref, angka per sumber, klaim sebab, dan menolak angka harga tanpa jenis instrumen serta tanggal/jam berzona di cuplikan. UI memberi tautan sumber inline bernomor; provenance dan waktu pencarian tetap tersimpan serta tampil dalam “Sumber & detail” yang terlipat. Data hanya judul/cuplikan indeks, bukan isi artikel. Aturan lama di bawah yang membatasi routing, mewajibkan uncertainties, atau mengharuskan satu SUMMARY per laporan digantikan oleh bagian ini.
+
+- [x] Tes fixture/mock terarah: silver sekarang, forex, sebab gold, topik ramai, perbandingan, follow-up, sumber usang/bertentangan, harga tanpa timestamp, pencarian gagal.
+- [x] Tes berita lama 252/252, tes unit baru 7/7, dan browser UI mock 1/1; typecheck, lint berkas berubah, build/trace/audit secret PASS.
+- [ ] Review dan uji model nyata; belum deploy, belum ada panggilan Brave/OpenAI dari agen.
+
 28 Oktober 2026 · scope owner: implementasi dan CI untuk review, tanpa deploy/merge atau panggilan berbayar.
 
 ## Kontrak

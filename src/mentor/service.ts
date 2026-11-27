@@ -244,7 +244,10 @@ async function priorNewsRequest(db: SupabaseClient, userId: string, conversation
     .neq("id", turnId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
   if (data?.status === "NEEDS_CONTEXT") return data.envelope?.news_request ?? null;
-  return data?.status === "COMPLETED" && data.envelope?.news?.assumedYear && data.envelope.news_request ? { ...data.envelope.news_request, yearOnly: true } : null;
+  if (data?.status !== "COMPLETED" || !data.envelope?.news) return null;
+  if (data.envelope.news.assumedYear && data.envelope.news_request) return { ...data.envelope.news_request, yearOnly: true };
+  const asset = data.envelope.news.query.replace(/ (?:\d{4}-\d{2}-\d{2} market announcement|latest) news$/, "");
+  return { message: data.envelope.news.query, fields: { asset }, followUp: true };
 }
 
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number;

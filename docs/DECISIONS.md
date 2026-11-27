@@ -1,3 +1,5 @@
+> **D-98 — pengalaman berita market, 26 November 2026.** Permintaan owner memperluas D-94 dari berita per aset dan candle ke pertanyaan market terkini, topik makro, perbandingan, dan follow-up dalam percakapan. Jalur Brave, batas satu pencarian/turn, cache, reservasi, ledger, dan validasi sumber tetap dipakai. Kontrak presentasi berubah: jawaban langsung dengan sitasi tautan, detail pencarian terlipat; prompt dan validator diselaraskan agar SUMMARY ringkas yang bersumber tetap valid. Tidak menambah feed harga live, scanner, provider, atau database.
+
 # D-97 — Paket A beta undangan diimplementasikan dengan flag mati (8 November 2026, menunggu review)
 
 **Konfigurasi disetujui owner (8 November 2026):** teks 10/hari–100/bulan, gambar 2/hari–10/bulan, pencarian berita baru 3/hari–30/bulan (cache tidak memakai kuota), USD0,50/akun/bulan, USD5/bulan global termasuk OpenAI dan Brave, sama untuk owner dan supervisor, maksimal 7 akun, tanpa expiry otomatis, kill switch tetap. Belum mengaktifkan Production atau membeli paket layanan.

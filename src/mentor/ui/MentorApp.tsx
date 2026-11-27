@@ -1,7 +1,7 @@
 "use client";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { DEFAULT_PREFERENCES, type Preferences } from "../contracts/preferences";
 import { PRACTICE_NEXT, type Action, type Envelope, type LearningState } from "../contracts/turn";
 import { activeQuestionTurnId } from "./pending";
@@ -102,7 +102,7 @@ const confirmedOf = (t: Turn) => {
 
 /** D-89: Check feedback labels become headings; line breaks become paragraphs; "- " lines become a list. Plain text otherwise. */
 const FEEDBACK_HEAD = /^(Yang tepat|Yang perlu diperbaiki|Contoh perbaikan):\s*/;
-function SectionText({ text }: { text: string }) {
+function SectionText({ text, suffix }: { text: string; suffix?: ReactNode }) {
   const head = text.match(FEEDBACK_HEAD);
   const lines = (head ? text.slice(head[0].length) : text).split("\n").map((l) => l.trim()).filter(Boolean);
   const blocks: (string | string[])[] = [];
@@ -114,7 +114,8 @@ function SectionText({ text }: { text: string }) {
   return (
     <div className={head ? "feedback-block" : undefined}>
       {head && <h4>{head[1]}</h4>}
-      {blocks.map((b, i) => (Array.isArray(b) ? <ul key={i}>{b.map((x, j) => <li key={j}>{x}</li>)}</ul> : <p key={i}>{b}</p>))}
+      {blocks.map((b, i) => (Array.isArray(b) ? <ul key={i}>{b.map((x, j) => <li key={j}>{x}</li>)}</ul> : <p key={i}>{b}{i === blocks.length - 1 && suffix}</p>))}
+      {Array.isArray(blocks.at(-1)) && suffix}
     </div>
   );
 }
@@ -773,7 +774,7 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
   const c = t.envelope?.content;
   const context=t.envelope?.contexts.find(c=>c.source_type==="PLATFORM_DATA");
   const imageCtx = imageOf(t);
-  const newsLabels:Partial<Record<string,string>>={SUMMARY:"Kesimpulan dan fakta dari sumber",INTERPRETATION:"Kemungkinan kaitan dengan harga"};
+  const newsLabels:Partial<Record<string,string>>={INTERPRETATION:"Kemungkinan kaitan dengan harga"};
   const labels={SUMMARY:"Ringkasan",OBSERVATION:"Observasi",INTERPRETATION:"Interpretasi",SCENARIO:"Skenario",INVALIDATION:"Invalidation",LEARNING_NOTE:"Catatan belajar",FEEDBACK:"Feedback"};
   return (
     <>
@@ -795,28 +796,29 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
       {c && (
         <div className="msg ai">
           <div className="meta">
-            <span className="chip small">{imageCtx ? "Uploaded image · bukan data live" : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>
+            {(!t.envelope?.news || imageCtx || context) && <span className="chip small">{imageCtx ? "Uploaded image · bukan data live" : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.envelope?.news_request ? "Butuh detail berita" : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>}
             {context && (hub ? <Link href="/" className="small">Lihat chart di Workspace</Link>
               : <button type="button" onClick={()=>onSnapshot(context.snapshot_id!)} disabled={busy}>Lihat snapshot</button>)}
             {c.assessment && <span className="chip small gold">{ASSESSMENT[c.assessment]}</span>}
-            {c.evidence_refs.length === 0 && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
+            {c.evidence_refs.length === 0 && !t.envelope?.news && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
           </div>
           {context && <p className="small muted">Market time: {context.market_time} · UTC</p>}
-          {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx || t.envelope?.news) && <strong className="small">{(t.envelope?.news && newsLabels[sec.kind]) || labels[sec.kind]}</strong>}<SectionText text={sec.text} />
-            {t.envelope?.news && sec.evidence_refs.length > 0 && <p className="small muted">Sumber: {sec.evidence_refs.map((r) => r.replace("news:", "")).join(", ")}</p>}</div>)}
+          {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx || (t.envelope?.news && sec.kind !== "SUMMARY")) && <strong className="small">{(t.envelope?.news && newsLabels[sec.kind]) || labels[sec.kind]}</strong>}<SectionText text={sec.text} suffix={t.envelope?.news && sec.evidence_refs.length > 0 && <span className="small muted">{sec.evidence_refs.map((r) => { const n = Number(r.replace("news:", "")), source = t.envelope?.news?.sources[n - 1]; return source && /^https:\/\//i.test(source.url) ? <a key={r} href={source.url} target="_blank" rel="noopener noreferrer"> [{n}]</a> : null; })}</span>} /></div>)}
           {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} confirmedLabelIds={confirmedOf(t)} />}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
-          {t.envelope?.news && <details open><summary>{t.envelope.news.eventDay ? `Kejadian ${t.envelope.news.eventDay.date} · dicari ${t.envelope.news.candleTime} UTC` : t.envelope.news.latestHours ? `Berita terbaru · dicari ${t.envelope.news.candleTime} UTC · jendela ${t.envelope.news.latestHours} jam terakhir` : `Hasil pencarian berita · waktu candle ${t.envelope.news.candleTime} UTC`} · estimasi biaya pencarian ${t.envelope.news.searchUsd.toFixed(3)}{t.envelope.news.cached ? " (cache)" : ""}</summary>
+          {t.envelope?.news && <details><summary>Sumber &amp; detail</summary>
+            <p className="small muted">{t.envelope.news.eventDay ? `Kejadian ${t.envelope.news.eventDay.date}` : t.envelope.news.latestHours ? "Pencarian berita terkini" : `Waktu candle ${t.envelope.news.candleTime} UTC`} · dicari {t.envelope.news.candleTime} UTC · estimasi biaya pencarian ${t.envelope.news.searchUsd.toFixed(3)}{t.envelope.news.cached ? " (cache)" : ""}</p>
             <p className="small muted">{t.envelope.news.timeBasis === "image_reading" ? "Waktu diambil dari pembacaan label gambar yang belum dikonfirmasi. " : ""}{t.envelope.news.assumedYear ? `Tahun ${t.envelope.news.assumedYear} diasumsikan karena pesan tidak menyebut tahun. ` : ""}{t.envelope.news.zoneAssumed ? "“Hari ini” dibaca menurut Asia/Jakarta karena pesan tidak menyebut zona. " : ""}Tanggal halaman dapat berarti publikasi atau perubahan. Waktu kejadian dan publikasi pasti belum terverifikasi{t.envelope.news.latestHours ? "." : "; tautan ini tidak membuktikan penyebab candle."}</p>
             {/* Plain text only (cleaned again for rows stored before the D-94 smoke fixes); a time without a zone is never "before the candle". */}
-            <ol>{t.envelope.news.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{cleanText(source.title)}</a>
+            <ol>{t.envelope.news.sources.map((source) => <li key={source.url}>{/^https:\/\//i.test(source.url) && <a href={source.url} target="_blank" rel="noopener noreferrer">{cleanText(source.title)}</a>}
               {source.pageDate && <> · tanggal halaman: {source.pageDate}{zonedTime(source.pageDate) ? "" : " (zona waktu tidak disebut)"}</>}
               {t.envelope?.news?.latestHours ? "" : source.beforeCandle && zonedTime(source.pageDate) ? " · timestamp halaman sebelum candle" : " · belum terbukti tersedia saat candle"}
               {source.timeUnverified ? " · waktu publikasi belum terverifikasi" : source.timeUnknown ? " · tanpa tanggal, tidak dipakai di ringkasan" : source.relevant === false && " · halaman umum atau di luar waktu, tidak dipakai di ringkasan"}
               {source.description && <p className="small">Cuplikan indeks: {cleanText(source.description)}</p>}</li>)}</ol>
             <p className="small muted">Pencarian oleh <a href="https://brave.com/search/api/" target="_blank" rel="noopener noreferrer">Brave Search API</a>.</p>
+            {c.uncertainties.length > 0 && <p className="muted small">Keterbatasan: {c.uncertainties.join(" ")}</p>}
           </details>}
-          {c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
+          {!t.envelope?.news && c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
           {c.follow_up && !hideFollowUp && <p className="follow">{c.follow_up}</p>}
         </div>
       )}

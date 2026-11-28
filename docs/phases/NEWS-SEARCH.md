@@ -2,6 +2,11 @@
 
 ## D-98 — pengalaman berita market (26 November 2026, lokal untuk review)
 
+**Koreksi prioritas waktu 28 November 2026.** Follow-up yang menyebut “hari ini” mengganti tanggal menurut zona yang berlaku dan membuang jam candle sebelumnya; “sekarang” mengganti mode menjadi pencarian terkini. Tanggal/jam eksplisit baru mengganti field lama yang bertentangan memakai aturan klarifikasi yang sama; tanpa perubahan waktu, konteks historis tetap.
+
+- [x] Repro sebelum fix pada `bf866fb`: tes route dan service boundary gagal untuk “hari ini”.
+- [x] Setelah fix: 268/268 tes berita/service boundary terdampak dan typecheck PASS; tanpa panggilan provider.
+
 **Koreksi review 27 November 2026.** Kelanjutan berita perlu penanda kelanjutan yang bermakna; pertanyaan konsep mandiri tetap ke tutor. Service mempertahankan waktu, instrumen, dan tanggal kejadian turn berita sebelumnya bila follow-up masih merujuknya. Guard harga live menerima “tidak memiliki”, “tidak ada”, dan “belum tersedia”, tetapi menolak klaim afirmatif; validasi angka/ref tidak berubah.
 
 - [x] Repro sebelum fix: 3 tes unit baru gagal pada `115eb217` (konsep, waktu historis, penyangkalan live).

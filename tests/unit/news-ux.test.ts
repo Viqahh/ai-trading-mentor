@@ -40,6 +40,28 @@ describe("news conversation UX (offline fixtures)", () => {
     });
   });
 
+  it("new time words override historical follow-up time without carrying its candle clock", () => {
+    const prior: NewsRequest = { message: "Silver XAG 2026-10-28 market announcement news", fields: { asset: "Silver XAG", instrument: "XAG/USD", date: "2026-10-28", clock: "09:30", zoneMinutes: 0 }, followUp: true };
+    expect(routeNews("Lalu bagaimana dampaknya hari ini?", { prior, now: NOW })).toMatchObject({
+      query: "Silver XAG 2026-11-26 market announcement news", eventDay: { date: "2026-11-26", zoneMinutes: 0 }, request: { fields: { instrument: "XAG/USD" } },
+    });
+    expect(routeNews("Lalu bagaimana dampaknya hari ini?", { prior, now: NOW })).not.toHaveProperty("request.fields.clock");
+    expect(routeNews("Lalu bagaimana dampaknya sekarang?", { prior, now: NOW })).toMatchObject({
+      query: "Silver XAG latest news", latestHours: 72, request: { fields: { instrument: "XAG/USD" } },
+    });
+    expect(routeNews("Lalu bagaimana dampaknya sekarang?", { prior, now: NOW })).not.toHaveProperty("request.fields.date");
+    expect(routeNews("Lalu bagaimana dampaknya 2026-10-29?", { prior, now: NOW })).toMatchObject({
+      query: "Silver XAG 2026-10-29 market announcement news", candleTime: "2026-10-29T09:30:00.000Z",
+    });
+    expect(routeNews("Lalu bagaimana dampaknya jam 14:00 WIB?", { prior, now: NOW })).toMatchObject({
+      query: "Silver XAG 2026-10-28 market announcement news", candleTime: "2026-10-28T07:00:00.000Z",
+    });
+    const wibPrior: NewsRequest = { ...prior, fields: { ...prior.fields, zoneMinutes: 420 } };
+    expect(routeNews("Lalu bagaimana dampaknya hari ini?", { prior: wibPrior, now: Date.parse("2026-11-26T18:00:00Z") })).toMatchObject({
+      eventDay: { date: "2026-11-27", zoneMinutes: 420 }, query: "Silver XAG 2026-11-27 market announcement news",
+    });
+  });
+
   it("service chooses the tutor for independent concepts after news", async () => {
     const previous = bindNews(plan("Berita terbaru silver"), [], false);
     const prior = await priorFrom(previous);
@@ -56,6 +78,10 @@ describe("news conversation UX (offline fixtures)", () => {
     expect(serviceNewsPlan(true, "ASK", "Lalu apa yang perlu diperhatikan?", prior, NOW)).toMatchObject({
       query: previous.query, candleTime: previous.candleTime, request: { fields: { instrument: "XAG/USD" } },
     });
+    expect(serviceNewsPlan(true, "ASK", "Lalu bagaimana dampaknya hari ini?", prior, NOW)).toMatchObject({
+      query: "Silver XAG 2026-11-26 market announcement news", eventDay: { date: "2026-11-26", zoneMinutes: 0 },
+    });
+    expect(serviceNewsPlan(true, "ASK", "Lalu bagaimana dampaknya sekarang?", prior, NOW)).toMatchObject({ query: "Silver XAG latest news" });
   });
 
   it("service keeps the original event day across midnight", async () => {

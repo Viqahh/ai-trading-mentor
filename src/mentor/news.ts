@@ -234,19 +234,18 @@ export function routeNews(message: string, o: { prior?: NewsRequest | null; symb
   const named = asksNews(message) || asksLatest(message) || asksMarket(message) || asksComparison(message);
   const followUp = Boolean(o.prior?.followUp && (/^\s*(?:lalu|terus|selanjutnya)\s+(?:apa\s+(?:yang perlu diperhatikan|dampaknya|implikasinya|berikutnya)|bagaimana\s+(?:dampaknya|prospeknya|kelanjutannya))\b/i.test(message)
     || /\b(?:berita|laporan|pergerakan|harga|aset|pasar|market)\s+(?:ini|itu|tersebut|tadi)\b|\b(?:dampaknya|implikasinya|prospeknya)\b/i.test(message)));
-  const latest = !timeGiven(own) && (asksLatest(message) || (!own.today && (asksMarket(message) || asksComparison(message) || (asksCause(message) && Boolean(own.asset) && !/\b(?:chart|candle|bagian ini|naik turun|turun naik)\b/i.test(message)))));
+  const latest = !timeGiven(own) && !(followUp && own.today) && (asksLatest(message) || (!own.today && (asksMarket(message) || asksComparison(message) || (asksCause(message) && Boolean(own.asset) && !/\b(?:chart|candle|bagian ini|naik turun|turun naik)\b/i.test(message)))));
   if (named || asksCause(message) || followUp) {
     const sym = o.symbol ? symbolAsset(o.symbol) : undefined;
     const symbol = sym?.asset;
     // `resolved`: the original message re-run after RESOLVE_IMAGE_METADATA — the user's choice (LABEL/CLAIM value, or
     // UNKNOWN = none) replaces any asset in that message. Otherwise an asset in a new message beats the image symbol.
     const { asset: mine, ambiguous, instrument: written, oilUnclear, ...rest } = own;
-    const f: Extracted = o.resolved ? { ...rest, ...(ambiguous && ambiguous !== "aset" ? { ambiguous } : {}), ...(symbol ? { asset: symbol } : {}) }
+    let f: Extracted = o.resolved ? { ...rest, ...(ambiguous && ambiguous !== "aset" ? { ambiguous } : {}), ...(symbol ? { asset: symbol } : {}) }
       : { ...(symbol && !oilUnclear ? { asset: symbol } : {}), ...(mine ? { asset: mine } : {}), ...rest, ...(written ? { instrument: written } : {}), ...(oilUnclear ? { oilUnclear } : {}), ...(ambiguous ? { ambiguous } : {}) };
     if (followUp) {
-      Object.assign(f, { ...o.prior!.fields, ...f });
-      if (timeGiven(own) || own.today) delete f.latestHours;
-      if (mine && mine !== o.prior!.fields.asset && !written) delete f.instrument;
+      f = { ...mergeNewsFields(o.prior!, own, now, /\b(?:sekarang|saat ini)\b/i.test(message) ? latestWindow(message) : undefined), ...(ambiguous ? { ambiguous } : {}) };
+      if (o.resolved) { if (symbol) f.asset = symbol; else delete f.asset; }
     }
     if (topic && !o.resolved && (!mine || topic === "Gold XAU Silver XAG")) { f.asset = topic; delete f.ambiguous; }
     if (sym && f.asset === symbol && (o.resolved || !written)) f.instrument = sym.instrument;
@@ -258,27 +257,38 @@ export function routeNews(message: string, o: { prior?: NewsRequest | null; symb
   if (!o.prior || !hasField(own)) return null;
   // After an answer on an assumed year, only a message that just corrects the year continues; anything else is a new question.
   if (o.prior.yearOnly && !(own.year && /^\W*(?:(?:bukan|maksud\w*|tahun|yang|itu|tapi|salah|harusnya|seharusnya|koreksi)\W+|20\d{2}\W*)+$/i.test(message))) return null;
-  const fields = { ...o.prior.fields, ...strip(own) };
+  const fields = mergeNewsFields(o.prior, own, now);
+  return finish({ ...fields, ...(own.ambiguous ? { ambiguous: own.ambiguous } : {}) }, { message: o.prior.message, fields }, now);
+}
+function mergeNewsFields(prior: NewsRequest, own: Extracted, now: number, currentHours?: number): NewsFields {
+  const fields = { ...prior.fields, ...strip(own) };
   if (own.zoneMinutes !== undefined) delete fields.badZone;
   if (own.badZone) delete fields.zoneMinutes;
   // A new value replaces every older form of the same field (review of ecf1e66): a corrected day/month replaces a full date
   // (its year, stated earlier in this request, is kept unless a new year is given); a bare hour replaces an exact clock.
   if (own.date) { delete fields.monthDay; delete fields.year; delete fields.today; delete fields.todayAt; }
-  if (own.today) { delete fields.date; delete fields.monthDay; delete fields.year; fields.todayAt = now; }
+  if (own.today) {
+    delete fields.date; delete fields.monthDay; delete fields.year; fields.todayAt = now;
+    if (!own.clock && own.clockHour12 === undefined) { delete fields.clock; delete fields.clockHour12; delete fields.meridiem; }
+  }
   if (own.monthDay) {
     delete fields.today; delete fields.todayAt;
-    const priorYear = o.prior.fields.date?.slice(0, 4) ?? o.prior.fields.year;
+    const priorYear = prior.fields.date?.slice(0, 4) ?? prior.fields.year;
     delete fields.date;
     if (own.year) fields.year = own.year; else if (priorYear) fields.year = priorYear; else delete fields.year;
   }
-  if (own.year && !own.date && !own.monthDay && o.prior.fields.date) { fields.monthDay = o.prior.fields.date.slice(5); delete fields.date; }
+  if (own.year && !own.date && !own.monthDay && prior.fields.date) { fields.monthDay = prior.fields.date.slice(5); delete fields.date; }
   if (own.clock) { delete fields.clockHour12; delete fields.meridiem; }
   if (own.clockHour12 !== undefined) { delete fields.clock; if (!own.meridiem) delete fields.meridiem; }
   if (own.asset && !own.instrument) delete fields.instrument;
   if (own.asset) delete fields.oilUnclear;
   if (own.oilUnclear) { delete fields.asset; delete fields.instrument; }
-  if (timeGiven(own)) delete fields.latestHours;
-  return finish({ ...fields, ...(own.ambiguous ? { ambiguous: own.ambiguous } : {}) }, { message: o.prior.message, fields }, now);
+  if (timeGiven(own) || own.today) delete fields.latestHours;
+  if (currentHours) {
+    delete fields.date; delete fields.monthDay; delete fields.year; delete fields.clock; delete fields.clockHour12; delete fields.meridiem;
+    delete fields.today; delete fields.todayAt; fields.latestHours = currentHours;
+  }
+  return fields;
 }
 const strip = ({ ambiguous: _a, ...f }: Extracted): NewsFields => // eslint-disable-line @typescript-eslint/no-unused-vars -- drops the flag
   Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined)) as NewsFields;

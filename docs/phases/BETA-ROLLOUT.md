@@ -1,8 +1,14 @@
 # Paket rollout beta undangan (D-97) — untuk disetujui
 
-Status: **gate 1–4 dan 6 selesai; gate 5 ditunda; UAT gambar owner 26 November PASS**. Beta aktif untuk owner dan supervisor sejak 11 November 2026 08:42 UTC. Source beta awal: `24dc5b50e132d3692a622712fc4baa0ac7b8d3fe`; canonical terkini `dpl_8r9aq3c4cWRUNGix43NCvp7FJALh` (source `5953f9ed99790ff850e4fc6130c79567c63748cb`). Jalur lama `OWNER-PRODUCTION` kedaluwarsa 11 November 2026 11:22 UTC dan tidak dipakai lagi. Hasil tiap gate ada di bawah bagiannya masing-masing.
+Status: **gate 1–4 dan 6 selesai; gate 5 ditunda; UAT gambar owner 26 November dan berita silver 28 November PASS**. Beta aktif untuk owner dan supervisor sejak 11 November 2026 08:42 UTC. Source beta awal: `24dc5b50e132d3692a622712fc4baa0ac7b8d3fe`; canonical terkini `dpl_6ALAeqesDtoQsBTCSE93y9n3EhxL` (source `8104a628f9c2ed0aa2f33eb6059d4bf603345feb`). Jalur lama `OWNER-PRODUCTION` kedaluwarsa 11 November 2026 11:22 UTC dan tidak dipakai lagi. Hasil tiap gate ada di bawah bagiannya masing-masing.
 
 Aturan untuk semua gate: deployment hanya dari `git archive` SHA persis lewat `vercel deploy --prod --skip-domain`; verifikasi source hash, build log (trace dan audit secret) dan guard sebelum alias; snapshot state + hash ledger sebelum dan sesudah; tanpa panggilan Brave/model oleh agen; setiap gate punya rollback sendiri. Alias **tidak pernah** diarahkan ke deployment lama yang masih membawa `MENTOR_NEWS_SEARCH_ENABLED=on`.
+
+## UAT berita owner — 28 November 2026
+
+Source `97b9c95` dirilis dari git archive ke staged `dpl_F8WE3Vy5S4bwb8mUpsZKyxWMCN5w` lalu canonical setelah source hash, build trace, audit secret, guard, dan env metadata lulus. UAT pertama menampilkan fallback karena dua keluaran model melanggar validator; ledger tetap selesai (SEARCH USD0,005, TEXT PRIMARY/REPAIR USD0,0007397). Koreksi prompt saja `news-s8` pada `8104a62` lulus 234 tes terarah, typecheck, build lokal; staged `dpl_6ALAeqesDtoQsBTCSE93y9n3EhxL` READY, 156 file cocok hash, enam trace memuat approval beta, audit secret nihil, guard staged/canonical sama. Canonical sekarang deployment koreksi itu. Tidak ada env, database, kuota, atau plafon yang diubah.
+
+Owner mengulang pertanyaan silver dalam percakapan baru. Turn `3e7ee6f9` COMPLETED dengan tiga sumber yang mendukung jawaban, tanpa repair. Jawaban membedakan laporan Jumat 27 November dari pencarian Sabtu 28 November pukul 21:12 WIB; kondisi/harga Sabtu tidak diklaim tersedia. Ledger owner: satu SEARCH Brave USD0,005 dan satu TEXT OpenAI USD0,0003515 (COUNT USD0), semua `OK`, total USD0,0053515, `uncertain` 0. Owner menerima jawaban ini. SEARCH hari itu 3/3 sehingga tes berbayar berikutnya menunggu kuota harian. Rollback: alihkan alias ke `dpl_F8WE3Vy5S4bwb8mUpsZKyxWMCN5w` bila koreksi perlu dibatalkan (fallback silver dapat kembali), atau `dpl_8r9aq3c4cWRUNGix43NCvp7FJALh` untuk melepas fitur berita sambil mempertahankan upload Safari. Rincian di [STATUS](../STATUS.md).
 
 ## UAT gambar owner — 26 November 2026
 

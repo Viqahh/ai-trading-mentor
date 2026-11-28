@@ -108,6 +108,23 @@ describe("news conversation UX (offline fixtures)", () => {
     expect(buildNewsPrompt(p.request.message, news).system).toMatch(/langsung pada inti/);
   });
 
+  it("UAT silver: prompt steers repair away from unverified prices and unsupported section kinds", () => {
+    const question = "Bagaimana kondisi silver hari ini, apa faktor penggeraknya, dan apa yang perlu diperhatikan?";
+    const p = routeNews(question, { now: Date.parse("2026-11-28T13:15:16Z") }) as Extract<NewsPlan, { query: string }>;
+    const news = bindNews(p, [
+      source("Silver rebounds on Friday", "Fresh buying lifted Silver on Friday after this week's sell-off to $38.20.", "2026-11-27T16:28:01"),
+      source("Silver rally and risk appetite", "Easing tariff concerns and a recovery in risk appetite were cited as factors; spot silver traded above $44.", "2026-11-27T17:38:12"),
+    ], false);
+    const system = buildNewsPrompt(question, news).system;
+    expect(system).toMatch(/Jenis section hanya SUMMARY atau INTERPRETATION; jangan buat LEARNING_NOTE/);
+    expect(system).toMatch(/Abaikan angka harga\/level.*jenis instrumen.*waktu harga dengan tanggal, jam, serta zona/);
+    expect(system).toMatch(/cukup SUMMARY yang menyebut faktor menurut sumber/);
+    const base = newsOutcome(INITIAL_STATE, p, news);
+    expect(checkNewsDraft(draft("Laporan yang ditemukan menggambarkan silver rebound pada Jumat setelah penurunan pekan itu. Cuplikan lain menyebut kekhawatiran tarif yang mereda dan selera risiko yang membaik sebagai faktor yang perlu dipantau.", ["news:1", "news:2"]), news, base).ok).toBe(true);
+    expect(checkNewsDraft(draft("Harga silver sekarang $44.", ["news:2"]), news, base).ok).toBe(false);
+    expect(checkNewsDraft(draft("Tarif pasti menyebabkan silver naik.", ["news:2"]), news, base).ok).toBe(false);
+  });
+
   it("keeps stale and undated results out of synthesis, and never invents a reason", () => {
     const p = plan("Kenapa gold turun?");
     const news = bindNews(p, [source("Gold report", "Gold fell as yields rose.", "2026-11-01T06:00:00Z"), source("Gold summary", "Gold declined.", "")], false);

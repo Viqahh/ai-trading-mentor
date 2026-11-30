@@ -23,11 +23,11 @@ describe("plain market summary", () => {
     const p = await view("XAU/USD");
     expect(text(marketOutcome(INITIAL_STATE, p))).toMatch(/XAU\/USD H1 belum punya skenario: beberapa candle terakhir bergerak sangat sempit/);
     const priced = text(marketOutcome(INITIAL_STATE, p, { message: "harga gold berapa?" }));
-    expect(priced).toMatch(/^Harga terakhir XAU\/USD 3664\.67 USD \(agregat provider, 2026-11-30 07:20 UTC, rekaman REPLAY\)\. /);
+    expect(priced).toBe("Harga terakhir XAU/USD 3664.67 USD (agregat provider, 2026-11-30 07:20 UTC, rekaman REPLAY). XAU/USD H1 belum punya skenario: beberapa candle terakhir bergerak sangat sempit, jadi volatilitasnya belum bisa diukur dengan andal.");
   });
   it("unavailable data stays explicit (plan refusal, no recording)", async () => {
-    expect(text(marketOutcome(INITIAL_STATE, await view("XAG/USD")))).toMatch(/XAG\/USD H1 belum punya skenario: datanya belum tersedia: Paket provider/);
-    expect(text(marketOutcome(INITIAL_STATE, await view("GBP/USD")))).toMatch(/GBP\/USD H1 belum punya skenario: datanya belum tersedia: REPLAY: tidak ada rekaman/);
+    expect(text(marketOutcome(INITIAL_STATE, await view("XAG/USD")))).toBe("Di rekaman REPLAY, data XAG/USD H1 belum tersedia: paket provider yang dipakai tidak mencakup instrumen ini (provider meminta paket lebih tinggi).");
+    expect(text(marketOutcome(INITIAL_STATE, await view("GBP/USD")))).toBe("Di rekaman REPLAY, data GBP/USD H1 belum tersedia: tidak ada rekaman respons provider untuk instrumen/timeframe ini.");
   });
   it("Aset aktif: top per group in plain words, REPLAY stated, unranked counted", async () => {
     resetMarketMemory();

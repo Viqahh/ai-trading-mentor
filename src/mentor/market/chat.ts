@@ -79,7 +79,8 @@ const firstSentence = (t: string) => t.split(/(?<=\.)\s+/)[0];
  */
 export function plainSummary(a: Analysis, opts: { askedPrice?: boolean; prefs?: Pick<Preferences, "explanation_style" | "response_length"> } = {}) {
   const s = a.scenario, d = a.digits, q = a.quote, up = a.trend === "UP";
-  const who = `${a.replay ? `Menurut rekaman REPLAY ${hm(a.replay)} (bukan kondisi saat ini), ` : a.mock ? "Dengan data DEMO, " : ""}${a.instrument} ${a.timeframe}`;
+  // The data label is said once: in the price sentence when the price was asked, otherwise here.
+  const who = `${opts.askedPrice ? "" : a.replay ? `Menurut rekaman REPLAY ${hm(a.replay)} (bukan kondisi saat ini), ` : a.mock ? "Dengan data DEMO, " : ""}${a.instrument} ${a.timeframe}`;
   const price = q ? `Harga terakhir ${a.instrument} ${f(q.price, d)} ${a.currency} (${q.price_type === "LAST_TRADE" ? "transaksi terakhir" : "agregat provider"}, ${hm(q.market_time)}${a.replay ? ", rekaman REPLAY" : a.mock ? ", DEMO" : ""}).`
     : `Harga ${a.instrument} belum tersedia.`;
   const trend = a.trend === "UP" ? "cenderung naik" : a.trend === "DOWN" ? "cenderung turun" : null;
@@ -92,12 +93,14 @@ export function plainSummary(a: Analysis, opts: { askedPrice?: boolean; prefs?: 
     LOW_RANGE: "beberapa candle terakhir bergerak sangat sempit, jadi volatilitasnya belum bisa diukur dengan andal",
     DATA: DATA_TEXT[a.status] ?? (a.status === "FRESH" ? "ada masalah kualitas data (lihat detail di kartu)" : `datanya belum tersedia: ${a.status_reason}`),
   };
-  const verdict = s.side !== "WAIT"
+  const missing = ["UNSUPPORTED", "ERROR", "LIMITED", "DISABLED"].includes(a.status)
+    ? `${a.replay ? "Di rekaman REPLAY, data" : "Data"} ${a.instrument} ${a.timeframe} belum tersedia: ${a.status_reason.replace(/^REPLAY:\s*/, "").split(";")[0].replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase())}.` : null;
+  const verdict = missing ?? (s.side !== "WAIT"
     ? `${who} ${trend} dan harga dekat area ${area}, jadi ada skenario ${s.side} edukatif yang memenuhi syarat; entry, SL, dan TP ada di kartu.`
     : s.code === "NO_TREND" ? `${who} arahnya belum jelas, jadi belum ada skenario yang memenuhi syarat.`
     : s.code && trend && !["DATA", "FEW_CANDLES", "LOW_RANGE"].includes(s.code) ? `${who} ${trend}, tetapi ${why[s.code]}, jadi belum ada skenario yang memenuhi syarat.`
-    : `${who} belum punya skenario: ${s.code ? why[s.code] : firstSentence(s.reasons[0] ?? a.status_reason).replace(/\.$/, "")}.`;
-  const out = opts.askedPrice ? [price, verdict] : [verdict];
+    : `${who} belum punya skenario: ${(s.code ? why[s.code] : firstSentence(s.reasons[0] ?? a.status_reason)).replace(/\.$/, "")}.`);
+  const out = opts.askedPrice && !missing ? [price, verdict] : [verdict];
   const len = opts.prefs?.response_length ?? "concise", technical = opts.prefs?.explanation_style === "technical";
   if (len !== "concise") out.push(s.side !== "WAIT" ? `Skenario batal bila harga menembus area ${area} atau bergerak terlalu jauh sebelum entry.`
     : `Hasil dihitung ulang setelah candle ${a.timeframe} berikutnya tutup.`);

@@ -1,3 +1,26 @@
+> **Rilis market internal (D-102) ke Production, 30 November 2026.** Canonical `ai-trading-mentor-production.vercel.app` → `dpl_9Q7fT3qktbvWSuXasmdW4pfnuYRn` (source `4c96551`). Rollback: `vercel alias set https://ai-trading-mentor-production-3nsw7gn98-viqahhs-projects.vercel.app ai-trading-mentor-production.vercel.app` (`dpl_6ALAeqesDtoQsBTCSE93y9n3EhxL`).
+> - **Cakupan aktif:**
+>   - Hanya owner dan supervisor (`MENTOR_MARKET_ACCOUNT_IDS`).
+>   - XAU/USD dan EUR/USD untuk 15 menit, 1 jam, dan 4 jam.
+>   - BTC dikeluarkan karena ketentuan Binance belum terbaca. Harian gold/EUR tidak didukung. Pengguna beta eksternal tidak mendapat market.
+> - **Smoke staged dengan data nyata Twelve Data**, lewat GET panel/Aset aktif sesi owner. Chat ditolak di URL staged karena origin guard Production.
+>   - Pemakaian: 9 kredit dari budget 10, paling banyak 4 per menit (cap 5), Binance 0. Tanpa OpenAI/Brave.
+>   - Hasil:
+>     - Semua kombinasi FRESH, candle berjalan dibuang, tanpa isu data.
+>     - **Candle 4 jam gold dan EUR sejajar grid UTC** (tanpa isu "tidak sejajar").
+>     - Harian EUR ditolak tanpa request.
+>     - Aset aktif memakai snapshot EUR 1 jam yang sama dengan panel.
+>     - Skenario WAIT dengan alasan LOW_RANGE (gold 4 jam, 9 dari 15 candle akhir pekan), LOW_RR, atau FAR. Semua sah.
+> - **Dua bug nyata ditemukan smoke dan diperbaiki** di `4c96551`, dengan regresi yang gagal sebelum fix:
+>   - Route panel menolak H4/D1.
+>   - Umur quote Twelve Data dihitung dari pembukaan menit (`last_quote_at`), bukan akhir menit.
+> - **Deploy:**
+>   - A `dpl_ABnB…` dan A2 `dpl_6GJH…`: cap smoke.
+>   - B `dpl_2MXA…`: dibuang karena masih memakai cap smoke.
+>   - B2 `dpl_9Q7f…`: cap normal Twelve Data 7/menit dan 700/hari; penghitung harian sudah memuat 9 kredit smoke.
+> - Guard canonical sesudah alias identik: login/signup 200, `/`, `/learn` dan `/admin` 307, API live/market 401, CSP sama. Env admin tidak diset.
+> - **Belum:** verifikasi chat di canonical (≤1 kredit), menunggu login owner di host canonical.
+
 > **Rilis market terbatas internal — persiapan target, 30 November 2026.**
 > - **Izin:** owner menyatakan Twelve Data memberi izin penggunaan untuk perusahaannya; dokumen izin tidak tersimpan di proyek. Dipakai untuk penggunaan internal saja (owner + supervisor). Pengguna beta eksternal tidak termasuk.
 > - **Binance:** ketentuan resmi yang mengatur Spot API (binance.com/en/terms, dirujuk oleh PROD-TERMS-OF-USE.md di repo resmi) tidak terbaca dari mesin ini, jadi BTC dikeluarkan dari aktivasi.

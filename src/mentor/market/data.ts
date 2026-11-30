@@ -46,8 +46,9 @@ export const CANDLES = 120; // EMA50 warm-up + 5 days of H1 for the activity bas
 
 /**
  * Closed, ordered, valid candles. Reports (issues) duplicates, unordered or misaligned times, broken OHLC, future times and gaps.
- * The only excused gap is the forex/metals weekend closure: every missing candle between Friday 20:00 and Monday 00:00 UTC.
- * Daily breaks and holidays are not verified per provider, so they are gaps and the scenario/ranking WAIT (fail safe).
+ * No gap is excused: no provider/instrument session schedule (weekend, daily break, holiday) has been verified, so every
+ * missing candle is an unverified gap, shown with its reason, and blocks the scenario and the ranking (fail safe).
+ * ponytail: forex/metals windows that span a weekend therefore WAIT until a verified session schedule is added per provider.
  */
 export function validateCandles(raw: Candle[], tf: Tf, group: Group, now: number): { candles: Candle[]; issues: string[]; forming_dropped: boolean } {
   const step = TF_MS[tf], issues: string[] = [];
@@ -68,17 +69,9 @@ export function validateCandles(raw: Candle[], tf: Tf, group: Group, now: number
   for (let i = 1; i < closed.length; i++) {
     const from = closed[i - 1].t + step, to = closed[i].t;
     if (to === from) continue;
-    if (!(group !== "crypto" && insideWeekend(from, to))) issues.push(`gap ${new Date(from).toISOString()} → ${new Date(to).toISOString()}`);
+    issues.push(`gap ${new Date(from).toISOString()} → ${new Date(to).toISOString()} (belum terverifikasi: jadwal sesi provider/instrumen belum diverifikasi)`);
   }
   return { candles: closed, issues, forming_dropped: forming };
-}
-
-/** [from, to) lies inside one weekend closure: Friday 20:00 UTC → Monday 00:00 UTC. */
-function insideWeekend(from: number, to: number) {
-  const d = new Date(from), day = d.getUTCDay(), back = day === 5 ? 0 : day === 6 ? 1 : day === 0 ? 2 : -1;
-  if (back < 0) return false;
-  const fri20 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back, 20);
-  return from >= fri20 && to <= fri20 + 52 * 3_600_000;
 }
 
 export const QUOTE_TTL_MS = 60_000; // contract: a quote is served from cache for at most 60 s

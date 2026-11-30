@@ -72,10 +72,28 @@ describe("3. candle gaps and broken data", () => {
   it("an unverified one-hour daily break is a gap", () => {
     expect(validateCandles([c("2026-11-26T21:00:00Z"), c("2026-11-26T23:00:00Z")], "H1", "metal", T0).issues[0]).toMatch(/^gap/);
   });
-  it("only the weekend window is excused; a gap reaching into trading hours is not", () => {
-    expect(validateCandles([c("2026-11-27T20:00:00Z"), c("2026-11-29T22:00:00Z")], "H1", "forex", T0).issues).toEqual([]);
+  // Review 0ac5b4c: no provider/instrument session schedule is verified, so no calendar window is excused.
+  it("a candle missing right after the reopen (Sun 22:00 → Mon 00:00, no Sun 23:00) is an unverified gap", () => {
+    const v = validateCandles([c("2026-11-29T22:00:00Z"), c("2026-11-30T00:00:00Z")], "H1", "forex", T0);
+    expect(v.issues).toHaveLength(1);
+    expect(v.issues[0]).toMatch(/^gap 2026-11-29T23:00:00.000Z → 2026-11-30T00:00:00.000Z .*belum terverifikasi/);
+  });
+  it("session boundary: the weekend itself is not assumed closed (forex and metals, H1 and M15)", () => {
+    for (const g of ["forex", "metal"] as const) {
+      expect(validateCandles([c("2026-11-27T20:00:00Z"), c("2026-11-29T22:00:00Z")], "H1", g, T0).issues[0]).toMatch(/^gap .*belum terverifikasi/);
+      expect(validateCandles([c("2026-11-27T21:45:00Z"), c("2026-11-29T22:00:00Z")], "M15", g, T0).issues[0]).toMatch(/^gap/);
+    }
     expect(validateCandles([c("2026-11-27T12:00:00Z"), c("2026-11-29T22:00:00Z")], "H1", "forex", T0).issues[0]).toMatch(/^gap/);
-    expect(validateCandles([c("2026-11-29T22:00:00Z"), c("2026-11-30T03:00:00Z")], "H1", "forex", T0).issues[0]).toMatch(/^gap/);
+    expect(validateCandles([c("2026-11-29T22:00:00Z"), c("2026-11-29T23:00:00Z"), c("2026-11-30T00:00:00Z")], "H1", "forex", T0).issues).toEqual([]); // contiguous: no issue
+  });
+  it("a weekend gap inside the window blocks the scenario and the ranking with the reason shown", () => {
+    const base = series(f), gapAt = base.findIndex((x) => new Date(x.t).toISOString() === "2026-11-29T23:00:00.000Z");
+    const s = buildSnapshot(XAU, "H1", { candles: base.filter((_, i) => i !== gapAt), quote: quoteAt(f(118), T0 - 5_000) }, T0, T0, false);
+    expect(s.status_reason).toMatch(/Kualitas data bermasalah/);
+    const a = analyze(s, T0);
+    expect(a.scenario).toMatchObject({ side: "WAIT" });
+    expect(a.scenario.reasons[0]).toMatch(/belum terverifikasi/);
+    expect(activity(s, a)).toMatchObject({ move_atr: null, trend_strength: null });
   });
   it("any data issue blocks the scenario and the ranking", () => {
     const bad = series(f).map((x, i) => (i === 60 ? { ...x, t: x.t + 60_000 } : x)); // misaligned candle

@@ -1,3 +1,5 @@
+> **D-99 koreksi review `0ac5b4c`, 30 November 2026.** Jendela weekend global (Jumat 20:00 → Senin 00:00 UTC) dihapus karena tidak didukung jadwal sesi provider atau instrumen yang diverifikasi; repro Minggu 23:00 yang hilang lolos tanpa isu. Kini setiap gap dilaporkan sebagai "belum terverifikasi" dan memblokir skenario serta peringkat. Keterbatasannya: belum ada jadwal sesi terverifikasi untuk Twelve Data maupun instrumen forex/metals, jadi window H1 (120 candle ≈ 5 hari) yang melintasi weekend akan WAIT sampai jadwal per provider/instrumen ditambahkan dari dokumentasi resmi beserta tesnya. Crypto (Binance 24/7) tidak terdampak bila datanya kontinu.
+
 > **D-99 koreksi review `c3f9c91`, 30 November 2026.** Empat blocker diperbaiki tanpa fitur baru; admin JWT/ACL tidak diubah.
 > 1. Akses market fail-closed per jalur permit:
 >    - beta: scope enabled + anggota aktif + consent;

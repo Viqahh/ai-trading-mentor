@@ -34,10 +34,10 @@ describe("candle validation and freshness", () => {
     expect(v.issues.join("|")).toMatch(/masa depan/);
     expect(v.issues.join("|")).toMatch(/^.*gap /);
   });
-  it("forex weekend gap and the one-hour daily break are not gaps; a weekday gap is", () => {
+  it("no session schedule is verified: weekend, reopen and weekday gaps are all reported (review 0ac5b4c)", () => {
     const fri = Date.parse("2026-11-27T20:00:00Z"), sun = Date.parse("2026-11-29T22:00:00Z");
     const c = [{ t: fri - H, o: 1, h: 2, l: 0.5, c: 1.5 }, { t: sun, o: 1, h: 2, l: 0.5, c: 1.5 }, { t: sun + 2 * H, o: 1, h: 2, l: 0.5, c: 1.5 }];
-    expect(validateCandles(c, "H1", "forex", NOW).issues).toEqual([]);
+    expect(validateCandles(c, "H1", "forex", NOW).issues).toHaveLength(2);
     const weekday = [{ t: Date.parse("2026-11-30T01:00:00Z"), o: 1, h: 2, l: 0.5, c: 1.5 }, { t: Date.parse("2026-11-30T05:00:00Z"), o: 1, h: 2, l: 0.5, c: 1.5 }];
     expect(validateCandles(weekday, "H1", "forex", NOW).issues[0]).toMatch(/^gap/);
     expect(validateCandles(c, "H1", "crypto", NOW).issues.some((x) => x.startsWith("gap"))).toBe(true);

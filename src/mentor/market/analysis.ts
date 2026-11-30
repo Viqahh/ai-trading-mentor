@@ -3,10 +3,12 @@ import { TF_MS, type Candle, type MarketSnapshot, type Tf } from "./data";
 // D-99 one fixed rule set (written in docs/phases/MARKET-SCENARIOS.md §2), computed on closed candles only. No optimisation,
 // no win rate, no confidence or probability: a scenario is a worked example of the rule, not a signal or advice.
 export const RULES = {
-  version: "mkt-rules-1",
+  version: "mkt-rules-2",
   emaFast: 20, emaSlow: 50, atr: 14, slopeLookback: 5,
   swingSide: 2, swingLookback: 60, supportLookback: 30,
   nearAtr: 1.5, slBufferAtr: 0.5, minRr: 1.5, maxQuoteDriftAtr: 0.5, validCandles: 4, minCandles: 60,
+  /** a closed candle whose range is below this share of the window's median range is "idle" (provider filler, e.g. closed market) */
+  idleRange: 0.05,
 } as const;
 
 export function ema(values: number[], period: number): number[] {
@@ -69,17 +71,27 @@ export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
   if (s.status !== "FRESH") return none(`Tidak ada skenario: ${s.status_reason}`);
   if (s.issues.length) return none(`Tidak ada skenario: kualitas data bermasalah (${s.issues[0]}).`);
   if (c.length < RULES.minCandles) return none(`Tidak ada skenario: hanya ${c.length} candle tertutup, perlu minimal ${RULES.minCandles}.`);
+  // Idle candles: evidence from the payload itself, not a calendar. Twelve Data fills closed hours (e.g. the gold weekend)
+  // with near-flat bars instead of leaving gaps. They stay in the series (nothing dropped) and in the EMAs (price unchanged),
+  // but levels never rest on them: idle bars inside the ATR14 window or under the anchor/target swing → WAIT with the reason.
+  // ponytail: the threshold is relative to the window's median range; a window that is mostly idle (long holiday) is not caught.
+  const ranges = c.map((x) => x.h - x.l), median = [...ranges].sort((x, y) => x - y)[Math.floor(ranges.length / 2)];
+  const idle = (i: number) => ranges[i] < RULES.idleRange * median, idleCount = ranges.filter((_, i) => idle(i)).length;
+  const idleNote = idleCount ? `Jendela memuat ${idleCount} candle hampir tanpa gerak dari provider (kemungkinan market tutup; belum diverifikasi); candle itu tetap dihitung di EMA, tetapi tidak dipakai sebagai swing atau di ATR14.` : null;
+  const atrIdle = c.slice(-(RULES.atr + 1)).map((_, k) => c.length - RULES.atr - 1 + k).filter(idle).length;
+  if (atrIdle) return none(`Tidak ada skenario: ${atrIdle} dari ${RULES.atr + 1} candle terakhir hampir tanpa gerak (kemungkinan market baru buka/tutup), sehingga ATR14 belum mewakili volatilitas. ${idleNote}`);
   const closes = c.map((x) => x.c), e20 = ema(closes, RULES.emaFast), e50 = ema(closes, RULES.emaSlow), a = atr(c, RULES.atr)!;
   const ind = { ema20: e20.at(-1)!, ema50: e50.at(-1)!, ema50_prev: e50.at(-1 - RULES.slopeLookback)!, atr14: a };
   const C = closes.at(-1)!, last = c.length - 1;
   const trend = ind.ema20 > ind.ema50 && C > ind.ema50 && ind.ema50 > ind.ema50_prev ? "UP"
     : ind.ema20 < ind.ema50 && C < ind.ema50 && ind.ema50 < ind.ema50_prev ? "DOWN" : "NEUTRAL";
-  const sw = swings(c), recent = (x: Swing, n: number) => last - x.index <= n;
+  const all = swings(c), sw = { highs: all.highs.filter((x) => !idle(x.index)), lows: all.lows.filter((x) => !idle(x.index)) }, recent = (x: Swing, n: number) => last - x.index <= n;
   const support = [...sw.lows].reverse().find((x) => recent(x, RULES.supportLookback) && x.price < C) ?? null;
   const resistance = [...sw.highs].reverse().find((x) => recent(x, RULES.supportLookback) && x.price > C) ?? null;
   const out = { ...base, close: C, indicators: ind, trend, support, resistance } as const;
+  const note = (sc: Scenario): Scenario => (idleNote ? { ...sc, reasons: [...sc.reasons, idleNote] } : sc);
   const trendText = `EMA20 ${fmt(ind.ema20, d)} ${ind.ema20 > ind.ema50 ? "di atas" : "di bawah"} EMA50 ${fmt(ind.ema50, d)}`;
-  if (trend === "NEUTRAL") return { ...out, scenario: wait([`Tren tidak jelas: ${trendText}, close ${fmt(C, d)}, tetapi syarat arah dan kemiringan EMA50 tidak terpenuhi bersamaan.`]) };
+  if (trend === "NEUTRAL") return { ...out, scenario: note(wait([`Tren tidak jelas: ${trendText}, close ${fmt(C, d)}, tetapi syarat arah dan kemiringan EMA50 tidak terpenuhi bersamaan.`])) };
   const side = trend === "UP" ? "BUY" : "SELL";
   // BUY: close near the latest swing low below it (≤1.5 ATR), stop under it by 0.5 ATR, target = the latest swing high above
   // within the 60-candle window. SELL mirrors it. Missing swing, too far, RR < 1.5 or broken geometry → WAIT with the reason.
@@ -87,16 +99,16 @@ export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
   const target = side === "BUY" ? [...sw.highs].reverse().find((x) => recent(x, RULES.swingLookback) && x.price > C)
     : [...sw.lows].reverse().find((x) => recent(x, RULES.swingLookback) && x.price < C);
   const anchorName = side === "BUY" ? "support swing" : "resistance swing", targetName = side === "BUY" ? "resistance" : "support";
-  if (!anchor) return { ...out, scenario: wait([`Tren ${trend === "UP" ? "naik" : "turun"} (${trendText}), tetapi belum ada ${anchorName} terkonfirmasi dalam ${RULES.supportLookback} candle.`]) };
+  if (!anchor) return { ...out, scenario: note(wait([`Tren ${trend === "UP" ? "naik" : "turun"} (${trendText}), tetapi belum ada ${anchorName} terkonfirmasi dalam ${RULES.supportLookback} candle.`])) };
   const dist = Math.abs(C - anchor.price);
-  if (dist > RULES.nearAtr * a) return { ...out, scenario: wait([`Tren ${trend === "UP" ? "naik" : "turun"}, tetapi close ${fmt(C, d)} berjarak ${fmt(dist, d)} dari ${anchorName} ${fmt(anchor.price, d)}, lebih dari ${RULES.nearAtr} × ATR14 (${fmt(RULES.nearAtr * a, d)}). Tunggu harga kembali dekat area.`]) };
-  if (!target) return { ...out, scenario: wait([`Tren ${trend === "UP" ? "naik" : "turun"} dan harga dekat ${anchorName}, tetapi tidak ada ${targetName} swing dalam ${RULES.swingLookback} candle sebagai target.`]) };
+  if (dist > RULES.nearAtr * a) return { ...out, scenario: note(wait([`Tren ${trend === "UP" ? "naik" : "turun"}, tetapi close ${fmt(C, d)} berjarak ${fmt(dist, d)} dari ${anchorName} ${fmt(anchor.price, d)}, lebih dari ${RULES.nearAtr} × ATR14 (${fmt(RULES.nearAtr * a, d)}). Tunggu harga kembali dekat area.`])) };
+  if (!target) return { ...out, scenario: note(wait([`Tren ${trend === "UP" ? "naik" : "turun"} dan harga dekat ${anchorName}, tetapi tidak ada ${targetName} swing dalam ${RULES.swingLookback} candle sebagai target.`])) };
   const entry = roundTo(C, d), buf = RULES.slBufferAtr * a;
   const sl = side === "BUY" ? roundTo(anchor.price - buf, d, "down") : roundTo(anchor.price + buf, d, "up");
   const tp = side === "BUY" ? roundTo(target.price, d, "down") : roundTo(target.price, d, "up");
-  if (!geometryOk(side, entry, sl, tp)) return { ...out, scenario: wait([`Level setelah pembulatan tidak valid (entry ${fmt(entry, d)}, SL ${fmt(sl, d)}, TP ${fmt(tp, d)}).`]) };
+  if (!geometryOk(side, entry, sl, tp)) return { ...out, scenario: note(wait([`Level setelah pembulatan tidak valid (entry ${fmt(entry, d)}, SL ${fmt(sl, d)}, TP ${fmt(tp, d)}).`])) };
   const rr = rrOf(entry, sl, tp, d);
-  if (rr < RULES.minRr) return { ...out, scenario: wait([`Setup searah tren ada, tetapi RR ${rr.toFixed(2)} di bawah minimum ${RULES.minRr} (entry ${fmt(entry, d)}, SL ${fmt(sl, d)}, TP ${fmt(tp, d)}).`]) };
+  if (rr < RULES.minRr) return { ...out, scenario: note(wait([`Setup searah tren ada, tetapi RR ${rr.toFixed(2)} di bawah minimum ${RULES.minRr} (entry ${fmt(entry, d)}, SL ${fmt(sl, d)}, TP ${fmt(tp, d)}).`])) };
   const lastClose = Date.parse(s.last_closed_at!), until = lastClose + RULES.validCandles * TF_MS[s.timeframe];
   const invalidation = [
     `Candle ${s.timeframe} close ${side === "BUY" ? "di bawah" : "di atas"} ${anchorName} ${fmt(anchor.price, d)} sebelum entry.`,
@@ -109,7 +121,7 @@ export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
     `SL ${fmt(sl, d)} = ${anchorName} ${side === "BUY" ? "−" : "+"} ${RULES.slBufferAtr} × ATR14 (${fmt(a, d)}).`,
     `TP ${fmt(tp, d)} = ${targetName} swing ${fmt(target.price, d)} (${target.time.slice(0, 16).replace("T", " ")} UTC); RR ${rr.toFixed(2)} dari level yang sudah dibulatkan.`,
   ] };
-  return { ...out, scenario: cancelIfInvalid({ ...out, scenario: sc }, now).scenario };
+  return { ...out, scenario: cancelIfInvalid({ ...out, scenario: note(sc) }, now).scenario };
 }
 
 /** Re-checked whenever a scenario is shown: expired, stale data or a quote too far from (or beyond) the levels → WAIT. */

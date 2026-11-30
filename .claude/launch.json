@@ -43,6 +43,36 @@
         "127.0.0.1"
       ],
       "port": 3300
+    },
+    {
+      "name": "market-real-local",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "MENTOR_TEST_PROVIDER=1",
+        "OPENAI_API_KEY=",
+        "GEMINI_API_KEY=",
+        "BRAVE_SEARCH_API_KEY=",
+        "MENTOR_NEWS_SEARCH_ENABLED=off",
+        "VERCEL_ENV=",
+        "VERCEL_OIDC_TOKEN=",
+        "MENTOR_MARKET_ENABLED=on",
+        "MENTOR_MARKET_MOCK=",
+        "MENTOR_MARKET_LOCAL_REAL=1",
+        "MENTOR_MARKET_TWELVE_MINUTE_CAP=6",
+        "MENTOR_MARKET_TWELVE_DAY_CAP=100",
+        "MENTOR_MARKET_BINANCE_MINUTE_CAP=100",
+        "MENTOR_MARKET_BINANCE_DAY_CAP=2000",
+        "MENTOR_IMAGE_ENABLED=true",
+        "MENTOR_APP_ORIGIN=http://127.0.0.1:3400",
+        "npx",
+        "next",
+        "dev",
+        "-p",
+        "3400",
+        "-H",
+        "127.0.0.1"
+      ],
+      "port": 3400
     }
   ]
 }

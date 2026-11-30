@@ -6,12 +6,12 @@ Status: implemented locally with mock/fixture data. **Not live**: no real Twelve
 - Watchlist (7, nothing else is scanned): XAU/USD, XAG/USD, EUR/USD, GBP/USD, USD/JPY (Twelve Data, aggregated quote), BTC/USDT, ETH/USDT (Binance Spot public market data). Timeframes M15, H1.
 - One provider per instrument for candles **and** quote. Price types are separate: `LAST_TRADE` (Binance lastPrice; bid/ask/mid only when Binance sends both), `PROVIDER_LAST` (Twelve Data latest aggregated quote; no bid/ask, none invented).
 - Snapshot contract (`src/mentor/market/data.ts`): instrument, provider/venue, currency, digits, timeframe, closed candles, last_closed_at, quote (price type, market time, market_open), fetched_at, status, reason, data issues, `mock`.
-- Candle checks: order, duplicates, OHLC validity, alignment, future time, forming candle dropped, gaps. No gap is excused: no session schedule (weekend, daily break, holiday) is verified for any provider/instrument, so every missing candle is an unverified gap with its reason, and any data issue blocks the scenario and the active-asset ranking. **Limitation:** a forex/metals window that spans a weekend therefore WAITs (H1 ≈ 5 days ⇒ usually), and the forex/metals ranking is usually blocked, until a verified per-provider session schedule is added.
+- Candle checks: order, duplicates, OHLC validity, alignment, future time, forming candle dropped, gaps. No gap is excused: no session schedule (weekend, daily break, holiday) is verified for any provider/instrument, so every missing candle is an unverified gap with its reason, and any data issue blocks the scenario and the active-asset ranking. **In practice (real payloads, §5b):** Twelve Data sends continuous H1 bars through the weekend, so no gap arises and nothing is excused; closed-market filler is handled by the idle-candle rule (§2). A real missing bar still blocks.
 - Status: FRESH (last closed candle ≤1 interval + 2 min old AND a valid quote ≤60 s old), DELAYED (≤3 intervals, quote ≤30 min), STALE, CLOSED (provider says market closed), ERROR (no candles; quote missing, invalid, future-dated or not refreshed), UNSUPPORTED, LIMITED (provider cap or 429), DISABLED (flag/kill switch). Only FRESH is actionable.
 - Cache: in-memory per instance + `mentor_market_cache` (public data only). Candles `provider:symbol:tf` until the next candle close + 20 s (min 60 s); quote `provider:symbol:Q` 60 s. A shared-row hit keeps its own `expires_at`. Concurrent requests share one fetch. Panels load on click; no client polling or cron; the card's expiry label follows the local clock.
 - Limits: `mentor_market_take` (minute + UTC-day credits) and `mentor_market_block` (cool-down after 429/418, Retry-After, 60–3600 s). One HTTP per call, 8 s timeout, no retry. Separate from the USD5 OpenAI/Brave ceiling.
 
-## 2. Rule set `mkt-rules-1` (`src/mentor/market/analysis.ts`)
+## 2. Rule set `mkt-rules-2` (`src/mentor/market/analysis.ts`)
 Computed on closed candles only (≥60), one fixed rule, no optimisation, no win rate, no confidence.
 1. Indicators: EMA20, EMA50 (SMA seed), ATR14 (Wilder).
 2. Trend UP: EMA20 > EMA50, close > EMA50, EMA50 higher than 5 candles ago. DOWN mirrors. Else NEUTRAL → WAIT.
@@ -21,6 +21,7 @@ Computed on closed candles only (≥60), one fixed rule, no optimisation, no win
 6. Validity: 4 candles of the timeframe after the last closed candle. Cancelled (→ WAIT with reason) when expired, data not FRESH, quote beyond SL/TP, or the FRESH quote > 0.5 × ATR14 from entry. Invalidation also lists: candle close beyond the anchor before entry.
 7. Any missing piece (trend, anchor, distance, target, RR, data quality) → WAIT with the concrete reason.
 
+- `mkt-rules-2` (30 Nov 2026, from real payloads): a closed candle whose range is under 5% of the window's median range is *idle* (provider filler while a market is closed; Twelve Data sends near-flat gold bars over the weekend instead of gaps). Idle candles are kept and stay in the EMAs, but any idle candle among the last 15 (ATR14 window) → WAIT with the reason, and swings on idle candles are never used as anchor or target. The card discloses how many idle candles the window holds. A window that is mostly idle (long holiday) is not detected (known ceiling).
 ## 3. Active assets
 Crypto (Binance H1): 24 h quote volume, 24 h change, relative volume = last 24 H1 quote volume / mean of earlier full days. Forex/metals: |close − close 24 H1 ago| / ATR14 and |EMA20 − EMA50| / ATR14; no volume shown. Ranked per group only. "Ramai diberitakan" is the separate news path.
 
@@ -34,6 +35,18 @@ Beta: BETA scope enabled + active member + consent. Production owner path: allow
 
 ## 5. Beta admin
 `/admin` (404 unless the session user is in `MENTOR_BETA_ADMIN_IDS`), API `/api/mentor/admin/beta`. The API calls the RPCs with the admin's own session client; `mentor_beta_admin_apply(p_op, p_email)` / `mentor_beta_admin_list()` (SECURITY DEFINER, search_path '', execute: `authenticated` only) take the caller from `auth.uid()` of that JWT — no identity parameter, so neither a body nor the service-role key can act as an admin. They re-check `mentor_beta_admins`, verified e-mail, ≤7 active (add and resume), and audit every admin call (refusals too) in `mentor_beta_admin_audit`; a non-admin is refused before any write. No e-mail/invitation; consent is still required by the user.
+
+## 5b. Local real-data smoke (30 Nov 2026, owner-approved budget: 6 Twelve Data + 2 Binance HTTP, all used, none extra)
+Run with `market-real-local` in `.claude/launch.json` (`MENTOR_MARKET_LOCAL_REAL=1`, local Supabase, no OpenAI/Brave key). Sanitized payloads: `tests/fixtures/market/smoke-20261130.json`, replayed in `tests/unit/market-real-fixtures.test.ts`.
+
+| Instrument | Plan access (Basic) | Quote | Candles H1 | Gaps | Freshness | Scenario |
+|---|---|---|---|---|---|---|
+| XAU/USD | yes | PROVIDER_LAST, `last_quote_at` = last minute, `is_market_open` true | 121 bars, open time UTC, forming bar dropped | none (weekend sent as near-flat bars) | FRESH | rules run; WAIT while idle weekend bars are in the ATR14 window (Mon until ~15:00 UTC), otherwise normal |
+| XAG/USD | **no**: HTTP 404 "available starting with the Grow or Venture plan" | – | – | – | UNSUPPORTED (plan) | none |
+| EUR/USD | yes | PROVIDER_LAST, no bid/ask | 121 bars | none (weekend bars with real ranges) | FRESH | rules run (WAIT at smoke time: RR 0.58) |
+| BTC/USDT | public | LAST_TRADE + venue bid/ask, mid from both | 121 bars, qv per bar | none | FRESH | rules run (WAIT at smoke time: too far from support) |
+
+Bugs found and fixed: plan refusal was shown as a generic provider error (now UNSUPPORTED with the reason); gold weekend filler fed ATR14/swings (now `mkt-rules-2`); Market/Aset aktif panels overlapped the widget note on desktop (own grid row). The panel and the chat share one snapshot through the cache.
 
 ## 6. Setup required before any real test (owner)
 1. Twelve Data plan and licence (docs checked 30 Nov 2026, no API call):

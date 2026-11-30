@@ -127,6 +127,9 @@ a { color: var(--accent); }
 .tv-zone select { min-height: 44px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--r); padding: 0 var(--s2); }
 .example-note { padding: 0 var(--s5); }
 .chart:has(> .example-note) { grid-template-rows: auto auto auto minmax(0, 1fr); } /* the note is its own row; the chart keeps the 1fr row */
+/* D-99: the Market/Aset aktif panels are their own row too (they overlapped the widget note when they took the 1fr row) */
+.chart:has(> .market-panels) { grid-template-rows: auto auto auto minmax(0, 1fr); }
+.chart:has(> .market-panels):has(> .example-note) { grid-template-rows: auto auto auto auto minmax(0, 1fr); }
 .tv-frame { flex: 1; min-height: 420px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface); }
 .tv-frame tv-advanced-chart { display: block; width: 100%; height: 100%; }
 .tv-failed { margin: 0; padding: var(--s4); border: 1px dashed var(--border); border-radius: var(--r); }
@@ -252,6 +255,7 @@ details[open] > summary { margin-bottom: 6px; }
   /* The complete chart stays in page flow; collapse remains available. */
   .chart { max-height: none; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; grid-template-rows: auto auto auto; }
   .chart:has(> .example-note) { grid-template-rows: auto auto auto auto; }
+  .chart:has(> .market-panels), .chart:has(> .market-panels):has(> .example-note) { grid-template-rows: auto; }
   .chart-body { overflow: visible; }
   .greeting { padding: var(--s3) var(--s3) 0; }
   .greeting .eyebrow { display: none; }
@@ -298,7 +302,7 @@ details[open] > summary { margin-bottom: 6px; }
 
 
 /* D-99 market panels and scenario card */
-.market-panels { display: grid; gap: var(--s2); padding: 0 var(--s5) var(--s2); }
+.market-panels { display: grid; gap: var(--s2); padding: 0 var(--s5) var(--s2); max-height: 50vh; overflow-y: auto; }
 .market-panel > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .market-panel .row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .market-panel [role="group"] button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
@@ -317,6 +321,6 @@ details[open] > summary { margin-bottom: 6px; }
 .admin-beta table { width: 100%; border-collapse: collapse; }
 .admin-beta td, .admin-beta th { text-align: left; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 @media (max-width: 767px) {
-  .market-panels { padding: 0 var(--s3) var(--s2); }
+  .market-panels { padding: 0 var(--s3) var(--s2); max-height: none; overflow: visible; }
   .scenario .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

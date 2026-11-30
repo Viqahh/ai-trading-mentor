@@ -114,12 +114,20 @@ describe("market card and panels", () => {
     const card = page.locator(".msg.ai .market-card").first();
     await browserExpect(card).toContainText("XAU/USD · H1");
     for (const [k, v] of [["Entry", s.entry!.toFixed(2)], ["SL", s.sl!.toFixed(2)], ["TP", s.tp!.toFixed(2)], ["RR", s.rr!.toFixed(2)]]) await browserExpect(card.locator(".levels")).toContainText(`${k}${v}`);
+    await browserExpect(card).toContainText("Data harga: tersedia · Skenario: tersedia (BUY)");
     await browserExpect(card).toContainText("Batal bila:");
     await browserExpect(card).toContainText("berlaku sampai");
     await browserExpect(card.locator("details li").first()).toBeHidden();
     await card.getByText("Detail perhitungan").click();
     await browserExpect(card.locator("details li").first()).toBeVisible();
     await browserExpect(page.getByText("Data market · server")).toBeVisible();
+  });
+  it("desktop: the Market/Aset aktif panels take their own row and never overlap the widget below (local real-data UAT)", async () => {
+    await open(1280, 720);
+    const gap = await page.evaluate(() => { const m = document.querySelector(".market-panels")!, next = m.nextElementSibling!;
+      return next.getBoundingClientRect().top - m.getBoundingClientRect().bottom; });
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(await page.evaluate(() => document.querySelector(".market-panels")!.getBoundingClientRect().height)).toBeGreaterThan(80);
   });
   it("panels load once on open (no polling) and label demo data; mobile has no horizontal scroll", async () => {
     await open(375, 812);

@@ -113,7 +113,9 @@ export const failedSnapshot = (inst: Instrument, tf: Tf, status: Freshness, reas
 
 // ---------- adapters (one HTTP each, timeout, no retry) ----------
 
-export class ProviderHttpError extends Error { constructor(public status: number, message: string, public retryAfterS?: number) { super(message); } }
+/** plan: the provider said the account's plan does not include this symbol (Twelve Data answers HTTP 404 with an upgrade message). */
+export class ProviderHttpError extends Error { constructor(public status: number, message: string, public retryAfterS?: number, public plan = false) { super(message); } }
+const PLAN_REFUSAL = /available starting with|upgrad(e|ing) (your|now)|not available (on|with) your (current )?plan/i;
 type Fetch = typeof fetch;
 const num = (x: unknown) => (x === null || x === undefined || x === "" ? NaN : Number(x));
 const TIMEOUT_MS = 8_000;
@@ -121,7 +123,10 @@ const TIMEOUT_MS = 8_000;
 async function getJson(fetcher: Fetch, url: string, headers: Record<string, string> = {}) {
   const res = await fetcher(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
   const retry = Number(res.headers.get("retry-after")) || undefined;
-  if (!res.ok) throw new ProviderHttpError(res.status, `HTTP ${res.status}`, retry);
+  if (!res.ok) {
+    const msg = String((await res.json().catch(() => null))?.message ?? "").slice(0, 160);
+    throw new ProviderHttpError(res.status, msg || `HTTP ${res.status}`, retry, PLAN_REFUSAL.test(msg));
+  }
   return res.json();
 }
 
@@ -129,7 +134,7 @@ async function getJson(fetcher: Fetch, url: string, headers: Record<string, stri
 export function twelveData(key: string, fetcher: Fetch = fetch, base = "https://api.twelvedata.com") {
   const call = async (path: string) => {
     const j = await getJson(fetcher, `${base}${path}`, { Authorization: `apikey ${key}` });
-    if (j?.status === "error") throw new ProviderHttpError(Number(j.code) || 500, String(j.message ?? "error").slice(0, 120));
+    if (j?.status === "error") { const msg = String(j.message ?? "error").slice(0, 160); throw new ProviderHttpError(Number(j.code) || 500, msg, undefined, PLAN_REFUSAL.test(msg)); }
     return j;
   };
   return {
@@ -192,7 +197,7 @@ export function mockAdapter(now: () => number = Date.now): Adapter {
 
 // ---------- shared cache, de-duplication and provider limits ----------
 
-export type MarketConfig = { enabled: boolean; killed: boolean; mock: boolean; twelveKey: string | null; binanceBase: string;
+export type MarketConfig = { enabled: boolean; killed: boolean; mock: boolean; localReal: boolean; twelveKey: string | null; binanceBase: string;
   limits: Record<ProviderId, { minute: number; day: number }> };
 export function marketConfig(env: Record<string, string | undefined> = process.env): MarketConfig {
   const n = (v: string | undefined, d: number) => (v && Number.isInteger(Number(v)) && Number(v) >= 0 ? Number(v) : d);
@@ -200,6 +205,7 @@ export function marketConfig(env: Record<string, string | undefined> = process.e
     enabled: env.MENTOR_MARKET_ENABLED === "on", // default OFF
     killed: env.MENTOR_MARKET_KILL === "on", // kill switch: no provider call, every view DISABLED
     mock: env.MENTOR_MARKET_MOCK === "1" && !env.VERCEL_ENV, // demo data only off Vercel (never Preview/Production)
+    localReal: env.MENTOR_MARKET_LOCAL_REAL === "1" && !env.VERCEL_ENV, // local integration test with real provider data (never hosted)
     twelveKey: env.TWELVE_DATA_API_KEY || null,
     binanceBase: env.MENTOR_MARKET_BINANCE_BASE || "https://data-api.binance.vision",
     limits: { // provider credits/weights; separate from the USD5 OpenAI/Brave ceiling
@@ -268,6 +274,7 @@ async function cached<T>(deps: MarketDeps, inst: Instrument, key: string, ttl: (
       const status = e instanceof ProviderHttpError ? e.status : 0;
       if ([429, 418].includes(status)) await block(deps, inst.provider, (e as ProviderHttpError).retryAfterS ?? 120).catch(() => {});
       deps.log?.({ event: "mentor_market_fetch", provider: inst.provider, key, status: "FAILED", http: status || null, error: e instanceof Error ? e.name : "unknown" });
+      if (e instanceof ProviderHttpError && e.plan) return { ok: false, status: "UNSUPPORTED", reason: "Paket provider yang dipakai tidak mencakup instrumen ini (provider meminta paket lebih tinggi); tidak ada harga atau candle yang ditampilkan." };
       const reason = [429, 418].includes(status) ? LIMIT_TEXT.BLOCKED : status === 401 || status === 403 ? "Provider menolak kredensial atau paket tidak mencakup instrumen ini."
         : status === 451 ? "Provider tidak melayani lokasi server ini." : e instanceof Error && e.name === "TimeoutError" ? "Provider tidak merespons (timeout)." : "Provider data market gagal merespons.";
       return { ok: false, status: [429, 418].includes(status) ? "LIMITED" : "ERROR", reason };
@@ -300,7 +307,8 @@ export async function getSnapshot(symbol: string, tf: Tf, deps: MarketDeps): Pro
  * - beta: the BETA scope enabled (kill switch/end date) AND an active invited member AND that member's consent;
  * - production (owner path): an allowed member id AND the Production scope enabled AND consent;
  * - any other permit (preview, local AI smoke/trial) → no market path;
- * - no permit: hosted (VERCEL_ENV set) → nobody; local → only the explicit demo (MENTOR_MARKET_MOCK=1, never real data).
+ * - no permit: hosted (VERCEL_ENV set) → nobody; local → only an explicit opt-in: demo (MENTOR_MARKET_MOCK=1) or real provider
+ *   data for a local integration test (MENTOR_MARKET_LOCAL_REAL=1); neither ever applies on Vercel.
  */
 export async function marketAccess(db: SupabaseClient, userId: string, live: { scope: string } | null | undefined,
   cfg = marketConfig(), env: Record<string, string | undefined> = process.env): Promise<MarketDeps | null> {
@@ -316,5 +324,5 @@ export async function marketAccess(db: SupabaseClient, userId: string, live: { s
     return !error && data?.enabled === true && data.consented_at ? deps : null;
   }
   if (live || env.VERCEL_ENV) return null;
-  return cfg.mock ? deps : null;
+  return cfg.mock || cfg.localReal ? deps : null;
 }

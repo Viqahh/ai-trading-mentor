@@ -1,3 +1,20 @@
+> **Rilis market terbatas internal — persiapan target, 30 November 2026.**
+> - **Izin:** owner menyatakan Twelve Data memberi izin penggunaan untuk perusahaannya; dokumen izin tidak tersimpan di proyek. Dipakai untuk penggunaan internal saja (owner + supervisor). Pengguna beta eksternal tidak termasuk.
+> - **Binance:** ketentuan resmi yang mengatur Spot API (binance.com/en/terms, dirujuk oleh PROD-TERMS-OF-USE.md di repo resmi) tidak terbaca dari mesin ini, jadi BTC dikeluarkan dari aktivasi.
+> - **Kode `b0e8435`:** akses market saat di-hosting mensyaratkan `MENTOR_MARKET_ACCOUNT_IDS`; akun beta baru tidak otomatis mendapat akses.
+> - **Preflight:** canonical `dpl_6ALAeqesDtoQsBTCSE93y9n3EhxL`; DB Production `mpimwcjehdbgzlpbwgbo` dengan 22 migration dan tanpa tabel market/admin; 2 akun beta (owner, supervisor), hash `a8778c47…`, 108 turn.
+> - **Migration `20261130000001` diterapkan ke Production dan dicatat** (23 migration). ACL terverifikasi:
+>   - RPC admin hanya untuk `authenticated`; RPC market hanya untuk `service_role`.
+>   - RLS aktif di 5 tabel; check key cache M15/H1/H4/D1/Q.
+>   - Hash akun beta dan jumlah turn tidak berubah.
+> - **Env Production (non-rahasia) untuk deploy A**, belum berlaku sampai ada deployment baru:
+>   - `MENTOR_MARKET_ENABLED=on`, `KILL=off`.
+>   - `SCOPE`: XAU/USD dan EUR/USD untuk 15 menit/1 jam/4 jam.
+>   - `ACCOUNT_IDS`: owner dan supervisor.
+>   - Cap smoke: Twelve Data 5 kredit/menit dan 10/hari; Binance 0.
+>   - Admin env tidak diset, sehingga /admin tetap tertutup.
+> - **Menunggu:** owner mengisi `TWELVE_DATA_API_KEY` (sensitive) di Vercel Production. Agen tidak memasukkan API key. Belum ada deploy, smoke, atau perubahan alias.
+
 > **Tinjauan ketentuan penyedia data market, 30 November 2026 — market tetap OFF; tidak ada perubahan target, request provider, push, atau deploy.**
 > - **Twelve Data** (https://twelvedata.com/terms, versi 28 Nov 2026; https://twelvedata.com/pricing; https://twelvedata.com/pricing-business.md):
 >   - Paket individual: "personal or internal use". Data dari paket ini tidak boleh ditampilkan ke "customers, clients, users of your app" atau publik; untuk itu perlu paket business. Pemicunya penampilan ke pengguna, bukan pembayaran.

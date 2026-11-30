@@ -1,3 +1,15 @@
+> **Tinjauan ketentuan penyedia data market, 30 November 2026 — market tetap OFF; tidak ada perubahan target, request provider, push, atau deploy.**
+> - **Twelve Data** (https://twelvedata.com/terms, versi 28 Nov 2026; https://twelvedata.com/pricing; https://twelvedata.com/pricing-business.md):
+>   - Paket individual: "personal or internal use". Data dari paket ini tidak boleh ditampilkan ke "customers, clients, users of your app" atau publik; untuk itu perlu paket business. Pemicunya penampilan ke pengguna, bukan pembayaran.
+>   - Basic: "Internal non-display usage" dan "not licensed for commercial use". Grow adalah paket individual pertama dengan "Internal display".
+>   - Terms §1 dan §2.1: "Internal Use", dan "Authorized User" mencakup karyawan/kontraktor yang diotorisasi.
+>   - Venture memuat "External display", tetapi Terms §2.2(e) dan halaman business menyebut redistribusi perlu perjanjian terpisah.
+> - **Binance:** halaman ketentuan resmi (binance.com/en/terms, legal, FAQ) tidak dapat dibaca dari mesin ini (sertifikat TLS tidak dipercaya). Dokumentasi API publik (README, FAQ market-data-only) tidak memuat ketentuan lisensi atau tampilan data. Status: belum ditinjau.
+> - **Kesimpulan:**
+>   - Pemakaian terbatas owner/supervisor dengan key Basic saat ini tidak dapat dipastikan diizinkan: Basic tidak mencantumkan hak tampilan.
+>   - Pengguna beta eksternal memerlukan paket business, plus kemungkinan perjanjian redistribusi.
+>   - Market tetap OFF; allow-list akses market tidak diimplementasikan.
+
 > **Persiapan rilis market `8ea50b3`, 30 November 2026 — BERHENTI di gerbang izin data. Tidak ada perubahan target, request provider, push, atau deploy.**
 > - **Izin tampilan data belum terbukti:**
 >   - Key Twelve Data yang dipakai menjawab sebagai paket Basic (8 kredit/menit; lisensi personal/internal). Belum ada bukti paket business dengan external display.

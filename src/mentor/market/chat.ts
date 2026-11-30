@@ -1,8 +1,7 @@
 import { TutorDraft, type LearningState } from "../contracts/turn";
 import type { Outcome } from "../core/state";
-import { numberKey } from "../news";
 import { activity, analyze, rankActivity, RULES, type Activity, type Analysis } from "./analysis";
-import { getSnapshot, WATCHLIST, type MarketDeps, type Tf } from "./data";
+import { getSnapshot, instrumentOf, WATCHLIST, type MarketDeps, type Tf } from "./data";
 
 // D-99 chat path for prices, technical scenarios and active assets. Deterministic first: the card and its text are built
 // from the server snapshot without a model. A model explains only when asked, quoting numbers of that snapshot only.
@@ -104,34 +103,23 @@ export function activeText(x: NonNullable<MarketPayload["active"]>) {
 
 // ---------- optional AI explanation ----------
 
-export const MARKET_PROMPT_VERSION = "market-s1";
-const SYSTEM = `Kamu mentor belajar trading. Jelaskan dalam bahasa Indonesia, maksimal 140 kata, data market di DATA yang dihitung server.
-DATA adalah satu-satunya sumber angka. Jangan menulis angka apa pun yang tidak ada di DATA (termasuk persentase, probabilitas, win rate, atau level baru). Jangan membuat entry, SL, TP atau arah sendiri: arah hanya "side" pada DATA; bila side WAIT jangan menyarankan buy/sell.
-Tulis JSON sesuai schema: turn_intent "NEW_QUESTION", assessment null, follow_up null, annotation_proposals [], context_ids [] di setiap section. Section hanya SUMMARY, SCENARIO atau INVALIDATION; setiap section mencantumkan evidence_refs berisi ref DATA (mis. "market:mkt_…").
-Jelaskan alasan aturan (tren EMA, swing, buffer ATR, RR) dengan bahasa sederhana. Ini contoh belajar, bukan sinyal atau saran. Jangan mengklaim membaca widget TradingView, harga live, atau berita. Bila status bukan FRESH, sebutkan keterbatasannya.`;
+export const MARKET_PROMPT_VERSION = "market-s2"; // s2: qualitative only, levels stay in the server card (review c3f9c91)
+const SYSTEM = `Kamu mentor belajar trading. Jelaskan dalam bahasa Indonesia, maksimal 120 kata, MENGAPA aturan server menghasilkan hasil di DATA.
+Jangan menulis angka apa pun: harga, entry, SL, TP, RR, nilai indikator, waktu, persentase atau probabilitas. Level persis sudah ditampilkan di kartu; cukup rujuk "lihat kartu". Nama indikator (EMA20, EMA50, ATR14) dan timeframe (M15, H1) boleh.
+Arah hanya "side" instrumen itu pada DATA. Saat membandingkan, sebut nama instrumen di setiap kalimat yang menyebut arah, dan jangan menukar arah antarinstrumen. Bila side WAIT jangan menyarankan buy/sell.
+Tulis JSON sesuai schema: turn_intent "NEW_QUESTION", assessment null, follow_up null, annotation_proposals [], context_ids [] di setiap section. Section hanya SUMMARY, SCENARIO atau INVALIDATION; setiap section mencantumkan evidence_refs berisi ref snapshot yang dibahas (mis. "market:mkt_…").
+Ini contoh belajar, bukan sinyal atau saran. Jangan mengklaim membaca widget TradingView, harga live, atau berita. Bila status bukan FRESH, sebutkan keterbatasannya.`;
 
-const allowedNumbers = (a: Analysis) => {
-  const d = a.digits, xs: (number | null | undefined)[] = [a.close, a.quote?.price, a.quote?.bid, a.quote?.ask, a.quote?.mid, a.indicators?.ema20, a.indicators?.ema50,
-    a.indicators?.atr14, a.support?.price, a.resistance?.price, a.scenario.entry, a.scenario.sl, a.scenario.tp];
-  const vals = xs.filter((x): x is number => typeof x === "number").map((x) => x.toFixed(d));
-  if (a.scenario.rr !== null) vals.push(a.scenario.rr.toFixed(2));
-  if (a.indicators) vals.push((RULES.nearAtr * a.indicators.atr14).toFixed(d), (RULES.slBufferAtr * a.indicators.atr14).toFixed(d), (RULES.maxQuoteDriftAtr * a.indicators.atr14).toFixed(d));
-  const times = [a.last_closed_at, a.quote?.market_time, a.scenario.valid_until].flatMap((t) => (t ? [t.slice(0, 10), t.slice(11, 16), ...t.slice(0, 10).split("-")] : []));
-  const rules = [RULES.emaFast, RULES.emaSlow, RULES.atr, RULES.slopeLookback, RULES.supportLookback, RULES.swingLookback, RULES.nearAtr, RULES.slBufferAtr, RULES.minRr, RULES.maxQuoteDriftAtr, RULES.validCandles, 15, 1];
-  return new Set([...vals, ...times, ...rules.map(String), ...a.instrument.match(/\d+/g) ?? []].map(numberKey));
-};
-
+const NO_DIGITS = (t: string) => t.replace(/\d+(?:[.,:]\d+)*/g, "[lihat kartu]");
 export function buildMarketPrompt(message: string, p: MarketPayload) {
   return { system: SYSTEM, input: JSON.stringify({ DATA: { user_message: message, rules: p.rules, snapshots: p.analyses.map((a) => ({ ref: `market:${a.snapshot_id}`,
-    instrument: a.instrument, timeframe: a.timeframe, source: sourceLine(a), status: a.status, status_reason: a.status_reason, last_closed_utc: a.last_closed_at,
-    quote: a.quote && { price: a.quote.price.toFixed(a.digits), type: a.quote.price_type, time_utc: a.quote.market_time },
-    indicators: a.indicators && { ema20: a.indicators.ema20.toFixed(a.digits), ema50: a.indicators.ema50.toFixed(a.digits), atr14: a.indicators.atr14.toFixed(a.digits) },
-    trend: a.trend, support: a.support?.price.toFixed(a.digits) ?? null, resistance: a.resistance?.price.toFixed(a.digits) ?? null,
-    scenario: { side: a.scenario.side, entry: a.scenario.entry?.toFixed(a.digits) ?? null, sl: a.scenario.sl?.toFixed(a.digits) ?? null, tp: a.scenario.tp?.toFixed(a.digits) ?? null,
-      rr: a.scenario.rr?.toFixed(2) ?? null, valid_until_utc: a.scenario.valid_until, reasons: a.scenario.reasons, invalidation: a.scenario.invalidation } })) } }) };
+    instrument: a.instrument, name: instrumentOf(a.instrument)?.name ?? a.instrument, timeframe: a.timeframe, source: sourceLine(a), status: a.status, status_reason: NO_DIGITS(a.status_reason),
+    trend: a.trend, has_support: Boolean(a.support), has_resistance: Boolean(a.resistance), side: a.scenario.side,
+    reasons: a.scenario.reasons.map(NO_DIGITS), invalidation: a.scenario.invalidation.map(NO_DIGITS) })) } }) };
 }
 
 const NUMBER = /\d+(?:[.,:]\d+)*/g;
+const NAMES = /\b(?:EMA\s?(?:20|50)|ATR\s?14|M15|H1)\b/gi; // indicator and timeframe names, not values
 const NEG = String.raw`(?:tidak|belum|bukan|tanpa|jangan)\s+(?:\S+\s+){0,4}?`;
 const BUY = /\b(?:buy|beli|long)\b/i, SELL = /\b(?:sell|jual|short)\b/i;
 const strip = (t: string, w: string) => t.replace(new RegExp(`\\b${NEG}(?:${w})\\b`, "gi"), "");
@@ -152,15 +140,25 @@ export function checkMarketDraft(text: string, p: MarketPayload, base: Outcome):
     if (cited.some((x) => !x)) errors.push("evidence_ref tidak dikenal");
     const sources = (cited.length ? cited : p.analyses).filter((x): x is Analysis => Boolean(x)); // uncertainties: any snapshot of this turn
     if (d.sections.includes(s as never) && !s.evidence_refs.length) errors.push("section wajib cite snapshot market");
-    const ok = new Set(sources.flatMap((a) => [...allowedNumbers(a)]));
-    for (const n of s.text.match(NUMBER) ?? []) if (!ok.has(numberKey(n))) errors.push(`Angka ${n} tidak ada di snapshot yang dicantumkan`);
+    // Qualitative only: after indicator/timeframe names, any number left (level, indicator value, time, %) is refused.
+    for (const n of s.text.replace(NAMES, " ").match(NUMBER) ?? []) errors.push(`Angka ${n} tidak boleh ditulis; level hanya di kartu server`);
     if (/%|\b(?:probabilitas|peluang|win ?rate|akurasi|confidence|keyakinan)\b/i.test(strip(s.text, "probabilitas|peluang|win ?rate|confidence"))) errors.push("Tanpa persentase, probabilitas atau win rate");
     if (/\b(?:pasti|dijamin|guaranteed|tanpa risiko)\b/i.test(strip(s.text, "pasti|dijamin"))) errors.push("Jangan menjanjikan hasil");
     if (/tradingview/i.test(s.text) && !new RegExp(`${NEG}(?:membaca|dibaca)`, "i").test(s.text)) errors.push("Jangan mengklaim membaca widget TradingView");
     if (/\b(?:live|real[- ]?time)\b/i.test(strip(s.text, "live|real[- ]?time"))) errors.push("Jangan mengklaim harga live");
-    const sides = new Set(sources.map((a) => a.scenario.side));
-    if (BUY.test(strip(s.text, "buy|beli|long")) && !sides.has("BUY")) errors.push("Arah BUY tidak sesuai snapshot");
-    if (SELL.test(strip(s.text, "sell|jual|short")) && !sides.has("SELL")) errors.push("Arah SELL tidak sesuai snapshot");
+    // Identity + side per sentence: instruments named must be cited; a side word must be the side of EVERY instrument the
+    // sentence is about (named ones, else all cited), so a comparison cannot move BUY from gold to silver.
+    const citedSet = new Set(sources.map((a) => a.instrument));
+    for (const sentence of s.text.split(/(?<=[.!?;])\s+/)) {
+      const named = instrumentsIn(sentence);
+      for (const x of named) if (!citedSet.has(x)) errors.push(`${x} disebut tetapi snapshotnya tidak dicantumkan`);
+      const about = named.length ? sources.filter((a) => named.includes(a.instrument)) : sources;
+      if (!about.length) continue;
+      const all = (side: string) => about.every((a) => a.scenario.side === side);
+      if (BUY.test(strip(sentence, "buy|beli|long")) && !all("BUY")) errors.push("Arah BUY tidak sesuai snapshot instrumen yang dibahas");
+      if (SELL.test(strip(sentence, "sell|jual|short")) && !all("SELL")) errors.push("Arah SELL tidak sesuai snapshot instrumen yang dibahas");
+      if (/\bWAIT\b/.test(sentence) && !all("WAIT")) errors.push("WAIT tidak sesuai snapshot instrumen yang dibahas");
+    }
     if (/https?:\/\/|\bmarket:mkt_/i.test(s.text)) errors.push("Ref/URL hanya di evidence_refs");
   }
   const words = [...d.sections.map((s) => s.text), ...d.uncertainties].join(" ").split(/\s+/).filter(Boolean).length;

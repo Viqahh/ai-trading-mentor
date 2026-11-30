@@ -65,8 +65,9 @@ export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
     venue: s.venue, currency: s.currency, digits: d, status: s.status, status_reason: s.status_reason, issues: s.issues, mock: s.mock, fetched_at: s.fetched_at,
     last_closed_at: s.last_closed_at, forming_dropped: s.forming_dropped, quote: s.quote, rules: RULES.version };
   const none = (why: string) => ({ ...base, close: c.at(-1)?.c ?? null, indicators: null, trend: null, support: null, resistance: null, scenario: wait([why]) });
-  if (!["FRESH", "DELAYED"].includes(s.status)) return none(`Tidak ada skenario: ${s.status_reason}`);
-  if (s.issues.some((x) => /^(gap|OHLC|candle duplikat)/.test(x))) return none(`Tidak ada skenario: kualitas data bermasalah (${s.issues[0]}).`);
+  // Actionable only on FRESH data (closed candle within one interval and a valid quote ≤60 s) without any data issue.
+  if (s.status !== "FRESH") return none(`Tidak ada skenario: ${s.status_reason}`);
+  if (s.issues.length) return none(`Tidak ada skenario: kualitas data bermasalah (${s.issues[0]}).`);
   if (c.length < RULES.minCandles) return none(`Tidak ada skenario: hanya ${c.length} candle tertutup, perlu minimal ${RULES.minCandles}.`);
   const closes = c.map((x) => x.c), e20 = ema(closes, RULES.emaFast), e50 = ema(closes, RULES.emaSlow), a = atr(c, RULES.atr)!;
   const ind = { ema20: e20.at(-1)!, ema50: e50.at(-1)!, ema50_prev: e50.at(-1 - RULES.slopeLookback)!, atr14: a };
@@ -115,9 +116,10 @@ export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
 export function cancelIfInvalid(x: Analysis, now = Date.now()): Analysis {
   const s = x.scenario;
   if (s.side === "WAIT" || !x.indicators) return x;
-  const q = x.quote?.price, d = x.digits, drift = RULES.maxQuoteDriftAtr * x.indicators.atr14;
+  // drift only against a fresh quote
+  const q = x.status === "FRESH" ? x.quote?.price : undefined, d = x.digits, drift = RULES.maxQuoteDriftAtr * x.indicators.atr14;
   const why = Date.parse(s.valid_until!) <= now ? `Skenario ${s.side} kedaluwarsa (berlaku sampai ${s.valid_until!.slice(0, 16).replace("T", " ")} UTC).`
-    : !["FRESH", "DELAYED"].includes(x.status) ? `Skenario ${s.side} dibatalkan: ${x.status_reason}`
+    : x.status !== "FRESH" || !x.quote ? `Skenario ${s.side} dibatalkan: ${x.status_reason}`
     : q !== undefined && (s.side === "BUY" ? q <= s.sl! || q >= s.tp! : q >= s.sl! || q <= s.tp!) ? `Skenario ${s.side} dibatalkan: quote ${fmt(q, d)} sudah melewati SL atau TP.`
     : q !== undefined && Math.abs(q - s.entry!) > drift ? `Skenario ${s.side} dibatalkan: quote ${fmt(q, d)} sudah lebih dari ${fmt(drift, d)} (${RULES.maxQuoteDriftAtr} × ATR14) dari entry ${fmt(s.entry!, d)}.`
     : null;
@@ -139,6 +141,7 @@ export function activity(s: MarketSnapshot, a: Analysis): Activity {
     change_pct_24h: crypto ? s.quote?.change_pct_24h ?? null : null, quote_volume_24h: crypto ? s.quote?.quote_volume_24h ?? null : null,
     relative_volume: null, move_atr: null, trend_strength: null, note: null };
   if (!["FRESH", "DELAYED", "CLOSED"].includes(s.status) || s.timeframe !== "H1") return { ...out, note: s.status_reason };
+  if (s.issues.length) return { ...out, change_pct_24h: null, quote_volume_24h: null, note: `Data bermasalah, tidak diperingkat (${s.issues[0]}).` };
   if (crypto) {
     const qv = c.map((x) => x.qv ?? NaN), days = Math.floor(qv.length / 24);
     if (days >= 2 && qv.every(Number.isFinite)) {

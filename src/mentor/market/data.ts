@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { productionTarget } from "../core/production-target";
 
 // D-99 market data (docs/phases/MARKET-SCENARIOS.md). Server only: provider keys never leave this module, public data is
 // cached for every account (no conversation or preference ever enters a cache key), each provider has its own credit
@@ -44,9 +45,9 @@ export type MarketSnapshot = {
 export const CANDLES = 120; // EMA50 warm-up + 5 days of H1 for the activity baseline
 
 /**
- * Closed, ordered, valid candles. Rejects (issues) duplicates, unordered or misaligned times, broken OHLC and gaps. A gap is
- * allowed only where the market is known to pause: forex/metals weekend (from Friday 20:00 UTC) and the one-hour daily break.
- * ponytail: no holiday calendar — a holiday gap is reported as a gap and the scenario WAITs (fail safe).
+ * Closed, ordered, valid candles. Reports (issues) duplicates, unordered or misaligned times, broken OHLC, future times and gaps.
+ * The only excused gap is the forex/metals weekend closure: every missing candle between Friday 20:00 and Monday 00:00 UTC.
+ * Daily breaks and holidays are not verified per provider, so they are gaps and the scenario/ranking WAIT (fail safe).
  */
 export function validateCandles(raw: Candle[], tf: Tf, group: Group, now: number): { candles: Candle[]; issues: string[]; forming_dropped: boolean } {
   const step = TF_MS[tf], issues: string[] = [];
@@ -67,34 +68,44 @@ export function validateCandles(raw: Candle[], tf: Tf, group: Group, now: number
   for (let i = 1; i < closed.length; i++) {
     const from = closed[i - 1].t + step, to = closed[i].t;
     if (to === from) continue;
-    const start = new Date(from), weekend = group !== "crypto" && (start.getUTCDay() === 5 && start.getUTCHours() >= 20 || start.getUTCDay() === 6);
-    const dailyBreak = group !== "crypto" && to - from <= 60 * 60_000;
-    if (!weekend && !dailyBreak) issues.push(`gap ${start.toISOString()} → ${new Date(to).toISOString()}`);
+    if (!(group !== "crypto" && insideWeekend(from, to))) issues.push(`gap ${new Date(from).toISOString()} → ${new Date(to).toISOString()}`);
   }
   return { candles: closed, issues, forming_dropped: forming };
 }
 
+/** [from, to) lies inside one weekend closure: Friday 20:00 UTC → Monday 00:00 UTC. */
+function insideWeekend(from: number, to: number) {
+  const d = new Date(from), day = d.getUTCDay(), back = day === 5 ? 0 : day === 6 ? 1 : day === 0 ? 2 : -1;
+  if (back < 0) return false;
+  const fri20 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back, 20);
+  return from >= fri20 && to <= fri20 + 52 * 3_600_000;
+}
+
+export const QUOTE_TTL_MS = 60_000; // contract: a quote is served from cache for at most 60 s
+const QUOTE_SKEW_MS = 60_000; // a provider time further ahead than this is invalid
 /**
- * FRESH: last closed candle ended within one interval (+2 min); DELAYED: within three; STALE beyond. A quote older than
- * 5 min (30 min) while the market is open degrades it to DELAYED (STALE). Market closed is CLOSED, never "fresh".
+ * FRESH only when the last closed candle ended within one interval (+2 min) AND a valid quote is at most 60 s old.
+ * DELAYED: candle within three intervals / quote within 30 min; STALE beyond. A missing, unparsable, non-positive or future
+ * quote is ERROR (prices and candles may be shown, no scenario). Market closed is CLOSED. Only FRESH is actionable.
  */
-export function freshness(candles: Candle[], quote: Quote | null, tf: Tf, now: number): { status: Freshness; reason: string } {
+export function freshness(candles: Candle[], quote: Quote | null, tf: Tf, now: number, quoteError?: string): { status: Freshness; reason: string } {
   if (!candles.length) return { status: "ERROR", reason: "Provider tidak mengirim candle tertutup." };
-  if (quote?.market_open === false) return { status: "CLOSED", reason: `Market tutup menurut provider; harga terakhir ${quote.market_time}.` };
-  const step = TF_MS[tf], age = now - (candles[candles.length - 1].t + step);
-  const qAge = quote ? now - Date.parse(quote.market_time) : 0;
+  const qt = quote ? Date.parse(quote.market_time) : NaN;
+  if (!quote || !(Number.isFinite(quote.price) && quote.price > 0)) return { status: "ERROR", reason: quoteError ?? "Quote tidak tersedia atau tidak valid; skenario tidak dihitung." };
+  if (!Number.isFinite(qt) || qt > now + QUOTE_SKEW_MS) return { status: "ERROR", reason: "Timestamp quote tidak valid atau di masa depan; skenario tidak dihitung." };
+  if (quote.market_open === false) return { status: "CLOSED", reason: `Market tutup menurut provider; harga terakhir ${quote.market_time}.` };
+  const step = TF_MS[tf], age = now - (candles[candles.length - 1].t + step), qAge = Math.max(0, now - qt);
   if (age > 3 * step + 120_000 || qAge > 30 * 60_000) return { status: "STALE", reason: `Data terakhir terlalu lama (${Math.round(Math.max(age, qAge) / 60_000)} menit).` };
-  if (age > step + 120_000 || qAge > 5 * 60_000) return { status: "DELAYED", reason: `Data tertunda sekitar ${Math.round(Math.max(age, qAge) / 60_000)} menit.` };
+  if (age > step + 120_000 || qAge > QUOTE_TTL_MS) return { status: "DELAYED", reason: `Data tertunda (candle ${Math.round(Math.max(0, age) / 60_000)} menit, quote ${Math.round(qAge / 1000)} detik); skenario tidak dihitung.` };
   return { status: "FRESH", reason: "Candle tertutup terakhir dan quote masih baru." };
 }
 
-export function buildSnapshot(inst: Instrument, tf: Tf, raw: RawSeries, fetchedAt: number, now: number, mock: boolean): MarketSnapshot {
+export function buildSnapshot(inst: Instrument, tf: Tf, raw: RawSeries, fetchedAt: number, now: number, mock: boolean, quoteError?: string): MarketSnapshot {
   const v = validateCandles(raw.candles, tf, inst.group, now);
   const candles = v.candles.slice(-CANDLES);
-  const fresh = freshness(candles, raw.quote, tf, now), status = fresh.status;
+  const fresh = freshness(candles, raw.quote, tf, now, quoteError), status = fresh.status;
   let reason = fresh.reason;
-  if (v.issues.some((x) => x.startsWith("gap") || x.startsWith("OHLC") || x.startsWith("candle duplikat")) && ["FRESH", "DELAYED"].includes(status))
-    reason += " Kualitas data bermasalah (lihat catatan), skenario tidak dihitung.";
+  if (v.issues.length) reason += " Kualitas data bermasalah (lihat catatan): skenario dan peringkat tidak dihitung.";
   const last = candles.at(-1);
   const id = createHash("sha256").update(JSON.stringify([inst.symbol, inst.provider, tf, candles.map((c) => [c.t, c.o, c.h, c.l, c.c]), raw.quote?.price ?? null])).digest("hex").slice(0, 16);
   return { snapshot_id: `mkt_${id}`, instrument: inst.symbol, group: inst.group, provider: inst.provider, venue: inst.venue, currency: inst.currency, digits: inst.digits,
@@ -195,7 +206,7 @@ export function marketConfig(env: Record<string, string | undefined> = process.e
   return {
     enabled: env.MENTOR_MARKET_ENABLED === "on", // default OFF
     killed: env.MENTOR_MARKET_KILL === "on", // kill switch: no provider call, every view DISABLED
-    mock: env.MENTOR_MARKET_MOCK === "1" && env.VERCEL_ENV !== "production", // demo data never on Production
+    mock: env.MENTOR_MARKET_MOCK === "1" && !env.VERCEL_ENV, // demo data only off Vercel (never Preview/Production)
     twelveKey: env.TWELVE_DATA_API_KEY || null,
     binanceBase: env.MENTOR_MARKET_BINANCE_BASE || "https://data-api.binance.vision",
     limits: { // provider credits/weights; separate from the USD5 OpenAI/Brave ceiling
@@ -205,12 +216,13 @@ export function marketConfig(env: Record<string, string | undefined> = process.e
   };
 }
 
-type Entry = { at: number; until: number; value: RawSeries };
+type Entry = { at: number; until: number; value: unknown };
 const memory = new Map<string, Entry>();
-const inflight = new Map<string, Promise<MarketSnapshot>>();
+const inflight = new Map<string, Promise<Fetched<unknown>>>();
 export const resetMarketMemory = () => { memory.clear(); inflight.clear(); };
-/** Candles stay valid until the next candle closes (+20 s for the provider to publish it); quotes for one minute. */
-const ttlFor = (tf: Tf, now: number) => Math.max(60_000, Math.ceil(now / TF_MS[tf]) * TF_MS[tf] + 20_000 - now);
+/** Candles stay valid until the next candle closes (+20 s for the provider to publish it), at least 60 s. */
+const candleTtl = (tf: Tf, now: number) => Math.max(60_000, Math.ceil(now / TF_MS[tf]) * TF_MS[tf] + 20_000 - now);
+type Fetched<T> = { ok: true; value: T; at: number } | { ok: false; status: Freshness; reason: string };
 
 export type MarketDeps = { cfg: MarketConfig; db?: SupabaseClient | null; adapters?: Partial<Record<ProviderId, Adapter>>; now?: () => number;
   log?: (line: object) => void };
@@ -231,7 +243,48 @@ const LIMIT_TEXT: Record<string, string> = { MINUTE: "Batas permintaan per menit
   DAY: "Batas harian provider data market tercapai; data diperbarui lagi besok (UTC).", BLOCKED: "Provider sedang membatasi permintaan (429); jeda otomatis berjalan.",
   UNAVAILABLE: "Penghitung batas provider tidak dapat dibaca; data tidak diambil." };
 
-/** One snapshot from cache, or one de-duplicated fetch (candles + quote) under the provider's limits. */
+/**
+ * One cached value with its OWN expiry: memory → shared DB row (expiry kept as written, never extended) → one de-duplicated
+ * provider call under the provider's limits. Candles and quotes are separate entries (candle TTL vs 60 s quote TTL).
+ */
+async function cached<T>(deps: MarketDeps, inst: Instrument, key: string, ttl: (at: number) => number, credits: number, fetcher: () => Promise<T>): Promise<Fetched<T>> {
+  const now = (deps.now ?? Date.now)(), hit = memory.get(key);
+  if (hit && hit.until > now) return { ok: true, value: hit.value as T, at: hit.at };
+  const running = inflight.get(key);
+  if (running) return running as Promise<Fetched<T>>;
+  const p = (async (): Promise<Fetched<T>> => {
+    const shared = deps.db && !deps.cfg.mock;
+    if (shared) {
+      const { data } = await deps.db!.from("mentor_market_cache").select("payload, fetched_at, expires_at").eq("key", key).gt("expires_at", new Date(now).toISOString()).maybeSingle();
+      if (data) {
+        const e = { at: Date.parse(data.fetched_at), until: Date.parse(data.expires_at), value: data.payload };
+        memory.set(key, e);
+        return { ok: true, value: e.value as T, at: e.at };
+      }
+    }
+    const t = await take(deps, inst.provider, credits);
+    if (t !== "OK") return { ok: false, status: "LIMITED", reason: LIMIT_TEXT[t] ?? LIMIT_TEXT.UNAVAILABLE };
+    try {
+      const value = await fetcher(), at = (deps.now ?? Date.now)(), until = at + ttl(at);
+      memory.set(key, { at, until, value });
+      if (shared) await deps.db!.from("mentor_market_cache").upsert({ key, payload: value, fetched_at: new Date(at).toISOString(), expires_at: new Date(until).toISOString() })
+        .then(() => {}, () => {}); // cache write failure: still answer from this fetch
+      deps.log?.({ event: "mentor_market_fetch", provider: inst.provider, key, status: "OK", credits });
+      return { ok: true, value, at };
+    } catch (e) {
+      const status = e instanceof ProviderHttpError ? e.status : 0;
+      if ([429, 418].includes(status)) await block(deps, inst.provider, (e as ProviderHttpError).retryAfterS ?? 120).catch(() => {});
+      deps.log?.({ event: "mentor_market_fetch", provider: inst.provider, key, status: "FAILED", http: status || null, error: e instanceof Error ? e.name : "unknown" });
+      const reason = [429, 418].includes(status) ? LIMIT_TEXT.BLOCKED : status === 401 || status === 403 ? "Provider menolak kredensial atau paket tidak mencakup instrumen ini."
+        : status === 451 ? "Provider tidak melayani lokasi server ini." : e instanceof Error && e.name === "TimeoutError" ? "Provider tidak merespons (timeout)." : "Provider data market gagal merespons.";
+      return { ok: false, status: [429, 418].includes(status) ? "LIMITED" : "ERROR", reason };
+    }
+  })().finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+/** Candles and quote from their own caches; a quote that cannot be refreshed leaves the candles visible with an honest status. */
 export async function getSnapshot(symbol: string, tf: Tf, deps: MarketDeps): Promise<MarketSnapshot> {
   const now = (deps.now ?? Date.now)(), inst = instrumentOf(symbol);
   if (!inst) return failedSnapshot({ symbol, name: symbol, group: "forex", provider: "twelvedata", venue: "-", venueSymbol: symbol, currency: "-", digits: 2 }, tf,
@@ -240,54 +293,35 @@ export async function getSnapshot(symbol: string, tf: Tf, deps: MarketDeps): Pro
   const adapter = deps.cfg.mock ? mockAdapter(deps.now) : deps.adapters?.[inst.provider]
     ?? (inst.provider === "binance" ? binance(fetch, deps.cfg.binanceBase) : deps.cfg.twelveKey ? twelveData(deps.cfg.twelveKey) : null);
   if (!adapter) return failedSnapshot(inst, tf, "UNSUPPORTED", "Kredensial Twelve Data belum dikonfigurasi di server.", now);
-  const key = `${deps.cfg.mock ? "mock" : inst.provider}:${inst.venueSymbol}:${tf}`;
-  const hit = memory.get(key);
-  if (hit && hit.until > now) return buildSnapshot(inst, tf, hit.value, hit.at, now, deps.cfg.mock);
-  const running = inflight.get(key);
-  if (running) return running;
-  const p = (async () => {
-    if (deps.db && !deps.cfg.mock) {
-      const { data } = await deps.db.from("mentor_market_cache").select("payload, fetched_at").eq("key", key).gt("expires_at", new Date(now).toISOString()).maybeSingle();
-      if (data) {
-        const at = Date.parse(data.fetched_at);
-        memory.set(key, { at, until: now + 30_000, value: data.payload as RawSeries });
-        return buildSnapshot(inst, tf, data.payload as RawSeries, at, now, false);
-      }
-    }
-    const t = await take(deps, inst.provider, adapter.credits * 2);
-    if (t !== "OK") return failedSnapshot(inst, tf, "LIMITED", LIMIT_TEXT[t] ?? LIMIT_TEXT.UNAVAILABLE, now, deps.cfg.mock);
-    try {
-      const [candles, quote] = await Promise.all([adapter.candles(inst, tf), adapter.quote(inst)]);
-      const value = { candles, quote: Number.isFinite(quote.price) && quote.price > 0 ? quote : null };
-      const at = (deps.now ?? Date.now)();
-      memory.set(key, { at, until: at + ttlFor(tf, at), value });
-      if (deps.db && !deps.cfg.mock) await deps.db.from("mentor_market_cache").upsert({ key, payload: value, fetched_at: new Date(at).toISOString(),
-        expires_at: new Date(at + ttlFor(tf, at)).toISOString() }).then(() => {}, () => {}); // cache write failure: still answer from this fetch
-      deps.log?.({ event: "mentor_market_fetch", provider: inst.provider, symbol: inst.symbol, tf, status: "OK", credits: adapter.credits * 2 });
-      return buildSnapshot(inst, tf, value, at, (deps.now ?? Date.now)(), deps.cfg.mock);
-    } catch (e) {
-      const status = e instanceof ProviderHttpError ? e.status : 0;
-      if ([429, 418].includes(status)) await block(deps, inst.provider, (e as ProviderHttpError).retryAfterS ?? 120).catch(() => {});
-      deps.log?.({ event: "mentor_market_fetch", provider: inst.provider, symbol: inst.symbol, tf, status: "FAILED", http: status || null,
-        error: e instanceof Error ? e.name : "unknown" });
-      const reason = [429, 418].includes(status) ? LIMIT_TEXT.BLOCKED : status === 401 || status === 403 ? "Provider menolak kredensial atau paket tidak mencakup instrumen ini."
-        : status === 451 ? "Provider tidak melayani lokasi server ini." : e instanceof Error && e.name === "TimeoutError" ? "Provider tidak merespons (timeout)." : "Provider data market gagal merespons.";
-      return failedSnapshot(inst, tf, [429, 418].includes(status) ? "LIMITED" : "ERROR", reason, now, deps.cfg.mock);
-    }
-  })().finally(() => inflight.delete(key));
-  inflight.set(key, p);
-  return p;
+  const base = `${deps.cfg.mock ? "mock" : inst.provider}:${inst.venueSymbol}`;
+  const [c, q] = await Promise.all([
+    cached(deps, inst, `${base}:${tf}`, (at) => candleTtl(tf, at), adapter.credits, () => adapter.candles(inst, tf)),
+    cached(deps, inst, `${base}:Q`, () => QUOTE_TTL_MS, adapter.credits, () => adapter.quote(inst)),
+  ]);
+  if (!c.ok) return failedSnapshot(inst, tf, c.status, c.reason, now, deps.cfg.mock);
+  return buildSnapshot(inst, tf, { candles: c.value, quote: q.ok ? q.value : null }, c.at, (deps.now ?? Date.now)(), deps.cfg.mock,
+    q.ok ? undefined : `Quote gagal diperbarui: ${q.reason} Skenario tidak dihitung.`);
 }
-
 /**
- * Who may use market data on this server. Flag off → nobody (the chat keeps its old paths). Beta permit → an active invited
- * account that gave consent (the same mentor_beta_state the AI path reads). Owner Production and local/test → the session.
+ * Who may use market data (fail closed). Flag off → nobody (the chat keeps its old paths). Then, by the permit this request got:
+ * - beta: the BETA scope enabled (kill switch/end date) AND an active invited member AND that member's consent;
+ * - production (owner path): an allowed member id AND the Production scope enabled AND consent;
+ * - any other permit (preview, local AI smoke/trial) → no market path;
+ * - no permit: hosted (VERCEL_ENV set) → nobody; local → only the explicit demo (MENTOR_MARKET_MOCK=1, never real data).
  */
-export async function marketAccess(db: SupabaseClient, userId: string, liveScope: string | null | undefined, cfg = marketConfig()): Promise<MarketDeps | null> {
-  if (!cfg.enabled) return null;
-  if (liveScope === "beta") {
+export async function marketAccess(db: SupabaseClient, userId: string, live: { scope: string } | null | undefined,
+  cfg = marketConfig(), env: Record<string, string | undefined> = process.env): Promise<MarketDeps | null> {
+  if (!cfg.enabled || !userId) return null;
+  const deps = { cfg, db, log: (line: object) => console.log(JSON.stringify(line)) };
+  if (live?.scope === "beta") {
     const { data, error } = await db.rpc("mentor_beta_state", { p_user: userId });
-    if (error || !data?.member || !data.consented_at) return null;
+    return !error && data?.enabled === true && data.member === true && data.consented_at ? deps : null;
   }
-  return { cfg, db, log: (line) => console.log(JSON.stringify(line)) };
+  if (live?.scope === "production") {
+    if (!productionTarget(env)?.memberIds.includes(userId.toLowerCase())) return null;
+    const { data, error } = await db.rpc("mentor_production_state", { p_owner: userId });
+    return !error && data?.enabled === true && data.consented_at ? deps : null;
+  }
+  if (live || env.VERCEL_ENV) return null;
+  return cfg.mock ? deps : null;
 }

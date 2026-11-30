@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Analysis, Activity } from "../market/analysis";
 import type { MarketPayload } from "../market/chat";
 
@@ -12,7 +12,9 @@ const utc = (t: string | null | undefined) => (t ? `${t.slice(0, 16).replace("T"
 const n = (x: number | null | undefined, d: number) => (x === null || x === undefined ? "–" : x.toFixed(d));
 
 export function MarketCard({ a }: { a: Analysis }) {
-  const [now] = useState(() => Date.now()); // expiry as of when the card is shown; the server rechecks on every request
+  // Local clock only (no provider or API call): the expiry label follows time while the card stays open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(id); }, []);
   const s = a.scenario, d = a.digits, expired = Boolean(s.valid_until && s.side !== "WAIT" && Date.parse(s.valid_until) <= now);
   return (
     <div className="market-card" aria-label={`Market ${a.instrument} ${a.timeframe}`}>

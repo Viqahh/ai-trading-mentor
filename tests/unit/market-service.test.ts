@@ -61,10 +61,11 @@ describe("market turns in runTurn", () => {
     expect(env.content!.uncertainties[0]).toMatch(/tidak lolos pemeriksaan/);
     expect(JSON.stringify(env.content!.sections)).not.toContain((sl - 9).toFixed(2));
 
-    const honest = vi.fn<Provider>(async () => ({ text: draftWith(`SL ${sl.toFixed(2)} ada di bawah support dengan buffer 0.5 ATR.`, ref), inputTokens: 1, outputTokens: 1 }));
+    const honest = vi.fn<Provider>(async () => ({ text: draftWith("SL ada di bawah support swing dengan buffer ATR14; levelnya di kartu.", ref), inputTokens: 1, outputTokens: 1 }));
     const ok = await runTurn(fakeDb(), owner, conversation, ask("SL TP-nya berapa dan kenapa?"), deps(honest));
-    expect(ok.content!.sections.some((s) => s.kind === "INTERPRETATION" && s.text.includes(sl.toFixed(2)))).toBe(true);
-    expect(ok.prompt_versions?.market).toBe("market-s1");
+    expect(ok.content!.sections.some((s) => s.kind === "INTERPRETATION" && s.text.includes("buffer ATR14"))).toBe(true);
+    expect(ok.content!.sections.some((s) => s.kind === "SCENARIO" && s.text.includes(`SL ${sl.toFixed(2)}`))).toBe(true); // numbers: server text only
+    expect(ok.prompt_versions?.market).toBe("market-s2");
   });
 
   it("explicit timeframe change wins over the inherited one", async () => {

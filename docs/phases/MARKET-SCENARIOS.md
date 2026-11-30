@@ -6,9 +6,9 @@ Status: implemented locally with mock/fixture data. **Not live**: no real Twelve
 - Watchlist (7, nothing else is scanned): XAU/USD, XAG/USD, EUR/USD, GBP/USD, USD/JPY (Twelve Data, aggregated quote), BTC/USDT, ETH/USDT (Binance Spot public market data). Timeframes M15, H1.
 - One provider per instrument for candles **and** quote. Price types are separate: `LAST_TRADE` (Binance lastPrice; bid/ask/mid only when Binance sends both), `PROVIDER_LAST` (Twelve Data latest aggregated quote; no bid/ask, none invented).
 - Snapshot contract (`src/mentor/market/data.ts`): instrument, provider/venue, currency, digits, timeframe, closed candles, last_closed_at, quote (price type, market time, market_open), fetched_at, status, reason, data issues, `mock`.
-- Candle checks: order, duplicates, OHLC validity, alignment, future time, forming candle dropped, gaps (forex/metals weekend from Fri 20:00 UTC and ≤1 h daily break allowed; no holiday calendar → a holiday gap WAITs).
-- Status: FRESH (last closed candle ≤1 interval + 2 min old, quote ≤5 min), DELAYED (≤3 intervals, quote ≤30 min), STALE, CLOSED (provider says market closed), UNSUPPORTED, ERROR, LIMITED (provider cap or 429), DISABLED (flag/kill switch).
-- Cache: in-memory per instance + `mentor_market_cache` (public data only, key `provider:symbol:tf`), TTL until the next candle close + 20 s (min 60 s); concurrent requests share one fetch. Panels load on click; no client polling or cron.
+- Candle checks: order, duplicates, OHLC validity, alignment, future time, forming candle dropped, gaps. The only excused gap is the forex/metals weekend window Fri 20:00 → Mon 00:00 UTC; daily breaks and holidays are not verified per provider, so they count as gaps. Any data issue blocks the scenario and the active-asset ranking.
+- Status: FRESH (last closed candle ≤1 interval + 2 min old AND a valid quote ≤60 s old), DELAYED (≤3 intervals, quote ≤30 min), STALE, CLOSED (provider says market closed), ERROR (no candles; quote missing, invalid, future-dated or not refreshed), UNSUPPORTED, LIMITED (provider cap or 429), DISABLED (flag/kill switch). Only FRESH is actionable.
+- Cache: in-memory per instance + `mentor_market_cache` (public data only). Candles `provider:symbol:tf` until the next candle close + 20 s (min 60 s); quote `provider:symbol:Q` 60 s. A shared-row hit keeps its own `expires_at`. Concurrent requests share one fetch. Panels load on click; no client polling or cron; the card's expiry label follows the local clock.
 - Limits: `mentor_market_take` (minute + UTC-day credits) and `mentor_market_block` (cool-down after 429/418, Retry-After, 60–3600 s). One HTTP per call, 8 s timeout, no retry. Separate from the USD5 OpenAI/Brave ceiling.
 
 ## 2. Rule set `mkt-rules-1` (`src/mentor/market/analysis.ts`)
@@ -18,7 +18,7 @@ Computed on closed candles only (≥60), one fixed rule, no optimisation, no win
 3. Swings: fractal pivot, 2 candles each side. Anchor = latest swing low below close (BUY) / swing high above close (SELL) within 30 candles. Target = latest opposite swing within 60 candles.
 4. Setup: |close − anchor| ≤ 1.5 × ATR14. Entry = last closed close. SL = anchor ∓ 0.5 × ATR14. TP = target swing.
 5. Rounding to instrument digits: entry nearest; BUY SL/TP down, SELL SL/TP up (conservative). Geometry BUY SL < entry < TP, SELL TP < entry < SL; RR from rounded levels; RR < 1.5 → WAIT.
-6. Validity: 4 candles of the timeframe after the last closed candle. Cancelled (→ WAIT with reason) when expired, data not FRESH/DELAYED, quote beyond SL/TP, or quote > 0.5 × ATR14 from entry. Invalidation also lists: candle close beyond the anchor before entry.
+6. Validity: 4 candles of the timeframe after the last closed candle. Cancelled (→ WAIT with reason) when expired, data not FRESH, quote beyond SL/TP, or the FRESH quote > 0.5 × ATR14 from entry. Invalidation also lists: candle close beyond the anchor before entry.
 7. Any missing piece (trend, anchor, distance, target, RR, data quality) → WAIT with the concrete reason.
 
 ## 3. Active assets
@@ -26,8 +26,11 @@ Crypto (Binance H1): 24 h quote volume, 24 h change, relative volume = last 24 H
 
 ## 4. Chat and UI
 - `routeMarket`: price/scenario/active/compare questions on the watchlist; concept and news/cause questions keep their paths; follow-ups inherit instrument/timeframe only from the immediately preceding market turn and only when they still refer to it; explicit instrument/timeframe wins. IHSG/BEI price or scenario requests → honest "not available"; other IHSG/BEI questions → news (D-100).
-- Deterministic answer + card without a model. With "kenapa/jelaskan" a model may explain (beta TEXT quota) using only snapshot numbers; `checkMarketDraft` rejects other numbers, wrong side, percentages/probability, live/TradingView claims, unknown refs; on failure the server text stays.
+- Deterministic answer + card without a model; all numbers come from the server. With "kenapa/jelaskan" a model may explain qualitatively (`market-s2`, beta TEXT quota). `checkMarketDraft` rejects any number, an instrument that is named but not cited, a side word that does not match every instrument the sentence is about, percentages/probability, live/TradingView claims and unknown refs. On failure the server text stays.
 - UI: opening shortcuts Guide Me / Check My Analysis / Practice (Explain Chart remains in the mode panel and history); "Jelaskan chart ini" suggestion after an image is available fills the composer only; panels "Market" and "Aset aktif" in the chart column; scenario card with timeframe, times, entry/SL/TP/RR, reasons, invalidation, folded calculation details; DEMO label for mock data.
+
+## 4b. Market access (fail closed)
+Beta: BETA scope enabled + active member + consent. Production owner path: allowed member id + scope enabled + consent. Preview and other AI permits, and hosted requests without a permit: denied. Local without a permit: only the explicit demo (`MENTOR_MARKET_MOCK=1`, never on Vercel).
 
 ## 5. Beta admin
 `/admin` (404 unless the session user is in `MENTOR_BETA_ADMIN_IDS`), API `/api/mentor/admin/beta`. The API calls the RPCs with the admin's own session client; `mentor_beta_admin_apply(p_op, p_email)` / `mentor_beta_admin_list()` (SECURITY DEFINER, search_path '', execute: `authenticated` only) take the caller from `auth.uid()` of that JWT — no identity parameter, so neither a body nor the service-role key can act as an admin. They re-check `mentor_beta_admins`, verified e-mail, ≤7 active (add and resume), and audit every admin call (refusals too) in `mentor_beta_admin_audit`; a non-admin is refused before any write. No e-mail/invitation; consent is still required by the user.

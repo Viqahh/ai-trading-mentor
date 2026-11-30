@@ -84,7 +84,7 @@ describe("indicators and rule set", () => {
   });
   it("a BUY scenario satisfies the rule, geometry, min RR and expiry; numbers are the snapshot's", () => {
     const c = series(119, upPullback);
-    const snap = buildSnapshot(XAU, "H1", { candles: c, quote: null }, NOW, NOW, false);
+    const snap = buildSnapshot(XAU, "H1", { candles: c, quote: quote(c.at(-2)!.c) }, NOW, NOW, false); // review c3f9c91: actionable only with a fresh quote
     const a = analyze(snap, NOW);
     if (a.scenario.side === "WAIT") throw new Error(`expected BUY: ${a.scenario.reasons.join(" / ")}`);
     const s = a.scenario;
@@ -104,7 +104,7 @@ describe("indicators and rule set", () => {
   });
   it("SELL mirrors BUY (TP < entry < SL)", () => {
     const c = series(119, (i) => 6000 - upPullback(i));
-    const a = analyze(buildSnapshot(XAU, "H1", { candles: c, quote: null }, NOW, NOW, false), NOW);
+    const a = analyze(buildSnapshot(XAU, "H1", { candles: c, quote: quote(c.at(-2)!.c) }, NOW, NOW, false), NOW);
     expect(a.trend).toBe("DOWN");
     if (a.scenario.side === "SELL") expect(geometryOk("SELL", a.scenario.entry!, a.scenario.sl!, a.scenario.tp!)).toBe(true);
     else expect(a.scenario.reasons[0]).toMatch(/Tren turun/);
@@ -148,7 +148,7 @@ describe("shared cache, de-duplication, limits, provider errors", () => {
     const s = await getSnapshot("XAU/USD", "H1", { cfg, db: db as never, adapters: { twelvedata: fake(calls, new ProviderHttpError(429, "x", 30)) }, now: () => NOW });
     expect(s.status).toBe("LIMITED");
     expect(calls.n).toBe(1);
-    expect(rpc).toEqual(["mentor_market_take", "mentor_market_block"]);
+    expect(rpc.filter((x) => x === "mentor_market_block")).toHaveLength(1); // candles and quote each take their own credits
   });
   it("daily cap reached → LIMITED without any HTTP", async () => {
     const calls = { n: 0 }, db = { rpc: async () => ({ data: "DAY", error: null }), from: () => ({ select: () => ({ eq: () => ({ gt: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) }) };
@@ -222,10 +222,11 @@ describe("payload, deterministic text, AI validator", () => {
   it("accepts numbers of the snapshot, rejects any other number, side, probability, live claim or unknown ref", () => {
     const a = p.analyses[0], base = marketOutcome(INITIAL_STATE, p), s = a.scenario;
     expect(s.side).toBe("BUY");
-    const ok = checkMarketDraft(draft(`Entry ${s.entry!.toFixed(2)} dekat support, SL ${s.sl!.toFixed(2)} memakai buffer 0.5 ATR, RR ${s.rr!.toFixed(2)}; ini contoh BUY dari aturan.`), p, base);
+    const ok = checkMarketDraft(draft("Gold punya skenario BUY dari aturan: entry dekat support, SL di bawah support dengan buffer ATR14, dan RR memenuhi syarat; level persisnya di kartu."), p, base);
     expect(ok.ok).toBe(true);
     const bad = (t: string, refs?: string[]) => { const r = checkMarketDraft(draft(t, refs), p, base); return r.ok ? [] : r.errors.join(" | "); };
-    expect(bad(`SL sebaiknya ${(s.sl! - 7).toFixed(2)}.`)).toMatch(/tidak ada di snapshot/);
+    expect(bad(`SL sebaiknya ${(s.sl! - 7).toFixed(2)}.`)).toMatch(/tidak boleh ditulis/);
+    expect(bad(`SL ${s.sl!.toFixed(2)} sesuai kartu.`)).toMatch(/tidak boleh ditulis/); // review c3f9c91: even the snapshot's own level stays in the card
     expect(bad("Skenario SELL lebih aman.")).toMatch(/Arah SELL/);
     expect(bad("Peluang berhasil 70%.")).toMatch(/persentase|tidak ada/);
     expect(bad("Harga live dari broker mendukung.")).toMatch(/live/);

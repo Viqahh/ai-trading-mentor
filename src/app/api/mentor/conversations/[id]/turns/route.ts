@@ -18,7 +18,7 @@ export const POST = route(async ({ req, db, userId, params, body, requestId }) =
   if (live?.origin && req.headers.get("origin") !== live.origin) throw new MentorError("FORBIDDEN", "Origin tidak diizinkan.");
   const attempt: Attempt = {};
   const newsSearch = pickNewsSearch(live, process.env, userId, attempt, (key) => braveNews(key));
-  const market = await marketAccess(db, userId, live?.scope);
+  const market = await marketAccess(db, userId, live);
   return runTurn(db, userId, params.id, body, { cfg: live ? { ...cfg, requireResolvedModel: true } : cfg,
     provider: cfg.useTestProvider ? getProvider(cfg) : null, live, requestId, attempt, newsSearch, market });
 }, { rate: "turn" });

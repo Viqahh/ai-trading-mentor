@@ -42,7 +42,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); await server?.close(); if (dir) rmSync(dir, { recursive: true, force: true }); });
 afterEach(async () => { expect(pageErrors).toEqual([]); await page?.close(); });
 
-async function open(width = 1440, height = 900, withTurns: object[] = []) {
+async function open(width = 1440, height = 900, withTurns: object[] = [], clock = false) {
   pageErrors = []; calls = { turns: 0, market: 0 }; draft = null; turns = withTurns;
   page = await browser.newPage({ viewport: { width, height } });
   page.on("pageerror", (e) => pageErrors.push(e.message));
@@ -62,6 +62,7 @@ async function open(width = 1440, height = 900, withTurns: object[] = []) {
     if (p.endsWith("/preferences")) return reply({ config: DEFAULT_PREFERENCES, revision: 0 });
     return reply({ conversation_id: convId, state: INITIAL_STATE, state_version: turns.length, turns, next_cursor: null, images: [], draft });
   });
+  if (clock) await page.clock.install({ time: NOW });
   await page.goto(url);
   await browserExpect(page.getByRole("region", { name: "Riwayat percakapan" })).toBeVisible();
 }
@@ -96,6 +97,16 @@ describe("market card and panels", () => {
       envelope: { request_id: "r", turn_id: "t", conversation_id: convId, status: "COMPLETED", contexts: [{ source_type: "TEXT_ONLY", context_id: "text-only" }], preferences_revision: 0,
         knowledge_version: "mock", response_schema_version: RESPONSE_SCHEMA_VERSION, content: o.content, annotations: [], market: payload, state: INITIAL_STATE, state_version: 1, error: null } };
   };
+  it("the expiry label follows the local clock without any API or provider call (review c3f9c91)", async () => {
+    await open(1440, 900, [turn()], true);
+    const card = page.locator(".msg.ai .market-card").first();
+    await browserExpect(card.getByText("kedaluwarsa")).toHaveCount(0);
+    const before = calls.market;
+    await page.clock.fastForward(Date.parse(payload.analyses[0].scenario.valid_until!) - NOW + 20_000);
+    await browserExpect(card.getByText("kedaluwarsa")).toBeVisible();
+    expect(calls.market).toBe(before);
+    expect(calls.turns).toBe(0);
+  });
   it("the scenario card shows timeframe, time, entry/SL/TP/RR, reasons, invalidation and folded details", async () => {
     await open(1440, 900, [turn()]);
     const s = payload.analyses[0].scenario;

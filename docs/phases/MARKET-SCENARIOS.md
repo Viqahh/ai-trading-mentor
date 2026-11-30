@@ -80,3 +80,34 @@ Bugs found and fixed: plan refusal was shown as a generic provider error (now UN
 3. Apply migration `20261130000001_market_and_beta_admin.sql` (review first); insert admin row(s) in `mentor_beta_admins` by owner SQL; set `MENTOR_BETA_ADMIN_IDS`.
 4. Set `MENTOR_MARKET_ENABLED=on` only after 1–3; keep `MENTOR_MARKET_KILL` ready.
 5. One supervised real smoke per provider (one instrument, H1), compare price/time with the provider's own page, then UAT.
+
+## 7. Release runbook (prepared 30 Nov 2026; NOT executed: data licence missing)
+**Gate 0: data licence (blocking).** No evidence yet that the data may be shown to app users.
+- Twelve Data: the configured key answered as the Basic plan (8 credits/min). Basic is individual, personal/internal use. Showing data to app users needs a business plan with external display (Venture or higher), per https://twelvedata.com/pricing-business.md. What is missing: the account's plan name and a link or screenshot of its licence terms. Until then the market flag stays off for users.
+- Binance public market data: the display/redistribution terms for app users have not been reviewed. What is missing: the applicable Binance API / market-data terms, checked for showing data to app users.
+
+**Gate 1 (ready).**
+- Migration `20261130000001_market_and_beta_admin.sql` reviewed. It is additive: new tables with RLS and explicit revoke/grant. The only `delete` prunes a provider's own usage rows older than 3 days. Two admin definer RPCs run on `auth.uid()` for `authenticated` only. The cache-key check allows M15/H1/H4/D1/Q (PGlite test).
+- `create table if not exists` would keep an older constraint if the table already existed. Check in preflight that the target has no `mentor_market_*` table.
+- Triggers: Actions run only on `pull_request`, and Vercel git deployments are disabled (`vercel.json`). A branch push without a PR deploys nothing.
+- Region: `sin1`. Binance reachability from there is unproven until the smoke.
+
+**Sequence once Gate 0 is met** (budget approved by owner: at most 10 Twelve Data credits and 6 Binance HTTP / weight 12, no retry, polling, OpenAI or Brave):
+1. Preflight, read-only: Production deployment id and alias, env names (no values), DB snapshot/backup point, no `mentor_market_*` tables, beta/production state rows.
+2. Apply the reviewed migration to the target.
+3. Set env for **deploy A (smoke)**:
+   - `MENTOR_MARKET_ENABLED=on`, `MENTOR_MARKET_KILL=off`, `TWELVE_DATA_API_KEY`, `MENTOR_MARKET_SCOPE` empty (release scope).
+   - `MENTOR_MARKET_TWELVE_MINUTE_CAP=5`, `MENTOR_MARKET_TWELVE_DAY_CAP=10`, `MENTOR_MARKET_BINANCE_MINUTE_CAP=12`, `MENTOR_MARKET_BINANCE_DAY_CAP=12`.
+   - `MENTOR_MARKET_MOCK`, `MENTOR_MARKET_LOCAL_REAL` and `MENTOR_MARKET_REPLAY` absent (they are also ignored when `VERCEL_ENV` is set).
+   - Admin env apart: `MENTOR_BETA_ADMIN_IDS` plus `mentor_beta_admins` rows by owner SQL.
+   - Staged deploy without moving the alias.
+4. Smoke through an owner session on deploy A:
+   - Gold and EUR/USD 15 menit/1 jam/4 jam, within a minute each: 3 candles + 1 shared quote = 4 credits each.
+   - BTC 15 menit/1 jam/4 jam/harian: 4 klines + 1 ticker = 5 HTTP / weight 10.
+   - Gold/EUR harian must be refused with 0 requests.
+   - Then the Market panel and Aset aktif from the cache.
+   - Check price/time/type/source, forming bar dropped, freshness, and H4 alignment of Twelve Data from the real response. Bars off the 4-hour UTC grid mean Twelve Data H4 is removed from the scope.
+   - Any failed combination is removed from `MENTOR_MARKET_SCOPE`. WAIT is a valid result.
+5. Set normal caps, for example the plan's per-minute limit minus margin and a daily cap below the plan's daily limit. Note that the DB day counter already holds the smoke credits. Then make a staged **deploy B**: env changes need a new deployment.
+6. Verify deploy B read-only, from cache where possible, inside the remaining smoke budget. Then move the canonical alias to B.
+7. Rollback: move the alias back to the previous Production deployment. Setting `MENTOR_MARKET_KILL=on` or flag `off` takes effect only after a redeploy.

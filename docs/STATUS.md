@@ -1,3 +1,14 @@
+> **Persiapan rilis market `8ea50b3`, 30 November 2026 — BERHENTI di gerbang izin data. Tidak ada perubahan target, request provider, push, atau deploy.**
+> - **Izin tampilan data belum terbukti:**
+>   - Key Twelve Data yang dipakai menjawab sebagai paket Basic (8 kredit/menit; lisensi personal/internal). Belum ada bukti paket business dengan external display.
+>   - Ketentuan tampilan data publik Binance untuk pengguna aplikasi belum direview.
+>   - Market tetap tidak diaktifkan untuk pengguna.
+> - **Disiapkan tanpa bergantung pada izin:**
+>   - Review migration terbaru: aditif, ACL sama dengan uji role sebelumnya, key cache M15/H1/H4/D1.
+>   - Cek trigger: Actions hanya `pull_request`, deploy git Vercel mati.
+>   - Runbook lengkap untuk preflight, migration, env deploy A (cap smoke 10 kredit Twelve Data dan 6 HTTP/weight 12 Binance), smoke, deploy B dengan cap normal, alias, dan rollback. Lihat docs/phases/MARKET-SCENARIOS.md §7.
+> - **Budget smoke** sudah disetujui owner dan belum dipakai.
+
 > **D-102 timeframe 15 menit/1 jam/4 jam/harian, 30 November 2026 — lokal (mock/replay/DEMO). BUKAN live; model nyata dan Production belum diuji.**
 > - **Dokumentasi resmi:** Twelve Data menyediakan 15min/1h/4h/1day. Candle harian dikembalikan dalam waktu lokal exchange tanpa batas hari terdokumentasi untuk forex/metals, sehingga harian XAU/USD dan EUR/USD **tidak diaktifkan** dan ditolak sebelum request; keselarasan candle 4 jam tidak terdokumentasi, jadi candle yang tidak sejajar grid UTC menjadi isu data (WAIT), tidak digeser. Binance menyediakan 15m/1h/4h/1d, dan dengan timeZone default 0 candle harian adalah hari UTC. Weight klines 2 dan ticker/24hr satu simbol 2.
 > - **Cakupan default** (satu konfigurasi untuk chat, panel, Aset aktif): XAU/USD dan EUR/USD 15 menit/1 jam/4 jam; BTC/USDT 15 menit/1 jam/4 jam/harian. Aset aktif tetap memakai H1. Constraint key cache di migration pending ditambah H4/D1 (migration belum diterapkan di target).

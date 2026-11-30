@@ -368,6 +368,7 @@ export async function getSnapshot(symbol: string, tf: Tf, deps: MarketDeps): Pro
 }
 /**
  * Who may use market data (fail closed). Flag off → nobody (the chat keeps its old paths). Then, by the permit this request got:
+ * - hosted permits (beta, production) first need the account in MENTOR_MARKET_ACCOUNT_IDS (internal use only);
  * - beta: the BETA scope enabled (kill switch/end date) AND an active invited member AND that member's consent;
  * - production (owner path): an allowed member id AND the Production scope enabled AND consent;
  * - any other permit (preview, local AI smoke/trial) → no market path;
@@ -375,10 +376,15 @@ export async function getSnapshot(symbol: string, tf: Tf, deps: MarketDeps): Pro
  *   data for a local integration test (MENTOR_MARKET_LOCAL_REAL=1) or a REPLAY of recorded payloads (MENTOR_MARKET_REPLAY);
  *   none of them ever applies on Vercel.
  */
+/** MENTOR_MARKET_ACCOUNT_IDS: comma-separated user ids of internal accounts allowed to see market data when hosted. */
+export const marketAccountIds = (env: Record<string, string | undefined>) => (env.MENTOR_MARKET_ACCOUNT_IDS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 export async function marketAccess(db: SupabaseClient, userId: string, live: { scope: string } | null | undefined,
   cfg = marketConfig(), env: Record<string, string | undefined> = process.env): Promise<MarketDeps | null> {
   if (!cfg.enabled || !userId) return null;
   const deps = { cfg, db, log: (line: object) => console.log(JSON.stringify(line)) };
+  // Data licence covers internal company use only (owner statement, 30 Nov 2026): hosted permits also need the account on the
+  // internal market list. A new beta account never gets market data by joining the beta. Empty list = nobody.
+  if ((live?.scope === "beta" || live?.scope === "production") && !marketAccountIds(env).includes(userId.toLowerCase())) return null;
   if (live?.scope === "beta") {
     const { data, error } = await db.rpc("mentor_beta_state", { p_user: userId });
     return !error && data?.enabled === true && data.member === true && data.consented_at ? deps : null;

@@ -149,7 +149,7 @@ function fakePermit(scope: string) { return { scope, access: async () => ({ flow
 
 describe("1. market authorization (panel and chat endpoints)", () => {
   afterEach(() => { process.env = { ...env0 }; captured.length = 0; });
-  const setEnv = (e: Record<string, string>) => { process.env = { ...env0, MENTOR_MARKET_ENABLED: "on", MENTOR_TEST_PROVIDER: "", VERCEL_ENV: "", MENTOR_MARKET_MOCK: "", MENTOR_MARKET_LOCAL_REAL: "", MENTOR_MARKET_REPLAY: "", ...e }; };
+  const setEnv = (e: Record<string, string>) => { process.env = { ...env0, MENTOR_MARKET_ENABLED: "on", MENTOR_TEST_PROVIDER: "", VERCEL_ENV: "", MENTOR_MARKET_MOCK: "", MENTOR_MARKET_LOCAL_REAL: "", MENTOR_MARKET_REPLAY: "", MENTOR_MARKET_ACCOUNT_IDS: "", ...e }; };
   const panel = async () => {
     const { GET } = await import("../../src/app/api/mentor/market/route");
     return (await GET(new Request("http://127.0.0.1:3300/api/mentor/market?symbol=XAU%2FUSD&tf=H1"), { params: Promise.resolve({}) })).status;
@@ -168,6 +168,7 @@ describe("1. market authorization (panel and chat endpoints)", () => {
     ["beta disabled (kill switch)", { VERCEL_ENV: "production" }, "beta", { ...member, enabled: false }],
     ["beta not a member", { VERCEL_ENV: "production" }, "beta", { ...member, member: false }],
     ["beta without consent", { VERCEL_ENV: "production" }, "beta", { ...member, consented_at: null }],
+    ["beta member with consent but not on the internal market list", { VERCEL_ENV: "production", MENTOR_BETA_ACCESS: "on" }, "beta", member],
     ["local without explicit demo", {}, null, null],
     ["hosted with the local real-data switch", { VERCEL_ENV: "preview", MENTOR_MARKET_LOCAL_REAL: "1" }, null, null],
     ["hosted with REPLAY asked", { VERCEL_ENV: "production", MENTOR_MARKET_REPLAY: "tests/fixtures/market/smoke-20261130.json" }, null, null],
@@ -177,7 +178,7 @@ describe("1. market authorization (panel and chat endpoints)", () => {
     expect(await chat()).toBeNull();
   });
   it.each([
-    ["beta member with consent", { VERCEL_ENV: "production", MENTOR_BETA_ACCESS: "on" }, "beta", member],
+    ["internal beta member with consent", { VERCEL_ENV: "production", MENTOR_BETA_ACCESS: "on", MENTOR_MARKET_ACCOUNT_IDS: "x, 11111111-1111-4111-8111-111111111111" }, "beta", member],
     ["local explicit demo", { MENTOR_MARKET_MOCK: "1" }, null, null],
     ["local explicit real-data integration test (no key here: no network)", { MENTOR_MARKET_LOCAL_REAL: "1", TWELVE_DATA_API_KEY: "" }, null, null],
     ["local REPLAY of recorded payloads", { MENTOR_MARKET_REPLAY: "tests/fixtures/market/smoke-20261130.json" }, null, null],

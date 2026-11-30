@@ -28,10 +28,10 @@ describe("beta admin gate", () => {
     expect(rpc).not.toHaveBeenCalled();
     await expect(adminApply(db("FULL").db, admin, { op: "ADD", email: "A@B.co " })).rejects.toThrow(/Batas 7/);
   });
-  it("passes the session admin id and the normalised e-mail", async () => {
+  it("sends only the operation and the normalised e-mail", async () => {
     vi.stubEnv("MENTOR_BETA_ADMIN_IDS", admin);
     const rpc = vi.fn(async (name: string) => ({ data: name === "mentor_beta_admin_apply" ? "OK" : { outcome: "OK", cap: 7, active: 1, accounts: [] }, error: null }));
     await adminApply({ rpc } as never, admin, { op: "PAUSE", email: " A@B.co " });
-    expect(rpc).toHaveBeenCalledWith("mentor_beta_admin_apply", { p_admin: admin, p_op: "PAUSE", p_email: "a@b.co" });
+    expect(rpc).toHaveBeenCalledWith("mentor_beta_admin_apply", { p_op: "PAUSE", p_email: "a@b.co" }); // no identity parameter: the DB uses auth.uid()
   });
 });

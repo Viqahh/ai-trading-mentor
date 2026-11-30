@@ -59,10 +59,12 @@ begin
 end $$;
 
 -- 3. Minimal beta admin: add a verified account, pause, resume. The admin list is owner SQL only (no app path writes it);
--- each call names the session-verified caller and is audited, refusals too. mentor_beta_add_account stays closed.
--- The ONLY two security-definer mentor functions (D-99): an invoker version would need service_role INSERT/UPDATE on
--- mentor_beta_accounts and SELECT on auth.users, the broad write D-97 removed. They run as the owner with search_path '',
--- check the admin table, the verified e-mail and the 7-account cap under the accounts lock, and audit every call.
+-- mentor_beta_add_account stays closed. The caller is auth.uid() of the user's own verified JWT (no identity parameter):
+-- only `authenticated` may execute, the server calls with the admin's session, and service_role cannot act as anyone.
+-- The ONLY two security-definer mentor functions (D-99): an invoker version would need INSERT/UPDATE on
+-- mentor_beta_accounts and SELECT on auth.users for an app role, the broad write D-97 removed. They run as the owner with
+-- search_path '', check the admin table, the verified e-mail and the 7-account cap under the accounts lock, and audit every
+-- admin call (refusals too). A non-admin is refused before any write, so it cannot fill the audit table.
 create table if not exists public.mentor_beta_admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
   added_at timestamptz not null default now()
@@ -79,8 +81,9 @@ alter table public.mentor_beta_admins enable row level security;
 alter table public.mentor_beta_admin_audit enable row level security;
 revoke all on public.mentor_beta_admins, public.mentor_beta_admin_audit from public, anon, authenticated, service_role;
 
-create or replace function public.mentor_beta_admin_list(p_admin uuid) returns jsonb
+create or replace function public.mentor_beta_admin_list() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
+declare p_admin uuid := auth.uid();
 begin
   if p_admin is null or not exists (select 1 from public.mentor_beta_admins where user_id = p_admin) then return jsonb_build_object('outcome', 'FORBIDDEN'); end if;
   return jsonb_build_object('outcome', 'OK', 'cap', 7,
@@ -90,14 +93,13 @@ begin
       from public.mentor_beta_accounts b join auth.users u on u.id = b.user_id left join public.mentor_beta_consents c on c.user_id = b.user_id), '[]'::jsonb));
 end $$;
 
-create or replace function public.mentor_beta_admin_apply(p_admin uuid, p_op text, p_email text) returns text
+create or replace function public.mentor_beta_admin_apply(p_op text, p_email text) returns text
 language plpgsql security definer set search_path = '' as $$
-declare target uuid; result text;
+declare p_admin uuid := auth.uid(); target uuid; result text;
 begin
+  if p_admin is null or not exists (select 1 from public.mentor_beta_admins where user_id = p_admin) then return 'FORBIDDEN'; end if;
   perform pg_advisory_xact_lock(hashtext('mentor_beta_accounts'));
-  if p_admin is null or not exists (select 1 from public.mentor_beta_admins where user_id = p_admin) then
-    result := 'FORBIDDEN';
-  elsif p_op is null or p_op not in ('ADD', 'PAUSE', 'RESUME') or p_email is null or length(p_email) > 254 then
+  if p_op is null or p_op not in ('ADD', 'PAUSE', 'RESUME') or p_email is null or length(p_email) > 254 then
     result := 'INVALID';
   else
     select id into target from auth.users where lower(email) = lower(trim(p_email)) and email_confirmed_at is not null;
@@ -116,11 +118,12 @@ begin
     end if;
   end if;
   insert into public.mentor_beta_admin_audit (admin_id, op, target_id, outcome)
-    values (coalesce(p_admin, '00000000-0000-0000-0000-000000000000'), coalesce(left(p_op, 16), 'NULL'), target, result);
+    values (p_admin, coalesce(left(p_op, 16), 'NULL'), target, result);
   return result;
 end $$;
 
-revoke execute on function public.mentor_market_take(text, int, int, int), public.mentor_market_block(text, int),
-  public.mentor_beta_admin_list(uuid), public.mentor_beta_admin_apply(uuid, text, text) from public, anon, authenticated;
-grant execute on function public.mentor_market_take(text, int, int, int), public.mentor_market_block(text, int),
-  public.mentor_beta_admin_list(uuid), public.mentor_beta_admin_apply(uuid, text, text) to service_role;
+revoke execute on function public.mentor_market_take(text, int, int, int), public.mentor_market_block(text, int)
+  from public, anon, authenticated;
+grant execute on function public.mentor_market_take(text, int, int, int), public.mentor_market_block(text, int) to service_role;
+revoke execute on function public.mentor_beta_admin_list(), public.mentor_beta_admin_apply(text, text) from public, anon, service_role;
+grant execute on function public.mentor_beta_admin_list(), public.mentor_beta_admin_apply(text, text) to authenticated;

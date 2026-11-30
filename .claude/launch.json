@@ -4,8 +4,45 @@
     {
       "name": "m1-load-test",
       "runtimeExecutable": "env",
-      "runtimeArgs": ["MENTOR_TEST_PROVIDER=1", "OPENAI_API_KEY=", "GEMINI_API_KEY=", "MENTOR_IMAGE_ENABLED=true", "MENTOR_APP_ORIGIN=http://127.0.0.1:3200", "npx", "next", "dev", "-p", "3200", "-H", "127.0.0.1"],
+      "runtimeArgs": [
+        "MENTOR_TEST_PROVIDER=1",
+        "OPENAI_API_KEY=",
+        "GEMINI_API_KEY=",
+        "MENTOR_IMAGE_ENABLED=true",
+        "MENTOR_APP_ORIGIN=http://127.0.0.1:3200",
+        "npx",
+        "next",
+        "dev",
+        "-p",
+        "3200",
+        "-H",
+        "127.0.0.1"
+      ],
       "port": 3200
+    },
+    {
+      "name": "market-demo",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "MENTOR_TEST_PROVIDER=1",
+        "OPENAI_API_KEY=",
+        "GEMINI_API_KEY=",
+        "BRAVE_SEARCH_API_KEY=",
+        "MENTOR_NEWS_SEARCH_ENABLED=off",
+        "TWELVE_DATA_API_KEY=",
+        "MENTOR_MARKET_ENABLED=on",
+        "MENTOR_MARKET_MOCK=1",
+        "MENTOR_IMAGE_ENABLED=true",
+        "MENTOR_APP_ORIGIN=http://127.0.0.1:3300",
+        "npx",
+        "next",
+        "dev",
+        "-p",
+        "3300",
+        "-H",
+        "127.0.0.1"
+      ],
+      "port": 3300
     }
   ]
 }

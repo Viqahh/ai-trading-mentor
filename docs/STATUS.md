@@ -1,3 +1,17 @@
+> **Batas MVP Market (D-99), 30 November 2026 — build final `fdfd725` PASS. Lokal, BUKAN live, belum deploy.** Build, 6 trace, dan audit secret (8 nilai, 1050 file, nihil) lulus. Fixture replay tidak masuk trace.
+> - **Diuji dengan data nyata** (smoke lokal terbatas: 6 HTTP Twelve Data + 2 HTTP Binance, lalu replay rekamannya): XAU/USD H1, EUR/USD H1 (Twelve Data Basic) dan BTC/USDT H1 (Binance). Harga, candle, timestamp, freshness, label sumber, kartu, chat, dan panel sudah diperiksa.
+> - **Belum tersedia:** XAG/USD. Paket Twelve Data saat ini menolaknya ("available starting with the Grow or Venture plan"), sehingga tampil UNSUPPORTED.
+> - **Belum diuji dengan data nyata:** GBP/USD, USD/JPY, ETH/USDT, semua timeframe M15, dan panel Aset aktif dengan data live. Sejauh ini hanya mock dan replay.
+> - **Konfigurasi sebelum rilis:**
+>   1. Paket Twelve Data: Grow untuk silver; Venture atau paket business dengan external display untuk menampilkan data ke user beta.
+>   2. `TWELVE_DATA_API_KEY` dan batas kredit di env server target.
+>   3. Konfirmasi Binance `data-api.binance.vision` dari region deployment.
+>   4. Review lalu terapkan migration `20261130000001_market_and_beta_admin.sql`.
+>   5. Baris `mentor_beta_admins` dan `MENTOR_BETA_ADMIN_IDS`.
+>   6. `MENTOR_MARKET_ENABLED=on` hanya sesudah langkah 1–5; kill switch siap.
+>   7. Smoke terawasi di target.
+> - Batas yang diketahui: heuristik rentang rendah 5% tidak mendeteksi window yang mayoritas datar; tidak ada jadwal sesi terverifikasi.
+
 > **Verifikasi REPLAY dan koreksi teks `mkt-rules-2` (D-99), 30 November 2026 — lokal, tanpa request provider.**
 > - Payload nyata yang tersimpan diputar ulang lewat route aplikasi lokal dengan label REPLAY. Timestamp asli dipertahankan, dan mode ini tidak dapat aktif di hosting.
 > - Chat, panel Market, dan Aset aktif menampilkan snapshot gold yang sama: `mkt_6a1841e1ef42d9f7`, `mkt-rules-2`, FRESH, WAIT, dengan alasan yang sama. Selama verifikasi tidak ada percobaan request ke provider, kredit tidak bertambah, dan cache bersama tidak ditulisi.

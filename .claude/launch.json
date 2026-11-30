@@ -73,6 +73,34 @@
         "127.0.0.1"
       ],
       "port": 3400
+    },
+    {
+      "name": "market-replay-local",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "MENTOR_TEST_PROVIDER=1",
+        "OPENAI_API_KEY=",
+        "GEMINI_API_KEY=",
+        "BRAVE_SEARCH_API_KEY=",
+        "MENTOR_NEWS_SEARCH_ENABLED=off",
+        "TWELVE_DATA_API_KEY=",
+        "VERCEL_ENV=",
+        "VERCEL_OIDC_TOKEN=",
+        "MENTOR_MARKET_ENABLED=on",
+        "MENTOR_MARKET_MOCK=",
+        "MENTOR_MARKET_LOCAL_REAL=",
+        "MENTOR_MARKET_REPLAY=tests/fixtures/market/smoke-20261130.json",
+        "MENTOR_IMAGE_ENABLED=true",
+        "MENTOR_APP_ORIGIN=http://127.0.0.1:3500",
+        "npx",
+        "next",
+        "dev",
+        "-p",
+        "3500",
+        "-H",
+        "127.0.0.1"
+      ],
+      "port": 3500
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { productionTarget } from "../core/production-target";
 
@@ -40,6 +41,7 @@ export type MarketSnapshot = {
   /** closed candles only, ascending; the forming one is dropped */ candles: Candle[]; forming_dropped: boolean;
   last_closed_at: string | null; quote: Quote | null; fetched_at: string; status: Freshness; status_reason: string;
   issues: string[]; /** demo data, never a real price */ mock: boolean;
+  /** REPLAY: recorded real provider responses played back offline; the recording time (original timestamps kept) */ replay?: string | null;
 };
 
 export const CANDLES = 120; // EMA50 warm-up + 5 days of H1 for the activity baseline
@@ -197,14 +199,19 @@ export function mockAdapter(now: () => number = Date.now): Adapter {
 
 // ---------- shared cache, de-duplication and provider limits ----------
 
-export type MarketConfig = { enabled: boolean; killed: boolean; mock: boolean; localReal: boolean; twelveKey: string | null; binanceBase: string;
+export type MarketConfig = { enabled: boolean; killed: boolean; mock: boolean; localReal: boolean; replay: string | null; twelveKey: string | null; binanceBase: string;
   limits: Record<ProviderId, { minute: number; day: number }> };
+const replayFile = (env: Record<string, string | undefined>) => {
+  const f = env.MENTOR_MARKET_REPLAY;
+  return f && !env.VERCEL_ENV && /^tests\/fixtures\/market\/[\w.-]+\.json$/.test(f) ? f : null;
+};
 export function marketConfig(env: Record<string, string | undefined> = process.env): MarketConfig {
   const n = (v: string | undefined, d: number) => (v && Number.isInteger(Number(v)) && Number(v) >= 0 ? Number(v) : d);
   return {
     enabled: env.MENTOR_MARKET_ENABLED === "on", // default OFF
     killed: env.MENTOR_MARKET_KILL === "on", // kill switch: no provider call, every view DISABLED
-    mock: env.MENTOR_MARKET_MOCK === "1" && !env.VERCEL_ENV, // demo data only off Vercel (never Preview/Production)
+    mock: env.MENTOR_MARKET_MOCK === "1" && !env.VERCEL_ENV && !replayFile(env), // demo data only off Vercel (never Preview/Production)
+    replay: replayFile(env), // local REPLAY of recorded payloads (never on Vercel, only files under tests/fixtures/market)
     localReal: env.MENTOR_MARKET_LOCAL_REAL === "1" && !env.VERCEL_ENV, // local integration test with real provider data (never hosted)
     twelveKey: env.TWELVE_DATA_API_KEY || null,
     binanceBase: env.MENTOR_MARKET_BINANCE_BASE || "https://data-api.binance.vision",
@@ -252,7 +259,7 @@ async function cached<T>(deps: MarketDeps, inst: Instrument, key: string, ttl: (
   const running = inflight.get(key);
   if (running) return running as Promise<Fetched<T>>;
   const p = (async (): Promise<Fetched<T>> => {
-    const shared = deps.db && !deps.cfg.mock;
+    const shared = deps.db && !deps.cfg.mock && !deps.cfg.replay; // demo/replay never touch the shared cache
     if (shared) {
       const { data } = await deps.db!.from("mentor_market_cache").select("payload, fetched_at, expires_at").eq("key", key).gt("expires_at", new Date(now).toISOString()).maybeSingle();
       if (data) {
@@ -274,6 +281,7 @@ async function cached<T>(deps: MarketDeps, inst: Instrument, key: string, ttl: (
       const status = e instanceof ProviderHttpError ? e.status : 0;
       if ([429, 418].includes(status)) await block(deps, inst.provider, (e as ProviderHttpError).retryAfterS ?? 120).catch(() => {});
       deps.log?.({ event: "mentor_market_fetch", provider: inst.provider, key, status: "FAILED", http: status || null, error: e instanceof Error ? e.name : "unknown" });
+      if (e instanceof ProviderHttpError && e.message.startsWith("REPLAY")) return { ok: false, status: "UNSUPPORTED", reason: "REPLAY: tidak ada rekaman respons provider untuk instrumen/timeframe ini." };
       if (e instanceof ProviderHttpError && e.plan) return { ok: false, status: "UNSUPPORTED", reason: "Paket provider yang dipakai tidak mencakup instrumen ini (provider meminta paket lebih tinggi); tidak ada harga atau candle yang ditampilkan." };
       const reason = [429, 418].includes(status) ? LIMIT_TEXT.BLOCKED : status === 401 || status === 403 ? "Provider menolak kredensial atau paket tidak mencakup instrumen ini."
         : status === 451 ? "Provider tidak melayani lokasi server ini." : e instanceof Error && e.name === "TimeoutError" ? "Provider tidak merespons (timeout)." : "Provider data market gagal merespons.";
@@ -284,23 +292,49 @@ async function cached<T>(deps: MarketDeps, inst: Instrument, key: string, ttl: (
   return p;
 }
 
+// ---------- REPLAY (local only): recorded responses served to the real adapters, original timestamps kept ----------
+type Recording = { responses: Record<string, { path: string; fetched_at: string; status: number; body: unknown }> };
+const recordings = new Map<string, Recording>();
+const recording = (file: string) => {
+  if (!recordings.has(file)) recordings.set(file, JSON.parse(readFileSync(file, "utf8")) as Recording);
+  return Object.values(recordings.get(file)!.responses);
+};
+/** Answers exactly the recorded request (same path and query) or a REPLAY 404; never touches the network. */
+export function replayFetch(file: string): typeof fetch {
+  return (async (url: string | URL | Request) => {
+    const u = new URL(String(url)), wanted = `${u.pathname.slice(1)}${u.search}`, rec = recording(file).find((r) => r.path === wanted);
+    return rec ? new Response(JSON.stringify(rec.body), { status: rec.status, headers: { "content-type": "application/json" } })
+      : new Response(JSON.stringify({ status: "error", code: 404, message: "REPLAY: tidak ada rekaman untuk permintaan ini." }), { status: 404 });
+  }) as typeof fetch;
+}
+/** The instrument's own recorded fetch time (+1 s): freshness and expiry are judged as when the response arrived. */
+export function replayClock(file: string, symbol: string): number | null {
+  const inst = instrumentOf(symbol);
+  if (!inst) return null;
+  const q = inst.provider === "binance" ? `ticker/24hr?symbol=${inst.venueSymbol}` : `quote?symbol=${encodeURIComponent(inst.venueSymbol)}`;
+  const rec = recording(file).find((r) => r.path.endsWith(q));
+  return rec ? Date.parse(rec.fetched_at) + 1_000 : null;
+}
+
 /** Candles and quote from their own caches; a quote that cannot be refreshed leaves the candles visible with an honest status. */
 export async function getSnapshot(symbol: string, tf: Tf, deps: MarketDeps): Promise<MarketSnapshot> {
   const now = (deps.now ?? Date.now)(), inst = instrumentOf(symbol);
   if (!inst) return failedSnapshot({ symbol, name: symbol, group: "forex", provider: "twelvedata", venue: "-", venueSymbol: symbol, currency: "-", digits: 2 }, tf,
     "UNSUPPORTED", `${symbol} tidak ada di watchlist MVP.`, now);
   if (!deps.cfg.enabled || deps.cfg.killed) return failedSnapshot(inst, tf, "DISABLED", "Data market sedang dimatikan.", now);
-  const adapter = deps.cfg.mock ? mockAdapter(deps.now) : deps.adapters?.[inst.provider]
+  const replay = deps.cfg.replay, played = replay ? (inst.provider === "binance" ? binance(replayFetch(replay)) : twelveData("replay", replayFetch(replay))) : null;
+  const adapter = played ? { ...played, credits: 0 } : deps.cfg.mock ? mockAdapter(deps.now) : deps.adapters?.[inst.provider]
     ?? (inst.provider === "binance" ? binance(fetch, deps.cfg.binanceBase) : deps.cfg.twelveKey ? twelveData(deps.cfg.twelveKey) : null);
   if (!adapter) return failedSnapshot(inst, tf, "UNSUPPORTED", "Kredensial Twelve Data belum dikonfigurasi di server.", now);
-  const base = `${deps.cfg.mock ? "mock" : inst.provider}:${inst.venueSymbol}`;
+  const base = `${replay ? "replay" : deps.cfg.mock ? "mock" : inst.provider}:${inst.venueSymbol}`;
   const [c, q] = await Promise.all([
     cached(deps, inst, `${base}:${tf}`, (at) => candleTtl(tf, at), adapter.credits, () => adapter.candles(inst, tf)),
     cached(deps, inst, `${base}:Q`, () => QUOTE_TTL_MS, adapter.credits, () => adapter.quote(inst)),
   ]);
-  if (!c.ok) return failedSnapshot(inst, tf, c.status, c.reason, now, deps.cfg.mock);
-  return buildSnapshot(inst, tf, { candles: c.value, quote: q.ok ? q.value : null }, c.at, (deps.now ?? Date.now)(), deps.cfg.mock,
-    q.ok ? undefined : `Quote gagal diperbarui: ${q.reason} Skenario tidak dihitung.`);
+  const played_at = replay ? replayClock(replay, symbol) : null, tag = replay ? { replay: new Date(played_at ? played_at - 1_000 : now).toISOString() } : {}; // label = recorded time
+  if (!c.ok) return { ...failedSnapshot(inst, tf, c.status, c.reason, now, deps.cfg.mock), ...tag };
+  return { ...buildSnapshot(inst, tf, { candles: c.value, quote: q.ok ? q.value : null }, c.at, (deps.now ?? Date.now)(), deps.cfg.mock,
+    q.ok ? undefined : `Quote gagal diperbarui: ${q.reason} Skenario tidak dihitung.`), ...tag };
 }
 /**
  * Who may use market data (fail closed). Flag off → nobody (the chat keeps its old paths). Then, by the permit this request got:
@@ -308,7 +342,8 @@ export async function getSnapshot(symbol: string, tf: Tf, deps: MarketDeps): Pro
  * - production (owner path): an allowed member id AND the Production scope enabled AND consent;
  * - any other permit (preview, local AI smoke/trial) → no market path;
  * - no permit: hosted (VERCEL_ENV set) → nobody; local → only an explicit opt-in: demo (MENTOR_MARKET_MOCK=1) or real provider
- *   data for a local integration test (MENTOR_MARKET_LOCAL_REAL=1); neither ever applies on Vercel.
+ *   data for a local integration test (MENTOR_MARKET_LOCAL_REAL=1) or a REPLAY of recorded payloads (MENTOR_MARKET_REPLAY);
+ *   none of them ever applies on Vercel.
  */
 export async function marketAccess(db: SupabaseClient, userId: string, live: { scope: string } | null | undefined,
   cfg = marketConfig(), env: Record<string, string | undefined> = process.env): Promise<MarketDeps | null> {
@@ -324,5 +359,5 @@ export async function marketAccess(db: SupabaseClient, userId: string, live: { s
     return !error && data?.enabled === true && data.consented_at ? deps : null;
   }
   if (live || env.VERCEL_ENV) return null;
-  return cfg.mock || cfg.localReal ? deps : null;
+  return cfg.mock || cfg.localReal || cfg.replay ? deps : null;
 }

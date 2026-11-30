@@ -1,7 +1,7 @@
 import { TutorDraft, type LearningState } from "../contracts/turn";
 import type { Outcome } from "../core/state";
 import { activity, analyze, rankActivity, RULES, type Activity, type Analysis } from "./analysis";
-import { getSnapshot, instrumentOf, WATCHLIST, type MarketDeps, type Tf } from "./data";
+import { getSnapshot, instrumentOf, replayClock, WATCHLIST, type MarketDeps, type Tf } from "./data";
 
 // D-99 chat path for prices, technical scenarios and active assets. Deterministic first: the card and its text are built
 // from the server snapshot without a model. A model explains only when asked, quoting numbers of that snapshot only.
@@ -52,18 +52,21 @@ export function routeMarket(message: string, prior: MarketRequest | null = null)
 export async function marketPayload(req: MarketRequest, deps: MarketDeps): Promise<MarketPayload> {
   const now = (deps.now ?? Date.now)();
   const base = { request: req, generated_at: new Date(now).toISOString(), rules: RULES.version };
+  // REPLAY: each instrument is judged at its own recorded fetch time, so the original timestamps keep their meaning.
+  const clock = (sym: string) => (deps.cfg.replay ? replayClock(deps.cfg.replay, sym) ?? now : now);
+  const at = (sym: string): MarketDeps => (deps.cfg.replay ? { ...deps, now: () => clock(sym) } : deps);
   if (req.kind === "UNSUPPORTED") return { ...base, analyses: [] };
   if (req.kind === "ACTIVE") {
-    const snaps = await Promise.all(WATCHLIST.map((i) => getSnapshot(i.symbol, "H1", deps)));
-    return { ...base, analyses: [], active: rankActivity(snaps.map((s) => activity(s, analyze(s, now)))) };
+    const snaps = await Promise.all(WATCHLIST.map((i) => getSnapshot(i.symbol, "H1", at(i.symbol))));
+    return { ...base, analyses: [], active: rankActivity(snaps.map((s) => activity(s, analyze(s, clock(s.instrument))))) };
   }
-  const snaps = await Promise.all(req.instruments.map((s) => getSnapshot(s, req.timeframe, deps)));
-  return { ...base, analyses: snaps.map((s) => analyze(s, now)) };
+  const snaps = await Promise.all(req.instruments.map((s) => getSnapshot(s, req.timeframe, at(s))));
+  return { ...base, analyses: snaps.map((s) => analyze(s, clock(s.instrument))) };
 }
 
 const f = (x: number | null | undefined, d: number) => (x === null || x === undefined ? "–" : x.toFixed(d));
 const PRICE_TYPE = { LAST_TRADE: "harga transaksi terakhir", PROVIDER_LAST: "harga terakhir agregat provider (bukan bid/ask)" };
-export const sourceLine = (a: Analysis) => `${a.mock ? "DEMO data tiruan · " : ""}${a.venue}`;
+export const sourceLine = (a: Analysis) => `${a.replay ? `REPLAY rekaman ${a.replay.slice(0, 16).replace("T", " ")} UTC · ` : ""}${a.mock ? "DEMO data tiruan · " : ""}${a.venue}`;
 function viewText(a: Analysis) {
   const d = a.digits, q = a.quote, hm = (t: string | null) => (t ? `${t.slice(0, 16).replace("T", " ")} UTC` : "–");
   const price = q ? `${a.instrument} ${f(q.price, d)} ${a.currency} (${PRICE_TYPE[q.price_type]}, ${hm(q.market_time)}; ${sourceLine(a)})` : `${a.instrument}: harga belum tersedia (${sourceLine(a)})`;
@@ -87,10 +90,12 @@ export function marketOutcome(state: LearningState, p: MarketPayload): Outcome {
       return [sec("SUMMARY", t.price, r), sec("SCENARIO", t.scenario, r), ...(a.scenario.side !== "WAIT" ? [sec("INVALIDATION", `Batal bila: ${a.scenario.invalidation.join(" ")}`, r)] : [])]; });
   const next: LearningState = state.pending ? { mode: "QUESTION", learning_state: "READY", pending: null,
     suspended_pending: state.pending.kind === "METADATA" || state.pending.kind === "CLARIFICATION" ? state.suspended_pending : state.pending } : state;
+  const replay = p.analyses.some((a) => a.replay) || [...(p.active?.crypto ?? []), ...(p.active?.fx_metal ?? [])].some((a) => a.replay);
   const mock = p.analyses.some((a) => a.mock) || [...(p.active?.crypto ?? []), ...(p.active?.fx_metal ?? [])].some((a) => a.mock);
   return { status: "COMPLETED", next, content: { mode: "QUESTION", assessment: null, sections, follow_up: null,
     evidence_refs: p.analyses.map((a) => `market:${a.snapshot_id}`),
     uncertainties: [...(p.request.kind === "UNSUPPORTED" ? [] : [DISCLAIMER]), ...(mock ? ["Data DEMO tiruan untuk uji lokal, bukan harga market nyata."] : []),
+      ...(replay ? ["Data REPLAY: respons provider nyata yang direkam lalu diputar ulang offline dengan timestamp asli; bukan harga saat ini."] : []),
       "Widget TradingView hanya tampilan; mentor tidak membacanya."] } };
 }
 

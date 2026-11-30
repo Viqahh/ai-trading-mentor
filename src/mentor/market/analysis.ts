@@ -7,8 +7,8 @@ export const RULES = {
   emaFast: 20, emaSlow: 50, atr: 14, slopeLookback: 5,
   swingSide: 2, swingLookback: 60, supportLookback: 30,
   nearAtr: 1.5, slBufferAtr: 0.5, minRr: 1.5, maxQuoteDriftAtr: 0.5, validCandles: 4, minCandles: 60,
-  /** a closed candle whose range is below this share of the window's median range is "idle" (provider filler, e.g. closed market) */
-  idleRange: 0.05,
+  /** conservative heuristic: a closed candle whose range is below this share of the window's median range is "low-range" (cause not verified) */
+  lowRange: 0.05,
 } as const;
 
 export function ema(values: number[], period: number): number[] {
@@ -52,7 +52,7 @@ export type Scenario = { side: "BUY" | "SELL" | "WAIT"; entry: number | null; sl
   reasons: string[]; invalidation: string[]; valid_until: string | null };
 export type Analysis = {
   snapshot_id: string; instrument: string; group: MarketSnapshot["group"]; timeframe: Tf; provider: string; venue: string; currency: string; digits: number;
-  status: MarketSnapshot["status"]; status_reason: string; issues: string[]; mock: boolean; fetched_at: string; last_closed_at: string | null;
+  status: MarketSnapshot["status"]; status_reason: string; issues: string[]; mock: boolean; replay: string | null; fetched_at: string; last_closed_at: string | null;
   forming_dropped: boolean; quote: MarketSnapshot["quote"]; close: number | null;
   indicators: { ema20: number; ema50: number; ema50_prev: number; atr14: number } | null;
   trend: "UP" | "DOWN" | "NEUTRAL" | null; support: Swing | null; resistance: Swing | null; scenario: Scenario; rules: string;
@@ -64,32 +64,33 @@ const wait = (reasons: string[], invalidation: string[] = []): Scenario => ({ si
 /** Every number here comes from the snapshot's closed candles and its quote; the levels are rounded before RR and geometry. */
 export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
   const d = s.digits, c = s.candles, base = { snapshot_id: s.snapshot_id, instrument: s.instrument, group: s.group, timeframe: s.timeframe, provider: s.provider,
-    venue: s.venue, currency: s.currency, digits: d, status: s.status, status_reason: s.status_reason, issues: s.issues, mock: s.mock, fetched_at: s.fetched_at,
+    venue: s.venue, currency: s.currency, digits: d, status: s.status, status_reason: s.status_reason, issues: s.issues, mock: s.mock, replay: s.replay ?? null, fetched_at: s.fetched_at,
     last_closed_at: s.last_closed_at, forming_dropped: s.forming_dropped, quote: s.quote, rules: RULES.version };
   const none = (why: string) => ({ ...base, close: c.at(-1)?.c ?? null, indicators: null, trend: null, support: null, resistance: null, scenario: wait([why]) });
   // Actionable only on FRESH data (closed candle within one interval and a valid quote ≤60 s) without any data issue.
   if (s.status !== "FRESH") return none(`Tidak ada skenario: ${s.status_reason}`);
   if (s.issues.length) return none(`Tidak ada skenario: kualitas data bermasalah (${s.issues[0]}).`);
   if (c.length < RULES.minCandles) return none(`Tidak ada skenario: hanya ${c.length} candle tertutup, perlu minimal ${RULES.minCandles}.`);
-  // Idle candles: evidence from the payload itself, not a calendar. Twelve Data fills closed hours (e.g. the gold weekend)
-  // with near-flat bars instead of leaving gaps. They stay in the series (nothing dropped) and in the EMAs (price unchanged),
-  // but levels never rest on them: idle bars inside the ATR14 window or under the anchor/target swing → WAIT with the reason.
-  // ponytail: the threshold is relative to the window's median range; a window that is mostly idle (long holiday) is not caught.
+  // Low-range candles, from the payload itself (no calendar; the cause, e.g. a closed or thin market, is NOT verified). Twelve
+  // Data sent near-flat gold bars over the weekend instead of gaps. They stay in the series and in EMA20/50 and the Wilder ATR14
+  // (nothing dropped or excluded). Conservative hold: any of them among the last 15 candles → WAIT with the reason, and a
+  // swing on one is never used as anchor/target. ponytail: the 5% threshold is relative to the window's median range, so a
+  // window that is mostly low-range (long holiday) is not detected; a verified session schedule is the upgrade path.
   const ranges = c.map((x) => x.h - x.l), median = [...ranges].sort((x, y) => x - y)[Math.floor(ranges.length / 2)];
-  const idle = (i: number) => ranges[i] < RULES.idleRange * median, idleCount = ranges.filter((_, i) => idle(i)).length;
-  const idleNote = idleCount ? `Jendela memuat ${idleCount} candle hampir tanpa gerak dari provider (kemungkinan market tutup; belum diverifikasi); candle itu tetap dihitung di EMA, tetapi tidak dipakai sebagai swing atau di ATR14.` : null;
-  const atrIdle = c.slice(-(RULES.atr + 1)).map((_, k) => c.length - RULES.atr - 1 + k).filter(idle).length;
-  if (atrIdle) return none(`Tidak ada skenario: ${atrIdle} dari ${RULES.atr + 1} candle terakhir hampir tanpa gerak (kemungkinan market baru buka/tutup), sehingga ATR14 belum mewakili volatilitas. ${idleNote}`);
+  const isLow = (i: number) => ranges[i] < RULES.lowRange * median, lowCount = ranges.filter((_, i) => isLow(i)).length;
+  const lowNote = lowCount ? `Jendela memuat ${lowCount} candle berentang rendah (di bawah ${RULES.lowRange * 100}% rentang median; heuristik konservatif, penyebabnya belum diverifikasi). Candle itu tetap di seri dan ikut dihitung di EMA dan ATR14 (Wilder); swing pada candle itu tidak dipakai untuk level.` : null;
+  const atrLow = c.slice(-(RULES.atr + 1)).map((_, k) => c.length - RULES.atr - 1 + k).filter(isLow).length;
+  if (atrLow) return none(`Tidak ada skenario: ${atrLow} dari ${RULES.atr + 1} candle terakhir berentang rendah, sehingga ATR14 mungkin belum mewakili volatilitas; skenario ditahan. ${lowNote}`);
   const closes = c.map((x) => x.c), e20 = ema(closes, RULES.emaFast), e50 = ema(closes, RULES.emaSlow), a = atr(c, RULES.atr)!;
   const ind = { ema20: e20.at(-1)!, ema50: e50.at(-1)!, ema50_prev: e50.at(-1 - RULES.slopeLookback)!, atr14: a };
   const C = closes.at(-1)!, last = c.length - 1;
   const trend = ind.ema20 > ind.ema50 && C > ind.ema50 && ind.ema50 > ind.ema50_prev ? "UP"
     : ind.ema20 < ind.ema50 && C < ind.ema50 && ind.ema50 < ind.ema50_prev ? "DOWN" : "NEUTRAL";
-  const all = swings(c), sw = { highs: all.highs.filter((x) => !idle(x.index)), lows: all.lows.filter((x) => !idle(x.index)) }, recent = (x: Swing, n: number) => last - x.index <= n;
+  const all = swings(c), sw = { highs: all.highs.filter((x) => !isLow(x.index)), lows: all.lows.filter((x) => !isLow(x.index)) }, recent = (x: Swing, n: number) => last - x.index <= n;
   const support = [...sw.lows].reverse().find((x) => recent(x, RULES.supportLookback) && x.price < C) ?? null;
   const resistance = [...sw.highs].reverse().find((x) => recent(x, RULES.supportLookback) && x.price > C) ?? null;
   const out = { ...base, close: C, indicators: ind, trend, support, resistance } as const;
-  const note = (sc: Scenario): Scenario => (idleNote ? { ...sc, reasons: [...sc.reasons, idleNote] } : sc);
+  const note = (sc: Scenario): Scenario => (lowNote ? { ...sc, reasons: [...sc.reasons, lowNote] } : sc);
   const trendText = `EMA20 ${fmt(ind.ema20, d)} ${ind.ema20 > ind.ema50 ? "di atas" : "di bawah"} EMA50 ${fmt(ind.ema50, d)}`;
   if (trend === "NEUTRAL") return { ...out, scenario: note(wait([`Tren tidak jelas: ${trendText}, close ${fmt(C, d)}, tetapi syarat arah dan kemiringan EMA50 tidak terpenuhi bersamaan.`])) };
   const side = trend === "UP" ? "BUY" : "SELL";
@@ -140,7 +141,8 @@ export function cancelIfInvalid(x: Analysis, now = Date.now()): Analysis {
 
 // ---------- active assets (watchlist only, ranked inside comparable groups) ----------
 
-export type Activity = { instrument: string; group: "crypto" | "fx_metal"; status: MarketSnapshot["status"]; mock: boolean; fetched_at: string;
+export type Activity = { instrument: string; group: "crypto" | "fx_metal"; status: MarketSnapshot["status"]; mock: boolean; replay: string | null;
+  snapshot_id: string; rules: string; fetched_at: string;
   change_pct_24h: number | null; quote_volume_24h: number | null; relative_volume: number | null; move_atr: number | null; trend_strength: number | null; note: string | null };
 
 /**
@@ -149,7 +151,8 @@ export type Activity = { instrument: string; group: "crypto" | "fx_metal"; statu
  */
 export function activity(s: MarketSnapshot, a: Analysis): Activity {
   const crypto = s.group === "crypto", c = s.candles;
-  const out: Activity = { instrument: s.instrument, group: crypto ? "crypto" : "fx_metal", status: s.status, mock: s.mock, fetched_at: s.fetched_at,
+  const out: Activity = { instrument: s.instrument, group: crypto ? "crypto" : "fx_metal", status: s.status, mock: s.mock, replay: s.replay ?? null,
+    snapshot_id: s.snapshot_id, rules: a.rules, fetched_at: s.fetched_at,
     change_pct_24h: crypto ? s.quote?.change_pct_24h ?? null : null, quote_volume_24h: crypto ? s.quote?.quote_volume_24h ?? null : null,
     relative_volume: null, move_atr: null, trend_strength: null, note: null };
   if (!["FRESH", "DELAYED", "CLOSED"].includes(s.status) || s.timeframe !== "H1") return { ...out, note: s.status_reason };
@@ -164,7 +167,7 @@ export function activity(s: MarketSnapshot, a: Analysis): Activity {
   } else if (a.indicators && c.length > 24) {
     out.move_atr = Math.round((Math.abs(c.at(-1)!.c - c.at(-25)!.c) / a.indicators.atr14) * 100) / 100;
     out.trend_strength = Math.round((Math.abs(a.indicators.ema20 - a.indicators.ema50) / a.indicators.atr14) * 100) / 100;
-  } else out.note = "Candle belum cukup untuk ATR.";
+  } else out.note = a.indicators ? "Candle belum cukup untuk ATR." : `Tidak diperingkat: ${a.scenario.reasons[0]}`;
   return out;
 }
 /** Each group ranked by its own measure; assets without enough data are listed last with the reason, never ranked. */

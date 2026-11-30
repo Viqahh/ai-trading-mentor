@@ -22,6 +22,7 @@ export function MarketCard({ a }: { a: Analysis }) {
         <strong>{a.instrument} · {a.timeframe}</strong>
         <span className={`chip small${a.status === "FRESH" ? "" : " warn"}`}>{STATUS[a.status] ?? a.status}</span>
         {a.mock && <span className="chip small warn">DEMO · data tiruan</span>}
+        {a.replay && <span className="chip small warn">REPLAY · rekaman {utc(a.replay)}, bukan harga saat ini</span>}
       </div>
       <p className="small muted">{a.venue} · {a.currency}{a.status !== "FRESH" ? ` · ${a.status_reason}` : ""}</p>
       {/* Price data and a scenario are separate answers: a valid price can be shown while the scenario stays WAIT. */}
@@ -46,10 +47,10 @@ export function MarketCard({ a }: { a: Analysis }) {
             <li>Close {n(a.close, d)} · tren {a.trend === "UP" ? "naik" : a.trend === "DOWN" ? "turun" : "belum jelas"}</li>
             <li>Support swing {a.support ? `${n(a.support.price, d)} (${utc(a.support.time)})` : "–"} · resistance swing {a.resistance ? `${n(a.resistance.price, d)} (${utc(a.resistance.time)})` : "–"}</li>
           </> : <li>Indikator belum dihitung: {a.status_reason}</li>}
-          <li>Aturan {a.rules}: tren = EMA20 vs EMA50 + kemiringan EMA50; entry dekat swing (≤1,5 ATR); SL = swing ± 0,5 ATR; TP = swing berlawanan; RR minimal 1,5; berlaku 4 candle; candle hampir tanpa gerak (rentang di bawah 5% median jendela) tidak dipakai untuk ATR14 atau swing.</li>
+          <li>Aturan {a.rules}: tren = EMA20 vs EMA50 + kemiringan EMA50; entry dekat swing (≤1,5 ATR); SL = swing ± 0,5 ATR; TP = swing berlawanan; RR minimal 1,5; berlaku 4 candle; candle berentang rendah (heuristik konservatif: di bawah 5% rentang median jendela) tetap dihitung di EMA dan ATR14, tetapi menahan skenario bila ada di 15 candle terakhir dan tidak dipakai sebagai swing.</li>
           {a.forming_dropped && <li>Candle yang masih berjalan tidak dipakai.</li>}
           {a.issues.length > 0 && <li>Catatan data: {a.issues.slice(0, 3).join("; ")}</li>}
-          <li>Snapshot {a.snapshot_id}. Bukan sinyal atau rekomendasi; tanpa order, broker, atau ukuran posisi.</li>
+          <li>Snapshot {a.snapshot_id} · aturan {a.rules}. Bukan sinyal atau rekomendasi; tanpa order, broker, atau ukuran posisi.</li>
         </ul>
       </details>
     </div>
@@ -57,7 +58,7 @@ export function MarketCard({ a }: { a: Analysis }) {
 }
 
 export function ActiveList({ active }: { active: NonNullable<MarketPayload["active"]> }) {
-  const row = (x: Activity, metric: string) => <li key={x.instrument}><strong>{x.instrument}</strong> {metric}{x.mock ? " · DEMO" : ""}{x.note ? <span className="small muted"> · {x.note}</span> : null}</li>;
+  const row = (x: Activity, metric: string) => <li key={x.instrument}><strong>{x.instrument}</strong> {metric}{x.mock ? " · DEMO" : ""}{x.replay ? " · REPLAY" : ""}{x.note ? <span className="small muted"> · {x.note}</span> : null}</li>;
   const when = [...active.crypto, ...active.fx_metal][0]?.fetched_at;
   return (
     <div className="market-card" aria-label="Aset aktif">

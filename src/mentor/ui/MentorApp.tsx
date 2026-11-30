@@ -814,7 +814,7 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
       {c && (
         <div className="msg ai">
           <div className="meta">
-            {(!t.envelope?.news || imageCtx || context) && <span className="chip small">{imageCtx ? "Uploaded image · bukan data live" : t.envelope?.market ? `Data market · ${t.envelope.market.analyses.some((a) => a.mock) ? "DEMO" : "server"}` : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.envelope?.news_request ? "Butuh detail berita" : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>}
+            {(!t.envelope?.news || imageCtx || context) && <span className="chip small">{imageCtx ? "Uploaded image · bukan data live" : t.envelope?.market ? `Data market · ${t.envelope.market.analyses.some((a) => a.replay) ? "REPLAY" : t.envelope.market.analyses.some((a) => a.mock) ? "DEMO" : "server"}` : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.envelope?.news_request ? "Butuh detail berita" : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>}
             {context && (hub ? <Link href="/" className="small">Lihat chart di Workspace</Link>
               : <button type="button" onClick={()=>onSnapshot(context.snapshot_id!)} disabled={busy}>Lihat snapshot</button>)}
             {c.assessment && <span className="chip small gold">{ASSESSMENT[c.assessment]}</span>}

@@ -149,7 +149,7 @@ function fakePermit(scope: string) { return { scope, access: async () => ({ flow
 
 describe("1. market authorization (panel and chat endpoints)", () => {
   afterEach(() => { process.env = { ...env0 }; captured.length = 0; });
-  const setEnv = (e: Record<string, string>) => { process.env = { ...env0, MENTOR_MARKET_ENABLED: "on", MENTOR_TEST_PROVIDER: "", VERCEL_ENV: "", MENTOR_MARKET_MOCK: "", MENTOR_MARKET_LOCAL_REAL: "", ...e }; };
+  const setEnv = (e: Record<string, string>) => { process.env = { ...env0, MENTOR_MARKET_ENABLED: "on", MENTOR_TEST_PROVIDER: "", VERCEL_ENV: "", MENTOR_MARKET_MOCK: "", MENTOR_MARKET_LOCAL_REAL: "", MENTOR_MARKET_REPLAY: "", ...e }; };
   const panel = async () => {
     const { GET } = await import("../../src/app/api/mentor/market/route");
     return (await GET(new Request("http://127.0.0.1:3300/api/mentor/market?symbol=XAU%2FUSD&tf=H1"), { params: Promise.resolve({}) })).status;
@@ -170,6 +170,7 @@ describe("1. market authorization (panel and chat endpoints)", () => {
     ["beta without consent", { VERCEL_ENV: "production" }, "beta", { ...member, consented_at: null }],
     ["local without explicit demo", {}, null, null],
     ["hosted with the local real-data switch", { VERCEL_ENV: "preview", MENTOR_MARKET_LOCAL_REAL: "1" }, null, null],
+    ["hosted with REPLAY asked", { VERCEL_ENV: "production", MENTOR_MARKET_REPLAY: "tests/fixtures/market/smoke-20261130.json" }, null, null],
   ] as const)("denied: %s", async (_n, e, permit, beta) => {
     setEnv(e as Record<string, string>); state.permit = permit; state.beta = beta as never;
     expect(await panel()).toBe(422);
@@ -179,6 +180,7 @@ describe("1. market authorization (panel and chat endpoints)", () => {
     ["beta member with consent", { VERCEL_ENV: "production", MENTOR_BETA_ACCESS: "on" }, "beta", member],
     ["local explicit demo", { MENTOR_MARKET_MOCK: "1" }, null, null],
     ["local explicit real-data integration test (no key here: no network)", { MENTOR_MARKET_LOCAL_REAL: "1", TWELVE_DATA_API_KEY: "" }, null, null],
+    ["local REPLAY of recorded payloads", { MENTOR_MARKET_REPLAY: "tests/fixtures/market/smoke-20261130.json" }, null, null],
   ] as const)("allowed: %s", async (_n, e, permit, beta) => {
     setEnv(e as Record<string, string>); state.permit = permit; state.beta = beta as never;
     expect(await panel()).toBe(200);

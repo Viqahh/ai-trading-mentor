@@ -8,6 +8,8 @@ const WATCH = ["XAU/USD", "XAG/USD", "EUR/USD", "GBP/USD", "USD/JPY", "BTC/USDT"
 const STATUS: Record<string, string> = { FRESH: "Baru", DELAYED: "Tertunda", STALE: "Stale", CLOSED: "Market tutup", UNSUPPORTED: "Tidak didukung",
   ERROR: "Provider gagal", LIMITED: "Batas provider", DISABLED: "Dimatikan" };
 const PRICE: Record<string, string> = { LAST_TRADE: "harga transaksi terakhir", PROVIDER_LAST: "harga terakhir agregat provider · bukan bid/ask" };
+const TFL: Record<string, string> = { M15: "15 menit", H1: "1 jam", H4: "4 jam", D1: "Harian" }; // plain labels; the code is a hint
+const TFS = ["M15", "H1", "H4", "D1"] as const;
 const utc = (t: string | null | undefined) => (t ? `${t.slice(0, 16).replace("T", " ")} UTC` : "–");
 const n = (x: number | null | undefined, d: number) => (x === null || x === undefined ? "–" : x.toFixed(d));
 
@@ -19,7 +21,7 @@ export function MarketCard({ a }: { a: Analysis }) {
   return (
     <div className="market-card" aria-label={`Market ${a.instrument} ${a.timeframe}`}>
       <div className="meta">
-        <strong>{a.instrument} · {a.timeframe}</strong>
+        <strong>{a.instrument} · {TFL[a.timeframe] ?? a.timeframe}</strong> <span className="small muted">{a.timeframe}</span>
         <span className={`chip small${a.status === "FRESH" ? "" : " warn"}`}>{STATUS[a.status] ?? a.status}</span>
         {a.mock && <span className="chip small warn">DEMO · data tiruan</span>}
         {a.replay && <span className="chip small warn">REPLAY · rekaman {utc(a.replay)}, bukan harga saat ini</span>}
@@ -75,8 +77,8 @@ export function ActiveList({ active }: { active: NonNullable<MarketPayload["acti
 /** Compact panels next to the chart. Loaded only on a click (shared server cache), never polled. */
 /** `scope`: the server's "SYMBOL:TF" pairs; only those can be chosen (anything else would only return "belum tersedia"). */
 export function MarketPanel({ scope = WATCH.map((s) => `${s}:H1`) }: { scope?: string[] }) {
-  const symbols = [...new Set(scope.map((x) => x.split(":")[0]))], tfsOf = (sym: string) => (["M15", "H1"] as const).filter((t) => scope.includes(`${sym}:${t}`));
-  const [symbol, setSymbol] = useState(symbols[0] ?? "XAU/USD"), [tf, setTf] = useState<"M15" | "H1">(tfsOf(symbols[0] ?? "")[0] ?? "H1");
+  const symbols = [...new Set(scope.map((x) => x.split(":")[0]))], tfsOf = (sym: string) => TFS.filter((t) => scope.includes(`${sym}:${t}`));
+  const [symbol, setSymbol] = useState(symbols[0] ?? "XAU/USD"), [tf, setTf] = useState<(typeof TFS)[number]>(tfsOf(symbols[0] ?? "").includes("H1") ? "H1" : tfsOf(symbols[0] ?? "")[0] ?? "H1"); // 1 jam by default, as in chat
   const [view, setView] = useState<MarketPayload | null>(null), [active, setActive] = useState<MarketPayload | null>(null);
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const load = async (q: string, set: (p: MarketPayload) => void) => {
@@ -93,7 +95,7 @@ export function MarketPanel({ scope = WATCH.map((s) => `${s}:H1`) }: { scope?: s
         <summary>Market</summary>
         <div className="row">
           <select aria-label="Instrumen" value={symbol} onChange={(e) => { setSymbol(e.target.value); if (!tfsOf(e.target.value).includes(tf)) setTf(tfsOf(e.target.value)[0] ?? "H1"); }}>{symbols.map((s) => <option key={s}>{s}</option>)}</select>
-          <div role="group" aria-label="Timeframe">{tfsOf(symbol).map((t) => <button key={t} type="button" aria-pressed={tf === t} onClick={() => setTf(t)}>{t}</button>)}</div>
+          <div role="group" aria-label="Timeframe">{tfsOf(symbol).map((t) => <button key={t} type="button" aria-pressed={tf === t} title={t} onClick={() => setTf(t)}>{TFL[t]}</button>)}</div>
           <button type="button" disabled={busy} onClick={() => load(`symbol=${encodeURIComponent(symbol)}&tf=${tf}`, setView)}>Muat</button>
         </div>
         {view?.analyses.map((a) => <MarketCard key={a.snapshot_id} a={a} />)}

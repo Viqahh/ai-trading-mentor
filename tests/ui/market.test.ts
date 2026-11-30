@@ -112,7 +112,7 @@ describe("market card and panels", () => {
     const s = payload.analyses[0].scenario;
     expect(s.side).toBe("BUY");
     const card = page.locator(".msg.ai .market-card").first();
-    await browserExpect(card).toContainText("XAU/USD · H1");
+    await browserExpect(card).toContainText("XAU/USD · 1 jam");
     for (const [k, v] of [["Entry", s.entry!.toFixed(2)], ["SL", s.sl!.toFixed(2)], ["TP", s.tp!.toFixed(2)], ["RR", s.rr!.toFixed(2)]]) await browserExpect(card.locator(".levels")).toContainText(`${k}${v}`);
     await browserExpect(card).toContainText("Data harga: tersedia · Skenario: tersedia (BUY)");
     await browserExpect(card).toContainText("Batal bila:");
@@ -137,7 +137,7 @@ describe("market card and panels", () => {
     await browserExpect(page.getByLabel("Aset aktif").getByText("BTC/USDT")).toBeVisible();
     await browserExpect(page.getByText("tanpa volume terpusat")).toBeVisible();
     await page.getByText("Market", { exact: true }).click();
-    await browserExpect(page.getByLabel("Market XAU/USD H1")).toContainText("XAU/USD · H1");
+    await browserExpect(page.getByLabel("Market XAU/USD H1")).toContainText("XAU/USD · 1 jam");
     await page.waitForTimeout(1500);
     expect(calls.market).toBe(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

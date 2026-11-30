@@ -7,8 +7,10 @@ import { productionTarget } from "../core/production-target";
 // cached for every account (no conversation or preference ever enters a cache key), each provider has its own credit
 // counter apart from the OpenAI/Brave ledger, and one failed request is never retried in the same call.
 
-export type Tf = "M15" | "H1";
-export const TF_MS: Record<Tf, number> = { M15: 15 * 60_000, H1: 60 * 60_000 };
+export type Tf = "M15" | "H1" | "H4" | "D1";
+export const TFS: Tf[] = ["M15", "H1", "H4", "D1"];
+export const TF_MS: Record<Tf, number> = { M15: 15 * 60_000, H1: 60 * 60_000, H4: 4 * 60 * 60_000, D1: 24 * 60 * 60_000 };
+export const TF_LABEL: Record<Tf, string> = { M15: "15 menit", H1: "1 jam", H4: "4 jam", D1: "harian" };
 export type Group = "metal" | "forex" | "crypto";
 export type ProviderId = "twelvedata" | "binance";
 export type Instrument = { symbol: string; name: string; group: Group; provider: ProviderId; venue: string; venueSymbol: string; currency: string; digits: number };
@@ -115,6 +117,20 @@ export const failedSnapshot = (inst: Instrument, tf: Tf, status: Freshness, reas
 
 // ---------- adapters (one HTTP each, timeout, no retry) ----------
 
+/**
+ * Provider-native intervals only (no own aggregation), from the official docs (30 Nov 2026):
+ * - Twelve Data lists 15min/1h/4h/1day, but 1day bars are "returned in the Exchange local time" with the timezone parameter
+ *   ignored and no exchange/day boundary documented for forex/metals, so daily is NOT enabled for Twelve Data. 4h bars come
+ *   back in UTC (timezone=UTC); their alignment is not documented, so a bar that is not on a 4-hour UTC boundary is reported
+ *   as a data issue (blocks the scenario) instead of being shifted.
+ * - Binance lists 15m/1h/4h/1d; with the default timeZone 0 intervals are interpreted in UTC, so a 1d bar is the UTC day.
+ */
+export const PROVIDER_TF: Record<ProviderId, Partial<Record<Tf, string>>> = {
+  twelvedata: { M15: "15min", H1: "1h", H4: "4h" },
+  binance: { M15: "15m", H1: "1h", H4: "4h", D1: "1d" },
+};
+export const supports = (inst: Instrument, tf: Tf) => Boolean(PROVIDER_TF[inst.provider][tf]);
+
 /** plan: the provider said the account's plan does not include this symbol (Twelve Data answers HTTP 404 with an upgrade message). */
 export class ProviderHttpError extends Error { constructor(public status: number, message: string, public retryAfterS?: number, public plan = false) { super(message); } }
 const PLAN_REFUSAL = /available starting with|upgrad(e|ing) (your|now)|not available (on|with) your (current )?plan/i;
@@ -142,7 +158,7 @@ export function twelveData(key: string, fetcher: Fetch = fetch, base = "https://
   return {
     credits: 1,
     async candles(inst: Instrument, tf: Tf): Promise<Candle[]> {
-      const j = await call(`/time_series?symbol=${encodeURIComponent(inst.venueSymbol)}&interval=${tf === "M15" ? "15min" : "1h"}&outputsize=${CANDLES + 1}&timezone=UTC&order=asc`);
+      const j = await call(`/time_series?symbol=${encodeURIComponent(inst.venueSymbol)}&interval=${PROVIDER_TF.twelvedata[tf]}&outputsize=${CANDLES + 1}&timezone=UTC&order=asc`);
       return (j.values ?? []).map((v: Record<string, string>) => ({ t: Date.parse(`${v.datetime.replace(" ", "T")}Z`), o: num(v.open), h: num(v.high), l: num(v.low), c: num(v.close) }));
     },
     async quote(inst: Instrument): Promise<Quote> {
@@ -160,7 +176,7 @@ export function binance(fetcher: Fetch = fetch, base = "https://data-api.binance
   return {
     credits: 2,
     async candles(inst: Instrument, tf: Tf): Promise<Candle[]> {
-      const rows: unknown[][] = await getJson(fetcher, `${base}/api/v3/klines?symbol=${inst.venueSymbol}&interval=${tf === "M15" ? "15m" : "1h"}&limit=${CANDLES + 1}`);
+      const rows: unknown[][] = await getJson(fetcher, `${base}/api/v3/klines?symbol=${inst.venueSymbol}&interval=${PROVIDER_TF.binance[tf]}&limit=${CANDLES + 1}`);
       return rows.map((r) => ({ t: Number(r[0]), o: num(r[1]), h: num(r[2]), l: num(r[3]), c: num(r[4]), qv: num(r[7]) }));
     },
     async quote(inst: Instrument): Promise<Quote> {
@@ -179,7 +195,7 @@ export function mockAdapter(now: () => number = Date.now): Adapter {
     "USD/JPY": [151, 1], "BTC/USDT": [96000, -1], "ETH/USDT": [3600, 1] };
   const series = (inst: Instrument, tf: Tf) => {
     const step = TF_MS[tf], end = Math.floor(now() / step) * step, [p0, drift] = BASE[inst.symbol];
-    const vol = p0 * (tf === "H1" ? 0.0025 : 0.0012);
+    const vol = p0 * { M15: 0.0012, H1: 0.0025, H4: 0.005, D1: 0.012 }[tf];
     return Array.from({ length: CANDLES + 1 }, (_, i) => {
       const k = i - CANDLES, mid = p0 + drift * vol * 0.35 * k + vol * 3 * Math.sin(k / 6) + vol * Math.sin(k * 1.7);
       const o = mid - vol * 0.3 * Math.sin(k), c = mid + vol * 0.3 * Math.sin(k);
@@ -202,9 +218,10 @@ export function mockAdapter(now: () => number = Date.now): Adapter {
 export type MarketConfig = { enabled: boolean; killed: boolean; mock: boolean; localReal: boolean; replay: string | null;
   /** "SYMBOL:TF" pairs served at all (chat, Market panel, Aset aktif); anything else is UNSUPPORTED before any cache or request */ scope: string[]; twelveKey: string | null; binanceBase: string;
   limits: Record<ProviderId, { minute: number; day: number }> };
-/** Initial release scope (owner decision): gold, EUR/USD and BTC on H1. MENTOR_MARKET_SCOPE overrides; "all" = whole watchlist. */
-export const RELEASE_SCOPE = ["XAU/USD:H1", "EUR/USD:H1", "BTC/USDT:H1"];
-const ALL_SCOPE = WATCHLIST.flatMap((i) => (["M15", "H1"] as const).map((tf) => `${i.symbol}:${tf}`));
+const pairs = (insts: Instrument[]) => insts.flatMap((i) => TFS.filter((tf) => supports(i, tf)).map((tf) => `${i.symbol}:${tf}`));
+/** Release scope (owner decision): gold, EUR/USD and BTC on every supported timeframe. MENTOR_MARKET_SCOPE narrows it; "all" = whole watchlist. */
+export const RELEASE_SCOPE = pairs(WATCHLIST.filter((i) => ["XAU/USD", "EUR/USD", "BTC/USDT"].includes(i.symbol)));
+const ALL_SCOPE = pairs(WATCHLIST); // never an unsupported provider interval
 const scopeOf = (v: string | undefined) => {
   if (v?.trim() === "all") return ALL_SCOPE;
   const picked = (v ?? "").split(",").map((x) => x.trim().toUpperCase()).filter((x) => ALL_SCOPE.includes(x));
@@ -333,7 +350,8 @@ export async function getSnapshot(symbol: string, tf: Tf, deps: MarketDeps): Pro
   if (!inst) return failedSnapshot({ symbol, name: symbol, group: "forex", provider: "twelvedata", venue: "-", venueSymbol: symbol, currency: "-", digits: 2 }, tf,
     "UNSUPPORTED", `${symbol} tidak ada di watchlist MVP.`, now);
   if (!deps.cfg.enabled || deps.cfg.killed) return failedSnapshot(inst, tf, "DISABLED", "Data market sedang dimatikan.", now);
-  if (!inScope(deps.cfg, inst.symbol, tf)) return failedSnapshot(inst, tf, "UNSUPPORTED", `Belum termasuk cakupan rilis saat ini (${deps.cfg.scope.join(", ").replaceAll(":", " ")}).`, now);
+  if (!supports(inst, tf)) return failedSnapshot(inst, tf, "UNSUPPORTED", `Timeframe ${TF_LABEL[tf]} untuk ${inst.symbol} belum didukung: batas hari candle harian dari provider belum terdokumentasi. Pilihan: ${TFS.filter((t) => supports(inst, t)).map((t) => TF_LABEL[t]).join(", ")}.`, now);
+  if (!inScope(deps.cfg, inst.symbol, tf)) return failedSnapshot(inst, tf, "UNSUPPORTED", "Belum termasuk cakupan rilis saat ini.", now);
   const replay = deps.cfg.replay, played = replay ? (inst.provider === "binance" ? binance(replayFetch(replay)) : twelveData("replay", replayFetch(replay))) : null;
   const adapter = played ? { ...played, credits: 0 } : deps.cfg.mock ? mockAdapter(deps.now) : deps.adapters?.[inst.provider]
     ?? (inst.provider === "binance" ? binance(fetch, deps.cfg.binanceBase) : deps.cfg.twelveKey ? twelveData(deps.cfg.twelveKey) : null);

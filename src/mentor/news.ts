@@ -22,7 +22,7 @@ export const asksNews = (message: string) =>
 const asksCause = (message: string) => /\b(?:kenapa|mengapa|why|pemicu|penyebab)\b.{0,80}\b(?:turun|naik|merah|jatuh|drop|fell|pump|dump|crash|penurunan|kenaikan|anjlok|merosot|melonjak|lonjakan|ambruk|terjun)\b/i.test(message);
 /** News as of now, not about a past candle: "berita terbaru", "berita BTC hari ini". */
 const asksLatest = (message: string) => /\b(?:berita|news|kabar)\b.{0,60}\b(?:terbaru|terkini|hari ini|today|latest|saat ini|sekarang)\b|\b(?:terbaru|terkini|latest)\b.{0,30}\b(?:berita|news|kabar)\b/i.test(message);
-const asksMarket = (message: string) => /\b(?:sekarang|saat ini|hari ini|terkini|terbaru|sedang ramai|high demand)\b/i.test(message) &&
+const asksMarket = (message: string) => /\b(?:sekarang|saat ini|hari ini|terkini|terbaru|sedang ramai|ramai diberitakan|high demand)\b/i.test(message) &&
   /\b(?:kondisi|market|pasar|forex|valas|gold|silver|emas|perak|crypto|kripto|saham|komoditas|bank sentral|inflasi|dolar|dollar|yield|aset|topik|ramai|ihsg|bei|idx|bursa|bbca|bbri|bmri|tlkm|asii)\b/i.test(message);
 /** Indonesian market (IDX/BEI): searched in Indonesian with country ID; news and explanation only, no price feed. */
 export const ID_MARKET = "Bursa Efek Indonesia IHSG";
@@ -31,7 +31,7 @@ const asksComparison = (message: string) => /\b(?:banding\w*|perbandingan|versus
 const marketTopic = (message: string) => /\b(?:banding\w*|perbandingan|versus|vs|beda)\b/i.test(message) && /\b(?:gold|emas)\b.{0,35}\b(?:silver|perak)\b|\b(?:silver|perak)\b.{0,35}\b(?:gold|emas)\b/i.test(message) ? "Gold XAU Silver XAG"
   : /\b(?:forex|valas)\b/i.test(message) ? "forex currencies central bank"
   : indonesianTopic(message) && /\b(?:sedang ramai|ramai|high demand|kondisi|saham|pasar|bursa)\b/i.test(message) ? ID_MARKET
-  : /\b(?:sedang ramai|high demand|topik trading|aset.*ramai)\b/i.test(message) ? "financial markets trading news"
+  : /\b(?:sedang ramai|ramai diberitakan|high demand|topik trading|aset.*ramai)\b/i.test(message) ? "financial markets trading news"
   : /\b(?:bank sentral|inflasi|dolar|dollar|yield|crypto|kripto|saham|komoditas)\b/i.test(message) ? message.match(/bank sentral|inflasi|dolar|dollar|yield|crypto|kripto|saham|komoditas/i)![0].toLowerCase() : undefined;
 const latestWindow = (message: string) => (/\b(?:hari ini|today)\b/i.test(message) ? 24 : 72);
 export const wantsNews = (message: string) => asksNews(message) || asksCause(message) || asksLatest(message) || asksMarket(message) || asksComparison(message);

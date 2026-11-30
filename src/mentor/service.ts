@@ -462,11 +462,12 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
         const found = await marketPayload(marketReq, deps.market!);
         market = found;
         // Style/length preferences shape the deterministic text only (no model call, no number or decision changes).
-        const base = marketOutcome(state, found, { message, prefs: await preferencesAt(db, userId, turn.preferences_revision) });
+        const prefs = await preferencesAt(db, userId, turn.preferences_revision);
+        const base = marketOutcome(state, found, { message, prefs });
         outcome = base;
         if (marketExplain && provider && found.analyses.length) {
           marketPrompt = MARKET_PROMPT_VERSION;
-          const g = await generate(provider, { ...deps.cfg, fallbackEnabled: false }, { ...buildMarketPrompt(message, found), jsonSchema: DRAFT_JSON_SCHEMA },
+          const g = await generate(provider, { ...deps.cfg, fallbackEnabled: false }, { ...buildMarketPrompt(message, found, prefs), jsonSchema: DRAFT_JSON_SCHEMA },
             (t) => checkMarketDraft(t, found, base), deps.now ?? Date.now);
           ({ calls, modelUsed, modelResolved, fallbackReason } = g);
           outcome = g.ok ? { ...g.outcome, content: { ...g.outcome.content, sections: [...base.content.sections, ...g.outcome.content.sections.map((x) => ({ ...x, kind: x.kind === "SUMMARY" ? "INTERPRETATION" as const : x.kind }))] } }

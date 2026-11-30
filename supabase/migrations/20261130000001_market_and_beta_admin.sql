@@ -4,7 +4,7 @@
 -- 1. Shared cache of PUBLIC market data: candles keyed provider:symbol:timeframe, quotes provider:symbol:Q (own expiry each).
 -- No owner, no conversation.
 create table if not exists public.mentor_market_cache (
-  key text primary key check (key ~ '^(twelvedata|binance):[A-Z/]{6,10}:(M15|H1|Q)$'),
+  key text primary key check (key ~ '^(twelvedata|binance):[A-Z/]{6,10}:(M15|H1|H4|D1|Q)$'),
   payload jsonb not null,
   fetched_at timestamptz not null,
   expires_at timestamptz not null

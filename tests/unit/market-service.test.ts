@@ -66,7 +66,7 @@ describe("market turns in runTurn", () => {
     expect(ok.content!.sections.some((s) => s.kind === "INTERPRETATION" && s.text.includes("buffer ATR14"))).toBe(true);
     expect(ok.content!.sections[0].text).toMatch(/entry, SL, dan TP ada di kartu/); // plain server summary first (D-101)
     expect(ok.market!.analyses[0].scenario.sl).toBe(sl); // numbers: the server card only
-    expect(ok.prompt_versions?.market).toBe("market-s2");
+    expect(ok.prompt_versions?.market).toBe("market-s3");
   });
 
   it("explicit timeframe change wins over the inherited one", async () => {
@@ -82,5 +82,92 @@ describe("market turns in runTurn", () => {
     await runTurn(fakeDb(), owner, conversation, ask("Silver sekarang bagaimana?"), deps(tutor, null)).catch(() => {});
     expect(adapterCalls).toBe(0);
     expect(finished?.p_envelope?.market).toBeUndefined();
+  });
+});
+
+// ---------- D-102: natural questions through runTurn (service boundary), four timeframes, no model call ----------
+import { routeNews } from "@/mentor/news";
+import { TF_MS, type Tf } from "@/mentor/market/data";
+const bar = (tf: Tf) => { const step = TF_MS[tf], open = Math.floor(NOW / step) * step;
+  return Array.from({ length: 121 }, (_, i) => { const t = open - (120 - i) * step, c = 100 + i * 0.5 + Math.sin(i / 3); return { t, o: c - 0.3, h: c + 1, l: c - 1.3, c, qv: 1000 + i }; }); };
+const calls: string[] = [];
+const multi = (): MarketDeps => {
+  const q = (type: "LAST_TRADE" | "PROVIDER_LAST") => async () => ({ price: 159.5, price_type: type, bid: null, ask: null, mid: null, market_time: new Date(NOW - 20_000).toISOString(),
+    market_open: type === "PROVIDER_LAST" ? true : null, change_pct_24h: null, quote_volume_24h: null });
+  return { cfg: { ...marketConfig({ MENTOR_MARKET_ENABLED: "on" }), twelveKey: "x" }, now: () => NOW, adapters: {
+    twelvedata: { credits: 1, candles: async (i, tf) => { calls.push(`td:${i.symbol}:${tf}`); return bar(tf); }, quote: q("PROVIDER_LAST") },
+    binance: { credits: 2, candles: async (i, tf) => { calls.push(`bn:${i.symbol}:${tf}`); return bar(tf); }, quote: q("LAST_TRADE") } } };
+};
+const turn = async (m: string, provider: Provider | null = null) => { resetMarketMemory(); const e = (await runTurn(fakeDb(), owner, conversation, ask(m), deps(provider, multi()))) as Envelope; prior = e; return e; };
+const said = (e: Envelope) => e.content!.sections.map((s) => s.text).join(" ");
+
+describe("natural market chat through runTurn", () => {
+  beforeEach(() => { calls.length = 0; });
+  it.each([
+    ["Gold lagi gimana sekarang?", "XAU/USD", "H1", /^XAU\/USD 1 jam /],
+    ["Gold 4 jam gimana?", "XAU/USD", "H4", /^XAU\/USD 4 jam /],
+    ["Analisis harian BTC", "BTC/USDT", "D1", /^BTC\/USDT harian /],
+    ["EUR/USD 15 menit", "EUR/USD", "M15", /^EUR\/USD 15 menit /],
+    ["Entry SL TP gold?", "XAU/USD", "H1", /^XAU\/USD 1 jam /],
+  ])("%s → %s %s, plain summary, no model", async (m, sym, tf, start) => {
+    const model = vi.fn<Provider>();
+    const e = await turn(m, model);
+    expect(e.market!.request).toMatchObject({ kind: "VIEW", instruments: [sym], timeframe: tf });
+    expect(e.market!.analyses[0]).toMatchObject({ instrument: sym, timeframe: tf });
+    expect(said(e)).toMatch(start);
+    expect(said(e)).not.toMatch(/EMA|ATR14|\?$/);
+    expect(model).not.toHaveBeenCalled();
+    expect(calls).toEqual([`${sym === "BTC/USDT" ? "bn" : "td"}:${sym}:${tf}`]);
+  });
+  it("“Kalau harian?” keeps the instrument and switches to daily; gold daily is explained with the choices, no request", async () => {
+    await turn("Gold 4 jam gimana?");
+    calls.length = 0;
+    const e = await turn("Kalau harian?");
+    expect(e.market!.request).toMatchObject({ instruments: ["XAU/USD"], timeframe: "D1" });
+    expect(said(e)).toBe("Data XAU/USD harian belum tersedia: timeframe harian untuk XAU/USD belum didukung: batas hari candle harian dari provider belum terdokumentasi. Pilihan: 15 menit, 1 jam, 4 jam.");
+    expect(calls).toEqual([]);
+    await turn("Analisis harian BTC");
+    expect((await turn("kalau 4 jam?")).market!.request).toMatchObject({ instruments: ["BTC/USDT"], timeframe: "H4" }); // explicit choice wins
+  });
+  it("“Harga BTC berapa?” answers price, price type, source and time first", async () => {
+    expect(said(await turn("Harga BTC berapa?"))).toMatch(/^Harga terakhir BTC\/USDT 159\.50 USDT \(transaksi terakhir Binance Spot, 2026-11-30 10:04 UTC\)\. /);
+  });
+  it("“Bandingkan gold dan BTC” gives each one on the relevant timeframe", async () => {
+    await turn("Gold 4 jam gimana?");
+    const e = await turn("Bandingkan gold dan BTC");
+    expect(e.market!.analyses.map((a) => `${a.instrument}:${a.timeframe}`)).toEqual(["XAU/USD:H4", "BTC/USDT:H4"]);
+    expect(e.content!.sections).toHaveLength(2);
+  });
+  it("an unoffered interval is explained with choices, never replaced", async () => {
+    const e = await turn("Gold 30 menit gimana?");
+    expect(e.market!.request).toMatchObject({ kind: "UNSUPPORTED", badTf: "30 menit" });
+    expect(said(e)).toBe("Interval 30 menit belum didukung. Pilihan untuk XAU/USD: 15 menit, 1 jam, 4 jam.");
+    expect(calls).toEqual([]);
+  });
+  it.each(["market apa yang lagi high demand?", "pair apa yang ramai?", "aset paling aktif sekarang?"])("“%s” → H1 activity of the release assets only", async (m) => {
+    const e = await turn(m);
+    expect(e.market!.request.kind).toBe("ACTIVE");
+    expect(calls.sort()).toEqual(["bn:BTC/USDT:H1", "td:EUR/USD:H1", "td:XAU/USD:H1"]);
+    expect(said(e)).toMatch(/^Aktivitas teknikal 1 jam untuk .*; ini ukuran gerak\/volume, bukan permintaan beli atau arus dana\./);
+    expect(said(e)).not.toMatch(/paling diminati|arus dana masuk|pasti naik/);
+  });
+  it("after several assets, “SL TP-nya?” asks which one; the answer “gold” continues", async () => {
+    await turn("aset paling aktif sekarang?");
+    calls.length = 0;
+    const c = await turn("SL TP-nya?");
+    expect(c.market!.request.kind).toBe("CLARIFY");
+    expect(said(c)).toBe('Untuk aset yang mana: XAU/USD, EUR/USD, BTC/USDT? Sebutkan satu, misalnya "XAU/USD".');
+    expect(calls).toEqual([]);
+    expect((await turn("gold")).market!.request).toMatchObject({ kind: "VIEW", instruments: ["XAU/USD"], timeframe: "H1" });
+  });
+  it("concept and news questions never take the market path", async () => {
+    for (const m of ["Apa itu ATR?", "Kenapa gold turun?", "Apa yang ramai diberitakan?"]) {
+      prior = null;
+      await runTurn(fakeDb(), owner, conversation, ask(m), deps(vi.fn<Provider>(async () => ({ text: draftWith("Penjelasan singkat.", "x"), inputTokens: 1, outputTokens: 1 })), multi())).catch(() => {});
+      expect(finished?.p_envelope?.market).toBeUndefined();
+    }
+    expect(calls).toEqual([]);
+    expect(routeNews("Kenapa gold turun?")).not.toBeNull();
+    expect(routeNews("Apa yang ramai diberitakan?")).not.toBeNull();
   });
 });

@@ -59,6 +59,10 @@ const TOPIC_LABEL: Record<string, string> = {
   price_action: "price action",
 };
 
+/** Style and length only (D-101): the parts of Custom Rules that other answer paths (market explanation) also honour. */
+export const styleLengthLines = (p: Pick<Preferences, "explanation_style" | "response_length">) =>
+  `Gaya: ${STYLE[p.explanation_style]}\nPanjang target: ${LENGTH[p.response_length]} (panduan, bukan kewajiban; batas kata tetap berlaku).`;
+
 export function compilePreferences(p: Preferences): string {
   const lines = [`Tingkat materi: ${LEVEL[p.learning_level ?? "beginner"]}`, `Gaya: ${STYLE[p.explanation_style]}`, `Panjang target: ${LENGTH[p.response_length]} (panduan, bukan kewajiban).`];
   if (p.explanation_style === "simple" && p.response_length === "concise")

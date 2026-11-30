@@ -1,13 +1,17 @@
 import { TutorDraft, type LearningState } from "../contracts/turn";
 import type { Preferences } from "../contracts/preferences";
+import { styleLengthLines } from "../core/compile";
 import type { Outcome } from "../core/state";
 import { activity, analyze, rankActivity, RULES, type Activity, type Analysis } from "./analysis";
-import { getSnapshot, inScope, instrumentOf, replayClock, WATCHLIST, type MarketDeps, type Tf } from "./data";
+import { getSnapshot, inScope, instrumentOf, RELEASE_SCOPE, replayClock, supports, TF_LABEL, TFS, WATCHLIST, type MarketDeps, type Tf } from "./data";
+const RELEASE_INSTRUMENTS = [...new Set(RELEASE_SCOPE.map((x) => x.split(":")[0]))];
 
 // D-99 chat path for prices, technical scenarios and active assets. Deterministic first: the card and its text are built
 // from the server snapshot without a model. A model explains only when asked, quoting numbers of that snapshot only.
 
-export type MarketRequest = { kind: "VIEW" | "COMPARE" | "ACTIVE" | "UNSUPPORTED"; instruments: string[]; timeframe: Tf; explain: boolean; asked?: string };
+/** CLARIFY: a follow-up that could mean several assets (after Aset aktif or a comparison): ask which one, never pick. */
+export type MarketRequest = { kind: "VIEW" | "COMPARE" | "ACTIVE" | "UNSUPPORTED" | "CLARIFY"; instruments: string[]; timeframe: Tf; explain: boolean; asked?: string;
+  /** an interval the user asked for that the app does not offer (e.g. "30 menit"); explained, never silently replaced */ badTf?: string };
 export type MarketPayload = { request: MarketRequest; analyses: Analysis[]; active?: { crypto: Activity[]; fx_metal: Activity[] }; generated_at: string; rules: string };
 
 const ALIASES: [string, RegExp][] = [
@@ -17,17 +21,31 @@ const ALIASES: [string, RegExp][] = [
 ];
 const OUTSIDE = /\b(?:oil|minyak|wti|brent|nasdaq|s&p|sp500|dow|saham|stock|solana|sol|xrp|doge\w*|bnb|aud\s*\/?\s*usd|nzd|usd\s*\/?\s*chf|usd\s*\/?\s*cad|eur\s*\/?\s*jpy|gbp\s*\/?\s*jpy)\b/i;
 const ID_MARKET = /\b(?:ihsg|idx|bei|bbca|bbri|bmri|tlkm|asii|saham indonesia)\b/i;
-const NEWS = /\b(?:berita|news|kabar|sentimen|fundamental|penyebab|pemicu)\b|\b(?:kenapa|mengapa|why)\b.{0,60}\b(?:naik|turun|jatuh|anjlok|melonjak|drop|pump|dump|crash)\b/i;
+const NEWS = /\b(?:berita|diberitakan|pemberitaan|news|kabar|sentimen|fundamental|penyebab|pemicu)\b|\b(?:kenapa|mengapa|why)\b.{0,60}\b(?:naik|turun|jatuh|anjlok|melonjak|drop|pump|dump|crash)\b/i;
 const CONCEPT = /\b(?:apa itu|apa yang dimaksud|apa arti|artinya apa|definisi|cara menghitung|bagaimana cara|rumus|maksudnya|konsep|cara membaca|belajar)\b/i;
 const SCENARIO = /\b(?:skenario|setup|entry|sl|tp|stop ?loss|take ?profit|target|rr|risk ?reward|level)\b|\bsl\s*\/?\s*tp/i;
 const NOW = /\b(?:sekarang|saat ini|terkini|bagaimana|gimana|harga|kondisi|analisa|analisis|teknikal|tren|trend|posisi)\b/i;
-const ACTIVE = /\b(?:aset|asset|pair|instrumen)\b.{0,40}\b(?:aktif|ramai|bergerak|volatil)\b|\bpaling (?:aktif|bergerak|volatil)\b|\bmost active\b/i;
+const ACTIVE = /\b(?:aset|asset|pair|instrumen|market|pasar)\b.{0,40}\b(?:aktif|ramai|bergerak|volatil|high demand|diminati)\b|\bpaling (?:aktif|bergerak|volatil|ramai|diminati)\b|\b(?:most active|high demand)\b/i;
 const COMPARE = /\b(?:banding\w*|perbandingan|versus|vs|dibanding)\b/i;
 const EXPLAIN = /\b(?:kenapa|mengapa|jelaskan|alasan\w*|why|maksud)\b/i;
 const FOLLOW = /\b(?:itu|tadi|nya|tersebut|kalau|gimana dengan|bagaimana dengan|yang sama)\b|-nya\b/i;
 
 export const instrumentsIn = (m: string) => ALIASES.filter(([, re]) => re.test(m)).map(([s]) => s);
-export const timeframeIn = (m: string): Tf | null => (/\b(?:m15|15m|15\s*menit|15\s*min)\b/i.test(m) ? "M15" : /\b(?:h1|1h|1\s*jam|hourly)\b/i.test(m) ? "H1" : null);
+export const timeframeIn = (m: string): Tf | null =>
+  /\b(?:m15|15m|15\s*(?:menit|min(?:ute)?s?))\b/i.test(m) ? "M15"
+  : /\b(?:h4|4h|4\s*(?:jam|jaman|hours?)|empat jam)\b/i.test(m) ? "H4"
+  : /\b(?:d1|1d|harian|daily|1\s*hari|sehari)\b/i.test(m) ? "D1"
+  : /\b(?:h1|1h|1\s*(?:jam|jaman|hour)|sejam|hourly)\b/i.test(m) ? "H1" : null;
+/** An interval outside 15 menit / 1 jam / 4 jam / harian, as the user wrote it; null when none is asked. */
+export function otherTimeframeIn(m: string): string | null {
+  if (/\b(?:mingguan|weekly|bulanan|monthly|w1|mn1?)\b/i.test(m)) return m.match(/\b(?:mingguan|weekly|bulanan|monthly|w1|mn1?)\b/i)![0];
+  for (const x of m.matchAll(/\b(\d+)\s*(menit|min|m|jam|h|hari|d)\b|\b([mhd])(\d+)\b/gi)) {
+    const n = Number(x[1] ?? x[4]), u = (x[2] ?? x[3]).toLowerCase()[0];
+    const ok = u === "m" ? n === 15 : u === "j" || u === "h" ? n === 1 || n === 4 : n === 1;
+    if (!ok) return x[0];
+  }
+  return null;
+}
 
 /**
  * null = not a market question (concept questions, news/cause questions and everything else keep their own path).
@@ -38,16 +56,26 @@ export function routeMarket(message: string, prior: MarketRequest | null = null)
   const m = message.trim(), named = instrumentsIn(m), tf = timeframeIn(m), explain = EXPLAIN.test(m);
   if (!m || NEWS.test(m)) return null;
   if (CONCEPT.test(m) && !SCENARIO.test(m.replace(CONCEPT, "")) || CONCEPT.test(m) && !named.length) return null;
-  if (ACTIVE.test(m)) return { kind: "ACTIVE", instruments: [], timeframe: "H1", explain };
+  if (ACTIVE.test(m)) return { kind: "ACTIVE", instruments: [], timeframe: "H1", explain }; // activity is always compared on H1
   // Indonesian index/stocks: no licensed timestamped feed here. Prices/levels → honest refusal; anything else → the news path.
   if (!named.length && ID_MARKET.test(m)) return SCENARIO.test(m) || /\bharga\b/i.test(m) ? { kind: "UNSUPPORTED", instruments: [], timeframe: tf ?? "H1", explain: false, asked: m.match(ID_MARKET)![0].toUpperCase() } : null;
   if (!named.length && OUTSIDE.test(m) && (SCENARIO.test(m) || /\bharga\b/i.test(m))) return { kind: "UNSUPPORTED", instruments: [], timeframe: tf ?? "H1", explain: false, asked: m.match(OUTSIDE)![0] };
-  if (named.length >= 2 && COMPARE.test(m)) return { kind: "COMPARE", instruments: named.slice(0, 2), timeframe: tf ?? prior?.timeframe ?? "H1", explain };
-  const follows = Boolean(prior && prior.kind !== "UNSUPPORTED" && FOLLOW.test(m));
-  if (named.length) return NOW.test(m) || SCENARIO.test(m) || tf || follows ? { kind: "VIEW", instruments: [named[0]], timeframe: tf ?? (follows ? prior!.timeframe : "H1"), explain } : null;
-  if (prior && prior.kind !== "UNSUPPORTED" && prior.instruments.length && (SCENARIO.test(m) || FOLLOW.test(m) || (tf && m.length < 40)))
-    return { kind: prior.kind === "ACTIVE" ? "VIEW" : prior.kind, instruments: prior.instruments, timeframe: tf ?? prior.timeframe, explain };
-  return null;
+  const context = prior && (prior.kind !== "UNSUPPORTED" || prior.badTf) ? prior : null; // an earlier market answer this can refer to
+  const other = otherTimeframeIn(m), keepTf = tf ?? context?.timeframe ?? "H1";
+  // An unoffered interval is explained with the choices; never swapped for another one.
+  if (other && !tf && (named.length || context))
+    return { kind: "UNSUPPORTED", instruments: named.length ? named.slice(0, 2) : context!.instruments, timeframe: context?.timeframe ?? "H1", explain: false, badTf: other };
+  if (named.length >= 2 && COMPARE.test(m)) return { kind: "COMPARE", instruments: named.slice(0, 2), timeframe: keepTf, explain };
+  if (context?.kind === "CLARIFY" && named.length === 1) return { kind: "VIEW", instruments: named, timeframe: keepTf, explain: explain || context.explain };
+  const follows = Boolean(context && FOLLOW.test(m));
+  if (named.length) return NOW.test(m) || SCENARIO.test(m) || tf || follows ? { kind: "VIEW", instruments: [named[0]], timeframe: tf ?? (follows ? context!.timeframe : "H1"), explain } : null;
+  if (!context || !(SCENARIO.test(m) || FOLLOW.test(m) || (tf && m.length < 40))) return null;
+  // Several assets were on screen: a level/scenario follow-up must name one; a comparison may change timeframe together.
+  const many = context.kind === "ACTIVE" || context.kind === "CLARIFY" || context.instruments.length > 1;
+  if (many && (SCENARIO.test(m) || context.kind !== "COMPARE"))
+    return { kind: "CLARIFY", instruments: context.kind === "ACTIVE" || !context.instruments.length ? RELEASE_INSTRUMENTS : context.instruments, timeframe: keepTf, explain };
+  if (!context.instruments.length) return null;
+  return { kind: context.kind === "UNSUPPORTED" ? "VIEW" : context.kind, instruments: context.instruments, timeframe: keepTf, explain };
 }
 
 export async function marketPayload(req: MarketRequest, deps: MarketDeps): Promise<MarketPayload> {
@@ -56,7 +84,7 @@ export async function marketPayload(req: MarketRequest, deps: MarketDeps): Promi
   // REPLAY: each instrument is judged at its own recorded fetch time, so the original timestamps keep their meaning.
   const clock = (sym: string) => (deps.cfg.replay ? replayClock(deps.cfg.replay, sym) ?? now : now);
   const at = (sym: string): MarketDeps => (deps.cfg.replay ? { ...deps, now: () => clock(sym) } : deps);
-  if (req.kind === "UNSUPPORTED") return { ...base, analyses: [] };
+  if (req.kind === "UNSUPPORTED" || req.kind === "CLARIFY") return { ...base, analyses: [] }; // nothing to fetch
   if (req.kind === "ACTIVE") {
     const snaps = await Promise.all(WATCHLIST.filter((i) => inScope(deps.cfg, i.symbol, "H1")).map((i) => getSnapshot(i.symbol, "H1", at(i.symbol)))); // in-scope only: no request, no row
     return { ...base, analyses: [], active: rankActivity(snaps.map((s) => activity(s, analyze(s, clock(s.instrument))))) };
@@ -80,8 +108,8 @@ const firstSentence = (t: string) => t.split(/(?<=\.)\s+/)[0];
 export function plainSummary(a: Analysis, opts: { askedPrice?: boolean; prefs?: Pick<Preferences, "explanation_style" | "response_length"> } = {}) {
   const s = a.scenario, d = a.digits, q = a.quote, up = a.trend === "UP";
   // The data label is said once: in the price sentence when the price was asked, otherwise here.
-  const who = `${opts.askedPrice ? "" : a.replay ? `Menurut rekaman REPLAY ${hm(a.replay)} (bukan kondisi saat ini), ` : a.mock ? "Dengan data DEMO, " : ""}${a.instrument} ${a.timeframe}`;
-  const price = q ? `Harga terakhir ${a.instrument} ${f(q.price, d)} ${a.currency} (${q.price_type === "LAST_TRADE" ? "transaksi terakhir" : "agregat provider"}, ${hm(q.market_time)}${a.replay ? ", rekaman REPLAY" : a.mock ? ", DEMO" : ""}).`
+  const who = `${opts.askedPrice ? "" : a.replay ? `Menurut rekaman REPLAY ${hm(a.replay)} (bukan kondisi saat ini), ` : a.mock ? "Dengan data DEMO, " : ""}${a.instrument} ${TF_LABEL[a.timeframe]}`;
+  const price = q ? `Harga terakhir ${a.instrument} ${f(q.price, d)} ${a.currency} (${q.price_type === "LAST_TRADE" ? "transaksi terakhir" : "harga agregat"} ${a.venue.replace(/ \(agregat\)$/, "")}, ${hm(q.market_time)}${a.replay ? ", rekaman REPLAY" : a.mock ? ", DEMO" : ""}).`
     : `Harga ${a.instrument} belum tersedia.`;
   const trend = a.trend === "UP" ? "cenderung naik" : a.trend === "DOWN" ? "cenderung turun" : null;
   const area = up ? "support" : "resistance", target = up ? "resistance" : "support";
@@ -94,7 +122,7 @@ export function plainSummary(a: Analysis, opts: { askedPrice?: boolean; prefs?: 
     DATA: DATA_TEXT[a.status] ?? (a.status === "FRESH" ? "ada masalah kualitas data (lihat detail di kartu)" : `datanya belum tersedia: ${a.status_reason}`),
   };
   const missing = ["UNSUPPORTED", "ERROR", "LIMITED", "DISABLED"].includes(a.status)
-    ? `${a.replay ? "Di rekaman REPLAY, data" : "Data"} ${a.instrument} ${a.timeframe} belum tersedia: ${a.status_reason.replace(/^REPLAY:\s*/, "").split(";")[0].replace(/\.$/, "").replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}.` : null;
+    ? `${a.replay ? "Di rekaman REPLAY, data" : "Data"} ${a.instrument} ${TF_LABEL[a.timeframe]} belum tersedia: ${a.status_reason.replace(/^REPLAY:\s*/, "").split(";")[0].replace(/\.$/, "").replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}.` : null;
   const verdict = missing ?? (s.side !== "WAIT"
     ? `${who} ${trend} dan harga dekat area ${area}, jadi ada skenario ${s.side} edukatif yang memenuhi syarat; entry, SL, dan TP ada di kartu.`
     : s.code === "NO_TREND" ? `${who} arahnya belum jelas, jadi belum ada skenario yang memenuhi syarat.`
@@ -103,7 +131,7 @@ export function plainSummary(a: Analysis, opts: { askedPrice?: boolean; prefs?: 
   const out = opts.askedPrice && !missing ? [price, verdict] : [verdict];
   const len = opts.prefs?.response_length ?? "concise", technical = opts.prefs?.explanation_style === "technical";
   if (len !== "concise") out.push(s.side !== "WAIT" ? `Skenario batal bila harga menembus area ${area} atau bergerak terlalu jauh sebelum entry.`
-    : `Hasil dihitung ulang setelah candle ${a.timeframe} berikutnya tutup.`);
+    : `Hasil dihitung ulang setelah candle ${TF_LABEL[a.timeframe]} berikutnya tutup.`);
   if ((technical || len === "detailed") && s.reasons[0]) out.push(`Detail teknis: ${firstSentence(s.reasons[0])}`);
   return out.join(" ");
 }
@@ -113,7 +141,10 @@ const DISCLAIMER = "Contoh belajar dari aturan tetap pada candle tertutup, bukan
 export function marketOutcome(state: LearningState, p: MarketPayload, opts: { message?: string; prefs?: Pick<Preferences, "explanation_style" | "response_length"> } = {}): Outcome {
   const sec = (text: string, refs: string[] = []) => ({ kind: "SUMMARY" as const, text, context_ids: [], evidence_refs: refs });
   const askedPrice = PRICE.test(opts.message ?? "");
-  const sections = p.request.kind === "UNSUPPORTED"
+  const r = p.request, choices = (sym: string) => TFS.filter((t) => { const i = instrumentOf(sym); return i && supports(i, t); }).map((t) => TF_LABEL[t]).join(", ");
+  const sections = r.kind === "CLARIFY" ? [sec(`Untuk aset yang mana: ${r.instruments.join(", ")}? Sebutkan satu, misalnya "${r.instruments[0]}".`)]
+    : r.kind === "UNSUPPORTED" && r.badTf ? [sec(`Interval ${r.badTf} belum didukung. ${r.instruments.length ? r.instruments.map((x) => `Pilihan untuk ${x}: ${choices(x)}.`).join(" ") : "Pilihan: 15 menit, 1 jam, 4 jam, atau harian."}`)]
+    : r.kind === "UNSUPPORTED"
     ? [sec(/^(?:IHSG|IDX|BEI|BBCA|BBRI|BMRI|TLKM|ASII|SAHAM INDONESIA)$/.test(p.request.asked ?? "")
       ? `Harga dan analisis teknikal ${p.request.asked} belum tersedia karena aplikasi ini belum punya feed harga saham Indonesia yang berizin. Berita atau pengumuman terbarunya tetap bisa ditanyakan.`
       : `${p.request.asked} tidak ada di watchlist MVP (${WATCHLIST.map((i) => i.symbol).join(", ")}), jadi harga dan skenarionya tidak tersedia.`)]
@@ -124,22 +155,34 @@ export function marketOutcome(state: LearningState, p: MarketPayload, opts: { me
   const rows = [...p.analyses, ...(p.active?.crypto ?? []), ...(p.active?.fx_metal ?? [])];
   return { status: "COMPLETED", next, content: { mode: "QUESTION", assessment: null, sections, follow_up: null,
     evidence_refs: p.analyses.map((a) => `market:${a.snapshot_id}`),
-    uncertainties: [...(p.request.kind === "UNSUPPORTED" ? [] : [DISCLAIMER]), ...(rows.some((a) => a.mock) ? ["Data DEMO tiruan, bukan harga market nyata."] : []),
+    uncertainties: [...(["UNSUPPORTED", "CLARIFY"].includes(r.kind) ? [] : [DISCLAIMER]), ...(rows.some((a) => a.mock) ? ["Data DEMO tiruan, bukan harga market nyata."] : []),
       ...(rows.some((a) => a.replay) ? ["Data REPLAY: rekaman respons provider yang diputar ulang dengan timestamp asli, bukan kondisi saat ini."] : [])] } };
 }
 
-/** Top asset per comparable group in plain words; the full list with metrics and reasons is the card. */
+/**
+ * Technical activity in plain words, H1 only, each group by its own measure (crypto: relative quote volume; forex/metals:
+ * 24h move in ATR). Groups are never merged into one ranking; a lone eligible asset is described, not called the winner;
+ * ineligible data (stale, faulty, too few candles) is never ranked. Activity is not buying demand or money flow.
+ */
 export function activeText(x: NonNullable<MarketPayload["active"]>) {
-  const c = x.crypto.find((a) => a.relative_volume !== null), fx = x.fx_metal.find((a) => a.move_atr !== null);
-  const all = [...x.crypto, ...x.fx_metal], replay = all.find((a) => a.replay)?.replay, unranked = all.filter((a) => a.relative_volume === null && a.move_atr === null).length;
-  const parts = [c ? `${c.instrument} paling aktif di crypto (volume 24 jam ${c.relative_volume!.toFixed(2)}× rata-rata hari sebelumnya)` : "crypto belum bisa diperingkat",
-    fx ? `${fx.instrument} paling banyak bergerak di forex/metals (${fx.move_atr!.toFixed(2)}× ATR dalam 24 jam)` : "forex/metals belum bisa diperingkat"];
-  return `${replay ? `Menurut rekaman REPLAY ${hm(replay)} (bukan kondisi saat ini), dari` : "Dari"} ${all.length} aset dalam cakupan, ${parts.join("; ")}.${unranked ? ` ${unranked} aset belum bisa diperingkat; alasannya ada di daftar.` : ""}`;
+  const all = [...x.crypto, ...x.fx_metal], replay = all.find((a) => a.replay)?.replay;
+  const names = all.map((a) => a.instrument).join(", ");
+  const head = `${replay ? `Menurut rekaman REPLAY ${hm(replay)} (bukan kondisi saat ini), aktivitas` : all.some((a) => a.mock) ? "Dengan data DEMO, aktivitas" : "Aktivitas"} teknikal 1 jam untuk ${names}; ini ukuran gerak/volume, bukan permintaan beli atau arus dana.`;
+  const group = (rows: Activity[], metric: (a: Activity) => number | null, said: (a: Activity) => string, name: string) => {
+    const ok = rows.filter((a) => metric(a) !== null).sort((p, q) => metric(q)! - metric(p)!), out = rows.filter((a) => metric(a) === null);
+    const rest = out.length ? ` ${out.map((a) => a.instrument).join(" dan ")} belum bisa dinilai karena datanya belum memadai.` : "";
+    if (!ok.length) return rows.length ? `Di ${name}, belum bisa ditentukan.${rest}` : "";
+    if (ok.length === 1) return `${ok[0].instrument} ${said(ok[0])}.${rest}`;
+    return `Di ${name}, ${ok[0].instrument} lebih aktif (${said(ok[0])}) dibanding ${ok.slice(1).map((a) => `${a.instrument} (${said(a)})`).join(", ")}.${rest}`;
+  };
+  if (!all.some((a) => a.relative_volume !== null || a.move_atr !== null)) return `${head} Belum bisa menentukan aset yang paling aktif karena datanya belum cukup.`;
+  return [head, group(x.crypto, (a) => a.relative_volume, (a) => `volume 24 jamnya ${a.relative_volume!.toFixed(2)}× rata-rata hari sebelumnya`, "crypto"),
+    group(x.fx_metal, (a) => a.move_atr, (a) => `bergerak ${a.move_atr!.toFixed(2)}× ATR dalam 24 jam`, "forex/metals")].filter(Boolean).join(" ");
 }
 
 // ---------- optional AI explanation ----------
 
-export const MARKET_PROMPT_VERSION = "market-s2"; // s2: qualitative only, levels stay in the server card (review c3f9c91)
+export const MARKET_PROMPT_VERSION = "market-s3"; // s3: + Custom Rules style/length lines; s2 rules (qualitative only, levels in the card) kept
 const SYSTEM = `Kamu mentor belajar trading. Jelaskan dalam bahasa Indonesia, maksimal 120 kata, MENGAPA aturan server menghasilkan hasil di DATA.
 Jangan menulis angka apa pun: harga, entry, SL, TP, RR, nilai indikator, waktu, persentase atau probabilitas. Level persis sudah ditampilkan di kartu; cukup rujuk "lihat kartu". Nama indikator (EMA20, EMA50, ATR14) dan timeframe (M15, H1) boleh.
 Arah hanya "side" instrumen itu pada DATA. Saat membandingkan, sebut nama instrumen di setiap kalimat yang menyebut arah, dan jangan menukar arah antarinstrumen. Bila side WAIT jangan menyarankan buy/sell.
@@ -147,8 +190,8 @@ Tulis JSON sesuai schema: turn_intent "NEW_QUESTION", assessment null, follow_up
 Ini contoh belajar, bukan sinyal atau saran. Jangan mengklaim membaca widget TradingView, harga live, atau berita. Bila status bukan FRESH, sebutkan keterbatasannya.`;
 
 const NO_DIGITS = (t: string) => t.replace(/\d+(?:[.,:]\d+)*/g, "[lihat kartu]");
-export function buildMarketPrompt(message: string, p: MarketPayload) {
-  return { system: SYSTEM, input: JSON.stringify({ DATA: { user_message: message, rules: p.rules, snapshots: p.analyses.map((a) => ({ ref: `market:${a.snapshot_id}`,
+export function buildMarketPrompt(message: string, p: MarketPayload, prefs?: Pick<Preferences, "explanation_style" | "response_length">) {
+  return { system: prefs ? `${SYSTEM}\nPREFERENSI GAYA (tidak mengubah aturan di atas):\n${styleLengthLines(prefs)}` : SYSTEM, input: JSON.stringify({ DATA: { user_message: message, rules: p.rules, snapshots: p.analyses.map((a) => ({ ref: `market:${a.snapshot_id}`,
     instrument: a.instrument, name: instrumentOf(a.instrument)?.name ?? a.instrument, timeframe: a.timeframe, source: sourceLine(a), status: a.status, status_reason: NO_DIGITS(a.status_reason),
     trend: a.trend, has_support: Boolean(a.support), has_resistance: Boolean(a.resistance), side: a.scenario.side,
     reasons: a.scenario.reasons.map(NO_DIGITS), invalidation: a.scenario.invalidation.map(NO_DIGITS) })) } }) };

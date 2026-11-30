@@ -97,6 +97,8 @@ describe("market provider limits", () => {
   });
   it("cache accepts only public provider keys", async () => {
     await asApp("insert into mentor_market_cache values ('binance:BTCUSDT:H1','{}',now(),now())");
+    for (const k of ["binance:BTCUSDT:D1", "twelvedata:XAU/USD:H4", "binance:BTCUSDT:M15"]) await asApp(`insert into mentor_market_cache values ('${k}','{}',now(),now())`);
+    await expect(asApp("insert into mentor_market_cache values ('binance:BTCUSDT:W1','{}',now(),now())")).rejects.toThrow(/check constraint/);
     await expect(asApp("insert into mentor_market_cache values ('user:123:H1','{}',now(),now())")).rejects.toThrow(/check constraint/);
   });
 });

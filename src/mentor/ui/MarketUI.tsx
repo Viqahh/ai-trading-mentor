@@ -26,22 +26,22 @@ export function MarketCard({ a }: { a: Analysis }) {
       </div>
       <p className="small muted">{a.venue} · {a.currency}{a.status !== "FRESH" ? ` · ${a.status_reason}` : ""}</p>
       {/* Price data and a scenario are separate answers: a valid price can be shown while the scenario stays WAIT. */}
-      <p className="small"><strong>Data harga:</strong> {a.quote ? "tersedia" : "tidak tersedia"} · <strong>Skenario:</strong> {s.side === "WAIT" ? "belum tersedia (WAIT)" : `tersedia (${s.side})`}</p>
+      <p className="small"><strong>Data harga:</strong> {a.quote ? "tersedia" : "tidak tersedia"} · <strong>Skenario:</strong> {s.side === "WAIT" ? "belum memenuhi syarat (WAIT)" : `tersedia (${s.side})`}</p>
       {a.quote && <p className="market-price">{n(a.quote.price, d)} <span className="small muted">{PRICE[a.quote.price_type]} · {utc(a.quote.market_time)}</span></p>}
       {a.quote?.bid !== null && a.quote?.bid !== undefined && <p className="small muted">Bid {n(a.quote.bid, d)} · Ask {n(a.quote.ask, d)} · Mid {n(a.quote.mid, d)}</p>}
       <div className={`scenario side-${s.side.toLowerCase()}`}>
-        <p><strong>{s.side === "WAIT" ? "WAIT · belum ada skenario" : `Skenario edukatif ${s.side}`}</strong>{expired && <span className="chip small warn"> kedaluwarsa</span>}</p>
+        {s.side !== "WAIT" && <p><strong>Skenario edukatif {s.side}</strong>{expired && <span className="chip small warn"> kedaluwarsa</span>}</p>}
         {s.side !== "WAIT" && <dl className="levels">
           <div><dt>Entry</dt><dd>{n(s.entry, d)}</dd></div><div><dt>SL</dt><dd>{n(s.sl, d)}</dd></div>
           <div><dt>TP</dt><dd>{n(s.tp, d)}</dd></div><div><dt>RR</dt><dd>{n(s.rr, 2)}</dd></div>
         </dl>}
-        <ul className="small">{s.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         {s.side !== "WAIT" && <p className="small"><strong>Batal bila:</strong> {s.invalidation.join(" ")}</p>}
         <p className="small muted">Candle tertutup terakhir {utc(a.last_closed_at)}{s.valid_until && s.side !== "WAIT" ? ` · berlaku sampai ${utc(s.valid_until)}` : ""} · diambil {utc(a.fetched_at)}</p>
       </div>
       <details>
         <summary>Detail perhitungan</summary>
         <ul className="small">
+          {s.reasons.map((r) => <li key={r}>{r}</li>)}
           {a.indicators ? <>
             <li>EMA20 {n(a.indicators.ema20, d)} · EMA50 {n(a.indicators.ema50, d)} (5 candle lalu {n(a.indicators.ema50_prev, d)}) · ATR14 {n(a.indicators.atr14, d)}</li>
             <li>Close {n(a.close, d)} · tren {a.trend === "UP" ? "naik" : a.trend === "DOWN" ? "turun" : "belum jelas"}</li>

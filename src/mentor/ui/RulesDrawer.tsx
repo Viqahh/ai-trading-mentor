@@ -90,6 +90,8 @@ export default function RulesDrawer({ open, prefs, onClose, onSaved, save }: Pro
       >
         <h2 id="rules-title">Preferensi Mentor</h2>
         <p className="muted small">Mengatur cara mentor mengajar. Aturan dasar (tanpa signal, ketidakpastian tetap disebut) selalu berlaku.</p>
+        {/* D-101: say exactly where each preference applies; nothing here changes numbers, scenario decisions, sources or label confirmation. */}
+        <p className="muted small" data-testid="rules-scope">Jawaban selalu berbahasa Indonesia. Gaya dan panjang dipakai pada penjelasan konsep dan gambar, serta menentukan seberapa rinci ringkasan market (angka dan keputusan skenario tetap dari hitungan server). Instruksi tambahan hanya dipakai pada penjelasan konsep dan gambar. Jawaban berita memakai format ringkas tetap.</p>
 
         <fieldset aria-describedby="level-help">
           <legend>Tingkat materi</legend>

@@ -64,7 +64,8 @@ describe("market turns in runTurn", () => {
     const honest = vi.fn<Provider>(async () => ({ text: draftWith("SL ada di bawah support swing dengan buffer ATR14; levelnya di kartu.", ref), inputTokens: 1, outputTokens: 1 }));
     const ok = await runTurn(fakeDb(), owner, conversation, ask("SL TP-nya berapa dan kenapa?"), deps(honest));
     expect(ok.content!.sections.some((s) => s.kind === "INTERPRETATION" && s.text.includes("buffer ATR14"))).toBe(true);
-    expect(ok.content!.sections.some((s) => s.kind === "SCENARIO" && s.text.includes(`SL ${sl.toFixed(2)}`))).toBe(true); // numbers: server text only
+    expect(ok.content!.sections[0].text).toMatch(/entry, SL, dan TP ada di kartu/); // plain server summary first (D-101)
+    expect(ok.market!.analyses[0].scenario.sl).toBe(sl); // numbers: the server card only
     expect(ok.prompt_versions?.market).toBe("market-s2");
   });
 

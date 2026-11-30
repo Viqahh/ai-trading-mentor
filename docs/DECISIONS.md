@@ -1,3 +1,13 @@
+> **D-101 penyampaian jawaban ringkas, 30 November 2026 — lokal.**
+> - **Market:** jawaban kini satu ringkasan deterministik dalam bahasa awam: tren, apakah skenario memenuhi syarat, dan alasan utama (kode `WaitCode`). Angka dan level hanya ada di kartu. Alasan teknis dan level setup yang ditolak dipindah ke "Detail perhitungan". Pertanyaan harga dibuka dengan harga dan waktunya. Data replay disebut "rekaman, bukan kondisi saat ini". Aturan `mkt-rules-2` tidak berubah, dan tidak ada panggilan model baru.
+> - **Preferensi:**
+>   - Panjang "standard" menambah satu kalimat tentang langkah berikutnya.
+>   - Gaya "technical" atau panjang "detailed" menambah satu kalimat alasan teknis.
+>   - Preferensi tidak pernah mengubah angka atau keputusan skenario.
+>   - Instruksi tambahan dan bahasa (hanya Indonesia) tidak berlaku untuk market. Drawer Custom Rules kini menyatakan cakupan ini.
+> - **Konsep/gambar:** prompt diubah ke `ta2-p15`/`ta3-p20`. Default ringkas menjadi 1–3 kalimat pendek, dan `follow_up` null kecuali di Guide/Practice atau bila klarifikasi benar-benar diperlukan. Alur konfirmasi label dan validator tidak berubah.
+> - **Berita:** `news-s9` sudah sesuai (langsung ke inti, sitasi di dekat klaim, provenance di "Sumber & detail", `follow_up` null, aturan "ramai"), jadi tidak diubah. Preferensi gaya tidak dipakai di jalur berita.
+
 > **D-99 koreksi review `0ac5b4c`, 30 November 2026.** Jendela weekend global (Jumat 20:00 → Senin 00:00 UTC) dihapus karena tidak didukung jadwal sesi provider atau instrumen yang diverifikasi; repro Minggu 23:00 yang hilang lolos tanpa isu. Kini setiap gap dilaporkan sebagai "belum terverifikasi" dan memblokir skenario serta peringkat. Keterbatasannya: belum ada jadwal sesi terverifikasi untuk Twelve Data maupun instrumen forex/metals, jadi window H1 (120 candle ≈ 5 hari) yang melintasi weekend akan WAIT sampai jadwal per provider/instrumen ditambahkan dari dokumentasi resmi beserta tesnya. Crypto (Binance 24/7) tidak terdampak bila datanya kontinu.
 
 > **D-99 koreksi review `c3f9c91`, 30 November 2026.** Empat blocker diperbaiki tanpa fitur baru; admin JWT/ACL tidak diubah.

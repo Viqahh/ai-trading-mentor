@@ -1,3 +1,9 @@
+> **D-101 penyampaian ringkas, 30 November 2026 — lokal, menunggu UAT owner.**
+> - Market, konsep dan gambar diperbarui sesuai D-101; berita dan aturan analisis tidak diubah.
+> - Tes terdampak: unit 498, termasuk 6 tes gaya/rutinitas/preferensi baru pada replay nyata. UI: kartu, panel, shortcut, saran upload, dan Custom Rules, 7 tes.
+> - Typecheck dan lint berkas berubah lulus.
+> - Belum terbukti: perilaku model nyata untuk prompt `ta2-p15`/`ta3-p20` (hanya provider mock).
+
 > **Batas MVP Market (D-99), 30 November 2026 — build final `fdfd725` PASS. Lokal, BUKAN live, belum deploy.** Build, 6 trace, dan audit secret (8 nilai, 1050 file, nihil) lulus. Fixture replay tidak masuk trace.
 > - **Diuji dengan data nyata** (smoke lokal terbatas: 6 HTTP Twelve Data + 2 HTTP Binance, lalu replay rekamannya): XAU/USD H1, EUR/USD H1 (Twelve Data Basic) dan BTC/USDT H1 (Binance). Harga, candle, timestamp, freshness, label sumber, kartu, chat, dan panel sudah diperiksa.
 > - **Belum tersedia:** XAG/USD. Paket Twelve Data saat ini menolaknya ("available starting with the Grow or Venture plan"), sehingga tampil UNSUPPORTED.

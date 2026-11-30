@@ -1,4 +1,5 @@
 import { TutorDraft, type LearningState } from "../contracts/turn";
+import type { Preferences } from "../contracts/preferences";
 import type { Outcome } from "../core/state";
 import { activity, analyze, rankActivity, RULES, type Activity, type Analysis } from "./analysis";
 import { getSnapshot, instrumentOf, replayClock, WATCHLIST, type MarketDeps, type Tf } from "./data";
@@ -65,45 +66,72 @@ export async function marketPayload(req: MarketRequest, deps: MarketDeps): Promi
 }
 
 const f = (x: number | null | undefined, d: number) => (x === null || x === undefined ? "–" : x.toFixed(d));
-const PRICE_TYPE = { LAST_TRADE: "harga transaksi terakhir", PROVIDER_LAST: "harga terakhir agregat provider (bukan bid/ask)" };
 export const sourceLine = (a: Analysis) => `${a.replay ? `REPLAY rekaman ${a.replay.slice(0, 16).replace("T", " ")} UTC · ` : ""}${a.mock ? "DEMO data tiruan · " : ""}${a.venue}`;
-function viewText(a: Analysis) {
-  const d = a.digits, q = a.quote, hm = (t: string | null) => (t ? `${t.slice(0, 16).replace("T", " ")} UTC` : "–");
-  const price = q ? `${a.instrument} ${f(q.price, d)} ${a.currency} (${PRICE_TYPE[q.price_type]}, ${hm(q.market_time)}; ${sourceLine(a)})` : `${a.instrument}: harga belum tersedia (${sourceLine(a)})`;
-  const state = a.status === "FRESH" ? "" : ` Status data: ${a.status} — ${a.status_reason}`;
-  const tr = a.trend && a.indicators ? ` Pada ${a.timeframe}, tren ${a.trend === "UP" ? "naik" : a.trend === "DOWN" ? "turun" : "belum jelas"} (EMA20 ${f(a.indicators.ema20, d)}, EMA50 ${f(a.indicators.ema50, d)}, ATR14 ${f(a.indicators.atr14, d)}; candle tertutup ${hm(a.last_closed_at)}).` : "";
-  const s = a.scenario, sc = s.side === "WAIT" ? `Skenario ${a.timeframe}: WAIT. ${s.reasons[0]}`
-    : `Skenario edukatif ${s.side} ${a.timeframe}: entry ${f(s.entry, d)}, SL ${f(s.sl, d)}, TP ${f(s.tp, d)}, RR ${f(s.rr, 2)}; berlaku sampai ${hm(s.valid_until)}.`;
-  return { price: `${price}.${state}${tr}`, scenario: sc };
-}
-const DISCLAIMER = "Skenario dihitung server dari aturan tetap pada candle tertutup; ini contoh belajar, bukan sinyal, rekomendasi, atau jaminan hasil. Tidak ada order, koneksi broker, atau ukuran posisi.";
+const hm = (t: string | null | undefined) => (t ? `${t.slice(0, 16).replace("T", " ")} UTC` : "–");
+const PRICE = /\b(?:harga|berapa|price|quote)\b/i;
+const DATA_TEXT: Partial<Record<string, string>> = { DELAYED: "datanya sedang tertunda", STALE: "datanya sudah terlalu lama", CLOSED: "market sedang tutup menurut provider" };
+const firstSentence = (t: string) => t.split(/(?<=\.)\s+/)[0];
 
-/** The deterministic answer: the card carries every number, the text repeats them from the same analysis. */
-export function marketOutcome(state: LearningState, p: MarketPayload): Outcome {
-  const sec = (kind: "SUMMARY" | "SCENARIO" | "INVALIDATION" | "OBSERVATION", text: string, refs: string[] = []) => ({ kind, text, context_ids: [], evidence_refs: refs });
+/**
+ * Plain-language summary of one analysis, 1–3 short sentences, deterministic (no model). It says what the result means;
+ * the card carries the price/levels and "Detail perhitungan" the technical record. Preferences only change how much is
+ * said (length) and whether the technical reason is quoted (style); never a number or the scenario decision.
+ */
+export function plainSummary(a: Analysis, opts: { askedPrice?: boolean; prefs?: Pick<Preferences, "explanation_style" | "response_length"> } = {}) {
+  const s = a.scenario, d = a.digits, q = a.quote, up = a.trend === "UP";
+  const who = `${a.replay ? `Menurut rekaman REPLAY ${hm(a.replay)} (bukan kondisi saat ini), ` : a.mock ? "Dengan data DEMO, " : ""}${a.instrument} ${a.timeframe}`;
+  const price = q ? `Harga terakhir ${a.instrument} ${f(q.price, d)} ${a.currency} (${q.price_type === "LAST_TRADE" ? "transaksi terakhir" : "agregat provider"}, ${hm(q.market_time)}${a.replay ? ", rekaman REPLAY" : a.mock ? ", DEMO" : ""}).`
+    : `Harga ${a.instrument} belum tersedia.`;
+  const trend = a.trend === "UP" ? "cenderung naik" : a.trend === "DOWN" ? "cenderung turun" : null;
+  const area = up ? "support" : "resistance", target = up ? "resistance" : "support";
+  const why: Record<string, string> = {
+    NO_ANCHOR: `belum ada area ${area} yang terkonfirmasi di dekat harga`, FAR: `harga masih terlalu jauh dari area ${area}`,
+    NO_TARGET: `belum ada area ${target} yang jelas sebagai target`, GEOMETRY: "level setup-nya tidak valid setelah dibulatkan",
+    LOW_RR: "potensi hasilnya belum sebanding dengan risikonya", MOVED: "harga sudah bergerak terlalu jauh dari titik masuk setup",
+    EXPIRED: "setup sebelumnya sudah kedaluwarsa", FEW_CANDLES: "candle yang tersedia belum cukup",
+    LOW_RANGE: "beberapa candle terakhir bergerak sangat sempit, jadi volatilitasnya belum bisa diukur dengan andal",
+    DATA: DATA_TEXT[a.status] ?? (a.status === "FRESH" ? "ada masalah kualitas data (lihat detail di kartu)" : `datanya belum tersedia: ${a.status_reason}`),
+  };
+  const verdict = s.side !== "WAIT"
+    ? `${who} ${trend} dan harga dekat area ${area}, jadi ada skenario ${s.side} edukatif yang memenuhi syarat; entry, SL, dan TP ada di kartu.`
+    : s.code === "NO_TREND" ? `${who} arahnya belum jelas, jadi belum ada skenario yang memenuhi syarat.`
+    : s.code && trend && !["DATA", "FEW_CANDLES", "LOW_RANGE"].includes(s.code) ? `${who} ${trend}, tetapi ${why[s.code]}, jadi belum ada skenario yang memenuhi syarat.`
+    : `${who} belum punya skenario: ${s.code ? why[s.code] : firstSentence(s.reasons[0] ?? a.status_reason).replace(/\.$/, "")}.`;
+  const out = opts.askedPrice ? [price, verdict] : [verdict];
+  const len = opts.prefs?.response_length ?? "concise", technical = opts.prefs?.explanation_style === "technical";
+  if (len !== "concise") out.push(s.side !== "WAIT" ? `Skenario batal bila harga menembus area ${area} atau bergerak terlalu jauh sebelum entry.`
+    : `Hasil dihitung ulang setelah candle ${a.timeframe} berikutnya tutup.`);
+  if ((technical || len === "detailed") && s.reasons[0]) out.push(`Detail teknis: ${firstSentence(s.reasons[0])}`);
+  return out.join(" ");
+}
+const DISCLAIMER = "Contoh belajar dari aturan tetap pada candle tertutup, bukan sinyal atau rekomendasi.";
+
+/** The deterministic answer: a short plain summary per instrument; numbers and levels live on the card. */
+export function marketOutcome(state: LearningState, p: MarketPayload, opts: { message?: string; prefs?: Pick<Preferences, "explanation_style" | "response_length"> } = {}): Outcome {
+  const sec = (text: string, refs: string[] = []) => ({ kind: "SUMMARY" as const, text, context_ids: [], evidence_refs: refs });
+  const askedPrice = PRICE.test(opts.message ?? "");
   const sections = p.request.kind === "UNSUPPORTED"
-    ? [sec("SUMMARY", /^(?:IHSG|IDX|BEI|BBCA|BBRI|BMRI|TLKM|ASII|SAHAM INDONESIA)$/.test(p.request.asked ?? "")
-      ? `Harga dan analisis teknikal ${p.request.asked} belum tersedia: aplikasi ini belum punya feed harga saham Indonesia yang berizin dan bertimestamp, dan IHSG/saham BEI tidak termasuk watchlist MVP. Kamu tetap bisa menanyakan berita atau pengumuman terbarunya.`
-      : `${p.request.asked} tidak ada di watchlist MVP (${WATCHLIST.map((i) => i.symbol).join(", ")}), jadi harga dan skenarionya tidak tersedia. Berita atau screenshot bukan pengganti feed harga.`)]
-    : p.active ? [sec("SUMMARY", activeText(p.active))]
-    : p.analyses.flatMap((a) => { const t = viewText(a), r = [`market:${a.snapshot_id}`];
-      return [sec("SUMMARY", t.price, r), sec("SCENARIO", t.scenario, r), ...(a.scenario.side !== "WAIT" ? [sec("INVALIDATION", `Batal bila: ${a.scenario.invalidation.join(" ")}`, r)] : [])]; });
+    ? [sec(/^(?:IHSG|IDX|BEI|BBCA|BBRI|BMRI|TLKM|ASII|SAHAM INDONESIA)$/.test(p.request.asked ?? "")
+      ? `Harga dan analisis teknikal ${p.request.asked} belum tersedia karena aplikasi ini belum punya feed harga saham Indonesia yang berizin. Berita atau pengumuman terbarunya tetap bisa ditanyakan.`
+      : `${p.request.asked} tidak ada di watchlist MVP (${WATCHLIST.map((i) => i.symbol).join(", ")}), jadi harga dan skenarionya tidak tersedia.`)]
+    : p.active ? [sec(activeText(p.active))]
+    : p.analyses.map((a) => sec(plainSummary(a, { askedPrice, prefs: opts.prefs }), [`market:${a.snapshot_id}`]));
   const next: LearningState = state.pending ? { mode: "QUESTION", learning_state: "READY", pending: null,
     suspended_pending: state.pending.kind === "METADATA" || state.pending.kind === "CLARIFICATION" ? state.suspended_pending : state.pending } : state;
-  const replay = p.analyses.some((a) => a.replay) || [...(p.active?.crypto ?? []), ...(p.active?.fx_metal ?? [])].some((a) => a.replay);
-  const mock = p.analyses.some((a) => a.mock) || [...(p.active?.crypto ?? []), ...(p.active?.fx_metal ?? [])].some((a) => a.mock);
+  const rows = [...p.analyses, ...(p.active?.crypto ?? []), ...(p.active?.fx_metal ?? [])];
   return { status: "COMPLETED", next, content: { mode: "QUESTION", assessment: null, sections, follow_up: null,
     evidence_refs: p.analyses.map((a) => `market:${a.snapshot_id}`),
-    uncertainties: [...(p.request.kind === "UNSUPPORTED" ? [] : [DISCLAIMER]), ...(mock ? ["Data DEMO tiruan untuk uji lokal, bukan harga market nyata."] : []),
-      ...(replay ? ["Data REPLAY: respons provider nyata yang direkam lalu diputar ulang offline dengan timestamp asli; bukan harga saat ini."] : []),
-      "Widget TradingView hanya tampilan; mentor tidak membacanya."] } };
+    uncertainties: [...(p.request.kind === "UNSUPPORTED" ? [] : [DISCLAIMER]), ...(rows.some((a) => a.mock) ? ["Data DEMO tiruan, bukan harga market nyata."] : []),
+      ...(rows.some((a) => a.replay) ? ["Data REPLAY: rekaman respons provider yang diputar ulang dengan timestamp asli, bukan kondisi saat ini."] : [])] } };
 }
 
+/** Top asset per comparable group in plain words; the full list with metrics and reasons is the card. */
 export function activeText(x: NonNullable<MarketPayload["active"]>) {
-  const c = x.crypto.filter((a) => a.relative_volume !== null), fx = x.fx_metal.filter((a) => a.move_atr !== null);
-  const cr = c.length ? `Crypto (Binance, volume relatif 24 jam vs rata-rata hari sebelumnya): ${c.map((a) => `${a.instrument} ${a.relative_volume!.toFixed(2)}×`).join(", ")}.` : "Crypto: data volume belum cukup.";
-  const fr = fx.length ? `Forex/metals (gerak 24 jam dibagi ATR14 H1; tanpa volume karena tidak ada volume terpusat): ${fx.map((a) => `${a.instrument} ${a.move_atr!.toFixed(2)} ATR`).join(", ")}.` : "Forex/metals: data belum cukup.";
-  return `Peringkat hanya dari 7 aset watchlist, per kelompok, bukan pemindaian seluruh pasar. ${cr} ${fr} "Ramai diberitakan" adalah kategori terpisah dari pencarian berita.`;
+  const c = x.crypto.find((a) => a.relative_volume !== null), fx = x.fx_metal.find((a) => a.move_atr !== null);
+  const all = [...x.crypto, ...x.fx_metal], replay = all.find((a) => a.replay)?.replay, unranked = all.filter((a) => a.relative_volume === null && a.move_atr === null).length;
+  const parts = [c ? `${c.instrument} paling aktif di crypto (volume 24 jam ${c.relative_volume!.toFixed(2)}× rata-rata hari sebelumnya)` : "crypto belum bisa diperingkat",
+    fx ? `${fx.instrument} paling banyak bergerak di forex/metals (${fx.move_atr!.toFixed(2)}× ATR dalam 24 jam)` : "forex/metals belum bisa diperingkat"];
+  return `${replay ? `Menurut rekaman REPLAY ${hm(replay)} (bukan kondisi saat ini), dari` : "Dari"} 7 aset watchlist, ${parts.join("; ")}.${unranked ? ` ${unranked} aset belum bisa diperingkat; alasannya ada di daftar.` : ""}`;
 }
 
 // ---------- optional AI explanation ----------

@@ -266,6 +266,9 @@ it('learning level saves with Custom Rules, survives reload, and does not call t
   });
   for(const [value,label] of [['intermediate','Intermediate — Menengah'],['expert','Expert — Lanjutan'],['beginner','Beginner — Pemula']] as const){
     await page.getByRole('button',{name:'Custom Rules',exact:true}).click();
+    // D-101: the drawer states where each preference applies; it never claims free-form rules on market numbers or news
+    await browserExpect(page.getByTestId('rules-scope')).toContainText('angka dan keputusan skenario tetap dari hitungan server');
+    await browserExpect(page.getByTestId('rules-scope')).toContainText('Instruksi tambahan hanya dipakai pada penjelasan konsep dan gambar');
     await page.getByRole('radio',{name:label,exact:true}).check();
     await page.getByRole('textbox',{name:'Instruksi tambahan (opsional)'}).fill('Gunakan analogi dan contoh crypto.');
     await page.getByRole('button',{name:'Simpan',exact:true}).click();

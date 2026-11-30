@@ -48,8 +48,10 @@ export function rrOf(entry: number, sl: number, tp: number, d: number): number {
 export const geometryOk = (side: "BUY" | "SELL", entry: number, sl: number, tp: number) =>
   side === "BUY" ? sl < entry && entry < tp : tp < entry && entry < sl;
 
+/** Why there is no scenario, for the plain-language summary (the wording of `reasons` stays the technical record). */
+export type WaitCode = "DATA" | "FEW_CANDLES" | "LOW_RANGE" | "NO_TREND" | "NO_ANCHOR" | "FAR" | "NO_TARGET" | "GEOMETRY" | "LOW_RR" | "EXPIRED" | "MOVED";
 export type Scenario = { side: "BUY" | "SELL" | "WAIT"; entry: number | null; sl: number | null; tp: number | null; rr: number | null;
-  reasons: string[]; invalidation: string[]; valid_until: string | null };
+  reasons: string[]; invalidation: string[]; valid_until: string | null; /** absent on envelopes stored before it existed */ code?: WaitCode };
 export type Analysis = {
   snapshot_id: string; instrument: string; group: MarketSnapshot["group"]; timeframe: Tf; provider: string; venue: string; currency: string; digits: number;
   status: MarketSnapshot["status"]; status_reason: string; issues: string[]; mock: boolean; replay: string | null; fetched_at: string; last_closed_at: string | null;
@@ -59,18 +61,18 @@ export type Analysis = {
 };
 
 const fmt = (x: number, d: number) => x.toFixed(d);
-const wait = (reasons: string[], invalidation: string[] = []): Scenario => ({ side: "WAIT", entry: null, sl: null, tp: null, rr: null, reasons, invalidation, valid_until: null });
+const wait = (reasons: string[], code: WaitCode, invalidation: string[] = []): Scenario => ({ side: "WAIT", entry: null, sl: null, tp: null, rr: null, reasons, invalidation, valid_until: null, code });
 
 /** Every number here comes from the snapshot's closed candles and its quote; the levels are rounded before RR and geometry. */
 export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
   const d = s.digits, c = s.candles, base = { snapshot_id: s.snapshot_id, instrument: s.instrument, group: s.group, timeframe: s.timeframe, provider: s.provider,
     venue: s.venue, currency: s.currency, digits: d, status: s.status, status_reason: s.status_reason, issues: s.issues, mock: s.mock, replay: s.replay ?? null, fetched_at: s.fetched_at,
     last_closed_at: s.last_closed_at, forming_dropped: s.forming_dropped, quote: s.quote, rules: RULES.version };
-  const none = (why: string) => ({ ...base, close: c.at(-1)?.c ?? null, indicators: null, trend: null, support: null, resistance: null, scenario: wait([why]) });
+  const none = (why: string, code: WaitCode) => ({ ...base, close: c.at(-1)?.c ?? null, indicators: null, trend: null, support: null, resistance: null, scenario: wait([why], code) });
   // Actionable only on FRESH data (closed candle within one interval and a valid quote ≤60 s) without any data issue.
-  if (s.status !== "FRESH") return none(`Tidak ada skenario: ${s.status_reason}`);
-  if (s.issues.length) return none(`Tidak ada skenario: kualitas data bermasalah (${s.issues[0]}).`);
-  if (c.length < RULES.minCandles) return none(`Tidak ada skenario: hanya ${c.length} candle tertutup, perlu minimal ${RULES.minCandles}.`);
+  if (s.status !== "FRESH") return none(`Tidak ada skenario: ${s.status_reason}`, "DATA");
+  if (s.issues.length) return none(`Tidak ada skenario: kualitas data bermasalah (${s.issues[0]}).`, "DATA");
+  if (c.length < RULES.minCandles) return none(`Tidak ada skenario: hanya ${c.length} candle tertutup, perlu minimal ${RULES.minCandles}.`, "FEW_CANDLES");
   // Low-range candles, from the payload itself (no calendar; the cause, e.g. a closed or thin market, is NOT verified). Twelve
   // Data sent near-flat gold bars over the weekend instead of gaps. They stay in the series and in EMA20/50 and the Wilder ATR14
   // (nothing dropped or excluded). Conservative hold: any of them among the last 15 candles → WAIT with the reason, and a
@@ -80,7 +82,7 @@ export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
   const isLow = (i: number) => ranges[i] < RULES.lowRange * median, lowCount = ranges.filter((_, i) => isLow(i)).length;
   const lowNote = lowCount ? `Jendela memuat ${lowCount} candle berentang rendah (di bawah ${RULES.lowRange * 100}% rentang median; heuristik konservatif, penyebabnya belum diverifikasi). Candle itu tetap di seri dan ikut dihitung di EMA dan ATR14 (Wilder); swing pada candle itu tidak dipakai untuk level.` : null;
   const atrLow = c.slice(-(RULES.atr + 1)).map((_, k) => c.length - RULES.atr - 1 + k).filter(isLow).length;
-  if (atrLow) return none(`Tidak ada skenario: ${atrLow} dari ${RULES.atr + 1} candle terakhir berentang rendah, sehingga ATR14 mungkin belum mewakili volatilitas; skenario ditahan. ${lowNote}`);
+  if (atrLow) return none(`Tidak ada skenario: ${atrLow} dari ${RULES.atr + 1} candle terakhir berentang rendah, sehingga ATR14 mungkin belum mewakili volatilitas; skenario ditahan. ${lowNote}`, "LOW_RANGE");
   const closes = c.map((x) => x.c), e20 = ema(closes, RULES.emaFast), e50 = ema(closes, RULES.emaSlow), a = atr(c, RULES.atr)!;
   const ind = { ema20: e20.at(-1)!, ema50: e50.at(-1)!, ema50_prev: e50.at(-1 - RULES.slopeLookback)!, atr14: a };
   const C = closes.at(-1)!, last = c.length - 1;
@@ -92,7 +94,7 @@ export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
   const out = { ...base, close: C, indicators: ind, trend, support, resistance } as const;
   const note = (sc: Scenario): Scenario => (lowNote ? { ...sc, reasons: [...sc.reasons, lowNote] } : sc);
   const trendText = `EMA20 ${fmt(ind.ema20, d)} ${ind.ema20 > ind.ema50 ? "di atas" : "di bawah"} EMA50 ${fmt(ind.ema50, d)}`;
-  if (trend === "NEUTRAL") return { ...out, scenario: note(wait([`Tren tidak jelas: ${trendText}, close ${fmt(C, d)}, tetapi syarat arah dan kemiringan EMA50 tidak terpenuhi bersamaan.`])) };
+  if (trend === "NEUTRAL") return { ...out, scenario: note(wait([`Tren tidak jelas: ${trendText}, close ${fmt(C, d)}, tetapi syarat arah dan kemiringan EMA50 tidak terpenuhi bersamaan.`], "NO_TREND")) };
   const side = trend === "UP" ? "BUY" : "SELL";
   // BUY: close near the latest swing low below it (≤1.5 ATR), stop under it by 0.5 ATR, target = the latest swing high above
   // within the 60-candle window. SELL mirrors it. Missing swing, too far, RR < 1.5 or broken geometry → WAIT with the reason.
@@ -100,16 +102,16 @@ export function analyze(s: MarketSnapshot, now = Date.now()): Analysis {
   const target = side === "BUY" ? [...sw.highs].reverse().find((x) => recent(x, RULES.swingLookback) && x.price > C)
     : [...sw.lows].reverse().find((x) => recent(x, RULES.swingLookback) && x.price < C);
   const anchorName = side === "BUY" ? "support swing" : "resistance swing", targetName = side === "BUY" ? "resistance" : "support";
-  if (!anchor) return { ...out, scenario: note(wait([`Tren ${trend === "UP" ? "naik" : "turun"} (${trendText}), tetapi belum ada ${anchorName} terkonfirmasi dalam ${RULES.supportLookback} candle.`])) };
+  if (!anchor) return { ...out, scenario: note(wait([`Tren ${trend === "UP" ? "naik" : "turun"} (${trendText}), tetapi belum ada ${anchorName} terkonfirmasi dalam ${RULES.supportLookback} candle.`], "NO_ANCHOR")) };
   const dist = Math.abs(C - anchor.price);
-  if (dist > RULES.nearAtr * a) return { ...out, scenario: note(wait([`Tren ${trend === "UP" ? "naik" : "turun"}, tetapi close ${fmt(C, d)} berjarak ${fmt(dist, d)} dari ${anchorName} ${fmt(anchor.price, d)}, lebih dari ${RULES.nearAtr} × ATR14 (${fmt(RULES.nearAtr * a, d)}). Tunggu harga kembali dekat area.`])) };
-  if (!target) return { ...out, scenario: note(wait([`Tren ${trend === "UP" ? "naik" : "turun"} dan harga dekat ${anchorName}, tetapi tidak ada ${targetName} swing dalam ${RULES.swingLookback} candle sebagai target.`])) };
+  if (dist > RULES.nearAtr * a) return { ...out, scenario: note(wait([`Tren ${trend === "UP" ? "naik" : "turun"}, tetapi close ${fmt(C, d)} berjarak ${fmt(dist, d)} dari ${anchorName} ${fmt(anchor.price, d)}, lebih dari ${RULES.nearAtr} × ATR14 (${fmt(RULES.nearAtr * a, d)}). Tunggu harga kembali dekat area.`], "FAR")) };
+  if (!target) return { ...out, scenario: note(wait([`Tren ${trend === "UP" ? "naik" : "turun"} dan harga dekat ${anchorName}, tetapi tidak ada ${targetName} swing dalam ${RULES.swingLookback} candle sebagai target.`], "NO_TARGET")) };
   const entry = roundTo(C, d), buf = RULES.slBufferAtr * a;
   const sl = side === "BUY" ? roundTo(anchor.price - buf, d, "down") : roundTo(anchor.price + buf, d, "up");
   const tp = side === "BUY" ? roundTo(target.price, d, "down") : roundTo(target.price, d, "up");
-  if (!geometryOk(side, entry, sl, tp)) return { ...out, scenario: note(wait([`Level setelah pembulatan tidak valid (entry ${fmt(entry, d)}, SL ${fmt(sl, d)}, TP ${fmt(tp, d)}).`])) };
+  if (!geometryOk(side, entry, sl, tp)) return { ...out, scenario: note(wait([`Level setelah pembulatan tidak valid (entry ${fmt(entry, d)}, SL ${fmt(sl, d)}, TP ${fmt(tp, d)}).`], "GEOMETRY")) };
   const rr = rrOf(entry, sl, tp, d);
-  if (rr < RULES.minRr) return { ...out, scenario: note(wait([`Setup searah tren ada, tetapi RR ${rr.toFixed(2)} di bawah minimum ${RULES.minRr} (entry ${fmt(entry, d)}, SL ${fmt(sl, d)}, TP ${fmt(tp, d)}).`])) };
+  if (rr < RULES.minRr) return { ...out, scenario: note(wait([`Setup searah tren ada, tetapi RR ${rr.toFixed(2)} di bawah minimum ${RULES.minRr} (entry ${fmt(entry, d)}, SL ${fmt(sl, d)}, TP ${fmt(tp, d)}).`], "LOW_RR")) };
   const lastClose = Date.parse(s.last_closed_at!), until = lastClose + RULES.validCandles * TF_MS[s.timeframe];
   const invalidation = [
     `Candle ${s.timeframe} close ${side === "BUY" ? "di bawah" : "di atas"} ${anchorName} ${fmt(anchor.price, d)} sebelum entry.`,
@@ -136,7 +138,8 @@ export function cancelIfInvalid(x: Analysis, now = Date.now()): Analysis {
     : q !== undefined && (s.side === "BUY" ? q <= s.sl! || q >= s.tp! : q >= s.sl! || q <= s.tp!) ? `Skenario ${s.side} dibatalkan: quote ${fmt(q, d)} sudah melewati SL atau TP.`
     : q !== undefined && Math.abs(q - s.entry!) > drift ? `Skenario ${s.side} dibatalkan: quote ${fmt(q, d)} sudah lebih dari ${fmt(drift, d)} (${RULES.maxQuoteDriftAtr} × ATR14) dari entry ${fmt(s.entry!, d)}.`
     : null;
-  return why ? { ...x, scenario: { ...wait([why, ...s.reasons], s.invalidation), valid_until: s.valid_until } } : x;
+  const code: WaitCode = Date.parse(s.valid_until!) <= now ? "EXPIRED" : x.status !== "FRESH" || !x.quote ? "DATA" : "MOVED";
+  return why ? { ...x, scenario: { ...wait([why, ...s.reasons], code, s.invalidation), valid_until: s.valid_until } } : x;
 }
 
 // ---------- active assets (watchlist only, ranked inside comparable groups) ----------

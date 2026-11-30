@@ -461,7 +461,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       } else if (marketReq && !snapshot) {
         const found = await marketPayload(marketReq, deps.market!);
         market = found;
-        const base = marketOutcome(state, found);
+        // Style/length preferences shape the deterministic text only (no model call, no number or decision changes).
+        const base = marketOutcome(state, found, { message, prefs: await preferencesAt(db, userId, turn.preferences_revision) });
         outcome = base;
         if (marketExplain && provider && found.analyses.length) {
           marketPrompt = MARKET_PROMPT_VERSION;

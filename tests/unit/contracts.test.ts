@@ -108,7 +108,7 @@ describe("E04/E11 evidence split (D-61 Gate B review)", () => {
 describe("prompt ta2-p6 (ta2-p4 rules kept) concept and assessment rules", () => {
   const sys = buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "Apa itu leverage?", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system;
   it("RSI: average gains vs losses; oversold is not fast drop, cheap or reversal, and not a signal", () => {
-    expect(PROMPT_VERSION).toBe("ta2-p14");
+    expect(PROMPT_VERSION).toBe("ta2-p15");
     expect(sys).toMatch(/RSI membandingkan rata-rata kenaikan dengan rata-rata penurunan/);
     expect(sys).toMatch(/bukan otomatis berarti harga turun cepat, sudah murah, atau akan berbalik/);
     expect(sys).toMatch(/bukan sinyal beli\/jual/);
@@ -127,7 +127,7 @@ describe("prompt ta2-p6 (ta2-p4 rules kept) concept and assessment rules", () =>
   });
   it("definitions stay on the user's question; follow-up optional outside Guide/Practice", () => {
     expect(sys).toMatch(/Untuk pertanyaan definisi, fokus pada konsep yang ditanya/);
-    expect(sys).toMatch(/follow_up opsional; pertanyaan definisi tidak wajib diakhiri soal atau hitungan/);
+    expect(sys).toMatch(/follow_up null: jangan menutup jawaban dengan pertanyaan, tawaran atau ajakan otomatis/);
   });
   it("assessment: goal first, only evidence in the answer, paraphrase accepted, no credit from the mentor's own text", () => {
     expect(sys).toMatch(/Pertama tentukan tujuan pending_question .* Lalu nilai hanya bukti yang benar-benar ada dalam jawaban murid/);

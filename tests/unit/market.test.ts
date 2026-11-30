@@ -215,8 +215,9 @@ describe("payload, deterministic text, AI validator", () => {
   it("the answer and card come from one analysis without a model", () => {
     const o = marketOutcome(INITIAL_STATE, p), a = p.analyses[0];
     expect(o.status).toBe("COMPLETED");
-    expect(o.content.sections[0].text).toContain(a.quote!.price.toFixed(2));
-    if (a.scenario.side !== "WAIT") expect(o.content.sections[1].text).toContain(`SL ${a.scenario.sl!.toFixed(2)}`);
+    expect(o.content.sections).toHaveLength(1); // one plain summary; levels live on the card (D-101)
+    expect(o.content.sections[0].text).toMatch(/ada skenario BUY edukatif yang memenuhi syarat; entry, SL, dan TP ada di kartu/);
+    expect(marketOutcome(INITIAL_STATE, p, { message: "harga gold berapa?" }).content.sections[0].text).toContain(a.quote!.price.toFixed(2));
     expect(o.content.uncertainties.join(" ")).toMatch(/bukan sinyal/);
   });
   it("accepts numbers of the snapshot, rejects any other number, side, probability, live claim or unknown ref", () => {

@@ -118,8 +118,10 @@ describe("market card and panels", () => {
     await browserExpect(card).toContainText("Batal bila:");
     await browserExpect(card).toContainText("berlaku sampai");
     await browserExpect(card.locator("details li").first()).toBeHidden();
+    await browserExpect(card.locator(".scenario li")).toHaveCount(0); // technical reasons only in the folded details (D-101)
     await card.getByText("Detail perhitungan").click();
     await browserExpect(card.locator("details li").first()).toBeVisible();
+    await browserExpect(card.locator("details")).toContainText(s.reasons[0]);
     await browserExpect(page.getByText("Data market · server")).toBeVisible();
   });
   it("desktop: the Market/Aset aktif panels take their own row and never overlap the widget below (local real-data UAT)", async () => {

@@ -150,10 +150,15 @@ function fakePermit(scope: string) { return { scope, access: async () => ({ flow
 describe("1. market authorization (panel and chat endpoints)", () => {
   afterEach(() => { process.env = { ...env0 }; captured.length = 0; });
   const setEnv = (e: Record<string, string>) => { process.env = { ...env0, MENTOR_MARKET_ENABLED: "on", MENTOR_TEST_PROVIDER: "", VERCEL_ENV: "", MENTOR_MARKET_MOCK: "", MENTOR_MARKET_LOCAL_REAL: "", MENTOR_MARKET_REPLAY: "", MENTOR_MARKET_ACCOUNT_IDS: "", ...e }; };
-  const panel = async () => {
+  const panel = async (q = "symbol=XAU%2FUSD&tf=H1") => {
     const { GET } = await import("../../src/app/api/mentor/market/route");
-    return (await GET(new Request("http://127.0.0.1:3300/api/mentor/market?symbol=XAU%2FUSD&tf=H1"), { params: Promise.resolve({}) })).status;
+    return (await GET(new Request(`http://127.0.0.1:3300/api/mentor/market?${q}`), { params: Promise.resolve({}) })).status;
   };
+  it("panel route accepts every timeframe the app offers (real smoke: H4/D1 were refused with 422)", async () => {
+    setEnv({ MENTOR_MARKET_MOCK: "1" });
+    for (const tf of ["M15", "H1", "H4", "D1"]) expect(await panel(`symbol=BTC%2FUSDT&tf=${tf}`)).toBe(200);
+    expect(await panel("symbol=BTC%2FUSDT&tf=W1")).toBe(422);
+  });
   const chat = async () => {
     const { POST } = await import("../../src/app/api/mentor/conversations/[id]/turns/route");
     await POST(new Request("http://127.0.0.1:3300/api/mentor/conversations/x/turns", { method: "POST", headers: { "content-type": "application/json", host: "127.0.0.1:3300" },

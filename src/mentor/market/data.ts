@@ -87,11 +87,13 @@ const QUOTE_SKEW_MS = 60_000; // a provider time further ahead than this is inva
  */
 export function freshness(candles: Candle[], quote: Quote | null, tf: Tf, now: number, quoteError?: string): { status: Freshness; reason: string } {
   if (!candles.length) return { status: "ERROR", reason: "Provider tidak mengirim candle tertutup." };
-  const qt = quote ? Date.parse(quote.market_time) : NaN;
+  // Twelve Data's last_quote_at is the OPEN of the last 1-minute candle (docs), so its price is current to that minute's end:
+  // the age is measured from there (real smoke 30 Nov 2026: a fresh 60 s cache hit was reported 63 s old). Future check unchanged.
+  const qt = quote ? Date.parse(quote.market_time) : NaN, qFrom = quote?.price_type === "PROVIDER_LAST" ? Math.min(qt + 60_000, now) : qt;
   if (!quote || !(Number.isFinite(quote.price) && quote.price > 0)) return { status: "ERROR", reason: quoteError ?? "Quote tidak tersedia atau tidak valid; skenario tidak dihitung." };
   if (!Number.isFinite(qt) || qt > now + QUOTE_SKEW_MS) return { status: "ERROR", reason: "Timestamp quote tidak valid atau di masa depan; skenario tidak dihitung." };
   if (quote.market_open === false) return { status: "CLOSED", reason: `Market tutup menurut provider; harga terakhir ${quote.market_time}.` };
-  const step = TF_MS[tf], age = now - (candles[candles.length - 1].t + step), qAge = Math.max(0, now - qt);
+  const step = TF_MS[tf], age = now - (candles[candles.length - 1].t + step), qAge = Math.max(0, now - qFrom);
   if (age > 3 * step + 120_000 || qAge > 30 * 60_000) return { status: "STALE", reason: `Data terakhir terlalu lama (${Math.round(Math.max(age, qAge) / 60_000)} menit).` };
   if (age > step + 120_000 || qAge > QUOTE_TTL_MS) return { status: "DELAYED", reason: `Data tertunda (candle ${Math.round(Math.max(0, age) / 60_000)} menit, quote ${Math.round(qAge / 1000)} detik); skenario tidak dihitung.` };
   return { status: "FRESH", reason: "Candle tertutup terakhir dan quote masih baru." };

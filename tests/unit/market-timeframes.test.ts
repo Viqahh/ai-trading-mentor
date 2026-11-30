@@ -63,3 +63,14 @@ describe("per timeframe: forming bar, freshness, expiry, alignment", () => {
     expect(q).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Twelve Data quote age (real smoke: last_quote_at is the open of the last 1-minute bar)", () => {
+  const c = series("H1").slice(0, -1);
+  const q = (type: Quote["price_type"], ageMs: number): Quote => ({ ...quote(NOW - ageMs), price_type: type, market_open: type === "PROVIDER_LAST" ? true : null });
+  it("a cached Twelve Data quote whose minute opened 110 s ago is still fresh; a venue last trade that old is not", () => {
+    expect(freshness(c, q("PROVIDER_LAST", 110_000), "H1", NOW).status).toBe("FRESH");
+    expect(freshness(c, q("LAST_TRADE", 110_000), "H1", NOW).status).toBe("DELAYED");
+    expect(freshness(c, q("PROVIDER_LAST", 125_000), "H1", NOW).status).toBe("DELAYED");
+    expect(freshness(c, q("PROVIDER_LAST", -120_000), "H1", NOW).status).toBe("ERROR"); // future time still refused
+  });
+});

@@ -26,13 +26,13 @@ describe("plain market summary", () => {
     expect(priced).toBe("Harga terakhir XAU/USD 3664.67 USD (agregat provider, 2026-11-30 07:20 UTC, rekaman REPLAY). XAU/USD H1 belum punya skenario: beberapa candle terakhir bergerak sangat sempit, jadi volatilitasnya belum bisa diukur dengan andal.");
   });
   it("unavailable data stays explicit (plan refusal, no recording)", async () => {
-    expect(text(marketOutcome(INITIAL_STATE, await view("XAG/USD")))).toBe("Di rekaman REPLAY, data XAG/USD H1 belum tersedia: paket provider yang dipakai tidak mencakup instrumen ini (provider meminta paket lebih tinggi).");
-    expect(text(marketOutcome(INITIAL_STATE, await view("GBP/USD")))).toBe("Di rekaman REPLAY, data GBP/USD H1 belum tersedia: tidak ada rekaman respons provider untuk instrumen/timeframe ini.");
+    expect(text(marketOutcome(INITIAL_STATE, await view("XAG/USD")))).toBe("Data XAG/USD H1 belum tersedia: belum termasuk cakupan rilis saat ini (XAU/USD H1, EUR/USD H1, BTC/USDT H1).");
+    expect(text(marketOutcome(INITIAL_STATE, await view("GBP/USD")))).toBe("Data GBP/USD H1 belum tersedia: belum termasuk cakupan rilis saat ini (XAU/USD H1, EUR/USD H1, BTC/USDT H1).");
   });
   it("Aset aktif: top per group in plain words, REPLAY stated, unranked counted", async () => {
     resetMarketMemory();
     const p = await marketPayload({ kind: "ACTIVE", instruments: [], timeframe: "H1", explain: false }, deps);
-    expect(text(marketOutcome(INITIAL_STATE, p))).toBe("Menurut rekaman REPLAY 2026-11-30 07:22 UTC (bukan kondisi saat ini), dari 7 aset watchlist, BTC/USDT paling aktif di crypto (volume 24 jam 1.13× rata-rata hari sebelumnya); EUR/USD paling banyak bergerak di forex/metals (2.65× ATR dalam 24 jam). 5 aset belum bisa diperingkat; alasannya ada di daftar.");
+    expect(text(marketOutcome(INITIAL_STATE, p))).toBe("Menurut rekaman REPLAY 2026-11-30 07:22 UTC (bukan kondisi saat ini), dari 3 aset dalam cakupan, BTC/USDT paling aktif di crypto (volume 24 jam 1.13× rata-rata hari sebelumnya); EUR/USD paling banyak bergerak di forex/metals (2.65× ATR dalam 24 jam). 1 aset belum bisa diperingkat; alasannya ada di daftar.");
   });
 });
 

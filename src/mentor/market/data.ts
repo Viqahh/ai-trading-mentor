@@ -199,8 +199,18 @@ export function mockAdapter(now: () => number = Date.now): Adapter {
 
 // ---------- shared cache, de-duplication and provider limits ----------
 
-export type MarketConfig = { enabled: boolean; killed: boolean; mock: boolean; localReal: boolean; replay: string | null; twelveKey: string | null; binanceBase: string;
+export type MarketConfig = { enabled: boolean; killed: boolean; mock: boolean; localReal: boolean; replay: string | null;
+  /** "SYMBOL:TF" pairs served at all (chat, Market panel, Aset aktif); anything else is UNSUPPORTED before any cache or request */ scope: string[]; twelveKey: string | null; binanceBase: string;
   limits: Record<ProviderId, { minute: number; day: number }> };
+/** Initial release scope (owner decision): gold, EUR/USD and BTC on H1. MENTOR_MARKET_SCOPE overrides; "all" = whole watchlist. */
+export const RELEASE_SCOPE = ["XAU/USD:H1", "EUR/USD:H1", "BTC/USDT:H1"];
+const ALL_SCOPE = WATCHLIST.flatMap((i) => (["M15", "H1"] as const).map((tf) => `${i.symbol}:${tf}`));
+const scopeOf = (v: string | undefined) => {
+  if (v?.trim() === "all") return ALL_SCOPE;
+  const picked = (v ?? "").split(",").map((x) => x.trim().toUpperCase()).filter((x) => ALL_SCOPE.includes(x));
+  return picked.length ? [...new Set(picked)] : RELEASE_SCOPE; // unset or nothing valid → the release scope, never wider
+};
+export const inScope = (cfg: Pick<MarketConfig, "scope">, symbol: string, tf: Tf) => cfg.scope.includes(`${symbol}:${tf}`);
 const replayFile = (env: Record<string, string | undefined>) => {
   const f = env.MENTOR_MARKET_REPLAY;
   return f && !env.VERCEL_ENV && /^tests\/fixtures\/market\/[\w.-]+\.json$/.test(f) ? f : null;
@@ -211,6 +221,7 @@ export function marketConfig(env: Record<string, string | undefined> = process.e
     enabled: env.MENTOR_MARKET_ENABLED === "on", // default OFF
     killed: env.MENTOR_MARKET_KILL === "on", // kill switch: no provider call, every view DISABLED
     mock: env.MENTOR_MARKET_MOCK === "1" && !env.VERCEL_ENV && !replayFile(env), // demo data only off Vercel (never Preview/Production)
+    scope: scopeOf(env.MENTOR_MARKET_SCOPE),
     replay: replayFile(env), // local REPLAY of recorded payloads (never on Vercel, only files under tests/fixtures/market)
     localReal: env.MENTOR_MARKET_LOCAL_REAL === "1" && !env.VERCEL_ENV, // local integration test with real provider data (never hosted)
     twelveKey: env.TWELVE_DATA_API_KEY || null,
@@ -322,6 +333,7 @@ export async function getSnapshot(symbol: string, tf: Tf, deps: MarketDeps): Pro
   if (!inst) return failedSnapshot({ symbol, name: symbol, group: "forex", provider: "twelvedata", venue: "-", venueSymbol: symbol, currency: "-", digits: 2 }, tf,
     "UNSUPPORTED", `${symbol} tidak ada di watchlist MVP.`, now);
   if (!deps.cfg.enabled || deps.cfg.killed) return failedSnapshot(inst, tf, "DISABLED", "Data market sedang dimatikan.", now);
+  if (!inScope(deps.cfg, inst.symbol, tf)) return failedSnapshot(inst, tf, "UNSUPPORTED", `Belum termasuk cakupan rilis saat ini (${deps.cfg.scope.join(", ").replaceAll(":", " ")}).`, now);
   const replay = deps.cfg.replay, played = replay ? (inst.provider === "binance" ? binance(replayFetch(replay)) : twelveData("replay", replayFetch(replay))) : null;
   const adapter = played ? { ...played, credits: 0 } : deps.cfg.mock ? mockAdapter(deps.now) : deps.adapters?.[inst.provider]
     ?? (inst.provider === "binance" ? binance(fetch, deps.cfg.binanceBase) : deps.cfg.twelveKey ? twelveData(deps.cfg.twelveKey) : null);

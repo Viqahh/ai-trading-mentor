@@ -7,7 +7,7 @@ import { adminDb, sessionUserId } from "@/mentor/storage/supabase";
 import MentorApp from "@/mentor/ui/MentorApp";
 import { cookies } from "next/headers";
 import { historicalAccess } from "@/mentor/context/historical-access";
-import { marketAccess } from "@/mentor/market/data";
+import { marketAccess, marketConfig } from "@/mentor/market/data";
 
 /** Server part shared by Workspace (/) and Learning Hub (/learn): same permit answer, same conversation. */
 export default async function MentorPage({ view }: { view: "workspace" | "hub" }) {
@@ -20,5 +20,5 @@ export default async function MentorPage({ view }: { view: "workspace" | "hub" }
   const liveAccess = live && userId ? await live.access(userId) : testAccess ? JSON.parse(testAccess) : null;
   // Market panels only where a send would be allowed market data (flag on; beta: active member with consent).
   const marketEnabled = Boolean(await marketAccess(adminDb(), userId ?? "local-demo", live));
-  return <MentorApp view={view} marketEnabled={marketEnabled} testProvider={cfg.useTestProvider} imageEnabled={cfg.imageEnabled} liveScope={live?.scope ?? null} liveAccess={liveAccess} maxUploadBytes={uploadCap()} historicalEnabled={historicalAccess(userId)} />;
+  return <MentorApp view={view} marketEnabled={marketEnabled} marketScope={marketConfig().scope} testProvider={cfg.useTestProvider} imageEnabled={cfg.imageEnabled} liveScope={live?.scope ?? null} liveAccess={liveAccess} maxUploadBytes={uploadCap()} historicalEnabled={historicalAccess(userId)} />;
 }

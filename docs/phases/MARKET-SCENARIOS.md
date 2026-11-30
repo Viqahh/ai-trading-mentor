@@ -51,6 +51,21 @@ Run with `market-real-local` in `.claude/launch.json` (`MENTOR_MARKET_LOCAL_REAL
 
 Bugs found and fixed: plan refusal was shown as a generic provider error (now UNSUPPORTED with the reason); near-flat gold weekend bars could set swings and an understated ATR14 under scenario levels (now held by `mkt-rules-2`); Market/Aset aktif panels overlapped the widget note on desktop (own grid row). The panel and the chat share one snapshot through the cache.
 
+## 5c. Release scope and request budget (from the implementation)
+- **Scope.** `MENTOR_MARKET_SCOPE` defaults to `XAU/USD:H1,EUR/USD:H1,BTC/USDT:H1`; unset or invalid values fall back to this default and never widen it, and `all` serves the whole watchlist. `getSnapshot` enforces the scope for the chat, the Market panel and Aset aktif. Anything outside it gets UNSUPPORTED "belum termasuk cakupan rilis" before any cache read or request. Aset aktif only asks the in-scope H1 instruments, and the panel only offers in-scope choices. REPLAY and DEMO keep working inside the scope; use `all` locally to replay the other recordings.
+- **Cost per snapshot (instrument + timeframe).** Each snapshot is one candle call plus one quote call, both cached and de-duplicated, with no retries.
+  - Twelve Data: 2 HTTP = 2 credits.
+  - Binance: 2 HTTP = weight 4 (klines 2 + ticker/24hr 2), counted against Binance's own caps and not against Twelve Data credits.
+- **How often each call can run.** The quote is cached for 60 s, so it runs at most once per minute. H1 candles are cached until the next H1 close + 20 s, so at most about 25 times a day. The panel, chat and Aset aktif share those caches, so opening them together costs nothing extra.
+
+| Provider (scope) | Cold start | Steady worst case | Worst case per day, if viewed every minute | Plan / config cap |
+|---|---|---|---|---|
+| Twelve Data (XAU/USD, EUR/USD) | 4 credits | 2 credits/min + 2/hour | ≈ 2 930 credits | Basic 8/min, 800/day; config default 7/min, 700/day |
+| Binance (BTC/USDT) | 2 HTTP / weight 4 | 1 HTTP (weight 2)/min + 1/hour | ≈ 1 465 HTTP / weight 2 930 | Binance 6 000 weight/min per IP; config default 600/min, 50 000/day |
+
+- **Consequence.** With constant use, Twelve Data reaches the 700/day config cap. After that the data turns LIMITED until 00:00 UTC; nothing is retried. Inflight de-duplication is per server instance, so two instances that miss the cache at the same moment can each fetch once.
+- **Target smoke for this scope.** 4 Twelve Data credits (XAU/USD and EUR/USD, candles + quote) and 2 Binance HTTP (BTC/USDT). Set the caps to exactly these numbers for the smoke.
+
 ## 6. Setup required before any real test (owner)
 1. Twelve Data plan and licence (docs checked 30 Nov 2026, no API call):
    - Commodities market data is "No" on Basic and "Yes" from Grow (https://twelvedata.com/pricing). XAU/USD sits in the Commodities catalog as "Gold Spot". XAG/USD is not named in the docs, so confirm it in `/commodities` with the key. Gold and silver therefore need Grow or higher; Basic covers only the three FX pairs.

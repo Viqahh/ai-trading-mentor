@@ -2,7 +2,7 @@ import { TutorDraft, type LearningState } from "../contracts/turn";
 import type { Preferences } from "../contracts/preferences";
 import type { Outcome } from "../core/state";
 import { activity, analyze, rankActivity, RULES, type Activity, type Analysis } from "./analysis";
-import { getSnapshot, instrumentOf, replayClock, WATCHLIST, type MarketDeps, type Tf } from "./data";
+import { getSnapshot, inScope, instrumentOf, replayClock, WATCHLIST, type MarketDeps, type Tf } from "./data";
 
 // D-99 chat path for prices, technical scenarios and active assets. Deterministic first: the card and its text are built
 // from the server snapshot without a model. A model explains only when asked, quoting numbers of that snapshot only.
@@ -58,7 +58,7 @@ export async function marketPayload(req: MarketRequest, deps: MarketDeps): Promi
   const at = (sym: string): MarketDeps => (deps.cfg.replay ? { ...deps, now: () => clock(sym) } : deps);
   if (req.kind === "UNSUPPORTED") return { ...base, analyses: [] };
   if (req.kind === "ACTIVE") {
-    const snaps = await Promise.all(WATCHLIST.map((i) => getSnapshot(i.symbol, "H1", at(i.symbol))));
+    const snaps = await Promise.all(WATCHLIST.filter((i) => inScope(deps.cfg, i.symbol, "H1")).map((i) => getSnapshot(i.symbol, "H1", at(i.symbol)))); // in-scope only: no request, no row
     return { ...base, analyses: [], active: rankActivity(snaps.map((s) => activity(s, analyze(s, clock(s.instrument))))) };
   }
   const snaps = await Promise.all(req.instruments.map((s) => getSnapshot(s, req.timeframe, at(s))));
@@ -94,7 +94,7 @@ export function plainSummary(a: Analysis, opts: { askedPrice?: boolean; prefs?: 
     DATA: DATA_TEXT[a.status] ?? (a.status === "FRESH" ? "ada masalah kualitas data (lihat detail di kartu)" : `datanya belum tersedia: ${a.status_reason}`),
   };
   const missing = ["UNSUPPORTED", "ERROR", "LIMITED", "DISABLED"].includes(a.status)
-    ? `${a.replay ? "Di rekaman REPLAY, data" : "Data"} ${a.instrument} ${a.timeframe} belum tersedia: ${a.status_reason.replace(/^REPLAY:\s*/, "").split(";")[0].replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase())}.` : null;
+    ? `${a.replay ? "Di rekaman REPLAY, data" : "Data"} ${a.instrument} ${a.timeframe} belum tersedia: ${a.status_reason.replace(/^REPLAY:\s*/, "").split(";")[0].replace(/\.$/, "").replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}.` : null;
   const verdict = missing ?? (s.side !== "WAIT"
     ? `${who} ${trend} dan harga dekat area ${area}, jadi ada skenario ${s.side} edukatif yang memenuhi syarat; entry, SL, dan TP ada di kartu.`
     : s.code === "NO_TREND" ? `${who} arahnya belum jelas, jadi belum ada skenario yang memenuhi syarat.`
@@ -134,7 +134,7 @@ export function activeText(x: NonNullable<MarketPayload["active"]>) {
   const all = [...x.crypto, ...x.fx_metal], replay = all.find((a) => a.replay)?.replay, unranked = all.filter((a) => a.relative_volume === null && a.move_atr === null).length;
   const parts = [c ? `${c.instrument} paling aktif di crypto (volume 24 jam ${c.relative_volume!.toFixed(2)}× rata-rata hari sebelumnya)` : "crypto belum bisa diperingkat",
     fx ? `${fx.instrument} paling banyak bergerak di forex/metals (${fx.move_atr!.toFixed(2)}× ATR dalam 24 jam)` : "forex/metals belum bisa diperingkat"];
-  return `${replay ? `Menurut rekaman REPLAY ${hm(replay)} (bukan kondisi saat ini), dari` : "Dari"} 7 aset watchlist, ${parts.join("; ")}.${unranked ? ` ${unranked} aset belum bisa diperingkat; alasannya ada di daftar.` : ""}`;
+  return `${replay ? `Menurut rekaman REPLAY ${hm(replay)} (bukan kondisi saat ini), dari` : "Dari"} ${all.length} aset dalam cakupan, ${parts.join("; ")}.${unranked ? ` ${unranked} aset belum bisa diperingkat; alasannya ada di daftar.` : ""}`;
 }
 
 // ---------- optional AI explanation ----------

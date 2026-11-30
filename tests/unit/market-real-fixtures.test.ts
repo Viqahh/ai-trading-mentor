@@ -14,7 +14,7 @@ const replay = (...names: string[]) => (async (url: string | URL | Request) => {
   return new Response(JSON.stringify(rec.body), { status: rec.status, headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 const AT = Date.parse(R["twelvedata-xau-quote"].fetched_at) + 1_000;
-const deps = (f: typeof fetch, now = AT): MarketDeps => ({ cfg: { ...marketConfig({ MENTOR_MARKET_ENABLED: "on" }), twelveKey: "k" }, now: () => now,
+const deps = (f: typeof fetch, now = AT): MarketDeps => ({ cfg: { ...marketConfig({ MENTOR_MARKET_ENABLED: "on", MENTOR_MARKET_SCOPE: "all" }), twelveKey: "k" }, now: () => now,
   adapters: { twelvedata: twelveData("k", f), binance: binance(f) } });
 beforeEach(() => resetMarketMemory());
 
@@ -98,7 +98,7 @@ describe("REPLAY of the recorded payloads (local only, original timestamps)", ()
   });
   it("chat, Market panel and Aset aktif agree on gold: same snapshot, rules, status and reason; labelled REPLAY; no network", async () => {
     vi.stubGlobal("fetch", () => { throw new Error("network forbidden in replay"); });
-    const deps: MarketDeps = { cfg: marketConfig({ MENTOR_MARKET_ENABLED: "on", MENTOR_MARKET_REPLAY: FILE }), now: () => Date.parse("2026-12-01T00:00:00Z") };
+    const deps: MarketDeps = { cfg: marketConfig({ MENTOR_MARKET_ENABLED: "on", MENTOR_MARKET_REPLAY: FILE, MENTOR_MARKET_SCOPE: "all" }), now: () => Date.parse("2026-12-01T00:00:00Z") };
     const chat = (await marketPayload({ kind: "VIEW", instruments: ["XAU/USD"], timeframe: "H1", explain: false }, deps)).analyses[0];
     resetMarketMemory();
     const panel = (await marketPayload({ kind: "VIEW", instruments: ["XAU/USD"], timeframe: "H1", explain: false }, deps)).analyses[0];

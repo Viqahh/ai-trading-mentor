@@ -1,3 +1,12 @@
+> **Cakupan rilis awal (D-99), 30 November 2026 — lokal.** Satu konfigurasi server, `MENTOR_MARKET_SCOPE` (default `XAU/USD:H1,EUR/USD:H1,BTC/USDT:H1`), dipakai oleh chat, panel Market dan Aset aktif. Instrumen/timeframe di luar cakupan tampil "belum termasuk cakupan rilis" tanpa membaca cache atau mengirim request; replay tetap bisa dipakai. Hitungan request/kredit ada di docs/phases/MARKET-SCENARIOS.md §5c: Twelve Data 2 kredit per snapshot, Binance 2 HTTP/weight 4, dihitung terpisah. Tes market unit 90/90 (termasuk tes cakupan tanpa request), UI market 6/6, typecheck dan lint PASS. Strategi, admin dan prompt tidak diubah.
+> **Checklist rilis (diperbarui):**
+>   1. Paket/lisensi Twelve Data dengan external display untuk XAU/USD dan EUR/USD.
+>   2. Konfirmasi akses Binance dari region target.
+>   3. Review lalu terapkan migration ke target.
+>   4. Env market: flag, kill switch, key, batas kredit, `MENTOR_MARKET_SCOPE` kosong atau persis cakupan awal. Mode mock/local-real/replay harus kosong. Env admin terpisah: `MENTOR_BETA_ADMIN_IDS` dan baris admin.
+>   5. Smoke terawasi: 4 kredit Twelve Data + 2 HTTP Binance.
+>   6. Rollback: kill switch atau flag off.
+
 > **UAT owner tampilan market (D-101), 30 November 2026 — lokal, REPLAY. Hanya sebagian MVP; MVP keseluruhan BELUM dinyatakan lulus.**
 > - **Lulus:** owner menerima gaya jawaban dan tampilan market untuk skenario yang dicobanya sendiri di aplikasi REPLAY lokal (`6217491`). Skenario yang dicoba tidak dirinci owner.
 > - **Admin lewat UI:** owner menjalankan ADD, PAUSE, dan RESUME pada satu akun fixture; audit mencatat 3 baris OK. Batas 7 akun, penolakan non-admin, dan consent tidak dicoba ulang di sesi ini. Ketiganya sudah lulus sebelumnya lewat UAT admin lokal dan tes SQL/ACL, dan kodenya tidak berubah sejak itu.

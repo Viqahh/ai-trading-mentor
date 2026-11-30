@@ -62,7 +62,7 @@ export function ActiveList({ active }: { active: NonNullable<MarketPayload["acti
   const when = [...active.crypto, ...active.fx_metal][0]?.fetched_at;
   return (
     <div className="market-card" aria-label="Aset aktif">
-      <p className="small muted">Hanya 7 aset watchlist, diurutkan per kelompok · data H1 {utc(when)}</p>
+      <p className="small muted">Hanya {active.crypto.length + active.fx_metal.length} aset dalam cakupan rilis, diurutkan per kelompok · data H1 {utc(when)}</p>
       <p className="small"><strong>Crypto</strong> (Binance: volume 24 jam dibanding rata-rata hari sebelumnya)</p>
       <ol className="small">{active.crypto.map((x) => row(x, x.relative_volume === null ? "–" : `${x.relative_volume.toFixed(2)}× volume · ${n(x.change_pct_24h, 2)}% 24 jam · vol ${x.quote_volume_24h ? Math.round(x.quote_volume_24h).toLocaleString("id-ID") : "–"} USDT`))}</ol>
       <p className="small"><strong>Forex & metals</strong> (gerak 24 jam ÷ ATR14 H1, kekuatan tren; tanpa volume terpusat)</p>
@@ -73,8 +73,10 @@ export function ActiveList({ active }: { active: NonNullable<MarketPayload["acti
 }
 
 /** Compact panels next to the chart. Loaded only on a click (shared server cache), never polled. */
-export function MarketPanel() {
-  const [symbol, setSymbol] = useState("XAU/USD"), [tf, setTf] = useState<"M15" | "H1">("H1");
+/** `scope`: the server's "SYMBOL:TF" pairs; only those can be chosen (anything else would only return "belum tersedia"). */
+export function MarketPanel({ scope = WATCH.map((s) => `${s}:H1`) }: { scope?: string[] }) {
+  const symbols = [...new Set(scope.map((x) => x.split(":")[0]))], tfsOf = (sym: string) => (["M15", "H1"] as const).filter((t) => scope.includes(`${sym}:${t}`));
+  const [symbol, setSymbol] = useState(symbols[0] ?? "XAU/USD"), [tf, setTf] = useState<"M15" | "H1">(tfsOf(symbols[0] ?? "")[0] ?? "H1");
   const [view, setView] = useState<MarketPayload | null>(null), [active, setActive] = useState<MarketPayload | null>(null);
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const load = async (q: string, set: (p: MarketPayload) => void) => {
@@ -90,8 +92,8 @@ export function MarketPanel() {
       <details className="market-panel" onToggle={(e) => { if (e.currentTarget.open && !view) void load(`symbol=${encodeURIComponent(symbol)}&tf=${tf}`, setView); }}>
         <summary>Market</summary>
         <div className="row">
-          <select aria-label="Instrumen" value={symbol} onChange={(e) => setSymbol(e.target.value)}>{WATCH.map((s) => <option key={s}>{s}</option>)}</select>
-          <div role="group" aria-label="Timeframe">{(["M15", "H1"] as const).map((t) => <button key={t} type="button" aria-pressed={tf === t} onClick={() => setTf(t)}>{t}</button>)}</div>
+          <select aria-label="Instrumen" value={symbol} onChange={(e) => { setSymbol(e.target.value); if (!tfsOf(e.target.value).includes(tf)) setTf(tfsOf(e.target.value)[0] ?? "H1"); }}>{symbols.map((s) => <option key={s}>{s}</option>)}</select>
+          <div role="group" aria-label="Timeframe">{tfsOf(symbol).map((t) => <button key={t} type="button" aria-pressed={tf === t} onClick={() => setTf(t)}>{t}</button>)}</div>
           <button type="button" disabled={busy} onClick={() => load(`symbol=${encodeURIComponent(symbol)}&tf=${tf}`, setView)}>Muat</button>
         </div>
         {view?.analyses.map((a) => <MarketCard key={a.snapshot_id} a={a} />)}

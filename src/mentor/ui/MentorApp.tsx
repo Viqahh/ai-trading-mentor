@@ -129,8 +129,8 @@ const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "anali
 const SPLIT = { min: 24, max: 50, start: 30, step: 2 };
 const clampSplit = (v: number) => Math.min(SPLIT.max, Math.max(SPLIT.min, Math.round(v)));
 
-export default function MentorApp({ view = "workspace", testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES, historicalEnabled = true, marketEnabled = false }: {
-  view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number; historicalEnabled?: boolean; marketEnabled?: boolean }) {
+export default function MentorApp({ view = "workspace", testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES, historicalEnabled = true, marketEnabled = false, marketScope }: {
+  view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number; historicalEnabled?: boolean; marketEnabled?: boolean; marketScope?: string[] }) {
   const [mentorPct, setMentorPct] = useState(SPLIT.start);
   const [mentorOpen, setMentorOpen] = useState(true);
   // Separate mobile cards have their own room; only context or an explicit toggle collapses the chart.
@@ -530,7 +530,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             {chartSource === "historical" && snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
             {chartSource === "historical" && snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
           </div>
-          {marketEnabled && view === "workspace" && <MarketPanel />}
+          {marketEnabled && view === "workspace" && <MarketPanel scope={marketScope} />}
           {chartSource === "historical" && historicalEnabled && <p className="small muted example-note">Data lama yang tetap, bukan live. Mentor bisa membahas contoh ini langsung tanpa screenshot.</p>}
           {/* Kept mounted while the historical example is shown: switching back never recreates the widget. */}
           <div className="tv-body" hidden={chartSource !== "tradingview"}><TradingViewChart /></div>

@@ -19,7 +19,9 @@
 >   - B `dpl_2MXA…`: dibuang karena masih memakai cap smoke.
 >   - B2 `dpl_9Q7f…`: cap normal Twelve Data 7/menit dan 700/hari; penghitung harian sudah memuat 9 kredit smoke.
 > - Guard canonical sesudah alias identik: login/signup 200, `/`, `/learn` dan `/admin` 307, API live/market 401, CSP sama. Env admin tidak diset.
-> - **Belum:** verifikasi chat di canonical (≤1 kredit), menunggu login owner di host canonical.
+> - **Verifikasi canonical (owner, 12:59 UTC):** chat "Gold 4 jam gimana?" menghasilkan ringkasan deterministik ("XAU/USD 4 jam belum punya skenario: beberapa candle terakhir bergerak sangat sempit…") dengan chip "Data market · server". Panel XAU/USD 4 jam memakai snapshot yang sama (`mkt_8a38328596bf4fc9`, `mkt-rules-2`, FRESH, WAIT LOW_RANGE).
+> - Total pemakaian: **10/10 kredit** budget smoke; Binance 0; tanpa OpenAI/Brave. Hash akun beta tidak berubah (`a8778c47…`).
+> - Ini membuktikan rilis teknis untuk penggunaan internal. Ini bukan UAT model nyata dan bukan akses pengguna eksternal.
 
 > **Rilis market terbatas internal — persiapan target, 30 November 2026.**
 > - **Izin:** owner menyatakan Twelve Data memberi izin penggunaan untuk perusahaannya; dokumen izin tidak tersimpan di proyek. Dipakai untuk penggunaan internal saja (owner + supervisor). Pengguna beta eksternal tidak termasuk.

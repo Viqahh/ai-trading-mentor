@@ -1,3 +1,17 @@
+> **UAT owner tampilan market (D-101), 30 November 2026 — lokal, REPLAY. Hanya sebagian MVP; MVP keseluruhan BELUM dinyatakan lulus.**
+> - **Lulus:** owner menerima gaya jawaban dan tampilan market untuk skenario yang dicobanya sendiri di aplikasi REPLAY lokal (`6217491`). Skenario yang dicoba tidak dirinci owner.
+> - **Admin lewat UI:** owner menjalankan ADD, PAUSE, dan RESUME pada satu akun fixture; audit mencatat 3 baris OK. Batas 7 akun, penolakan non-admin, dan consent tidak dicoba ulang di sesi ini. Ketiganya sudah lulus sebelumnya lewat UAT admin lokal dan tes SQL/ACL, dan kodenya tidak berubah sejak itu.
+> - **Pemeriksaan lokal tambahan:** UI image-confirm 6/6.
+> - **Fixture UAT sudah dibersihkan:** akun `uat*`, baris admin, akun beta, audit, dan konfigurasi sementara di `launch.json`.
+> - **Build final `6217491`:** build, 6 trace, dan audit secret (8 nilai, 1070 file) PASS.
+> - **Belum terbukti:** perilaku model nyata untuk `ta2-p15`/`ta3-p20`, dan jalur berita dengan Brave.
+> - **Blocker rilis:**
+>   1. Paket dan lisensi Twelve Data: perlu external display; silver perlu Grow.
+>   2. Panel Aset aktif meminta data ketujuh instrumen sekaligus (sekitar 14 kredit per refresh, di atas batas 8 kredit/menit paket Basic). Owner perlu memutuskan: batasi watchlist atau sembunyikan panel ini saat rilis awal.
+>   3. Migration belum diterapkan di target.
+>   4. Env market dan admin di target belum diset.
+>   5. Smoke terawasi di target belum dilakukan.
+
 > **D-101 penyampaian ringkas, 30 November 2026 — lokal, menunggu UAT owner.**
 > - Market, konsep dan gambar diperbarui sesuai D-101; berita dan aturan analisis tidak diubah.
 > - Tes terdampak: unit 498, termasuk 6 tes gaya/rutinitas/preferensi baru pada replay nyata. UI: kartu, panel, shortcut, saran upload, dan Custom Rules, 7 tes.

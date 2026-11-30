@@ -1,3 +1,20 @@
+> **UAT market Production dan status BTC, 30 November 2026 (baca-saja; tanpa request provider tambahan dari agen).**
+> - **Turn UAT** (dari `mentor_turns`):
+>   - 13:02:09 UTC "Gold lagi gimana sekarang?" → XAU/USD 1 jam WAIT: "arahnya belum jelas, jadi belum ada skenario yang memenuhi syarat."
+>   - 13:02:28 UTC "kalo 15 menit?" → instrumen diwarisi, XAU/USD 15 menit WAIT: "cenderung turun, tetapi harga masih terlalu jauh dari area resistance…".
+>   - Cek agen 12:59:14 "Gold 4 jam gimana?" → XAU/USD 4 jam WAIT LOW_RANGE.
+>   - Ketiganya COMPLETED, tanpa panggilan model (`provider_calls` kosong).
+>   - **Akun yang tercatat:** `245dc373…` (supervisor), bukan owner. Owner menyatakan hasilnya sesuai.
+> - **Ledger:**
+>   - 0 baris `mentor_ai_usage` dan 0 `mentor_beta_actions` sejak rilis (baris AI terakhir 28 Nov 14:12 UTC).
+>   - Kredit Twelve Data hari ini 13: 10 smoke + 3 UAT (candle XAU 1 jam, quote, candle XAU 15 menit; quote dipakai bersama). Per menit paling banyak 4. Binance 0.
+> - **Lulus:** UAT market deterministik untuk gold (1 jam, 15 menit, follow-up, dan 4 jam oleh agen) pada akun internal.
+> - **Belum diuji nyata:** UAT EUR/USD lewat chat, prompt konsep/gambar `ta2-p15`/`ta3-p20`, dan penjelasan AI market `market-s3`. Ketiganya tidak ditandai lulus.
+> - **BTC tetap OFF. Blocker:** teks Product Terms of Use Binance (binance.com/en/terms, rujukan resmi dari PROD-TERMS-OF-USE.md di repo Binance) tidak bisa dibaca dari mesin ini.
+>   - curl dengan verifikasi TLS normal: "certificate has expired". Verifikasi TLS tidak dimatikan.
+>   - binance.info, binance.me, bnbstatic dan arsip juga gagal.
+>   - Yang dibutuhkan: bagian Terms of Use tentang penggunaan data/API dan yurisdiksi terlarang, dibaca dari perangkat yang bisa membukanya (salinan teks atau tangkapan layar). Budget Binance (6 HTTP / weight 12) belum terpakai.
+
 > **Rilis market internal (D-102) ke Production, 30 November 2026.** Canonical `ai-trading-mentor-production.vercel.app` → `dpl_9Q7fT3qktbvWSuXasmdW4pfnuYRn` (source `4c96551`). Rollback: `vercel alias set https://ai-trading-mentor-production-3nsw7gn98-viqahhs-projects.vercel.app ai-trading-mentor-production.vercel.app` (`dpl_6ALAeqesDtoQsBTCSE93y9n3EhxL`).
 > - **Cakupan aktif:**
 >   - Hanya owner dan supervisor (`MENTOR_MARKET_ACCOUNT_IDS`).

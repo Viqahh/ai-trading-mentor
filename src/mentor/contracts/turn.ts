@@ -190,7 +190,8 @@ export type Envelope = {
   image?: ImageTurnInfo;
   news?: import("../news").NewsResult;
   /** D-94: set on a clarifying news turn; the next turn may continue it */ news_request?: import("../news").NewsRequest;
-  /** Package A audit: the prompt versions this turn actually used (tutor always; news synthesis only when it ran) */ prompt_versions?: { tutor: string; news?: string };
+  /** Package A audit: the prompt versions this turn actually used (tutor always; news synthesis only when it ran) */ prompt_versions?: { tutor: string; news?: string; market?: string };
+  /** D-99: server-computed market snapshot analysis (card source); numbers in text come only from here */ market?: import("../market/chat").MarketPayload;
   state: LearningState;
   state_version: number;
   error: null | { code: string; message: string; retryable: boolean };

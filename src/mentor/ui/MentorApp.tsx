@@ -11,6 +11,7 @@ import { ActiveImage, DraftPreview, type Panel, IMAGE_TYPES, ImageFacts, imageSe
 import RulesDrawer from "./RulesDrawer";
 import HistoricalChart from "./HistoricalChart";
 import TradingViewChart from "./TradingViewChart";
+import { ActiveList, MarketCard, MarketPanel } from "./MarketUI";
 import { ThemeSelect, Wordmark } from "./Appearance";
 import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from "../contracts/context";
 import type { Flow, LiveAccess } from "../core/local-live";
@@ -128,8 +129,8 @@ const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "anali
 const SPLIT = { min: 24, max: 50, start: 30, step: 2 };
 const clampSplit = (v: number) => Math.min(SPLIT.max, Math.max(SPLIT.min, Math.round(v)));
 
-export default function MentorApp({ view = "workspace", testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES, historicalEnabled = true }: {
-  view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number; historicalEnabled?: boolean }) {
+export default function MentorApp({ view = "workspace", testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES, historicalEnabled = true, marketEnabled = false }: {
+  view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number; historicalEnabled?: boolean; marketEnabled?: boolean }) {
   const [mentorPct, setMentorPct] = useState(SPLIT.start);
   const [mentorOpen, setMentorOpen] = useState(true);
   // Separate mobile cards have their own room; only context or an explicit toggle collapses the chart.
@@ -455,6 +456,16 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
       <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={blocked || metadata || liveBlocked}>Practice</button>
     </>
   );
+  // D-99: the opening shortcuts are the three learning modes; Explain Chart stays an action (mode panel, history) and the
+  // uploaded image gets its own suggestion instead.
+  const openingActions = (
+    <>
+      <button type="button" onClick={() => send("GUIDE_ME", draft.trim())} disabled={blocked || metadata || liveBlocked}>Guide Me</button>
+      <button type="button" onClick={() => send("CHECK_ANALYSIS", draft.trim())} disabled={blocked || metadata || liveBlocked}>Check My Analysis</button>
+      <button type="button" onClick={() => send("PRACTICE", draft.trim())} disabled={blocked || metadata || liveBlocked}>Practice</button>
+    </>
+  );
+  const CHART_SUGGESTION = "Jelaskan chart ini";
 
   return (
     <div className="app">
@@ -519,6 +530,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             {chartSource === "historical" && snapshot && <button type="button" disabled={blocked} onClick={()=>setUseChart(x=>!x)}>{useChart?"Belajar tanpa chart":"Gunakan chart ini"}</button>}
             {chartSource === "historical" && snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
           </div>
+          {marketEnabled && view === "workspace" && <MarketPanel />}
           {chartSource === "historical" && historicalEnabled && <p className="small muted example-note">Data lama yang tetap, bukan live. Mentor bisa membahas contoh ini langsung tanpa screenshot.</p>}
           {/* Kept mounted while the historical example is shown: switching back never recreates the widget. */}
           <div className="tv-body" hidden={chartSource !== "tradingview"}><TradingViewChart /></div>
@@ -575,7 +587,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                 <p className="eyebrow">Mari pahami</p>
                 <h2>Belajar melihat, bukan menebak.</h2>
                 <p>Mau mulai dari mana? Aku bisa bantu kamu memahami konsep trading, langkah demi langkah.</p>
-                <div className="actions">{actions}</div>
+                <div className="actions">{openingActions}</div>
               </div>
             )}
             {conv?.turns.map((t) => <TurnView key={t.turn_id} hub={view === "hub"} t={t} retry={retryReq(t)} onRetry={(r) => post(r)} onSnapshot={showSnapshot} busy={blocked} hideFollowUp={t.turn_id === activeAskerId}
@@ -712,6 +724,12 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
               <ActiveImage key={`${activeImage.snapshot_id}:${activeObservation?.id}`} img={activeImage} observation={activeObservation} sent={sentConfirm} selected={chosen}
                 setSelected={(ids) => setConfirm({ scope: readingScope, ids })} busy={blocked} open={panel} setOpen={setPanel} onStop={() => { setImageId(null); setConfirm(null); setPanel(null); }} />
             )}
+            {/* Fills the composer only; the analysis starts when the user presses Kirim. */}
+            {imageReady && !uploading && !metadata && draft.trim() !== CHART_SUGGESTION && (
+              <div className="suggest" aria-label="Saran pertanyaan">
+                <button type="button" className="chip" disabled={blocked} onClick={() => { setDraft(CHART_SUGGESTION); setTimeout(() => document.getElementById("composer")?.focus()); }}>{CHART_SUGGESTION}</button>
+              </div>
+            )}
             {uploading && <p className="notice" role="status">Mengunggah gambar… Kirim dinonaktifkan sampai selesai.</p>}
             {uploadError && <p className="msg error" role="alert">{uploadError}</p>}
             {hasTurns && modeOpen && <div id="mode-panel" className="modes disclosure-panel" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) setPanel(null); }}><div className="actions">{actions}</div></div>}
@@ -796,14 +814,16 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
       {c && (
         <div className="msg ai">
           <div className="meta">
-            {(!t.envelope?.news || imageCtx || context) && <span className="chip small">{imageCtx ? "Uploaded image · bukan data live" : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.envelope?.news_request ? "Butuh detail berita" : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>}
+            {(!t.envelope?.news || imageCtx || context) && <span className="chip small">{imageCtx ? "Uploaded image · bukan data live" : t.envelope?.market ? `Data market · ${t.envelope.market.analyses.some((a) => a.mock) ? "DEMO" : "server"}` : context ? `Historical chart data · ${context.symbol} · ${context.timeframe}` : t.envelope?.news_request ? "Butuh detail berita" : t.status === "NEEDS_CONTEXT" ? "Butuh chart" : "Belajar konsep · tanpa chart"}</span>}
             {context && (hub ? <Link href="/" className="small">Lihat chart di Workspace</Link>
               : <button type="button" onClick={()=>onSnapshot(context.snapshot_id!)} disabled={busy}>Lihat snapshot</button>)}
             {c.assessment && <span className="chip small gold">{ASSESSMENT[c.assessment]}</span>}
-            {c.evidence_refs.length === 0 && !t.envelope?.news && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
+            {c.evidence_refs.length === 0 && !t.envelope?.news && !t.envelope?.market && t.status === "COMPLETED" && <span className="muted small">Penjelasan umum · bukan materi terkurasi</span>}
           </div>
           {context && <p className="small muted">Market time: {context.market_time} · UTC</p>}
           {c.sections.map((sec, i) => <div key={i}>{(context || imageCtx || (t.envelope?.news && sec.kind !== "SUMMARY")) && <strong className="small">{(t.envelope?.news && newsLabels[sec.kind]) || labels[sec.kind]}</strong>}<SectionText text={sec.text} suffix={t.envelope?.news && sec.evidence_refs.length > 0 && <span className="small muted">{sec.evidence_refs.map((r) => { const n = Number(r.replace("news:", "")), source = t.envelope?.news?.sources[n - 1]; return source && /^https:\/\//i.test(source.url) ? <a key={r} href={source.url} target="_blank" rel="noopener noreferrer"> [{n}]</a> : null; })}</span>} /></div>)}
+          {t.envelope?.market?.analyses.map((a) => <MarketCard key={a.snapshot_id} a={a} />)}
+          {t.envelope?.market?.active && <ActiveList active={t.envelope.market.active} />}
           {t.envelope?.image && <ImageFacts info={t.envelope.image} img={image} confirmedLabelIds={confirmedOf(t)} />}
           {Boolean(t.envelope?.evidence?.length) && <details><summary>Bukti chart</summary><ul>{t.envelope!.evidence!.map(f=><li key={f.evidence_ref}>{f.time} · {f.field}: {String(f.value)}</li>)}</ul><ol>{t.envelope!.annotations.map(a=><li key={a.number}>#{a.number} {a.label} · {a.time} · {a.price}</li>)}</ol></details>}
           {t.envelope?.news && <details><summary>Sumber &amp; detail</summary>

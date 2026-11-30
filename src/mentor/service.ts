@@ -29,6 +29,8 @@ import { requireHistoricalAccess } from "./context/historical-access";
 import { processImage } from "./context/image";
 import { rpc } from "./storage/rpc";
 import { logError } from "./core/log";
+import { buildMarketPrompt, checkMarketDraft, MARKET_PROMPT_VERSION, marketOutcome, marketPayload, routeMarket, type MarketPayload, type MarketRequest } from "./market/chat";
+import type { MarketDeps } from "./market/data";
 import { bindNews, buildNewsPrompt, cachedNews, checkNewsDraft, NEWS_PROMPT_VERSION, newsOutcome, routeNews, withImageTime, type NewsPlan, type NewsRequest, type NewsResult, type NewsSearch } from "./news";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
@@ -261,8 +263,18 @@ export function serviceNewsPlan(enabled: boolean, action: Action, message: strin
   return enabled && ["ASK", "EXPLAIN_DIRECTLY"].includes(action) ? routeNews(message, { prior, symbol, resolved, now }) : null;
 }
 
+/** D-99: the market request of the immediately preceding completed market turn (follow-ups inherit only from it). */
+export async function priorMarketRequest(db: SupabaseClient, userId: string, conversationId: string, clientTurnId: string): Promise<MarketRequest | null> {
+  const { data, error } = await db.from("mentor_turns").select("status, envelope").eq("owner_id", userId).eq("conversation_id", conversationId)
+    .neq("client_turn_id", clientTurnId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.status === "COMPLETED" ? (data.envelope?.market?.request ?? null) : null;
+}
+
 export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId: string; log?: (line: object) => void; now?: () => number;
   newsSearch?: NewsSearch | null;
+  /** D-99 market data for this account (null = feature off or not allowed); public cache, provider limits apart from OpenAI. */
+  market?: MarketDeps | null;
   /** Local real-provider permit (D-61 app smoke/trial): builds the budgeted provider per turn or refuses before claim. */
   live?: LivePermit | null;
   /** The claimed turn and attempt token, filled after the claim (beta reservations are bound to this worker). */
@@ -311,7 +323,11 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     checkConfirmation(imageSel, snapRow ? await compatibleObservation(db, userId, imageSel.attachment_id, observerConfig(deps.cfg), snapRow.fixture_hash) : null,
       await priceConfirmable(snapRow?.fixture_hash)); // D-66: prices only on the reviewed image, from the server's hash
   }
-  const callsProvider = (!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart);
+  // D-99: a market question on text only. Prices and scenarios need no model; a model only explains them when asked.
+  const marketReq = deps.market && req.action === "ASK" && !hasChart && !conv.state.pending
+    ? routeMarket(req.message, await priorMarketRequest(db, userId, conversationId, req.client_turn_id)) : null;
+  const marketExplain = Boolean(marketReq?.explain && ["VIEW", "COMPARE"].includes(marketReq.kind));
+  const callsProvider = (!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart) && (!marketReq || marketExplain);
   // Production chart authorization is rechecked by its own budgeted permit; Preview/local grants remain image-only.
   if (callsProvider && hasChart && !deps.cfg.useTestProvider && !(imageSel && deps.live) && deps.live?.scope !== "production")
     throw new MentorError("FEATURE_UNAVAILABLE", imageSel
@@ -321,10 +337,12 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   // An image goes to the real provider only if the stored (server-hashed, owner/conversation-checked) attachment is allowed.
   const imageHash = callsProvider && deps.live && imageSel ? (await db.from("mentor_attachments").select("sha256").eq("id", imageSel.attachment_id)
     .eq("owner_id", userId).eq("conversation_id", conversationId).maybeSingle()).data : null;
+  const permitProvider = () => deps.live!.provider(userId, conversationId, imageSel?.confirmed ? "CONFIRM" : imageSel ? "IMAGE" : hasChart ? "CHART" : "TEXT", imageHash, deps.attempt);
+  // A market explanation that the permit refuses (quota, ceiling, consent) still gets the deterministic answer, without a model.
   const provider = callsProvider && deps.live && !deps.cfg.useTestProvider
-    ? await deps.live.provider(userId, conversationId, imageSel?.confirmed ? "CONFIRM" : imageSel ? "IMAGE" : hasChart ? "CHART" : "TEXT", imageHash, deps.attempt)
-    : deps.provider;
-  if (callsProvider && !provider)
+    ? marketReq ? await permitProvider().catch((e) => { if (e instanceof MentorError) return null; throw e; }) : await permitProvider()
+    : callsProvider ? deps.provider : null;
+  if (callsProvider && !provider && !marketReq)
     throw new MentorError("PROVIDER_UNCONFIGURED", "Mentor AI nyata belum aktif di server ini (tanpa izin uji lokal atau OPENAI_API_KEY).");
 
   const claim = await rpc<{ outcome: string; turn?: TurnRow; state?: LearningState }>(db, "mentor_claim_turn", {
@@ -371,6 +389,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
   let news: NewsResult | null = null;
   let newsRequest: NewsRequest | null = null;
   let newsPrompt: string | null = null;
+  let market: MarketPayload | null = null;
+  let marketPrompt: string | null = null;
   const trace: ImageTrace = { calls: [], modelUsed: null, modelResolved: null }; // image turns: survives a throw after a provider call
 
   try {
@@ -438,6 +458,19 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       if (!needsProvider(action, message, Boolean(snapshot))) {
         outcome = deterministicOutcome(state, action);
         outcome.next = bindOutcomeState(state, outcome.next, snapshot?.context ?? null);
+      } else if (marketReq && !snapshot) {
+        const found = await marketPayload(marketReq, deps.market!);
+        market = found;
+        const base = marketOutcome(state, found);
+        outcome = base;
+        if (marketExplain && provider && found.analyses.length) {
+          marketPrompt = MARKET_PROMPT_VERSION;
+          const g = await generate(provider, { ...deps.cfg, fallbackEnabled: false }, { ...buildMarketPrompt(message, found), jsonSchema: DRAFT_JSON_SCHEMA },
+            (t) => checkMarketDraft(t, found, base), deps.now ?? Date.now);
+          ({ calls, modelUsed, modelResolved, fallbackReason } = g);
+          outcome = g.ok ? { ...g.outcome, content: { ...g.outcome.content, sections: [...base.content.sections, ...g.outcome.content.sections.map((x) => ({ ...x, kind: x.kind === "SUMMARY" ? "INTERPRETATION" as const : x.kind }))] } }
+            : { ...base, content: { ...base.content, uncertainties: ["Penjelasan AI tidak lolos pemeriksaan angka/arah, jadi yang tampil hanya hasil hitungan server.", ...base.content.uncertainties] } };
+        } else if (marketExplain) base.content.uncertainties.unshift("Penjelasan AI sedang tidak tersedia; alasan di kartu dihitung server dari aturan.");
       } else if (newsPlan) {
         const found = await answerNews(newsPlan, { message, timeBasis: "user", cfg: deps.cfg,
           record: (g) => ({ calls, modelUsed, modelResolved, fallbackReason } = g) });
@@ -483,7 +516,8 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
     ...(outcome.image ? { image: outcome.image } : {}),
     ...(news ? { news } : {}),
     ...(newsRequest ? { news_request: newsRequest } : {}),
-    prompt_versions: { tutor: imageSel ? IMAGE_PROMPT_VERSION : PROMPT_VERSION, ...(newsPrompt ? { news: newsPrompt } : {}) },
+    ...(market ? { market } : {}),
+    prompt_versions: { tutor: imageSel ? IMAGE_PROMPT_VERSION : PROMPT_VERSION, ...(newsPrompt ? { news: newsPrompt } : {}), ...(marketPrompt ? { market: marketPrompt } : {}) },
     state: outcome.next,
     state_version: -1, // set atomically by mentor_finish_turn
     error: null,

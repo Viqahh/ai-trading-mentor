@@ -1,0 +1,46 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+type List = { cap: number; active: number; accounts: { user_id: string; email: string; status: "active" | "paused"; added_at: string; consented: boolean }[] };
+
+export default function AdminBeta() {
+  const [list, setList] = useState<List | null>(null), [email, setEmail] = useState(""), [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const call = async (init?: RequestInit) => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await fetch("/api/mentor/admin/beta", init), j = await r.json();
+      if (!r.ok) throw new Error(j.message ?? `HTTP ${r.status}`);
+      setList(j);
+      return true;
+    } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); }
+  };
+  const apply = (op: "ADD" | "PAUSE" | "RESUME", to: string) => call({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op, email: to }) });
+  useEffect(() => {
+    fetch("/api/mentor/admin/beta").then(async (r) => { const j = await r.json(); if (r.ok) setList(j); else setMsg(j.message ?? `HTTP ${r.status}`); })
+      .catch(() => setMsg("Daftar akun tidak dapat dimuat."));
+  }, []);
+  return (
+    <main className="admin-beta">
+      <p><Link href="/">← Workspace</Link></p>
+      <h1>Akses beta</h1>
+      <p className="small muted">Hanya akun yang sudah memverifikasi email. Menambah akun tidak mengirim undangan atau email; pengguna tetap harus menyetujui ketentuan sendiri. Setiap perubahan dicatat di audit.</p>
+      {list && <p>Aktif {list.active}/{list.cap}</p>}
+      <form onSubmit={async (e) => { e.preventDefault(); if (await apply("ADD", email)) setEmail(""); }}>
+        <label htmlFor="beta-email">Email akun terverifikasi</label>
+        <div className="row">
+          <input id="beta-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+          <button className="primary" disabled={busy || !email}>Tambah ke beta</button>
+        </div>
+      </form>
+      {msg && <p className="msg error" role="alert">{msg}</p>}
+      <table>
+        <thead><tr><th>Email</th><th>Status</th><th>Persetujuan</th><th></th></tr></thead>
+        <tbody>{list?.accounts.map((a) => (
+          <tr key={a.user_id}><td>{a.email}</td><td>{a.status === "active" ? "Aktif" : "Dijeda"}</td><td>{a.consented ? "Sudah" : "Belum"}</td>
+            <td><button type="button" disabled={busy} onClick={() => apply(a.status === "active" ? "PAUSE" : "RESUME", a.email)}>{a.status === "active" ? "Jeda" : "Aktifkan lagi"}</button></td></tr>
+        ))}</tbody>
+      </table>
+    </main>
+  );
+}

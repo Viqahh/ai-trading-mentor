@@ -1,0 +1,40 @@
+# D-99 Market & Trading Scenarios (MVP) — 30 November 2026
+
+Status: implemented locally with mock/fixture data. **Not live**: no real Twelve Data or Binance call has been made, no deploy, no Production change.
+
+## 1. Data
+- Watchlist (7, nothing else is scanned): XAU/USD, XAG/USD, EUR/USD, GBP/USD, USD/JPY (Twelve Data, aggregated quote), BTC/USDT, ETH/USDT (Binance Spot public market data). Timeframes M15, H1.
+- One provider per instrument for candles **and** quote. Price types are separate: `LAST_TRADE` (Binance lastPrice; bid/ask/mid only when Binance sends both), `PROVIDER_LAST` (Twelve Data latest aggregated quote; no bid/ask, none invented).
+- Snapshot contract (`src/mentor/market/data.ts`): instrument, provider/venue, currency, digits, timeframe, closed candles, last_closed_at, quote (price type, market time, market_open), fetched_at, status, reason, data issues, `mock`.
+- Candle checks: order, duplicates, OHLC validity, alignment, future time, forming candle dropped, gaps (forex/metals weekend from Fri 20:00 UTC and ≤1 h daily break allowed; no holiday calendar → a holiday gap WAITs).
+- Status: FRESH (last closed candle ≤1 interval + 2 min old, quote ≤5 min), DELAYED (≤3 intervals, quote ≤30 min), STALE, CLOSED (provider says market closed), UNSUPPORTED, ERROR, LIMITED (provider cap or 429), DISABLED (flag/kill switch).
+- Cache: in-memory per instance + `mentor_market_cache` (public data only, key `provider:symbol:tf`), TTL until the next candle close + 20 s (min 60 s); concurrent requests share one fetch. Panels load on click; no client polling or cron.
+- Limits: `mentor_market_take` (minute + UTC-day credits) and `mentor_market_block` (cool-down after 429/418, Retry-After, 60–3600 s). One HTTP per call, 8 s timeout, no retry. Separate from the USD5 OpenAI/Brave ceiling.
+
+## 2. Rule set `mkt-rules-1` (`src/mentor/market/analysis.ts`)
+Computed on closed candles only (≥60), one fixed rule, no optimisation, no win rate, no confidence.
+1. Indicators: EMA20, EMA50 (SMA seed), ATR14 (Wilder).
+2. Trend UP: EMA20 > EMA50, close > EMA50, EMA50 higher than 5 candles ago. DOWN mirrors. Else NEUTRAL → WAIT.
+3. Swings: fractal pivot, 2 candles each side. Anchor = latest swing low below close (BUY) / swing high above close (SELL) within 30 candles. Target = latest opposite swing within 60 candles.
+4. Setup: |close − anchor| ≤ 1.5 × ATR14. Entry = last closed close. SL = anchor ∓ 0.5 × ATR14. TP = target swing.
+5. Rounding to instrument digits: entry nearest; BUY SL/TP down, SELL SL/TP up (conservative). Geometry BUY SL < entry < TP, SELL TP < entry < SL; RR from rounded levels; RR < 1.5 → WAIT.
+6. Validity: 4 candles of the timeframe after the last closed candle. Cancelled (→ WAIT with reason) when expired, data not FRESH/DELAYED, quote beyond SL/TP, or quote > 0.5 × ATR14 from entry. Invalidation also lists: candle close beyond the anchor before entry.
+7. Any missing piece (trend, anchor, distance, target, RR, data quality) → WAIT with the concrete reason.
+
+## 3. Active assets
+Crypto (Binance H1): 24 h quote volume, 24 h change, relative volume = last 24 H1 quote volume / mean of earlier full days. Forex/metals: |close − close 24 H1 ago| / ATR14 and |EMA20 − EMA50| / ATR14; no volume shown. Ranked per group only. "Ramai diberitakan" is the separate news path.
+
+## 4. Chat and UI
+- `routeMarket`: price/scenario/active/compare questions on the watchlist; concept and news/cause questions keep their paths; follow-ups inherit instrument/timeframe only from the immediately preceding market turn and only when they still refer to it; explicit instrument/timeframe wins. IHSG/BEI price or scenario requests → honest "not available"; other IHSG/BEI questions → news (D-100).
+- Deterministic answer + card without a model. With "kenapa/jelaskan" a model may explain (beta TEXT quota) using only snapshot numbers; `checkMarketDraft` rejects other numbers, wrong side, percentages/probability, live/TradingView claims, unknown refs; on failure the server text stays.
+- UI: opening shortcuts Guide Me / Check My Analysis / Practice (Explain Chart remains in the mode panel and history); "Jelaskan chart ini" suggestion after an image is available fills the composer only; panels "Market" and "Aset aktif" in the chart column; scenario card with timeframe, times, entry/SL/TP/RR, reasons, invalidation, folded calculation details; DEMO label for mock data.
+
+## 5. Beta admin
+`/admin` (404 unless the session user is in `MENTOR_BETA_ADMIN_IDS`), API `/api/mentor/admin/beta`. RPCs re-check `mentor_beta_admins`, verified e-mail, ≤7 active (add and resume), audit every call in `mentor_beta_admin_audit`. No e-mail/invitation; consent is still required by the user.
+
+## 6. Setup required before any real test (owner)
+1. Twelve Data account/plan: confirm XAU/USD and XAG/USD (and the three FX pairs) are included in the plan, and the plan's per-minute credit limit; the docs confirm 1 credit/symbol per request and an 800/day cap on Basic but do not state Basic's per-minute figure or metals coverage. Set `TWELVE_DATA_API_KEY` (server env only) and caps below the plan limits.
+2. Binance: confirm `data-api.binance.vision` answers from the deployment region (Binance blocks some locations); its terms for display of market data.
+3. Apply migration `20261130000001_market_and_beta_admin.sql` (review first); insert admin row(s) in `mentor_beta_admins` by owner SQL; set `MENTOR_BETA_ADMIN_IDS`.
+4. Set `MENTOR_MARKET_ENABLED=on` only after 1–3; keep `MENTOR_MARKET_KILL` ready.
+5. One supervised real smoke per provider (one instrument, H1), compare price/time with the provider's own page, then UAT.

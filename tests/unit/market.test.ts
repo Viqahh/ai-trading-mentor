@@ -223,7 +223,7 @@ describe("payload, deterministic text, AI validator", () => {
   it("accepts numbers of the snapshot, rejects any other number, side, probability, live claim or unknown ref", () => {
     const a = p.analyses[0], base = marketOutcome(INITIAL_STATE, p), s = a.scenario;
     expect(s.side).toBe("BUY");
-    const ok = checkMarketDraft(draft("Gold punya skenario BUY dari aturan: entry dekat support, SL di bawah support dengan buffer ATR14, dan RR memenuhi syarat; level persisnya di kartu."), p, base);
+    const ok = checkMarketDraft(draft("Gold punya skenario beli edukatif dari aturan: entry dekat support, SL di bawah support dengan buffer ATR14, dan RR memenuhi syarat; level persisnya di kartu."), p, base);
     expect(ok.ok).toBe(true);
     const bad = (t: string, refs?: string[]) => { const r = checkMarketDraft(draft(t, refs), p, base); return r.ok ? [] : r.errors.join(" | "); };
     expect(bad(`SL sebaiknya ${(s.sl! - 7).toFixed(2)}.`)).toMatch(/tidak boleh ditulis/);

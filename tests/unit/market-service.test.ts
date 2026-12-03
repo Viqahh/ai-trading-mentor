@@ -66,7 +66,7 @@ describe("market turns in runTurn", () => {
     expect(ok.content!.sections.some((s) => s.kind === "INTERPRETATION" && s.text.includes("buffer ATR14"))).toBe(true);
     expect(ok.content!.sections[0].text).toMatch(/entry, SL, dan TP ada di kartu/); // plain server summary first (D-101)
     expect(ok.market!.analyses[0].scenario.sl).toBe(sl); // numbers: the server card only
-    expect(ok.prompt_versions?.market).toBe("market-s3");
+    expect(ok.prompt_versions?.market).toBe("market-s4");
   });
 
   it("explicit timeframe change wins over the inherited one", async () => {

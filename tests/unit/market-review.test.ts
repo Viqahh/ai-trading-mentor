@@ -129,7 +129,7 @@ describe("4. AI explanation: qualitative only, bound to the right instrument", (
     expect(run("Silver sedang dalam skenario BUY, gold masih menunggu.").ok).toBe(false);
   });
   it("accepts a qualitative explanation bound to the right instrument", () => {
-    const r = run("Gold punya skenario BUY karena tren naik dan harga dekat support; silver masih WAIT karena trennya belum jelas. Level persisnya ada di kartu.");
+    const r = run("Gold punya skenario beli edukatif karena tren naik dan harga dekat support; silver belum punya skenario yang memenuhi syarat karena trennya belum jelas. Level persisnya ada di kartu.");
     expect(r.ok ? [] : r.errors).toEqual([]);
   });
 });

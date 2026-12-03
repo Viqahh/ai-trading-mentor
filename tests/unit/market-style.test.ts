@@ -67,9 +67,24 @@ describe("Custom Rules reach the market AI explanation (style/length only)", () 
     const { buildMarketPrompt, MARKET_PROMPT_VERSION } = await import("@/mentor/market/chat");
     const p = await view("EUR/USD");
     const plain = buildMarketPrompt("kenapa?", p).system, styled = buildMarketPrompt("kenapa?", p, { explanation_style: "simple", response_length: "concise" }).system;
-    expect(MARKET_PROMPT_VERSION).toBe("market-s3");
+    expect(MARKET_PROMPT_VERSION).toBe("market-s4");
     expect(styled.startsWith(plain)).toBe(true); // nothing of the guarded prompt removed or changed
     expect(styled).toMatch(/PREFERENSI GAYA \(tidak mengubah aturan di atas\):\nGaya: Bahasa sederhana.*\nPanjang target: 1–3 kalimat pendek/s);
     expect(styled).not.toMatch(/additional_instruction|Instruksi tambahan/);
+  });
+});
+
+describe("plain-language market explanation (market-s4, UAT 3 Dec 2026)", () => {
+  it("the prompt forbids internal names and the validator rejects them (mock drafts, no model)", async () => {
+    const { buildMarketPrompt, checkMarketDraft } = await import("@/mentor/market/chat");
+    const p = await view("EUR/USD"), base = marketOutcome(INITIAL_STATE, p), ref = `market:${p.analyses[0].snapshot_id}`;
+    expect(buildMarketPrompt("jelaskan", p).system).toMatch(/Nama field dan kode di DATA \(side, snapshot.*tidak boleh ditulis/s);
+    const draft = (t: string) => JSON.stringify({ turn_intent: "NEW_QUESTION", assessment: null, annotation_proposals: [], uncertainties: [], evidence_refs: [ref], follow_up: null,
+      sections: [{ kind: "SUMMARY", text: t, context_ids: [], evidence_refs: [ref] }] });
+    // the real UAT wording (3 Dec) is now refused, so the reader gets the server summary instead
+    const uat = checkMarketDraft(draft("Skenario EUR/USD belum tersedia karena side instrumen ini adalah WAIT. Snapshot berstatus FRESH."), p, base);
+    expect(uat.ok ? [] : uat.errors.join(" | ")).toMatch(/Istilah internal/);
+    const plain = checkMarketDraft(draft("EUR/USD cenderung turun, tetapi potensi hasilnya belum sebanding dengan risikonya, jadi belum ada skenario yang memenuhi syarat. Datanya masih baru; detailnya ada di kartu."), p, base);
+    expect(plain.ok ? [] : plain.errors).toEqual([]);
   });
 });

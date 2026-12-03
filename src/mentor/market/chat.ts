@@ -184,12 +184,13 @@ export function activeText(x: NonNullable<MarketPayload["active"]>) {
 
 // ---------- optional AI explanation ----------
 
-export const MARKET_PROMPT_VERSION = "market-s3"; // s3: + Custom Rules style/length lines; s2 rules (qualitative only, levels in the card) kept
+export const MARKET_PROMPT_VERSION = "market-s4"; // s4 (UAT 3 Dec 2026): no internal field names/codes in the text // s3: + Custom Rules style/length lines; s2 rules (qualitative only, levels in the card) kept
 const SYSTEM = `Kamu mentor belajar trading. Jelaskan dalam bahasa Indonesia, maksimal 120 kata, MENGAPA aturan server menghasilkan hasil di DATA.
 Jangan menulis angka apa pun: harga, entry, SL, TP, RR, nilai indikator, waktu, persentase atau probabilitas. Level persis sudah ditampilkan di kartu; cukup rujuk "lihat kartu". Nama indikator (EMA20, EMA50, ATR14) dan timeframe (M15, H1) boleh.
 Arah hanya "side" instrumen itu pada DATA. Saat membandingkan, sebut nama instrumen di setiap kalimat yang menyebut arah, dan jangan menukar arah antarinstrumen. Bila side WAIT jangan menyarankan buy/sell.
 Tulis JSON sesuai schema: turn_intent "NEW_QUESTION", assessment null, follow_up null, annotation_proposals [], context_ids [] di setiap section. Section hanya SUMMARY, SCENARIO atau INVALIDATION; setiap section mencantumkan evidence_refs berisi ref snapshot yang dibahas (mis. "market:mkt_…").
-Ini contoh belajar, bukan sinyal atau saran. Jangan mengklaim membaca widget TradingView, harga live, atau berita. Bila status bukan FRESH, sebutkan keterbatasannya.`;
+Ini contoh belajar, bukan sinyal atau saran. Jangan mengklaim membaca widget TradingView, harga live, atau berita. Bila status bukan FRESH, sebutkan keterbatasannya.
+Tulis untuk orang awam. Nama field dan kode di DATA (side, snapshot, ref, status, FRESH, DELAYED, STALE, WAIT, BUY, SELL, LOW_RANGE, LOW_RR) tidak boleh ditulis di teks. Untuk side WAIT tulis "belum ada skenario yang memenuhi syarat"; untuk BUY/SELL tulis "skenario beli/jual edukatif"; status FRESH berarti "data masih baru".`;
 
 const NO_DIGITS = (t: string) => t.replace(/\d+(?:[.,:]\d+)*/g, "[lihat kartu]");
 export function buildMarketPrompt(message: string, p: MarketPayload, prefs?: Pick<Preferences, "explanation_style" | "response_length">) {
@@ -241,6 +242,8 @@ export function checkMarketDraft(text: string, p: MarketPayload, base: Outcome):
       if (/\bWAIT\b/.test(sentence) && !all("WAIT")) errors.push("WAIT tidak sesuai snapshot instrumen yang dibahas");
     }
     if (/https?:\/\/|\bmarket:mkt_/i.test(s.text)) errors.push("Ref/URL hanya di evidence_refs");
+    // Plain language (UAT 3 Dec 2026): internal field names and codes never reach the reader; the server text is used instead.
+    if (/\b(?:side|snapshot|FRESH|DELAYED|STALE|WAIT|LOW_RANGE|LOW_RR|BUY|SELL)\b/.test(s.text)) errors.push("Istilah internal (side/snapshot/kode status) tidak boleh ditulis");
   }
   const words = [...d.sections.map((s) => s.text), ...d.uncertainties].join(" ").split(/\s+/).filter(Boolean).length;
   if (words > 200) errors.push(`Penjelasan ${words} kata terlalu panjang`);

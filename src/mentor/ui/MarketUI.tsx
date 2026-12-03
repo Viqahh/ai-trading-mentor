@@ -65,10 +65,10 @@ export function ActiveList({ active }: { active: NonNullable<MarketPayload["acti
   return (
     <div className="market-card" aria-label="Aset aktif">
       <p className="small muted">Hanya {active.crypto.length + active.fx_metal.length} aset dalam cakupan rilis, diurutkan per kelompok · data H1 {utc(when)}</p>
-      <p className="small"><strong>Crypto</strong> (Binance: volume 24 jam dibanding rata-rata hari sebelumnya)</p>
-      <ol className="small">{active.crypto.map((x) => row(x, x.relative_volume === null ? "–" : `${x.relative_volume.toFixed(2)}× volume · ${n(x.change_pct_24h, 2)}% 24 jam · vol ${x.quote_volume_24h ? Math.round(x.quote_volume_24h).toLocaleString("id-ID") : "–"} USDT`))}</ol>
-      <p className="small"><strong>Forex & metals</strong> (gerak 24 jam ÷ ATR14 H1, kekuatan tren; tanpa volume terpusat)</p>
-      <ol className="small">{active.fx_metal.map((x) => row(x, x.move_atr === null ? "–" : `${x.move_atr.toFixed(2)} ATR · tren ${n(x.trend_strength, 2)}`))}</ol>
+      {active.crypto.length > 0 && <><p className="small"><strong>Crypto</strong> (Binance: volume 24 jam dibanding rata-rata hari sebelumnya)</p>
+      <ol className="small">{active.crypto.map((x) => row(x, x.relative_volume === null ? "–" : `${x.relative_volume.toFixed(2)}× volume · ${n(x.change_pct_24h, 2)}% 24 jam · vol ${x.quote_volume_24h ? Math.round(x.quote_volume_24h).toLocaleString("id-ID") : "–"} USDT`))}</ol></>}
+      {active.fx_metal.length > 0 && <><p className="small"><strong>Forex & metals</strong> (gerak 24 jam ÷ ATR14 H1, kekuatan tren; tanpa volume terpusat)</p>
+      <ol className="small">{active.fx_metal.map((x) => row(x, x.move_atr === null ? "–" : `${x.move_atr.toFixed(2)} ATR · tren ${n(x.trend_strength, 2)}`))}</ol></>}
       <p className="small muted">“Ramai diberitakan” adalah kategori terpisah dari pencarian berita, bukan aktivitas market.</p>
     </div>
   );

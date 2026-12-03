@@ -84,7 +84,9 @@ export async function marketPayload(req: MarketRequest, deps: MarketDeps): Promi
   // REPLAY: each instrument is judged at its own recorded fetch time, so the original timestamps keep their meaning.
   const clock = (sym: string) => (deps.cfg.replay ? replayClock(deps.cfg.replay, sym) ?? now : now);
   const at = (sym: string): MarketDeps => (deps.cfg.replay ? { ...deps, now: () => clock(sym) } : deps);
-  if (req.kind === "UNSUPPORTED" || req.kind === "CLARIFY") return { ...base, analyses: [] }; // nothing to fetch
+  // CLARIFY offers only assets this server actually serves (UAT 3 Dec 2026: BTC was offered while out of scope).
+  if (req.kind === "CLARIFY") return { ...base, request: { ...req, instruments: req.instruments.filter((x) => deps.cfg.scope.some((p) => p.startsWith(`${x}:`))) }, analyses: [] };
+  if (req.kind === "UNSUPPORTED") return { ...base, analyses: [] }; // nothing to fetch
   if (req.kind === "ACTIVE") {
     const snaps = await Promise.all(WATCHLIST.filter((i) => inScope(deps.cfg, i.symbol, "H1")).map((i) => getSnapshot(i.symbol, "H1", at(i.symbol)))); // in-scope only: no request, no row
     return { ...base, analyses: [], active: rankActivity(snaps.map((s) => activity(s, analyze(s, clock(s.instrument))))) };

@@ -31,3 +31,12 @@ describe("market scope", () => {
     expect((bn.candles as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0].symbol)).toEqual(["BTC/USDT"]);
   });
 });
+
+describe("clarification offers only served assets", () => {
+  it("BTC is not offered when the server scope excludes it (UAT 3 Dec 2026)", async () => {
+    const p = await marketPayload({ kind: "CLARIFY", instruments: ["XAU/USD", "EUR/USD", "BTC/USDT"], timeframe: "H1", explain: false },
+      deps({ MENTOR_MARKET_SCOPE: "XAU/USD:H1,EUR/USD:M15" }));
+    expect(p.request.instruments).toEqual(["XAU/USD", "EUR/USD"]);
+    expect(calls()).toBe(0);
+  });
+});

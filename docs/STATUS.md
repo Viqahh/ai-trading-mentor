@@ -1,3 +1,22 @@
+> **Penutupan MVP market, 3 Desember 2026.** Canonical `dpl_EcT9i49tE5EdtwGXQ7WNKQXyhpDN` (source `63c311d`). Rollback ke `dpl_9Q7fT3qktbvWSuXasmdW4pfnuYRn`, atau rilis sebelum market `dpl_6ALAeqesDtoQsBTCSE93y9n3EhxL`. Semua turn UAT dari sesi sah akun `245dc373…` (supervisor).
+> - **PASS — konsep `ta2-p15`:** turn `11a6f025` (1 Des 02:52 UTC), COMPLETED, `gpt-6-luna`, tanpa fallback, 1 call, `follow_up` null. Ledger COUNT USD0 + GENERATE USD0,0004328.
+> - **PASS — UAT EUR/USD dan bahasa natural via chat (deterministik, tanpa model):**
+>   - "EUR/USD 15 menit gimana?" → 15 menit WAIT (jauh dari resistance).
+>   - "kalau 4 jam?" → EUR/USD 4 jam diwarisi (tanpa target support).
+>   - "Kalau harian?" → dijelaskan belum didukung, beserta pilihannya.
+>   - "Harga EUR/USD berapa?" → harga, jenis harga, sumber, dan waktu.
+>   - "market apa yang lagi high demand?" → aktivitas 1 jam hanya untuk XAU/EUR, bukan permintaan beli.
+>   - "SL TP-nya?" → klarifikasi; "gold" → XAU/USD 1 jam.
+>   - "BTC gimana?" → belum termasuk cakupan.
+> - **Diperbaiki dari UAT (`63c311d`):** klarifikasi menawarkan BTC padahal di luar cakupan, dan kartu Aset aktif menampilkan judul Crypto kosong. Regresi gagal sebelum fix. Sesudah rilis ulang, klarifikasi hanya menawarkan XAU/USD dan EUR/USD; kartu hanya menampilkan Forex & metals.
+> - **PASS teknis, gaya sebagian — penjelasan AI market `market-s3` dengan Custom Rules Sederhana + Ringkas:**
+>   - Turn `aefa8dc6`, preferensi revisi 1, 1 call, tanpa fallback, tanpa angka.
+>   - Alasan sesuai snapshot `mkt_02e86936a9eab552` (FAR, ada candle berentang rendah).
+>   - Ledger COUNT USD0 + GENERATE USD0,0001732; satu reservasi TEXT; `month_spend` USD0,000606 = kedua uji; `uncertain` 0; kuota 10 → 9.
+>   - Catatan: teks masih memakai istilah "side", "WAIT", dan "snapshot", jadi gaya Sederhana hanya sebagian dipatuhi.
+> - **Belum diuji — gambar dengan konfirmasi label (`ta3-p20`):** browser bawaan agen tidak bisa memilih file untuk upload. Perlu owner mengunggah satu chart.
+> - **BTC tetap OFF — blocker:** dari mesin agen, binance.com gagal TLS ("certificate has expired"), sehingga iframe PDF Terms tidak dapat dibuka. Perlu URL PDF langsungnya. Budget Binance (6 HTTP / weight 12) belum terpakai.
+
 > **UAT market Production dan status BTC, 30 November 2026 (baca-saja; tanpa request provider tambahan dari agen).**
 > - **Turn UAT** (dari `mentor_turns`):
 >   - 13:02:09 UTC "Gold lagi gimana sekarang?" → XAU/USD 1 jam WAIT: "arahnya belum jelas, jadi belum ada skenario yang memenuhi syarat."

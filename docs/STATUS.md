@@ -1,3 +1,10 @@
+> **Uji gambar `ta3-p20`, 3 Desember 2026 (baca-saja; tanpa panggilan tambahan dari agen).** Turn `60a6a532` 04:04:41 UTC, akun `245dc373…` (supervisor), "Jelaskan chart ini", attachment `901ef6b3` (PNG 1482×892, kini SENT).
+> - **Turn:** COMPLETED, `ta3-p20`, `gpt-6-luna`, 2 panggilan (observer + tutor), tanpa fallback; kualitas gambar CLEAR, 5 observasi.
+> - **Label terbaca:** "XAUUSD" dan "1h", tersimpan `confirmed: false`. Jawaban tidak menyangkal label dan tidak menjadikannya fakta: "Symbol dan timeframe terbaca pada gambar, tetapi belum dikonfirmasi, jadi saya tidak menggunakannya sebagai fakta", dengan petunjuk "centang di 'Periksa label' lalu kirim". Uncertainty: skala waktu tidak terbaca.
+> - **Ledger:** COUNT USD0 + GENERATE USD0,015844 (observer) + COUNT USD0 + GENERATE USD0,0007118 (tutor) = **USD0,0165558**. Satu reservasi IMAGE; kuota IMAGE 1/hari; `month_spend` USD0,0171618 (= tiga uji Desember); `uncertain` 0.
+> - **Catatan:** jawaban memuat `follow_up` berupa saran mengunggah tangkapan layar dengan sumbu waktu jelas. Ini permintaan input yang lebih baik, bukan pertanyaan kuis.
+> - **Belum terbukti:** langkah konfirmasi label. Belum ada turn yang mengirim label terkonfirmasi.
+
 > **BTC/USDT aktif untuk akun internal dan `market-s4`, 3 Desember 2026.** Canonical `dpl_7MKZ7Ttse2Y3jxaUsP729KZGVqUY` (source `9bc964e`). Rollback ke `dpl_EcT9i49tE5EdtwGXQ7WNKQXyhpDN`.
 > - **Ketentuan Binance:** PDF Terms of Use dari iframe resmi (bin.bnbstatic.com) dibaca dengan TLS normal. Dokumen berlaku 27 Okt 2026, entitas Binance ADGM, 74 halaman.
 >   - Klausul 27: lisensi Binance IP "solely … for non-commercial personal or internal business use". Penggunaan bisnis internal (owner, supervisor) tercakup; tampilan/redistribusi ke pengguna eksternal tidak.

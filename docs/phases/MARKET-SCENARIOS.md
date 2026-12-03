@@ -81,7 +81,7 @@ Bugs found and fixed: plan refusal was shown as a generic provider error (now UN
 4. Set `MENTOR_MARKET_ENABLED=on` only after 1–3; keep `MENTOR_MARKET_KILL` ready.
 5. One supervised real smoke per provider (one instrument, H1), compare price/time with the provider's own page, then UAT.
 
-## 7. Release runbook (executed 30 Nov 2026 for internal accounts, Twelve Data only; BTC pending)
+## 7. Release runbook (executed for internal accounts: Twelve Data 30 Nov 2026, BTC/Binance 3 Dec 2026)
 **Gate 0: data licence (blocking).** No evidence yet that the data may be shown to app users.
 - Twelve Data: the configured key answered as the Basic plan (8 credits/min). Basic is individual, personal/internal use. Showing data to app users needs a business plan with external display (Venture or higher), per https://twelvedata.com/pricing-business.md. What is missing: the account's plan name and a link or screenshot of its licence terms. Until then the market flag stays off for users.
 - Binance public market data: the display/redistribution terms for app users have not been reviewed. What is missing: the applicable Binance API / market-data terms, checked for showing data to app users.
@@ -117,4 +117,4 @@ Bugs found and fixed: plan refusal was shown as a generic provider error (now UN
 - `vercel env rm` needs interactive approval. Change values with `vercel env update NAME production`, then make a **new** deployment. A deploy made before the update keeps the old values (deploy B was discarded for that reason).
 - Each staged host needs a new sign-in.
 - Result: canonical `dpl_9Q7fT3qktbvWSuXasmdW4pfnuYRn`; previous `dpl_6ALAeqesDtoQsBTCSE93y9n3EhxL` is the rollback target.
-- BTC activation remains: read the Binance Product Terms of Use, then set `MENTOR_MARKET_SCOPE` to add `BTC/USDT:M15,H1,H4,D1`, set the Binance caps (smoke 6 HTTP / weight 12; normal e.g. 600/50 000), staged deploy, 5-request smoke (4 klines + 1 ticker), then alias.
+- BTC done 3 Dec 2026: Binance Terms of Use read from the official iframe PDF (bin.bnbstatic.com) because binance.com fails TLS on the agent machine; clause 27 = non-commercial personal or internal business use. Smoke 5 HTTP + 1 canonical check = 6 HTTP / weight 12; normal caps 600/50 000. External display needs separate Binance permission; the separate API terms and prohibited-countries list were not reviewed.

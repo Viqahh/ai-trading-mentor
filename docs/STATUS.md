@@ -1,3 +1,20 @@
+> **BTC/USDT aktif untuk akun internal dan `market-s4`, 3 Desember 2026.** Canonical `dpl_7MKZ7Ttse2Y3jxaUsP729KZGVqUY` (source `9bc964e`). Rollback ke `dpl_EcT9i49tE5EdtwGXQ7WNKQXyhpDN`.
+> - **Ketentuan Binance:** PDF Terms of Use dari iframe resmi (bin.bnbstatic.com) dibaca dengan TLS normal. Dokumen berlaku 27 Okt 2026, entitas Binance ADGM, 74 halaman.
+>   - Klausul 27: lisensi Binance IP "solely … for non-commercial personal or internal business use". Penggunaan bisnis internal (owner, supervisor) tercakup; tampilan/redistribusi ke pengguna eksternal tidak.
+>   - Klausul 14.1.2: akses akun lewat API tunduk pada "separate API terms and our approval". Dokumen itu belum ditinjau; aplikasi hanya memakai data publik tanpa akun/key.
+>   - Klausul 25.5: daftar negara terlarang ada di dokumen terpisah; Singapura tidak disebut di PDF ini.
+> - **Smoke staged S** (`dpl_A7QW…`, cap Binance 12/12), GET panel sesi owner, 03:57 UTC:
+>   - BTC 15 menit/1 jam/4 jam/harian semuanya FRESH, tanpa isu, candle berjalan dibuang.
+>   - Last closed: 03:45, 03:00, 00:00, dan **harian 2026-12-03 00:00 UTC** (hari UTC).
+>   - Quote LAST_TRADE Binance Spot dengan bid/ask/mid.
+>   - Region `sin1` dilayani. Hasil WAIT (FAR/LOW_RR) sah.
+> - **Rilis:** deploy F dengan cap normal Binance 600/menit dan 50.000/hari, lalu alias.
+> - **Verifikasi canonical:** "Analisis harian BTC" → "BTC/USDT harian cenderung turun, tetapi potensi hasilnya belum sebanding dengan risikonya…"; snapshot sama dengan panel (`mkt_dcd8462f91433baa`).
+> - **Budget:** Binance tepat **6 HTTP / weight 12** dari batas 6/12. Twelve Data tanpa request tambahan (hari ini 9, semuanya dari UAT 02:33–02:38). Tanpa OpenAI/Brave.
+> - **`market-s4`:** prompt melarang istilah internal (side/snapshot/kode status) dan validator menolaknya, sehingga pembaca mendapat ringkasan server sebagai gantinya. Diuji hanya dengan mock; perilaku model nyata `market-s4` belum diuji.
+> - **Cakupan aktif internal:** XAU/USD dan EUR/USD (15 menit, 1 jam, 4 jam); BTC/USDT (15 menit, 1 jam, 4 jam, harian). Pengguna eksternal tetap tanpa market.
+> - **Belum diuji:** gambar dengan konfirmasi label (`ta3-p20`), menunggu upload owner.
+
 > **Penutupan MVP market, 3 Desember 2026.** Canonical `dpl_EcT9i49tE5EdtwGXQ7WNKQXyhpDN` (source `63c311d`). Rollback ke `dpl_9Q7fT3qktbvWSuXasmdW4pfnuYRn`, atau rilis sebelum market `dpl_6ALAeqesDtoQsBTCSE93y9n3EhxL`. Semua turn UAT dari sesi sah akun `245dc373…` (supervisor).
 > - **PASS — konsep `ta2-p15`:** turn `11a6f025` (1 Des 02:52 UTC), COMPLETED, `gpt-6-luna`, tanpa fallback, 1 call, `follow_up` null. Ledger COUNT USD0 + GENERATE USD0,0004328.
 > - **PASS — UAT EUR/USD dan bahasa natural via chat (deterministik, tanpa model):**

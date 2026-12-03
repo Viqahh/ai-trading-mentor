@@ -3,7 +3,12 @@
 > - **Label terbaca:** "XAUUSD" dan "1h", tersimpan `confirmed: false`. Jawaban tidak menyangkal label dan tidak menjadikannya fakta: "Symbol dan timeframe terbaca pada gambar, tetapi belum dikonfirmasi, jadi saya tidak menggunakannya sebagai fakta", dengan petunjuk "centang di 'Periksa label' lalu kirim". Uncertainty: skala waktu tidak terbaca.
 > - **Ledger:** COUNT USD0 + GENERATE USD0,015844 (observer) + COUNT USD0 + GENERATE USD0,0007118 (tutor) = **USD0,0165558**. Satu reservasi IMAGE; kuota IMAGE 1/hari; `month_spend` USD0,0171618 (= tiga uji Desember); `uncertain` 0.
 > - **Catatan:** jawaban memuat `follow_up` berupa saran mengunggah tangkapan layar dengan sumbu waktu jelas. Ini permintaan input yang lebih baik, bukan pertanyaan kuis.
-> - **Belum terbukti:** langkah konfirmasi label. Belum ada turn yang mengirim label terkonfirmasi.
+> - **PASS — konfirmasi label:** turn `876f12c9` (04:06:57 UTC), "Jelaskan chart ini dgn label itu".
+>   - Request mengirim `confirmed.label_ids=["lbl-1"]` untuk observation `1be523ef`; hanya XAUUSD yang dicentang.
+>   - COMPLETED, `ta3-p20`, 1 panggilan, tanpa fallback, `follow_up` null.
+>   - Jawaban memakai label terkonfirmasi sebagai fakta ("Symbol … adalah XAUUSD") dan tetap menahan timeframe yang belum dikonfirmasi ("belum saya gunakan sebagai fakta").
+>   - Ledger COUNT USD0 + GENERATE USD0,0006875; satu reservasi TEXT.
+>   - Total Desember untuk akun ini USD0,0178493 (lima turn berbayar), `uncertain` 0.
 
 > **BTC/USDT aktif untuk akun internal dan `market-s4`, 3 Desember 2026.** Canonical `dpl_7MKZ7Ttse2Y3jxaUsP729KZGVqUY` (source `9bc964e`). Rollback ke `dpl_EcT9i49tE5EdtwGXQ7WNKQXyhpDN`.
 > - **Ketentuan Binance:** PDF Terms of Use dari iframe resmi (bin.bnbstatic.com) dibaca dengan TLS normal. Dokumen berlaku 27 Okt 2026, entitas Binance ADGM, 74 halaman.

@@ -20,11 +20,12 @@ export const GET = route(async ({ db, userId }) => {
   return test ? JSON.parse(test) : null;
 });
 
-export const POST = route(async ({ db, userId, req }) => {
+export const POST = route(async ({ db, userId, req, body }) => {
   const live = permit(db);
   if (!live?.consent) throw new MentorError("FEATURE_UNAVAILABLE", "Tidak ada uji AI nyata yang memerlukan persetujuan.");
   if (live.origin && req.headers.get("origin") !== live.origin) throw new MentorError("FORBIDDEN", "Origin tidak diizinkan.");
-  const body = await req.json().catch(() => null) as { terms_version?: unknown } | null;
-  await live.consent(userId, typeof body?.terms_version === "string" ? body.terms_version : undefined);
+  // The handler has already read the JSON body (reading req again yields nothing).
+  const version = (body as { terms_version?: unknown } | null)?.terms_version;
+  await live.consent(userId, typeof version === "string" ? version : undefined);
   return live.access(userId);
 }, { rate: "live" });

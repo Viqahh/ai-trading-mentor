@@ -7,6 +7,7 @@ import { OBSERVER_MAX_OUTPUT } from "../image-turn";
 import { openaiInputCounter, openaiProvider } from "../providers/openai";
 import { FLOW_GENERATIONS, modelGuard, type Flow, type LiveAccess, type LivePermit } from "./local-live";
 import { productionTarget } from "./production-target";
+import { deepseekGate } from "../providers/deepseek";
 
 export const PRODUCTION_APPROVAL_PATH = "evals/openai-approval-production.json";
 type State = { enabled: boolean; consented_at: string | null; expires_at: string;
@@ -36,6 +37,7 @@ export function productionLive(env: Record<string, string | undefined>, db: Supa
       refuse("Sumber chart tidak cocok dengan persetujuan Production.");
     if (flow === "CHART" && env.MENTOR_HISTORICAL_PRODUCTION_ENABLED !== "true") refuse("Analisis chart historis belum diaktifkan.");
     if (["IMAGE", "CONFIRM"].includes(flow) && env.MENTOR_IMAGE_ENABLED !== "true") refuse("Analisis gambar belum diaktifkan.");
+    if (flow === "TEXT" || flow === "CHART") deepseekGate(env); // D-103: never a silent provider switch
     const primary = env.MENTOR_PRIMARY_MODEL || "gpt-6-luna", observer = env.MENTOR_OBSERVER_MODEL || primary;
     if (primary !== a.model || observer !== a.observer_model) refuse("Profil model Production tidak cocok dengan persetujuan.");
     const cap = env.MENTOR_MAX_OUTPUT_TOKENS ? Number(env.MENTOR_MAX_OUTPUT_TOKENS) : 2400;

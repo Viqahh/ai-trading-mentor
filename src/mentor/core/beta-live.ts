@@ -8,6 +8,7 @@ import type { NewsSearch } from "../news";
 import { openaiInputCounter, openaiProvider } from "../providers/openai";
 import { FLOW_GENERATIONS, modelGuard, type Attempt, type Flow, type LiveAccess, type LivePermit } from "./local-live";
 import { productionTarget } from "./production-target";
+import { deepseekGate } from "../providers/deepseek";
 
 // Package A invited beta (docs/phases/BETA-A.md): its own permit behind MENTOR_BETA_ACCESS=on, per-account action quotas and
 // a monthly ceiling over OpenAI and Brave, all checked atomically by mentor_beta_reserve together with the turn's attempt
@@ -95,6 +96,7 @@ export function betaLive(env: Record<string, string | undefined>, db: SupabaseCl
     return left;
   };
   const flowAllowed = (flow: Flow) => {
+    if (flow === "TEXT" || flow === "CHART") deepseekGate(env); // D-103: tutor-text provider choice; OpenAI unless DeepSeek is chosen
     if (flow === "CHART") {
       if (env.MENTOR_HISTORICAL_PRODUCTION_ENABLED !== "true") refuse("Analisis chart historis belum diaktifkan.");
       readFileSync("fixtures/ta2/weth-usdc-uniswap-v2-20260512/manifest.json"); // reviewed source present (hash bound by the approval)

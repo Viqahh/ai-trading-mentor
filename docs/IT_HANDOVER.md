@@ -1,0 +1,167 @@
+# Luna AI: serah terima IT
+
+Status per 9 Desember 2026. Dokumen ini tidak memuat secret. Nama repo, tabel dan identifier internal masih memakai nama lama (`ai-trading-mentor`, `mentor_*`). Itu disengaja.
+
+> **Belum final.** Onboarding eksternal baru dapat dinyatakan selesai setelah SMTP perusahaan aktif dan uji signup nyata lulus (lihat §9). Sampai saat itu, email verifikasi Supabase hanya terkirim ke anggota tim organisasi Supabase.
+
+## 1. Komponen
+
+| Bagian | Layanan | Identitas |
+|---|---|---|
+| Aplikasi web (Next.js 16, React 19) | Vercel, project `ai-trading-mentor-production` | domain `ai-trading-mentor-production.vercel.app` |
+| Database, Auth, Storage | Supabase | project ref `mpimwcjehdbgzlpbwgbo` |
+| Model AI (tutor teks dan gambar) | OpenAI | key hanya di env server |
+| Pencarian berita | Brave Search API | key hanya di env server |
+| Data market (khusus akun internal) | Twelve Data (forex/logam), Binance data publik (crypto) | lisensi: penggunaan internal |
+| DeepSeek | **OFF**. Adapter hanya diuji dengan mock dan belum pernah mengirim request. | |
+
+GitHub Actions hanya berjalan saat ada `pull_request`. Deploy dilakukan manual lewat Vercel CLI; deploy otomatis dari git tidak dipakai.
+
+## 2. Setup lokal
+
+```bash
+npm ci
+npx supabase start          # Postgres, Auth, Mailpit lokal
+npm run db:reset            # semua migration + data dev
+cp .env.example .env.local  # isi nilai lokal; jangan commit
+npm run dev
+```
+
+Pemeriksaan sebelum rilis:
+
+```bash
+npm run typecheck
+npm run lint
+npm test                    # unit + SQL (PGlite)
+npx vitest run tests/ui     # UI di Chromium (Playwright)
+npm run build               # termasuk cek trace dan audit secret bundle
+```
+
+## 3. Environment Production (nama saja; nilai ada di Vercel)
+
+Wajib:
+- Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `MENTOR_PRODUCTION_SUPABASE_REF`, `MENTOR_PRODUCTION_PROJECT_ID`.
+- Origin: `MENTOR_APP_ORIGIN`. Chat hanya menerima tulisan dari origin ini. Host staged hanya bisa diuji lewat GET.
+- AI: `OPENAI_API_KEY`, `MENTOR_PRIMARY_MODEL`, `MENTOR_OBSERVER_MODEL`, `MENTOR_MAX_OUTPUT_TOKENS` (2400), `MENTOR_FALLBACK_ENABLED`.
+- Beta: `MENTOR_BETA_ACCESS=on`, `MENTOR_BETA_NEWS_ENABLED`, `BRAVE_SEARCH_API_KEY`, `MENTOR_IMAGE_ENABLED`, `MENTOR_HISTORICAL_PRODUCTION_ENABLED`, `MENTOR_HISTORICAL_PREVIEW_ENABLED`.
+- Akun: `MENTOR_SIGNUP_OPEN=on` (signup publik), `MENTOR_SIGNUP_ALLOWLIST`.
+- Admin: `MENTOR_BETA_ADMIN_IDS` berisi UUID akun admin, dipisah koma. Harus cocok dengan tabel `mentor_beta_admins` (§6).
+- Kontak: `MENTOR_CONTACT_EMAIL`, alamat resmi pengelola. Jika kosong, halaman "Kontak & data" menyatakan bahwa alamat belum ditetapkan.
+- Market: `MENTOR_MARKET_ENABLED`, `MENTOR_MARKET_KILL` (kill switch), `MENTOR_MARKET_SCOPE`, `MENTOR_MARKET_ACCOUNT_IDS` (akun internal), `TWELVE_DATA_API_KEY`, `MENTOR_MARKET_TWELVE_MINUTE_CAP`, `MENTOR_MARKET_TWELVE_DAY_CAP`, `MENTOR_MARKET_BINANCE_MINUTE_CAP`, `MENTOR_MARKET_BINANCE_DAY_CAP`.
+- Jalur lama (cadangan, tidak aktif selama beta menyala): `MENTOR_PRODUCTION_LIVE`, `MENTOR_PRODUCTION_OWNER_ID`, `MENTOR_PRODUCTION_MEMBER_IDS`.
+
+Jangan diisi: `MENTOR_TEXT_PROVIDER` (default `openai`), `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, dan mode uji (`MENTOR_TEST_PROVIDER`, mode market mock/replay).
+
+Perubahan env baru berlaku setelah deployment baru.
+
+## 4. Database dan migration
+
+- Semua migration ada di `supabase/migrations/`, diterapkan berurutan. Yang terbaru:
+  - `20261203000001_beta_self_enroll`: slot beta otomatis, maksimal 7 akun aktif.
+  - `20261209000001_beta_terms_and_requests`: versi ketentuan, riwayat consent, dan permintaan penghapusan akun.
+- Cara menerapkan:
+  - Gunakan `npx supabase db query --linked -f <file>`, lalu catat di `supabase_migrations.schema_migrations (version, name)`.
+  - Jangan memakai `supabase db push` atau `supabase config push` ke Production tanpa meninjau diff. `config push` akan menimpa pengaturan Auth Production dengan nilai lokal.
+- Prinsip ACL:
+  - Tabel beta tertutup untuk `anon` dan `authenticated`.
+  - `service_role` hanya punya hak select dan insert pada consent dan actions; tidak ada update atau delete.
+  - Fungsi yang menyangkut identitas pengguna memakai `auth.uid()` dari JWT pengguna (self-enroll, admin, permintaan penghapusan). Tidak ada parameter identitas.
+- Backup:
+  - Ikuti backup harian paket Supabase. Cek di Dashboard → Database → Backups.
+  - Sebelum setiap migration, ambil snapshot baca-saja: jumlah akun beta per status, consent, request ledger, dan `schema_migrations` terakhir.
+  - Status PITR (point-in-time recovery) belum diperiksa. IT perlu mengecek paket Supabase; mengaktifkan PITR adalah keputusan pemilik.
+
+## 5. Auth, domain dan email
+
+- Pengaturan URL di Supabase → Authentication → URL Configuration:
+  - **Site URL:** `https://ai-trading-mentor-production.vercel.app`.
+  - **Redirect allow list:** harus memuat `https://ai-trading-mentor-production.vercel.app/auth/callback**`. Callback memakai query `?next=…`, jadi wildcard `**` wajib ada.
+- Alur signup:
+  - Server membuat user dengan `email_confirm: false`, lalu Supabase mengirim email verifikasi.
+  - Pengguna mengklik tautan, membuat password, lalu login.
+  - Saat login, akun otomatis mengambil slot beta bila masih ada (maksimal 7 aktif). Setelah itu pengguna menyetujui ketentuan; baru kemudian AI dapat dipakai.
+- Template email (perlu tindakan IT):
+  - Isinya ada di `supabase/templates/confirmation.html` (subjek "Verifikasi email Luna AI") dan `recovery.html` (subjek "Atur ulang password Luna AI").
+  - Tempel di Dashboard → Authentication → Emails, atau atur lewat Management API (`mailer_subjects_confirmation`, `mailer_templates_confirmation_content`, `mailer_subjects_recovery`, `mailer_templates_recovery_content`).
+- SMTP perusahaan (perlu tindakan IT; **wajib untuk pengguna eksternal**):
+  - Tanpa SMTP kustom, layanan email bawaan Supabase hanya mengirim ke anggota tim organisasi Supabase. Alamat lain gagal dengan kode `email_address_not_authorized`, dan jumlah email per jam juga dibatasi.
+  - Aplikasi kini menampilkan pesan jujur untuk kedua kondisi itu, tidak lagi selalu "terkirim".
+  - Data yang dibutuhkan dari IT: host, port (587 STARTTLS atau 465), username, password atau app password, alamat pengirim (misalnya `no-reply@<domain kantor>`), dan nama pengirim "Luna AI".
+  - Domain pengirim perlu SPF, DKIM dan DMARC agar email tidak masuk spam.
+  - Isi di Dashboard → Authentication → SMTP Settings. Setelah itu naikkan `rate_limit_email_sent` sesuai kebutuhan kantor; perkiraan awal 30 email per jam sudah cukup untuk beta 7 akun.
+  - Jangan menyimpan password SMTP di repo.
+
+## 6. Batas akses
+
+- **Beta:**
+  - Maksimal 7 akun aktif, termasuk owner dan supervisor.
+  - Slot diambil otomatis setelah verifikasi email. Sakelarnya `mentor_ai_scopes.beta_self_enroll` untuk prefix `BETA`.
+  - Saat penuh, pengguna mendapat pesan "beta penuh".
+  - Akun yang dijeda tidak aktif kembali dengan sendirinya.
+- **Admin:**
+  - Admin harus memenuhi dua syarat sekaligus: UUID-nya ada di `MENTOR_BETA_ADMIN_IDS` dan barisnya ada di `mentor_beta_admins` (ditambahkan pemilik lewat SQL).
+  - Halaman `/admin` dipakai untuk menambah akun terverifikasi, menjeda atau mengaktifkan lagi, dan melihat status consent serta permintaan penghapusan.
+- **Ketentuan:**
+  - Versi saat ini `beta-2` (`BETA_TERMS_VERSION` di `src/mentor/contracts/pilot.ts` sama dengan `mentor_ai_scopes.beta_terms_version`).
+  - Consent versi lama tidak berlaku. Pengguna harus menyetujui ulang sebelum panggilan AI berikutnya. Riwayat consent tersimpan per versi.
+  - Bila nilai di kode dan di database berbeda, AI ditahan untuk semua akun (fail-closed).
+  - Mengubah teks ketentuan memerlukan migration baru yang menaikkan versi (default kolom dan baris `BETA`) bersamaan dengan konstanta di kode.
+- **Market:**
+  - Hanya untuk akun di `MENTOR_MARKET_ACCOUNT_IDS`. Akun lain mendapat penjelasan di UI, dan API market menolak dengan 422 `FEATURE_UNAVAILABLE`.
+  - Signup tidak memberi hak data market.
+- **Isolasi:** percakapan, gambar dan preferensi difilter per pemilik di server. Pengguna tidak bisa membaca data akun lain.
+- **Penghapusan akun:**
+  - Pengguna membuka menu akun → "Kontak & data" → "Minta penghapusan akun". Permintaan muncul di `/admin`.
+  - Pengelola memproses lewat Supabase Dashboard → Authentication → Users → hapus user. Percakapan, gambar (baris), consent, slot dan permintaan ikut terhapus (cascade).
+  - Catatan biaya AI (`mentor_ai_requests`, `mentor_beta_actions`) tetap tersimpan tanpa isi percakapan.
+  - File gambar di Storage dibersihkan oleh `npm run cleanup:attachments` atau job pembersihan per jam.
+  - Bila user pernah memiliki baris `mentor_ai_scopes` (jalur preview lama), hapus baris itu lebih dulu.
+
+## 7. Kuota dan biaya (file persetujuan `evals/openai-approval-beta.json`)
+
+| Batas | Nilai |
+|---|---|
+| Pertanyaan teks per akun | 10/hari, 100/bulan |
+| Analisis gambar per akun | 2/hari, 10/bulan |
+| Pencarian berita per akun | 3/hari, 30/bulan |
+| Biaya per akun | USD0,50/bulan |
+| Plafon bulanan semua akun (OpenAI + Brave) | USD5 (`mentor_spend_ceiling`) |
+| Brave per pencarian | USD0,005 |
+| Market | batas kredit Twelve Data/Binance per menit dan per hari lewat env, terpisah dari plafon USD |
+
+Setiap panggilan berbayar direservasi sebelum request dikirim, lalu disettle dari pemakaian aktual. Reservasi yang gagal tetap dihitung. Menaikkan kuota memerlukan perubahan file persetujuan dan deployment baru (keputusan pemilik).
+
+## 8. Rilis dan rollback
+
+Langkah rilis:
+1. Commit bersih, lalu jalankan pemeriksaan di §2.
+2. Buat `git archive <SHA>` ke folder bersih.
+3. Jalankan `vercel deploy --prod --skip-domain` dari folder itu. Deployment staged belum memakai domain.
+4. Guard staged: `/login` 200, API tanpa sesi 401, `/admin` redirect, judul "Luna AI".
+5. Smoke dengan sesi pemilik: `/api/mentor/live` dan GET market.
+6. Arahkan domain: `vercel alias set <url-staged> ai-trading-mentor-production.vercel.app`.
+7. Verifikasi canonical.
+
+Migration diterapkan sebelum alias dan harus kompatibel ke depan. Catat deployment ID dan SHA di `docs/STATUS.md`.
+
+Rollback:
+- Jalankan `vercel alias set <deployment-sebelumnya> ai-trading-mentor-production.vercel.app`. Deployment saat ini dan targetnya tercatat di `docs/STATUS.md` (entri paling atas).
+- Migration bersifat aditif. Setelah rollback kode, matikan sakelar fitur baru bila perlu:
+  ```sql
+  update mentor_ai_scopes set beta_self_enroll = false where prefix = 'BETA';
+  ```
+  dan setel `MENTOR_SIGNUP_OPEN` kosong, lalu deploy ulang.
+- Catatan untuk rollback ke deployment sebelum `20261209000001`: kode lama memanggil `mentor_beta_consent(uuid)` dengan satu argumen, padahal fungsi itu sudah diganti. Consent baru akan gagal sampai fungsi lama dibuat kembali. Akun yang sudah memberi consent tidak terdampak.
+
+## 9. Checklist penerimaan IT
+
+- [ ] SMTP perusahaan aktif, SPF/DKIM/DMARC lulus, dan `rate_limit_email_sent` disetel.
+- [ ] Template email "Luna AI" terpasang (konfirmasi dan reset password).
+- [ ] `MENTOR_CONTACT_EMAIL` diisi alamat resmi, lalu dideploy ulang.
+- [ ] Signup nyata memakai alamat di luar tim Supabase: email diterima, verifikasi berhasil, password dibuat, slot beta diambil, consent `beta-2` diberikan, pertanyaan tutor dijawab, dan market ditolak di UI maupun API (422 `FEATURE_UNAVAILABLE`, "Data market belum tersedia untuk akun ini.").
+- [ ] Beta penuh: akun ke-8 mendapat pesan penuh tanpa slot. Akun yang dijeda tidak aktif kembali.
+- [ ] Permintaan penghapusan muncul di `/admin`, diproses lewat Dashboard, dan data akun hilang.
+- [ ] Owner dan supervisor menyetujui ulang ketentuan `beta-2`.
+- [ ] Backup harian terlihat di Dashboard. Keputusan PITR dicatat.
+- [ ] Akses Vercel, Supabase, OpenAI, Brave dan Twelve Data dipindahkan ke akun perusahaan atau ditambahkan anggota IT. Rotasi key dilakukan setelah serah terima.
+- [ ] DeepSeek tetap OFF (`MENTOR_TEXT_PROVIDER` kosong).

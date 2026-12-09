@@ -24,6 +24,7 @@ export const POST = route(async ({ db, userId, req }) => {
   const live = permit(db);
   if (!live?.consent) throw new MentorError("FEATURE_UNAVAILABLE", "Tidak ada uji AI nyata yang memerlukan persetujuan.");
   if (live.origin && req.headers.get("origin") !== live.origin) throw new MentorError("FORBIDDEN", "Origin tidak diizinkan.");
-  await live.consent(userId);
+  const body = await req.json().catch(() => null) as { terms_version?: unknown } | null;
+  await live.consent(userId, typeof body?.terms_version === "string" ? body.terms_version : undefined);
   return live.access(userId);
 }, { rate: "live" });

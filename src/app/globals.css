@@ -338,3 +338,8 @@ details[open] > summary { margin-bottom: 6px; }
   .market-panels { padding: 0 var(--s3) var(--s2); max-height: none; overflow: visible; }
   .scenario .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* D-103 Kontak & data */
+.account-page { max-width: 640px; margin: 0 auto; padding: var(--s4); display: grid; gap: var(--s3); }
+.account-page textarea { width: 100%; min-height: 72px; }
+.account-page h2 { font-size: 16px; margin: 0 0 6px; }

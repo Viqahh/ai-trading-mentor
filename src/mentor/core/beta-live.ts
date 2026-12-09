@@ -9,6 +9,7 @@ import { openaiInputCounter, openaiProvider } from "../providers/openai";
 import { FLOW_GENERATIONS, modelGuard, type Attempt, type Flow, type LiveAccess, type LivePermit } from "./local-live";
 import { productionTarget } from "./production-target";
 import { deepseekGate } from "../providers/deepseek";
+import { BETA_TERMS_VERSION } from "../contracts/pilot";
 
 // Package A invited beta (docs/phases/BETA-A.md): its own permit behind MENTOR_BETA_ACCESS=on, per-account action quotas and
 // a monthly ceiling over OpenAI and Brave, all checked atomically by mentor_beta_reserve together with the turn's attempt
@@ -17,7 +18,7 @@ export const BETA_APPROVAL_PATH = "evals/openai-approval-beta.json";
 export type Kind = "TEXT" | "IMAGE" | "SEARCH";
 export const kindOf = (flow: Flow): Kind => (flow === "IMAGE" ? "IMAGE" : "TEXT"); // observer/tutor/repair are one action
 type Quota = { day: number; month: number };
-type State = { member: boolean; consented_at: string | null; enabled: boolean; ends_at: string | null; ceiling_usd: number | null;
+type State = { member: boolean; consented_at: string | null; terms_version?: string | null; consented_before?: boolean; enabled: boolean; ends_at: string | null; ceiling_usd: number | null;
   month_spend: number; account_month_usd: number; actions: Record<Kind, Quota>; uncertain: number };
 const REFUSAL: Record<string, string> = {
   DISABLED: "AI beta sedang dimatikan atau sudah berakhir.", MEMBER: "Akun ini belum punya slot beta Luna AI.",
@@ -25,6 +26,7 @@ const REFUSAL: Record<string, string> = {
   CEILING: "Batas biaya AI bulan ini sudah tercapai untuk semua akun.", ACCOUNT_COST: "Batas biaya AI akunmu bulan ini sudah tercapai.",
   QUOTA_DAY: "Jatah harian untuk jenis permintaan ini sudah habis.", QUOTA_MONTH: "Jatah bulanan untuk jenis permintaan ini sudah habis.",
 };
+const STALE_TERMS = "Ketentuan sudah diperbarui. Muat ulang halaman, baca ketentuan terbaru, lalu setujui lagi.";
 function refuse(message: string): never { throw new MentorError("FEATURE_UNAVAILABLE", message); }
 /**
  * Which news search a turn may use. Beta: only through its ledgered wrapper (MENTOR_BETA_NEWS_ENABLED). The old Production
@@ -124,7 +126,9 @@ export function betaLive(env: Record<string, string | undefined>, db: SupabaseCl
       try {
         const a = approval(), s = await state(userId);
         out.expiresAt = s.ends_at ?? undefined;
-        if (!s.consented_at) return { ...out, consentRequired: true };
+        // D-103: the database requires the version this build shows, or nobody can agree (fail closed on a mismatch).
+        if (s.terms_version !== BETA_TERMS_VERSION) return { ...out, reason: "Versi ketentuan server belum cocok dengan database; AI ditahan sampai pengelola memperbaikinya." };
+        if (!s.consented_at) return { ...out, consentRequired: true, termsVersion: BETA_TERMS_VERSION, ...(s.consented_before ? { reconsent: true } : {}) };
         out.actions = { TEXT: 0, IMAGE: 0, SEARCH: 0 };
         for (const kind of ["TEXT", "IMAGE", "SEARCH"] as const) {
           try { out.actions[kind] = room(a, s, kind, kind === "SEARCH" ? a.brave_usd_per_search : worstUsd(a, kind === "IMAGE" ? "IMAGE" : "TEXT")).day; }
@@ -137,10 +141,12 @@ export function betaLive(env: Record<string, string | undefined>, db: SupabaseCl
       } catch (e) { if (!(e instanceof MentorError)) throw e; out.reason = e.message; }
       return out;
     },
-    async consent(userId) {
+    async consent(userId, termsVersion) {
       approval();
-      const { data, error } = await db.rpc("mentor_beta_consent", { p_owner: userId });
-      if (error || data !== "OK") throw new MentorError("FEATURE_UNAVAILABLE", data === "MEMBER" ? REFUSAL.MEMBER : "Persetujuan penggunaan AI tidak dapat disimpan.");
+      // The version the page showed: an older page cannot agree to newer terms (STALE → reload).
+      if (termsVersion !== BETA_TERMS_VERSION) throw new MentorError("CONTEXT_CHANGED", STALE_TERMS);
+      const { data, error } = await db.rpc("mentor_beta_consent", { p_owner: userId, p_terms: termsVersion });
+      if (error || data !== "OK") throw new MentorError(data === "STALE" ? "CONTEXT_CHANGED" : "FEATURE_UNAVAILABLE", data === "MEMBER" ? REFUSAL.MEMBER : data === "STALE" ? STALE_TERMS : "Persetujuan penggunaan AI tidak dapat disimpan.");
     },
     async provider(userId, conversationId, flow, image, attempt) {
       const a = approval();

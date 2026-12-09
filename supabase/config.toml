@@ -246,6 +246,15 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# D-103 Luna AI templates (local; Production is set in the hosted project, see docs/IT_HANDOVER.md).
+[auth.email.template.confirmation]
+subject = "Verifikasi email Luna AI"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Atur ulang password Luna AI"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

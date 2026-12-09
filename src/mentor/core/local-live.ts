@@ -42,13 +42,13 @@ export type LivePermit = { scope: keyof typeof PREFIX | "preview" | "production"
   /** for the UI: what a send would be allowed to do right now (the send itself re-checks everything) */
   access: (userId: string) => Promise<LiveAccess>;
   /** records the person's consent to the pilot terms on their own scope (preview only) */
-  consent?: (userId: string) => Promise<void> };
+  consent?: (userId: string, termsVersion?: string) => Promise<void> };
 /**
  * flows = startable now; conversationId = the conversation the scope is bound to; reason = why the rest is closed;
  * left = shared remaining HTTP (COUNT + GENERATE), generations and committed USD; imageSha256s = the only images allowed (server-side hashes).
  */
 export type LiveAccess = { flows: Flow[]; conversationId: string | null; reason: string | null;
-  left?: { http: number; generations: number; usd: number } | null; consentRequired?: boolean;
+  left?: { http: number; generations: number; usd: number } | null; consentRequired?: boolean; /** D-103: an earlier terms version was agreed; this one is new */ reconsent?: boolean; termsVersion?: string;
   /** server-side hashes of the images a send may analyse (clear first; owner trial adds its permitted dataset images) */ imageSha256s?: string[] | null;
   /** owner app trial (D-67): the UI shows the trial terms instead of the pilot terms */ trial?: boolean;
   production?: boolean; /** invited beta (D-97): the beta terms */ beta?: boolean; expiresAt?: string; /** beta: this account's actions left today per kind */ actions?: { TEXT: number; IMAGE: number; SEARCH: number } };

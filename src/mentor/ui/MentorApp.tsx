@@ -469,7 +469,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
           <Link href="/learn" aria-current={view === "hub" ? "page" : undefined}>Learning Hub</Link>
         </nav>
         {testProvider && <span className="badge warn">TEST PROVIDER · bukan AI nyata</span>}
-        {liveScope && <span className="badge warn">{liveScope === "production" ? "Akses beta · OpenAI" : liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
+        {liveScope && <span className="badge warn">{liveScope === "production" || liveScope === "beta" ? "Beta · AI aktif dengan kuota" : liveScope === "preview" ? "Preview pribadi · OpenAI" : `OpenAI nyata · uji terbatas (${liveScope === "owner" ? "trial owner lokal" : "smoke lokal"})`}</span>}
         <details className="account" onToggle={(e) => {
           if (e.currentTarget.open) api<{ conversations: typeof recent }>("/api/mentor/conversations")
             .then(r => setRecent(r.conversations ?? [])).catch(() => {});
@@ -494,6 +494,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
               </select>
             </label>}
             <Link href="/forgot">Ganti password</Link>
+            <Link href="/akun">Kontak &amp; data</Link>
             <button
               type="button"
               onClick={async () => {
@@ -668,9 +669,10 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
                 {liveAccess.consentRequired && (
                   <div>
                     <span className="step">{liveAccess.production ? "Ketentuan penggunaan AI" : liveAccess.trial ? "Ketentuan uji owner" : "Ketentuan pilot"}</span>
+                    {liveAccess.reconsent && <p className="small" data-testid="reconsent">Ketentuan diperbarui. Baca dan setujui versi terbaru sebelum memakai AI lagi; riwayat percakapanmu tetap ada.</p>}
                     <ul className="small">{(liveAccess.beta ? BETA_TERMS : liveAccess.production ? PRODUCTION_TERMS : liveAccess.trial ? TRIAL_TERMS : PILOT_TERMS).map((t) => <li key={t}>{t}</li>)}</ul>
                     <button type="button" className="primary" disabled={blocked}
-                      onClick={() => api<LiveAccess>("/api/mentor/live", { method: "POST", body: "{}" }).then(setLiveAccess).catch((e: ApiErr) => setNotice(e.message))}>
+                      onClick={() => api<LiveAccess>("/api/mentor/live", { method: "POST", body: JSON.stringify({ terms_version: liveAccess.termsVersion }) }).then(setLiveAccess).catch((e: ApiErr) => setNotice(e.message))}>
                       {liveAccess.production ? "Saya setuju dengan ketentuan penggunaan AI" : liveAccess.trial ? "Saya setuju dengan ketentuan uji" : "Saya setuju dengan ketentuan pilot"}</button>
                   </div>
                 )}
@@ -718,8 +720,9 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
               <ActiveImage key={`${activeImage.snapshot_id}:${activeObservation?.id}`} img={activeImage} observation={activeObservation} sent={sentConfirm} selected={chosen}
                 setSelected={(ids) => setConfirm({ scope: readingScope, ids })} busy={blocked} open={panel} setOpen={setPanel} onStop={() => { setImageId(null); setConfirm(null); setPanel(null); }} />
             )}
-            {/* Fills the composer only; the analysis starts when the user presses Kirim. */}
-            {imageReady && !uploading && !metadata && draft.trim() !== CHART_SUGGESTION && (
+            {/* Fills the composer only; the analysis starts when the user presses Kirim. D-103: the selected historical chart gets the
+                same suggestion as an uploaded image (D-99 removed the opening Explain Chart shortcut; it stays in the mode panel). */}
+            {(imageReady || (useChart && snapshot && !draftAtt && !activeImage)) && !uploading && !metadata && draft.trim() !== CHART_SUGGESTION && (
               <div className="suggest" aria-label="Saran pertanyaan">
                 <button type="button" className="chip" disabled={blocked} onClick={() => { setDraft(CHART_SUGGESTION); setTimeout(() => document.getElementById("composer")?.focus()); }}>{CHART_SUGGESTION}</button>
               </div>

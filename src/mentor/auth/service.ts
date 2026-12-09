@@ -30,7 +30,22 @@ async function emailFrom(db: SupabaseClient, req: Request, body: unknown) {
 
 /** Signup verification (also "resend"): Supabase sends it only for an existing, unconfirmed account; anything else is a no-op. */
 async function sendVerification(email: string) {
-  await (await authClient()).auth.resend({ type: "signup", email, options: { emailRedirectTo: callbackUrl("/auth/password?new=1") } });
+  const { error } = await (await authClient()).auth.resend({ type: "signup", email, options: { emailRedirectTo: callbackUrl("/auth/password?new=1") } });
+  mailProblem(error);
+}
+
+/**
+ * D-103: project-wide mail limits are told, not hidden behind "sent". Both codes are about the project's mail setup (no
+ * custom SMTP: only team addresses; hourly cap), not about whether an account exists, so saying so leaks nothing.
+ * Any other error keeps the generic answer (it may depend on the account) and is logged without the address.
+ */
+export function mailProblem(error: { code?: string; status?: number; message?: string } | null) {
+  if (!error) return;
+  console.error(JSON.stringify({ event: "auth_mail_error", code: error.code ?? null, status: error.status ?? null }));
+  if (error.code === "email_address_not_authorized")
+    throw new MentorError("FEATURE_UNAVAILABLE", "Email verifikasi belum dapat dikirim ke alamat di luar tim pengelola: server email Luna AI belum dikonfigurasi. Hubungi pengelola.");
+  if (error.code === "over_email_send_rate_limit" || error.status === 429)
+    throw new MentorError("FEATURE_UNAVAILABLE", "Batas pengiriman email sedang tercapai. Coba lagi sekitar satu jam lagi.");
 }
 
 export async function signup(db: SupabaseClient, req: Request, body: unknown) {
@@ -52,7 +67,7 @@ export async function resendVerification(db: SupabaseClient, req: Request, body:
 
 export async function recover(db: SupabaseClient, req: Request, body: unknown) {
   const email = await emailFrom(db, req, body);
-  await (await authClient()).auth.resetPasswordForEmail(email, { redirectTo: callbackUrl("/auth/password") }); // unknown address: no e-mail, same answer
+  mailProblem((await (await authClient()).auth.resetPasswordForEmail(email, { redirectTo: callbackUrl("/auth/password") })).error); // unknown address: no e-mail, same answer
   return { ok: true, message: GENERIC_SENT };
 }
 

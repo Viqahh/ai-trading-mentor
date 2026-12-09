@@ -36,8 +36,8 @@ create function pg_temp.reserve(token uuid, http text, usd numeric) returns text
     '{"TEXT":{"day":5,"month":5},"IMAGE":{"day":1,"month":1},"SEARCH":{"day":1,"month":1},"account_month_usd":1,"month_usd":1000000}', '{}') $$;
 
 set role service_role;
-select pg_temp.is(public.mentor_beta_consent(:owner), 'OK', 'service_role: consent (insert)');
-select pg_temp.is(public.mentor_beta_consent(:owner), 'OK', 'service_role: consent again (on conflict)');
+select pg_temp.is(public.mentor_beta_consent(:owner, 'beta-2'), 'OK', 'service_role: consent (insert)');
+select pg_temp.is(public.mentor_beta_consent(:owner, 'beta-2'), 'OK', 'service_role: consent again (on conflict)');
 select pg_temp.is(pg_temp.reserve('a0000000-0000-4000-8000-0000000000a1', 'COUNT', 0), 'OK', 'service_role: new action, free COUNT (insert action)');
 reset role;
 update public.mentor_turns set attempt_token = 'a0000000-0000-4000-8000-0000000000a2' where id = 'a0000000-0000-4000-8000-00000000000d'; -- a retry attempt

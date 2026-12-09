@@ -65,7 +65,8 @@ beforeEach(async()=>{
   await page.goto(url);await browserExpect(page.getByRole('button',{name:'Contoh chart untuk belajar'})).toBeEnabled();
 });
 afterEach(async()=>{expect(pageErrors).toEqual([]);await page?.close();});
-async function explain(){await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();await page.getByRole('button',{name:'Explain Chart'}).click();await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();}
+// D-99/D-103: no opening Explain Chart shortcut; the selected chart offers the same suggestion as an image (fills the composer, Kirim sends).
+async function explain(){await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();await browserExpect(page.getByRole('button',{name:'Jelaskan chart ini'})).toBeEnabled();await page.getByRole('button',{name:'Jelaskan chart ini'}).click();expect(providerCalls).toBe(0);await page.getByRole('button',{name:'Kirim',exact:true}).click();await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();}
 it('shows the actual Production image restriction while text remains available',async()=>{
   const reason='Sisa anggaran biaya AI tidak cukup untuk analisis gambar baru. Ganti percakapan tidak menambah jatah.';
   await page.route('**/api/mentor/live',route=>route.fulfill({json:{flows:['TEXT','CHART','CONFIRM'],conversationId:null,reason,production:true,left:{http:12,generations:91,usd:0.1478566}}}));
@@ -116,7 +117,7 @@ it('default demo Guide progresses through distinct questions, completes, and sup
   await browserExpect(card).toHaveCount(0);expect(state.learning_state).toBe('READY');expect(providerCalls).toBe(calls);
 });
 it('loads selected snapshot, renders chart and resolves exact evidence/numbered marker',async()=>{
-  await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeDisabled();await explain();
+  await browserExpect(page.getByRole('button',{name:'Jelaskan chart ini'})).toHaveCount(0);await explain();
   await browserExpect(page.locator('.historical-canvas canvas').first()).toBeVisible();
   await page.getByText('Bukti chart',{exact:true}).click();await browserExpect(page.getByText(/close: 2281.48455224/)).toBeVisible();
   await browserExpect(page.locator('.conversation').getByText(/#1 Close candle 10:00 UTC/)).toBeVisible();expect(providerCalls).toBe(1);
@@ -154,7 +155,7 @@ it('delayed chart capture blocks button, Enter and direct submit without losing 
   await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
   await assertSendBlocked('Apa itu support?',()=>requests,0);
   expect(providerCalls).toBe(0);
-  release();await browserExpect(page.getByRole('button',{name:'Explain Chart'})).toBeEnabled();
+  release();await browserExpect(page.getByRole('button',{name:'Jelaskan chart ini'})).toBeEnabled();
   await browserExpect(page.getByRole('button',{name:'Kirim',exact:true})).toBeEnabled();
   expect(captures).toBe(1);expect(requests).toBe(0);
 });
@@ -247,8 +248,8 @@ describe.each([{width:1440,height:900},{width:1024,height:768},{width:390,height
 it('Production permits chart actions without the Preview hash-only instructions',async()=>{
   await page.goto(`${url}?production=1`);
   await page.getByRole('button',{name:'Contoh chart untuk belajar'}).click();
-  await browserExpect(page.getByRole('button',{name:'Explain Chart',exact:true})).toBeEnabled();
-  await page.getByRole('button',{name:'Explain Chart',exact:true}).click();
+  await browserExpect(page.getByRole('button',{name:'Jelaskan chart ini'})).toBeEnabled();
+  await page.getByRole('button',{name:'Jelaskan chart ini'}).click();await page.getByRole('button',{name:'Kirim',exact:true}).click();
   await browserExpect(page.getByText('Observasi',{exact:true})).toBeVisible();
   await browserExpect(page.getByRole('link',{name:'Unduh gambar uji (clear.png)'})).toHaveCount(0);
   expect(providerCalls).toBe(1);

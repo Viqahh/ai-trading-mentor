@@ -59,7 +59,7 @@ async function activate(users = [owner, sup, guest], cap = 20) {
   await pg.query("insert into mentor_spend_ceiling(month_cap_usd) values ($1)", [cap]);
   for (const u of users) {
     expect((await pg.query<{ r: string }>("select mentor_beta_add_account($1,'invite') r", [u])).rows[0].r).toBe("OK");
-    expect((await pg.query<{ r: string }>("select mentor_beta_consent($1) r", [u])).rows[0].r).toBe("OK");
+    expect((await pg.query<{ r: string }>("select mentor_beta_consent($1, 'beta-2') r", [u])).rows[0].r).toBe("OK");
   }
 }
 
@@ -69,10 +69,10 @@ describe("beta access is closed until each activation step", () => {
     expect(await reserve(guest, t)).toBe("DISABLED");
     await pg.query("insert into mentor_ai_scopes(prefix,enabled,scope_http,scope_generations,flow_http) values('BETA',true,1,1,'{}')");
     expect(await reserve(guest, t)).toBe("MEMBER");
-    expect((await pg.query<{ r: string }>("select mentor_beta_consent($1) r", [guest])).rows[0].r).toBe("MEMBER");
+    expect((await pg.query<{ r: string }>("select mentor_beta_consent($1, 'beta-2') r", [guest])).rows[0].r).toBe("MEMBER");
     await pg.query("select mentor_beta_add_account($1,'')", [guest]);
     expect(await reserve(guest, t)).toBe("CONSENT");
-    await pg.query("select mentor_beta_consent($1)", [guest]);
+    await pg.query("select mentor_beta_consent($1, 'beta-2')", [guest]);
     expect(await reserve(guest, t)).toBe("CEILING_UNSET"); // the spending limit is never defaulted
     await pg.query("insert into mentor_spend_ceiling(month_cap_usd) values (20)");
     expect(await reserve(guest, t)).toBe("OK");
@@ -330,7 +330,7 @@ describe("the reviewed activation SQL (docs/phases/beta-activation.sql), block 1
     expect((await pg.query("select month_cap_usd::float cap, enabled from mentor_spend_ceiling")).rows).toEqual([{ cap: 5, enabled: true }]);
     for (const id of [ownerId, supId]) expect(await state(id)).toMatchObject({ member: true, enabled: false, consented_at: null, ceiling_usd: 5 });
     await pg.query("insert into mentor_conversations(id,owner_id,state) values (gen_random_uuid(),$1,'{}')", [ownerId]);
-    await pg.query("select mentor_beta_consent($1)", [ownerId]);
+    await pg.query("select mentor_beta_consent($1, 'beta-2')", [ownerId]);
     const c = (await pg.query<{ id: string }>("select id from mentor_conversations where owner_id=$1", [ownerId])).rows[0].id;
     const t = { id: crypto.randomUUID(), token: crypto.randomUUID() };
     await pg.query(`insert into mentor_turns(id,conversation_id,owner_id,client_turn_id,request_hash,action,user_message,context_refs,base_state_version,

@@ -37,4 +37,7 @@ export const BETA_TERMS = [
   "Beta Luna AI terbatas untuk maksimal 7 akun aktif. Slot dapat dijeda atau beta diakhiri pengelola kapan saja; tidak ada jaminan akses.",
   "Setiap akun beta punya jatah harian dan bulanan sendiri untuk pertanyaan, analisis gambar, dan pencarian berita baru, serta batas biaya per akun. Ada juga satu batas biaya bulanan untuk semua akun (OpenAI dan Brave). AI berhenti saat salah satu batas habis atau beta dimatikan; menghapus percakapan tidak mengembalikan jatah.",
   "Data market (harga, skenario, aset aktif) hanya untuk akun internal; akun beta lain memakai tutor, konsep, berita, dan analisis chart yang diunggah.",
+  "Kontak pengelola dan permintaan penghapusan akun beserta datanya ada di halaman Kontak & data (menu akun). Pengelola memprosesnya secara manual.",
 ];
+/** Version of BETA_TERMS the account agrees to; must equal mentor_ai_scopes.beta_terms_version (migration 20261209000001). */
+export const BETA_TERMS_VERSION = "beta-2";

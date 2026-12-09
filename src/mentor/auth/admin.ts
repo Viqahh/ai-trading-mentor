@@ -17,7 +17,8 @@ export async function adminList(session: SupabaseClient, userId: string) {
   const { data, error } = await session.rpc("mentor_beta_admin_list");
   if (error) throw new Error(error.message);
   if (data?.outcome !== "OK") throw new MentorError("FORBIDDEN", TEXT.FORBIDDEN);
-  return data as { outcome: "OK"; cap: number; active: number; accounts: { user_id: string; email: string; status: "active" | "paused"; added_at: string; consented: boolean }[] };
+  return data as { outcome: "OK"; cap: number; active: number; accounts: { user_id: string; email: string; status: "active" | "paused"; added_at: string; consented: boolean; consented_version?: string | null }[];
+    terms_version?: string; deletion_requests?: { email: string; requested_at: string; note: string }[] };
 }
 
 export async function adminApply(session: SupabaseClient, userId: string, body: unknown) {

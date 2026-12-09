@@ -22,7 +22,7 @@ const approval = { ...production, scope: "BETA", allowed_units: ["BETA-TEXT#1", 
   quotas: { TEXT: { day: 20, month: 200 }, IMAGE: { day: 3, month: 30 }, SEARCH: { day: 5, month: 150 } }, account_month_usd: 0.5,
   brave_usd_per_search: 0.005, data_permissions: { owner_uploads_qualitative: true, send_to_openai: true, retention_terms: production.data_permissions.retention_terms } };
 delete approval.duration_days; delete approval.production_members; delete approval.max_generations; delete approval.max_requests;
-const fresh = () => ({ member: true, consented_at: "2026-11-08T00:00:00Z" as string | null, enabled: true, ends_at: null, ceiling_usd: 20 as number | null,
+const fresh = () => ({ member: true, consented_at: "2026-11-08T00:00:00Z" as string | null, terms_version: "beta-2", consented_before: true, enabled: true, ends_at: null, ceiling_usd: 20 as number | null,
   month_spend: 0, account_month_usd: 0, actions: { TEXT: { day: 0, month: 0 }, IMAGE: { day: 0, month: 0 }, SEARCH: { day: 0, month: 0 } }, uncertain: 0 });
 let dir: string, approvalPath: string;
 beforeEach(() => { mkdirSync(".scratch", { recursive: true }); dir = mkdtempSync(".scratch/beta-live-"); approvalPath = `${dir}/beta.json`; writeFileSync(approvalPath, JSON.stringify(approval)); });
@@ -179,5 +179,19 @@ describe("the owner-approved beta configuration (8 November 2026)", () => {
     expect(BETA_TERMS.join(" ")).toMatch(/maksimal 7 akun aktif.*tidak ada jaminan akses/);
     expect(BETA_TERMS.join(" ")).toMatch(/Data market .* hanya untuk akun internal/);
     expect(BETA_TERMS.join(" ")).not.toMatch(/undangan/);
+  });
+  it("D-103 versioned terms: old consent → re-consent before any AI; the page's version must be the current one; mismatch fails closed", async () => {
+    const old = setup({ state: { consented_at: null, consented_before: true } });
+    expect(await old.live!.access(guest)).toMatchObject({ consentRequired: true, reconsent: true, termsVersion: "beta-2", flows: [] });
+    expect(BETA_TERMS.join(" ")).toMatch(/Kontak & data/);
+    await expect(old.live!.consent!(guest, "beta-1")).rejects.toThrow(/Ketentuan sudah diperbarui/);
+    await expect(old.live!.consent!(guest, undefined)).rejects.toThrow(/Ketentuan sudah diperbarui/);
+    expect(old.dbFetch.mock.calls.some(([u]) => String(u).endsWith("/mentor_beta_consent"))).toBe(false); // nothing stored
+    await old.live!.consent!(guest, "beta-2");
+    const sent = old.dbFetch.mock.calls.find(([u]) => String(u).endsWith("/mentor_beta_consent"))!;
+    expect(JSON.parse(String(sent[1]!.body))).toEqual({ p_owner: guest, p_terms: "beta-2" });
+    const mismatch = setup({ state: { terms_version: "beta-1" } });
+    const a = await mismatch.live!.access(guest);
+    expect(a.flows).toEqual([]); expect(a.consentRequired).toBeUndefined(); expect(a.reason).toMatch(/Versi ketentuan/);
   });
 });

@@ -24,7 +24,7 @@ export default function LoginForm({ notice }: { notice: string | null }) {
       <header className="auth-theme"><ThemeSelect /></header>
       <form onSubmit={submit} aria-labelledby="login-title">
         <h1 id="login-title"><Wordmark /></h1>
-        <p className="muted">Prototype lokal · akun pengembangan</p>
+        <p className="muted">Mentor belajar trading · beta</p>
         <label>
           Email
           <input name="email" type="email" autoComplete="username" required />

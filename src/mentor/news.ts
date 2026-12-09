@@ -246,7 +246,7 @@ export function routeNews(message: string, o: { prior?: NewsRequest | null; symb
   const named = asksNews(message) || asksLatest(message) || asksMarket(message) || asksComparison(message);
   const followUp = Boolean(o.prior?.followUp && (/^\s*(?:lalu|terus|selanjutnya)\s+(?:apa\s+(?:yang perlu diperhatikan|dampaknya|implikasinya|berikutnya)|bagaimana\s+(?:dampaknya|prospeknya|kelanjutannya))\b/i.test(message)
     || /\b(?:berita|laporan|pergerakan|harga|aset|pasar|market)\s+(?:ini|itu|tersebut|tadi)\b|\b(?:dampaknya|implikasinya|prospeknya)\b/i.test(message)));
-  const latest = !timeGiven(own) && !(followUp && own.today) && (asksLatest(message) || (!own.today && (asksMarket(message) || asksComparison(message) || (asksCause(message) && Boolean(own.asset) && !/\b(?:chart|candle|bagian ini|naik turun|turun naik)\b/i.test(message)))));
+  const latest = !timeGiven(own) && !(followUp && own.today) && (asksLatest(message) || (!own.today && (asksMarket(message) || asksComparison(message) || (asksCause(message) && Boolean(own.asset || topic === ID_MARKET) && !/\b(?:chart|candle|bagian ini|naik turun|turun naik)\b/i.test(message)))));
   if (named || asksCause(message) || followUp) {
     const sym = o.symbol ? symbolAsset(o.symbol) : undefined;
     const symbol = sym?.asset;

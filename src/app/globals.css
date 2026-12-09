@@ -178,6 +178,15 @@ details[open] > summary { margin-bottom: 6px; }
 .msg p { margin: 4px 0; }
 .feedback-block h4 { margin: 10px 0 2px; font-size: 14px; color: var(--accent); }
 .msg .feedback-block ul { margin: 4px 0; padding-left: 1.2em; }
+/* D-103 answer Markdown: lists, inline code, fenced code, links stay inside the bubble (no horizontal scroll). */
+.md ul, .md ol { margin: 4px 0 8px; padding-left: 1.3em; }
+.md li { margin: 2px 0; }
+.md li > p { margin: 0; }
+.md strong { font-weight: 650; }
+.md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: var(--line); padding: 0 4px; border-radius: 4px; overflow-wrap: anywhere; }
+.md pre.md-code { margin: 6px 0; padding: 8px 10px; background: var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.md pre.md-code code { background: none; padding: 0; }
+.md a, .follow a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .msg.user { background: var(--user); align-self: flex-end; border: 1px solid var(--user-border); }
 .msg.ai { background: var(--ai); border: 1px solid var(--line); }
 .msg.error { border: 1px solid var(--error); }

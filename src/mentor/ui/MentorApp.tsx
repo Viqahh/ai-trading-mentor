@@ -17,6 +17,7 @@ import type { HistoricalSnapshot, ContextRef, ContextSelector, Annotation } from
 import type { Flow, LiveAccess } from "../core/local-live";
 import { BETA_TERMS, PILOT_TERMS, TRIAL_TERMS, PRODUCTION_TERMS } from "../contracts/pilot";
 import { OBSERVER_INCOMPLETE, OBSERVER_TRUNCATED } from "../contracts/errors";
+import { inlineMd, Markdown } from "./markdown";
 
 type ApiErr = { code: string; message: string; retryable: boolean };
 type Resolution = { observation_id: string; choices: { field: "symbol" | "timeframe"; choice: Choice }[] };
@@ -105,18 +106,10 @@ const confirmedOf = (t: Turn) => {
 const FEEDBACK_HEAD = /^(Yang tepat|Yang perlu diperbaiki|Contoh perbaikan):\s*/;
 function SectionText({ text, suffix }: { text: string; suffix?: ReactNode }) {
   const head = text.match(FEEDBACK_HEAD);
-  const lines = (head ? text.slice(head[0].length) : text).split("\n").map((l) => l.trim()).filter(Boolean);
-  const blocks: (string | string[])[] = [];
-  for (const l of lines) {
-    if (!l.startsWith("- ")) blocks.push(l);
-    else if (Array.isArray(blocks.at(-1))) (blocks.at(-1) as string[]).push(l.slice(2));
-    else blocks.push([l.slice(2)]);
-  }
   return (
-    <div className={head ? "feedback-block" : undefined}>
+    <div className={head ? "feedback-block md" : "md"}>
       {head && <h4>{head[1]}</h4>}
-      {blocks.map((b, i) => (Array.isArray(b) ? <ul key={i}>{b.map((x, j) => <li key={j}>{x}</li>)}</ul> : <p key={i}>{b}{i === blocks.length - 1 && suffix}</p>))}
-      {Array.isArray(blocks.at(-1)) && suffix}
+      <Markdown text={head ? text.slice(head[0].length) : text} suffix={suffix} />
     </div>
   );
 }
@@ -837,10 +830,10 @@ function TurnView({ t, hub, retry, onRetry, onSnapshot, busy, hideFollowUp, imag
               {source.timeUnverified ? " · waktu publikasi belum terverifikasi" : source.timeUnknown ? " · tanpa tanggal, tidak dipakai di ringkasan" : source.relevant === false && " · halaman umum atau di luar waktu, tidak dipakai di ringkasan"}
               {source.description && <p className="small">Cuplikan indeks: {cleanText(source.description)}</p>}</li>)}</ol>
             <p className="small muted">Pencarian oleh <a href="https://brave.com/search/api/" target="_blank" rel="noopener noreferrer">Brave Search API</a>.</p>
-            {c.uncertainties.length > 0 && <p className="muted small">Keterbatasan: {c.uncertainties.join(" ")}</p>}
+            {c.uncertainties.length > 0 && <p className="muted small">Keterbatasan: {inlineMd(c.uncertainties.join(" "))}</p>}
           </details>}
-          {!t.envelope?.news && c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {c.uncertainties.join(" ")}</p>}
-          {c.follow_up && !hideFollowUp && <p className="follow">{c.follow_up}</p>}
+          {!t.envelope?.news && c.uncertainties.length > 0 && <p className="muted small">Ketidakpastian: {inlineMd(c.uncertainties.join(" "))}</p>}
+          {c.follow_up && !hideFollowUp && <p className="follow">{inlineMd(c.follow_up)}</p>}
         </div>
       )}
     </>

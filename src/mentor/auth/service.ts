@@ -35,17 +35,16 @@ async function sendVerification(email: string) {
 }
 
 /**
- * D-103: project-wide mail limits are told, not hidden behind "sent". Both codes are about the project's mail setup (no
- * custom SMTP: only team addresses; hourly cap), not about whether an account exists, so saying so leaks nothing.
- * Any other error keeps the generic answer (it may depend on the account) and is logged without the address.
+ * D-103: a project without custom SMTP (Supabase sends only to team addresses) is told, not hidden behind "sent": it is a
+ * server misconfiguration the operator must see. Rate limits keep the generic answer: Supabase's 429 also covers its
+ * per-address limit, which only fires for an existing account, so a distinct message would reveal that the account exists.
+ * Every error is logged without the address.
  */
 export function mailProblem(error: { code?: string; status?: number; message?: string } | null) {
   if (!error) return;
   console.error(JSON.stringify({ event: "auth_mail_error", code: error.code ?? null, status: error.status ?? null }));
   if (error.code === "email_address_not_authorized")
     throw new MentorError("FEATURE_UNAVAILABLE", "Email verifikasi belum dapat dikirim ke alamat di luar tim pengelola: server email Luna AI belum dikonfigurasi. Hubungi pengelola.");
-  if (error.code === "over_email_send_rate_limit" || error.status === 429)
-    throw new MentorError("FEATURE_UNAVAILABLE", "Batas pengiriman email sedang tercapai. Coba lagi sekitar satu jam lagi.");
 }
 
 export async function signup(db: SupabaseClient, req: Request, body: unknown) {

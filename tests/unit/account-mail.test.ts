@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { mailProblem } from "@/mentor/auth/service";
 import { contactEmail, requestDeletion } from "@/mentor/auth/account";
 
-describe("D-103 mail errors are told, not hidden", () => {
-  it("no custom SMTP (team-only) and the hourly cap get honest messages; other errors keep the generic answer", () => {
+describe("D-103 mail errors", () => {
+  it("no custom SMTP (team-only) gets an honest message; rate limits and other errors keep the generic answer (no account enumeration)", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => mailProblem({ code: "email_address_not_authorized", status: 400 })).toThrow(/server email Luna AI belum dikonfigurasi/);
-    expect(() => mailProblem({ code: "over_email_send_rate_limit", status: 429 })).toThrow(/Batas pengiriman email/);
+    expect(() => mailProblem({ code: "over_email_send_rate_limit", status: 429 })).not.toThrow();
     expect(() => mailProblem({ code: "user_not_found", status: 400 })).not.toThrow();
     expect(() => mailProblem(null)).not.toThrow();
     expect(log.mock.calls.map((c) => String(c[0])).join(" ")).not.toMatch(/@/); // the address is never logged

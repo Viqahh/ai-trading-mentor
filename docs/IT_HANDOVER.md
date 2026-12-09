@@ -2,7 +2,7 @@
 
 Status per 9 Desember 2026. Dokumen ini tidak memuat secret. Nama repo, tabel dan identifier internal masih memakai nama lama (`ai-trading-mentor`, `mentor_*`). Itu disengaja.
 
-> **Belum final.** Onboarding eksternal baru dapat dinyatakan selesai setelah SMTP perusahaan aktif dan uji signup nyata lulus (lihat §9). Sampai saat itu, email verifikasi Supabase hanya terkirim ke anggota tim organisasi Supabase.
+> **Belum final.** Handoff dinyatakan final setelah uji signup nyata dan consent ulang lulus (lihat §9). Untuk beta, email verifikasi memakai SMTP sementara (lihat §5); penggantian ke SMTP perusahaan adalah langkah migrasi IT.
 
 ## 1. Komponen
 
@@ -83,9 +83,14 @@ Perubahan env baru berlaku setelah deployment baru.
 - Template email (perlu tindakan IT):
   - Isinya ada di `supabase/templates/confirmation.html` (subjek "Verifikasi email Luna AI") dan `recovery.html` (subjek "Atur ulang password Luna AI").
   - Tempel di Dashboard → Authentication → Emails, atau atur lewat Management API (`mailer_subjects_confirmation`, `mailer_templates_confirmation_content`, `mailer_subjects_recovery`, `mailer_templates_recovery_content`).
-- SMTP perusahaan (perlu tindakan IT; **wajib untuk pengguna eksternal**):
+- SMTP yang terpasang sekarang (diperiksa 9 Desember 2026 lewat Management API, tanpa membaca password):
+  - SMTP kustom aktif: Gmail pribadi pemilik, port 465, nama pengirim "AI Trading Mentor", `rate_limit_email_sent` 30/jam, `mailer_otp_exp` 3600 detik.
+  - Dipakai sementara untuk UAT beta. Alamat itu **bukan** kontak publik.
+  - Template konfirmasi dan reset masih default Supabase (bahasa Inggris) sampai template Luna AI dipasang.
+- Penggantian ke SMTP perusahaan (tindakan IT saat handoff):
+  - Ganti host, port, username, password, alamat pengirim dan nama pengirim ("Luna AI").
   - Tanpa SMTP kustom, layanan email bawaan Supabase hanya mengirim ke anggota tim organisasi Supabase. Alamat lain gagal dengan kode `email_address_not_authorized`, dan jumlah email per jam juga dibatasi.
-  - Aplikasi kini menampilkan pesan jujur untuk kedua kondisi itu, tidak lagi selalu "terkirim".
+  - Aplikasi kini menampilkan pesan jujur bila server email belum dikonfigurasi. Batas kirim tetap dijawab dengan pesan umum (catatan `auth_mail_error` di log Vercel) supaya keberadaan akun tidak terbongkar.
   - Data yang dibutuhkan dari IT: host, port (587 STARTTLS atau 465), username, password atau app password, alamat pengirim (misalnya `no-reply@<domain kantor>`), dan nama pengirim "Luna AI".
   - Domain pengirim perlu SPF, DKIM dan DMARC agar email tidak masuk spam.
   - Isi di Dashboard → Authentication → SMTP Settings. Setelah itu naikkan `rate_limit_email_sent` sesuai kebutuhan kantor; perkiraan awal 30 email per jam sudah cukup untuk beta 7 akun.
@@ -155,7 +160,7 @@ Rollback:
 
 ## 9. Checklist penerimaan IT
 
-- [ ] SMTP perusahaan aktif, SPF/DKIM/DMARC lulus, dan `rate_limit_email_sent` disetel.
+- [ ] SMTP sementara (Gmail pemilik) diganti SMTP perusahaan, nama pengirim "Luna AI", SPF/DKIM/DMARC lulus, dan `rate_limit_email_sent` disetel.
 - [ ] Template email "Luna AI" terpasang (konfirmasi dan reset password).
 - [ ] `MENTOR_CONTACT_EMAIL` diisi alamat resmi, lalu dideploy ulang.
 - [ ] Signup nyata memakai alamat di luar tim Supabase: email diterima, verifikasi berhasil, password dibuat, slot beta diambil, consent `beta-2` diberikan, pertanyaan tutor dijawab, dan market ditolak di UI maupun API (422 `FEATURE_UNAVAILABLE`, "Data market belum tersedia untuk akun ini.").

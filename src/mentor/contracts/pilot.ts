@@ -26,9 +26,15 @@ export const PRODUCTION_TERMS = [
   "Batas biaya (USD), request dan panggilan model dipakai bersama oleh owner dan supervisor, lintas percakapan, termasuk pemakaian sebelumnya. AI berhenti saat salah satu batas atau masa aktif habis, meskipun saldo provider masih ada. Gagal dan perbaikan otomatis ikut dihitung; tidak ada perpanjangan otomatis atau jawaban tiruan.",
 ];
 
-/** D-97 invited beta: the same first four points as Production; limits per account, a shared monthly ceiling, no expiry. */
+/**
+ * D-97 beta terms, revised for D-103 self-signup (external users): the same first four points as Production, plus who else
+ * receives data (Brave for news search), what the operator can see, slot/pausing rules and the internal-only market data.
+ */
 export const BETA_TERMS = [
   ...PRODUCTION_TERMS.slice(0, 4),
-  "Penyimpanan memakai database Production: draft gambar 24 jam, gambar terkirim 30 hari dengan pembersihan tiap jam. Percakapan disimpan sampai dihapus; cadangan mengikuti penyedia database.",
-  "Setiap akun undangan punya jatah harian dan bulanan sendiri untuk pertanyaan, analisis gambar, dan pencarian berita baru, serta batas biaya per akun. Ada juga satu batas biaya bulanan untuk semua akun (OpenAI dan Brave). AI berhenti saat salah satu batas habis atau beta dimatikan; menghapus percakapan tidak mengembalikan jatah.",
+  "Pertanyaan berita dikirim sebagai kata kunci pencarian ke Brave Search; hasilnya diringkas oleh OpenAI.",
+  "Penyimpanan memakai database Production: draft gambar 24 jam, gambar terkirim 30 hari dengan pembersihan tiap jam. Percakapan disimpan sampai kamu menghapusnya; cadangan mengikuti penyedia database. Pengelola Luna AI dapat melihat percakapan dan catatan pemakaian untuk keamanan, biaya, dan evaluasi beta.",
+  "Beta Luna AI terbatas untuk maksimal 7 akun aktif. Slot dapat dijeda atau beta diakhiri pengelola kapan saja; tidak ada jaminan akses.",
+  "Setiap akun beta punya jatah harian dan bulanan sendiri untuk pertanyaan, analisis gambar, dan pencarian berita baru, serta batas biaya per akun. Ada juga satu batas biaya bulanan untuk semua akun (OpenAI dan Brave). AI berhenti saat salah satu batas habis atau beta dimatikan; menghapus percakapan tidak mengembalikan jatah.",
+  "Data market (harga, skenario, aset aktif) hanya untuk akun internal; akun beta lain memakai tutor, konsep, berita, dan analisis chart yang diunggah.",
 ];

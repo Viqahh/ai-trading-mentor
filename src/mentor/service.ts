@@ -29,8 +29,8 @@ import { requireHistoricalAccess } from "./context/historical-access";
 import { processImage } from "./context/image";
 import { rpc } from "./storage/rpc";
 import { logError } from "./core/log";
-import { buildMarketPrompt, checkMarketDraft, MARKET_PROMPT_VERSION, marketOutcome, marketPayload, routeMarket, type MarketPayload, type MarketRequest } from "./market/chat";
-import type { MarketDeps } from "./market/data";
+import { buildMarketPrompt, checkMarketDraft, INTERNAL_ONLY, MARKET_PROMPT_VERSION, marketOutcome, marketPayload, routeMarket, type MarketPayload, type MarketRequest } from "./market/chat";
+import { marketConfig, type MarketDeps } from "./market/data";
 import { bindNews, buildNewsPrompt, cachedNews, checkNewsDraft, NEWS_PROMPT_VERSION, newsOutcome, routeNews, withImageTime, type NewsPlan, type NewsRequest, type NewsResult, type NewsSearch } from "./news";
 
 // Every function takes the session-verified userId and filters by owner. Callers never pass a user id from the request body.
@@ -275,6 +275,8 @@ export type TurnDeps = { provider: Provider | null; cfg: MentorConfig; requestId
   newsSearch?: NewsSearch | null;
   /** D-99 market data for this account (null = feature off or not allowed); public cache, provider limits apart from OpenAI. */
   market?: MarketDeps | null;
+  /** D-103: market data is on for the server but not licensed for this account (internal-only): answer that plainly, no model. */
+  marketRestricted?: boolean;
   /** Local real-provider permit (D-61 app smoke/trial): builds the budgeted provider per turn or refuses before claim. */
   live?: LivePermit | null;
   /** The claimed turn and attempt token, filled after the claim (beta reservations are bound to this worker). */
@@ -324,8 +326,10 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
       await priceConfirmable(snapRow?.fixture_hash)); // D-66: prices only on the reviewed image, from the server's hash
   }
   // D-99: a market question on text only. Prices and scenarios need no model; a model only explains them when asked.
-  const marketReq = deps.market && req.action === "ASK" && !hasChart && !conv.state.pending
+  const asked = (deps.market || deps.marketRestricted) && req.action === "ASK" && !hasChart && !conv.state.pending
     ? routeMarket(req.message, await priorMarketRequest(db, userId, conversationId, req.client_turn_id)) : null;
+  const marketReq: MarketRequest | null = asked && !deps.market ? { ...asked, kind: "UNSUPPORTED", explain: false, asked: INTERNAL_ONLY } : asked;
+  const marketDeps: MarketDeps | null = deps.market ?? (marketReq ? { cfg: marketConfig() } : null); // restricted: nothing is fetched
   const marketExplain = Boolean(marketReq?.explain && ["VIEW", "COMPARE"].includes(marketReq.kind));
   const callsProvider = (!existing || existing.status === "FAILED") && needsProvider(req.action, req.message, hasChart) && (!marketReq || marketExplain);
   // Production chart authorization is rechecked by its own budgeted permit; Preview/local grants remain image-only.
@@ -459,7 +463,7 @@ export async function runTurn(db: SupabaseClient, userId: string, conversationId
         outcome = deterministicOutcome(state, action);
         outcome.next = bindOutcomeState(state, outcome.next, snapshot?.context ?? null);
       } else if (marketReq && !snapshot) {
-        const found = await marketPayload(marketReq, deps.market!);
+        const found = await marketPayload(marketReq, marketDeps!);
         market = found;
         // Style/length preferences shape the deterministic text only (no model call, no number or decision changes).
         const prefs = await preferencesAt(db, userId, turn.preferences_revision);

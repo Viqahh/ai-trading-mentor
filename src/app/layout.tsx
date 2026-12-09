@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "A/URUM TRADE", description: "Mentor pembelajaran trading berbasis konteks chart" };
+export const metadata: Metadata = { title: "Luna AI", description: "Luna AI — mentor belajar trading berbasis konteks chart" };
 // M3 mobile: the on-screen keyboard shrinks the layout viewport, so the composer (bottom of a 100dvh app) stays visible.
 export const viewport: Viewport = { width: "device-width", initialScale: 1, interactiveWidget: "resizes-content",
   themeColor: [{ media: "(prefers-color-scheme: light)", color: "#F5F2E9" }, { media: "(prefers-color-scheme: dark)", color: "#1A191B" }] };

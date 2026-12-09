@@ -25,8 +25,8 @@ export function ThemeSelect() {
 
 /** Text wordmark (sharp at any size; colours from the theme tokens). */
 export const Wordmark = () => (
-  <span className="wordmark" role="img" aria-label="A/URUM TRADE">
-    <span className="wordmark-main" aria-hidden="true">A/URUM</span>
-    <span className="wordmark-sub" aria-hidden="true">TRADE</span>
+  <span className="wordmark" role="img" aria-label="Luna AI">
+    <span className="wordmark-main" aria-hidden="true">Luna</span>
+    <span className="wordmark-sub" aria-hidden="true">AI</span>
   </span>
 );

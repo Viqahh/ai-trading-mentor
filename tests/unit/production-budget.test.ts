@@ -122,7 +122,7 @@ describe("Production budget with real additive SQL", () => {
       from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'mentor_%'`);
     expect(rows.length).toBeGreaterThan(0);
     // D-99: exactly two admin RPCs run as the owner (no app write grant on beta accounts); every other function is invoker.
-    const DEFINER = ["mentor_beta_admin_apply", "mentor_beta_admin_list"];
+    const DEFINER = ["mentor_beta_admin_apply", "mentor_beta_admin_list", "mentor_beta_self_enroll"];
     for (const row of rows) {
       expect(row.config, row.name).toContain('search_path=""');
       expect(row.elevated, row.name).toBe(DEFINER.includes(row.name));

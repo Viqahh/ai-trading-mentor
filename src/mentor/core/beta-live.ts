@@ -19,7 +19,7 @@ type Quota = { day: number; month: number };
 type State = { member: boolean; consented_at: string | null; enabled: boolean; ends_at: string | null; ceiling_usd: number | null;
   month_spend: number; account_month_usd: number; actions: Record<Kind, Quota>; uncertain: number };
 const REFUSAL: Record<string, string> = {
-  DISABLED: "AI beta sedang dimatikan atau sudah berakhir.", MEMBER: "AI beta hanya untuk akun undangan.",
+  DISABLED: "AI beta sedang dimatikan atau sudah berakhir.", MEMBER: "Akun ini belum punya slot beta Luna AI.",
   CONSENT: "Setujui ketentuan penggunaan AI sebelum mengirim konteks.", CEILING_UNSET: "Batas biaya bulanan beta belum ditetapkan.",
   CEILING: "Batas biaya AI bulan ini sudah tercapai untuk semua akun.", ACCOUNT_COST: "Batas biaya AI akunmu bulan ini sudah tercapai.",
   QUOTA_DAY: "Jatah harian untuk jenis permintaan ini sudah habis.", QUOTA_MONTH: "Jatah bulanan untuk jenis permintaan ini sudah habis.",
@@ -37,6 +37,22 @@ export function pickNewsSearch(live: LivePermit | null, env: Record<string, stri
   if (live?.scope === "production") return null;
   return env.MENTOR_NEWS_SEARCH_ENABLED === "on" ? brave(key) : null;
 }
+/**
+ * D-103 self-enrolment with the user's OWN session client (role authenticated): the database takes the account from auth.uid()
+ * and the switch, the 7-slot cap and the lock live there. Never the service-role client. Errors read as CLOSED (no access).
+ */
+export async function selfEnroll(session: SupabaseClient): Promise<string> {
+  const { data, error } = await session.rpc("mentor_beta_self_enroll");
+  return error ? "CLOSED" : String(data);
+}
+const ENROL_TEXT: Record<string, string> = {
+  FULL: "Beta Luna AI sedang penuh (7 akun aktif). Akunmu sudah terdaftar, tetapi belum mendapat akses AI; belum ada jadwal kapan slot tersedia.",
+  PAUSED: "Akses beta akunmu sedang dijeda oleh admin.",
+};
+/** A refused enrolment explains itself instead of the generic member refusal; access is never widened here. */
+export const withEnrolment = (enrol: string, access: LiveAccess): LiveAccess =>
+  ENROL_TEXT[enrol] && !access.flows.length && !access.consentRequired ? { ...access, reason: ENROL_TEXT[enrol] } : access;
+
 export const limitsOf = (a: BetaApproval) => ({ ...a.quotas, account_month_usd: a.account_month_usd, month_usd: a.max_cost_usd });
 
 export function betaLive(env: Record<string, string | undefined>, db: SupabaseClient, o: { approvalPath?: string } = {}): LivePermit | null {

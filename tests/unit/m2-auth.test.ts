@@ -38,6 +38,16 @@ describe("M2 signup control (server)", () => {
     expect(await resendVerification(db, req, { email: "someone@else.test" })).toEqual(a);
     expect(await recover(db, req, { email: "unknown@else.test" })).toEqual(a);
   });
+  it("D-103 open signup: any valid address gets an unconfirmed account + verification e-mail; same generic answer; still no password", async () => {
+    vi.stubEnv("MENTOR_SIGNUP_ALLOWLIST", "");
+    vi.stubEnv("MENTOR_SIGNUP_OPEN", "on");
+    const a = await signup(db, req, { email: "someone@else.test" });
+    expect(sb.calls).toEqual(["create", "resend"]);
+    expect(a).toEqual({ ok: true, message: GENERIC_SENT });
+    await expect(signup(db, req, { email: "nope" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    vi.stubEnv("MENTOR_SIGNUP_OPEN", "yes"); // only "on" opens it
+    await expect(signup(db, req, { email: "x@else.test" })).rejects.toMatchObject({ code: "FEATURE_UNAVAILABLE" });
+  });
   it("allowlist parsing: exact addresses and @domain suffix only", () => {
     const l = signupAllowlist({ MENTOR_SIGNUP_ALLOWLIST: " @m2.example.test ,Boss@X.test,," });
     expect(l).toEqual(["@m2.example.test", "boss@x.test"]);

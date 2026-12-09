@@ -12,6 +12,9 @@ const RELEASE_INSTRUMENTS = [...new Set(RELEASE_SCOPE.map((x) => x.split(":")[0]
 /** CLARIFY: a follow-up that could mean several assets (after Aset aktif or a comparison): ask which one, never pick. */
 export type MarketRequest = { kind: "VIEW" | "COMPARE" | "ACTIVE" | "UNSUPPORTED" | "CLARIFY"; instruments: string[]; timeframe: Tf; explain: boolean; asked?: string;
   /** an interval the user asked for that the app does not offer (e.g. "30 menit"); explained, never silently replaced */ badTf?: string };
+/** `asked` marker: the server has market data but this account is not licensed for it (data permission is internal-only). */
+export const INTERNAL_ONLY = "INTERNAL_ONLY";
+export const INTERNAL_ONLY_TEXT = "Data market (harga, skenario, dan aset aktif) saat ini hanya tersedia untuk akun internal Luna AI, karena izin penyedia data baru mencakup penggunaan internal. Kamu tetap bisa bertanya konsep trading atau mengunggah chart untuk dibahas.";
 export type MarketPayload = { request: MarketRequest; analyses: Analysis[]; active?: { crypto: Activity[]; fx_metal: Activity[] }; generated_at: string; rules: string };
 
 const ALIASES: [string, RegExp][] = [
@@ -146,6 +149,7 @@ export function marketOutcome(state: LearningState, p: MarketPayload, opts: { me
   const r = p.request, choices = (sym: string) => TFS.filter((t) => { const i = instrumentOf(sym); return i && supports(i, t); }).map((t) => TF_LABEL[t]).join(", ");
   const sections = r.kind === "CLARIFY" ? [sec(`Untuk aset yang mana: ${r.instruments.join(", ")}? Sebutkan satu, misalnya "${r.instruments[0]}".`)]
     : r.kind === "UNSUPPORTED" && r.badTf ? [sec(`Interval ${r.badTf} belum didukung. ${r.instruments.length ? r.instruments.map((x) => `Pilihan untuk ${x}: ${choices(x)}.`).join(" ") : "Pilihan: 15 menit, 1 jam, 4 jam, atau harian."}`)]
+    : r.kind === "UNSUPPORTED" && r.asked === INTERNAL_ONLY ? [sec(INTERNAL_ONLY_TEXT)]
     : r.kind === "UNSUPPORTED"
     ? [sec(/^(?:IHSG|IDX|BEI|BBCA|BBRI|BMRI|TLKM|ASII|SAHAM INDONESIA)$/.test(p.request.asked ?? "")
       ? `Harga dan analisis teknikal ${p.request.asked} belum tersedia karena aplikasi ini belum punya feed harga saham Indonesia yang berizin. Berita atau pengumuman terbarunya tetap bisa ditanyakan.`

@@ -70,7 +70,7 @@ describe("beta permit is off unless every switch says so", () => {
     await expect(live!.provider(guest, conv, "TEXT", null, attempt())).rejects.toThrow(/Berita jalur lama masih aktif/);
     expect([providerFetch.mock.calls.length, dbFetch.mock.calls.length]).toEqual([0, 0]);
   });
-  it.each([[{ enabled: false }, /dimatikan atau sudah berakhir/], [{ member: false }, /akun undangan/], [{ ceiling_usd: null }, /Batas biaya bulanan beta belum ditetapkan/],
+  it.each([[{ enabled: false }, /dimatikan atau sudah berakhir/], [{ member: false }, /belum punya slot beta/], [{ ceiling_usd: null }, /Batas biaya bulanan beta belum ditetapkan/],
     [{ consented_at: null }, /Setujui ketentuan/], [{ month_spend: 19.999 }, /bulan ini sudah tercapai untuk semua akun/], [{ account_month_usd: 0.4999 }, /akunmu bulan ini/],
     [{ actions: { TEXT: { day: 20, month: 20 }, IMAGE: { day: 0, month: 0 }, SEARCH: { day: 0, month: 0 } } }, /Jatah harian/]])("%j: refused before claim and HTTP", async (state, why) => {
     const { live, providerFetch, order } = setup({ state });
@@ -173,5 +173,11 @@ describe("the owner-approved beta configuration (8 November 2026)", () => {
     expect(await live!.access(guest)).toMatchObject({ consentRequired: true, beta: true });
     expect(BETA_TERMS.join(" ")).toMatch(/jatah harian dan bulanan sendiri/);
     expect(BETA_TERMS.join(" ")).not.toMatch(/owner dan supervisor|masa aktif/);
+    // D-103 external users: every recipient and the operator's view are named; no invitation wording; market internal-only
+    expect(BETA_TERMS.join(" ")).toMatch(/Brave Search/);
+    expect(BETA_TERMS.join(" ")).toMatch(/Pengelola Luna AI dapat melihat percakapan/);
+    expect(BETA_TERMS.join(" ")).toMatch(/maksimal 7 akun aktif.*tidak ada jaminan akses/);
+    expect(BETA_TERMS.join(" ")).toMatch(/Data market .* hanya untuk akun internal/);
+    expect(BETA_TERMS.join(" ")).not.toMatch(/undangan/);
   });
 });

@@ -129,8 +129,8 @@ const FLOW_TEXT: Record<Flow, string> = { TEXT: "pertanyaan teks", IMAGE: "anali
 const SPLIT = { min: 24, max: 50, start: 30, step: 2 };
 const clampSplit = (v: number) => Math.min(SPLIT.max, Math.max(SPLIT.min, Math.round(v)));
 
-export default function MentorApp({ view = "workspace", testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES, historicalEnabled = true, marketEnabled = false, marketScope }: {
-  view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number; historicalEnabled?: boolean; marketEnabled?: boolean; marketScope?: string[] }) {
+export default function MentorApp({ view = "workspace", testProvider, imageEnabled = false, liveScope = null, liveAccess: initialAccess = null, maxUploadBytes = MAX_IMAGE_BYTES, historicalEnabled = true, marketEnabled = false, marketScope, marketRestricted = false }: {
+  view?: "workspace" | "hub"; testProvider: boolean; imageEnabled?: boolean; liveScope?: string | null; liveAccess?: LiveAccess | null; maxUploadBytes?: number; historicalEnabled?: boolean; marketEnabled?: boolean; marketScope?: string[]; marketRestricted?: boolean }) {
   const [mentorPct, setMentorPct] = useState(SPLIT.start);
   const [mentorOpen, setMentorOpen] = useState(true);
   // Separate mobile cards have their own room; only context or an explicit toggle collapses the chart.
@@ -531,6 +531,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
             {chartSource === "historical" && snapshot && <button type="button" className="chart-toggle disclosure" aria-expanded={chartOpen} aria-controls="chart-body" onClick={() => setChartPick(!chartOpen)}>{chartOpen ? "Sembunyikan chart" : "Tampilkan chart"}<span className="chev" aria-hidden="true">▾</span></button>}
           </div>
           {marketEnabled && view === "workspace" && <MarketPanel scope={marketScope} />}
+          {marketRestricted && view === "workspace" && <p className="small muted market-restricted" data-testid="market-restricted">Data market (harga, skenario, aset aktif) saat ini hanya untuk akun internal Luna AI karena izin penyedia data baru mencakup penggunaan internal. Tutor, konsep, dan analisis chart tetap tersedia.</p>}
           {chartSource === "historical" && historicalEnabled && <p className="small muted example-note">Data lama yang tetap, bukan live. Mentor bisa membahas contoh ini langsung tanpa screenshot.</p>}
           {/* Kept mounted while the historical example is shown: switching back never recreates the widget. */}
           <div className="tv-body" hidden={chartSource !== "tradingview"}><TradingViewChart /></div>
@@ -563,7 +564,7 @@ export default function MentorApp({ view = "workspace", testProvider, imageEnabl
         <aside className="panel" aria-label="Mentor">
           <div className="panel-head">
             <span className="mark" aria-hidden="true">✦</span>
-            <h1>Mentor</h1>
+            <h1>Luna AI</h1>
             <button type="button" onClick={() => setRulesOpen(true)} aria-haspopup="dialog">Custom Rules</button>
             {view === "workspace" && <button type="button" ref={closeMentorRef} className="close-mentor" aria-label="Tutup mentor" title="Tutup mentor" onClick={() => toggleMentor(false)}>✕</button>}
             <p className="muted small head-note">Untuk belajar, bukan rekomendasi jual atau beli.</p>

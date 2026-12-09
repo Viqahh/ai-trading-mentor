@@ -37,6 +37,12 @@ export function signupAllowlist(env: Record<string, string | undefined> = proces
   return (env.MENTOR_SIGNUP_ALLOWLIST ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 }
 export const signupAllowed = (email: string, list: string[]) => list.some((x) => (x.startsWith("@") ? email.endsWith(x) : email === x));
+/**
+ * D-103 open beta signup: MENTOR_SIGNUP_OPEN=on accepts any valid address (verification e-mail first, password after it).
+ * An account alone grants nothing: AI needs a beta slot (max 7, DB-side) and consent; market data stays internal-only.
+ */
+export const signupOpen = (env: Record<string, string | undefined> = process.env) => env.MENTOR_SIGNUP_OPEN === "on";
+export const mayRegister = (email: string, env: Record<string, string | undefined> = process.env) => signupOpen(env) || signupAllowed(email, signupAllowlist(env));
 
 /** The same answer whether or not the account exists or is allowed (no account enumeration). */
 export const GENERIC_SENT = "Jika email ini dapat dipakai, kami sudah mengirim tautan. Periksa kotak masuk (dan folder spam) lalu ikuti tautannya.";

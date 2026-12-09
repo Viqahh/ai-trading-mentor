@@ -23,7 +23,7 @@ const image = (message: string, history: { user: string; mentor: string }[] = []
 
 describe("D-68 prompts", () => {
   it("versions: text ta2-p8, image tutor ta3-p13, observer ta3-o4", () =>
-    expect([PROMPT_VERSION, IMAGE_PROMPT_VERSION, OBSERVER_VERSION]).toEqual(["ta2-p15", "ta3-p20", "ta3-o4"]));
+    expect([PROMPT_VERSION, IMAGE_PROMPT_VERSION, OBSERVER_VERSION]).toEqual(["ta2-p16", "ta3-p21", "ta3-o4"]));
 
   it("text and image tutor share the language and answer-shape rules, incl. a useful limitation instead of a bare refusal", () => {
     const text = buildPrompt({ state: INITIAL_STATE, action: "ASK", message: "x", prefs: DEFAULT_PREFERENCES, lessons: [], history: [] }).system;

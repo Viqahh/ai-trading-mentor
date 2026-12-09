@@ -1,4 +1,4 @@
-// D-92 A/URUM TRADE brand + Light / Dark / System theme. Test provider; TradingView is the stub from fixtures.ts, so these tests
+// D-92 brand (renamed Luna AI in D-103) + Light / Dark / System theme. Test provider; TradingView is the stub from fixtures.ts, so these tests
 // prove the app passes the theme to the element without recreating it, not how the real widget paints (checked separately).
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures";
@@ -28,14 +28,15 @@ const contrast = (page: Page, selector: string) => page.locator(selector).first(
   return Math.round(((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)) * 100) / 100;
 });
 
-test("brand: A/URUM TRADE in the title, header and login; the technical names stay", async ({ page }) => {
+test("brand: Luna AI in the title, header and login; the technical names stay", async ({ page }) => {
   await page.goto("/login");
-  await expect(page).toHaveTitle("A/URUM TRADE");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("A/URUM TRADE");
+  await expect(page).toHaveTitle("Luna AI");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Luna AI");
   await login(page);
-  await expect(page.getByRole("link", { name: "A/URUM TRADE" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Luna AI" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Mentor", exact: true })).toBeVisible();
   await expect(page.getByText("AI Trading Mentor")).toHaveCount(0);
+  await expect(page.getByText(/A\/URUM/)).toHaveCount(0);
 });
 
 test("System by default follows the device, also while the page is open; nothing is stored", async ({ page }) => {

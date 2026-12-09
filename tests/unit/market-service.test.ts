@@ -171,3 +171,23 @@ describe("natural market chat through runTurn", () => {
     expect(routeNews("Apa yang ramai diberitakan?")).not.toBeNull();
   });
 });
+
+describe("D-103 external accounts: market data is internal-only", () => {
+  const restricted = (provider: Provider | null) => ({ ...deps(provider, null), marketRestricted: true });
+  it("a market question gets the plain internal-only answer, with no model and no provider data", async () => {
+    const model = vi.fn<Provider>();
+    prior = null; calls.length = 0;
+    const e = (await runTurn(fakeDb(), owner, conversation, ask("Gold lagi gimana sekarang?"), restricted(model))) as Envelope;
+    expect(model).not.toHaveBeenCalled();
+    expect(e.market!.request).toMatchObject({ kind: "UNSUPPORTED", asked: "INTERNAL_ONLY" });
+    expect(e.market!.analyses).toEqual([]);
+    expect(e.content!.sections[0].text).toMatch(/^Data market \(harga, skenario, dan aset aktif\) saat ini hanya tersedia untuk akun internal Luna AI/);
+    expect(calls).toEqual([]);
+  });
+  it("concept questions still reach the tutor", async () => {
+    const tutor = vi.fn<Provider>(async () => ({ text: draftWith("ATR mengukur rata-rata rentang harga.", "x"), inputTokens: 1, outputTokens: 1 }));
+    prior = null;
+    await runTurn(fakeDb(), owner, conversation, ask("Apa itu ATR?"), restricted(tutor)).catch(() => {});
+    expect(tutor).toHaveBeenCalled();
+  });
+});

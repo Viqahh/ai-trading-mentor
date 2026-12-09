@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Wordmark } from "./Appearance";
 import { useEffect, useState } from "react";
 
 type List = { cap: number; active: number; accounts: { user_id: string; email: string; status: "active" | "paused"; added_at: string; consented: boolean }[] };
@@ -22,9 +23,9 @@ export default function AdminBeta() {
   }, []);
   return (
     <main className="admin-beta">
-      <p><Link href="/">← Workspace</Link></p>
-      <h1>Akses beta</h1>
-      <p className="small muted">Hanya akun yang sudah memverifikasi email. Menambah akun tidak mengirim undangan atau email; pengguna tetap harus menyetujui ketentuan sendiri. Setiap perubahan dicatat di audit.</p>
+      <p><Link href="/" aria-label="Luna AI — kembali ke Workspace"><Wordmark /></Link></p>
+      <h1>Akses beta Luna AI</h1>
+      <p className="small muted">Akun terverifikasi mendapat slot otomatis saat masuk selama masih ada slot (maksimal 7 aktif). Di sini admin bisa menambah, menjeda, atau mengaktifkan lagi akun. Menambah akun tidak mengirim undangan atau email; pengguna tetap harus menyetujui ketentuan sendiri. Setiap perubahan admin dicatat di audit.</p>
       {list && <p>Aktif {list.active}/{list.cap}</p>}
       <form onSubmit={async (e) => { e.preventDefault(); if (await apply("ADD", email)) setEmail(""); }}>
         <label htmlFor="beta-email">Email akun terverifikasi</label>

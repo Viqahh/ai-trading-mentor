@@ -6,7 +6,7 @@ import type { Attempt } from "@/mentor/core/local-live";
 import { MentorError } from "@/mentor/contracts/errors";
 import { runTurn } from "@/mentor/service";
 import { braveNews } from "@/mentor/news";
-import { marketAccess } from "@/mentor/market/data";
+import { marketConfig, marketAccess } from "@/mentor/market/data";
 import { route } from "../../../handler";
 
 export const maxDuration = 60;
@@ -20,5 +20,6 @@ export const POST = route(async ({ req, db, userId, params, body, requestId }) =
   const newsSearch = pickNewsSearch(live, process.env, userId, attempt, (key) => braveNews(key));
   const market = await marketAccess(db, userId, live);
   return runTurn(db, userId, params.id, body, { cfg: live ? { ...cfg, requireResolvedModel: true } : cfg,
-    provider: cfg.useTestProvider ? getProvider(cfg) : null, live, requestId, attempt, newsSearch, market });
+    provider: cfg.useTestProvider ? getProvider(cfg) : null, live, requestId, attempt, newsSearch, market,
+    marketRestricted: !market && marketConfig().enabled && !marketConfig().killed }); // D-103: internal-only data, told plainly
 }, { rate: "turn" });

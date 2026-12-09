@@ -4,7 +4,7 @@ import { MentorError } from "../contracts/errors";
 import { appOrigin } from "../core/local-live";
 import { rateCheck, trustedIp } from "../core/rate-limit";
 import { authClient } from "../storage/supabase";
-import { GENERIC_SENT, normalizeEmail, passwordProblem, signupAllowed, signupAllowlist, validEmail } from "./policy";
+import { GENERIC_SENT, mayRegister, normalizeEmail, passwordProblem, signupAllowlist, signupOpen, validEmail } from "./policy";
 
 // TA6 M2 accounts on Supabase Auth's own mechanisms (docs/phases/TA6-M2.md):
 // - public signup stays disabled in Supabase; the server creates allowlisted accounts WITHOUT a password (admin API), and the
@@ -34,10 +34,9 @@ async function sendVerification(email: string) {
 }
 
 export async function signup(db: SupabaseClient, req: Request, body: unknown) {
-  const list = signupAllowlist();
-  if (!list.length) throw new MentorError("FEATURE_UNAVAILABLE", "Pendaftaran belum dibuka.");
+  if (!signupOpen() && !signupAllowlist().length) throw new MentorError("FEATURE_UNAVAILABLE", "Pendaftaran belum dibuka.");
   const email = await emailFrom(db, req, body);
-  if (signupAllowed(email, list)) {
+  if (mayRegister(email)) {
     // An existing address fails here (email_exists) and only gets a verification if it is still unconfirmed.
     await db.auth.admin.createUser({ email, email_confirm: false });
     await sendVerification(email);
@@ -47,7 +46,7 @@ export async function signup(db: SupabaseClient, req: Request, body: unknown) {
 
 export async function resendVerification(db: SupabaseClient, req: Request, body: unknown) {
   const email = await emailFrom(db, req, body);
-  if (signupAllowed(email, signupAllowlist())) await sendVerification(email);
+  if (mayRegister(email)) await sendVerification(email);
   return { ok: true, message: GENERIC_SENT };
 }
 

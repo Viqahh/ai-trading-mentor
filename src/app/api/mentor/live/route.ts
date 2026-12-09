@@ -2,7 +2,8 @@ import { cookies } from "next/headers";
 import { loadConfig } from "@/mentor/core/config";
 import { localLive, previewLive } from "@/mentor/core/local-live";
 import { productionLive } from "@/mentor/core/production-live";
-import { betaLive } from "@/mentor/core/beta-live";
+import { betaLive, selfEnroll, withEnrolment } from "@/mentor/core/beta-live";
+import { authClient } from "@/mentor/storage/supabase";
 import { MentorError } from "@/mentor/contracts/errors";
 import { route } from "../handler";
 
@@ -12,6 +13,8 @@ const permit = (db: Parameters<typeof previewLive>[1]) => (loadConfig().useTestP
 
 export const GET = route(async ({ db, userId }) => {
   const live = permit(db);
+  // D-103: a verified account takes a free beta slot itself (DB-side switch, auth.uid() of this session, max 7 active).
+  if (live?.scope === "beta") return withEnrolment(await selfEnroll(await authClient()), await live.access(userId));
   if (live) return live.access(userId);
   const test = loadConfig().useTestProvider ? (await cookies()).get("mentor_test_live_access")?.value : undefined;
   return test ? JSON.parse(test) : null;

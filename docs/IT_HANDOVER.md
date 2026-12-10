@@ -2,7 +2,7 @@
 
 Status per 9 Desember 2026. Dokumen ini tidak memuat secret. Nama repo, tabel dan identifier internal masih memakai nama lama (`ai-trading-mentor`, `mentor_*`). Itu disengaja.
 
-> **Belum final.** Handoff dinyatakan final setelah uji signup nyata dan consent ulang lulus (lihat §9). Untuk beta, email verifikasi memakai SMTP sementara (lihat §5); penggantian ke SMTP perusahaan adalah langkah migrasi IT.
+> **Belum final.** Uji signup nyata lulus 10 Des dengan satu cacat terbuka: tautan email hanya berfungsi di browser yang memintanya (§9). Untuk beta, email verifikasi memakai SMTP sementara (lihat §5); penggantian ke SMTP perusahaan adalah langkah migrasi IT.
 
 ## 1. Komponen
 
@@ -163,10 +163,11 @@ Rollback:
 - [ ] SMTP sementara (Gmail pemilik) diganti SMTP perusahaan, nama pengirim "Luna AI", SPF/DKIM/DMARC lulus, dan `rate_limit_email_sent` disetel.
 - [ ] Template email "Luna AI" terpasang (konfirmasi dan reset password).
 - [ ] `MENTOR_CONTACT_EMAIL` diisi alamat resmi, lalu dideploy ulang.
-- [ ] Signup nyata memakai alamat di luar tim Supabase: email diterima, verifikasi berhasil, password dibuat, slot beta diambil, consent `beta-2` diberikan, pertanyaan tutor dijawab, dan market ditolak di UI maupun API (422 `FEATURE_UNAVAILABLE`, "Data market belum tersedia untuk akun ini.").
+- [x] (10 Des, dengan SMTP sementara; lihat STATUS) Signup nyata memakai alamat di luar tim Supabase: email diterima, verifikasi berhasil, password dibuat, slot beta diambil, consent `beta-2` diberikan, pertanyaan tutor dijawab, dan market ditolak di UI maupun API (422 `FEATURE_UNAVAILABLE`, "Data market belum tersedia untuk akun ini.").
 - [ ] Beta penuh: akun ke-8 mendapat pesan penuh tanpa slot. Akun yang dijeda tidak aktif kembali.
 - [ ] Permintaan penghapusan muncul di `/admin`, diproses lewat Dashboard, dan data akun hilang.
-- [ ] Owner dan supervisor menyetujui ulang ketentuan `beta-2`.
+- [ ] Owner dan supervisor menyetujui ulang ketentuan `beta-2` (owner sudah, 9 Des).
+- [ ] Tautan email berfungsi lintas perangkat (daftar di laptop, buka email di ponsel). Saat ini **gagal**: alur PKCE butuh browser yang sama.
 - [ ] Backup harian terlihat di Dashboard. Keputusan PITR dicatat.
 - [ ] Akses Vercel, Supabase, OpenAI, Brave dan Twelve Data dipindahkan ke akun perusahaan atau ditambahkan anggota IT. Rotasi key dilakukan setelah serah terima.
 - [ ] DeepSeek tetap OFF (`MENTOR_TEXT_PROVIDER` kosong).

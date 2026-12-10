@@ -1,3 +1,9 @@
+> **D-103 lanjutan, 9 Desember 2026 — ketentuan berversi dan hapus akun.**
+> - **Consent berversi:** riwayat per versi (PK user+versi, insert-only); scope menyimpan versi wajib (`beta-2`); versi kode ≠ database → AI ditahan untuk semua (fail-closed). Halaman yang menampilkan versi lama tidak bisa menyetujui versi baru. service_role tidak mendapat hak baru.
+> - **Hapus akun:** permintaan oleh pengguna sendiri lewat `auth.uid()`, diproses manual oleh pengelola; tidak ada penghapusan otomatis.
+> - **Email:** hanya "SMTP belum dikonfigurasi" yang diberi pesan khusus; batas kirim tetap dijawab pesan umum agar keberadaan akun tidak terbongkar.
+> - **Market tetap internal** (keputusan owner 10 Des: lisensi data untuk pengguna lain adalah urusan kantor). Akun eksternal: tutor, konsep, gambar dan berita; tanpa harga/skenario/aset aktif dan tanpa chart historis.
+
 > **D-103 Luna AI, 9 Desember 2026 — rilis Production.** Permintaan owner: ganti merek, akses beta otomatis, adapter DeepSeek, perbaikan format jawaban.
 > - **Merek:** nama tampil "Luna AI" (wordmark teks, judul, login/signup, panel, Custom Rules, admin, nama diri tutor). Prompt `ta2-p15`→`ta2-p16`, `ta3-p20`→`ta3-p21` hanya karena nama diri. Nama repo, tabel, identifier internal dan domain tetap; dokumen lama tidak ditulis ulang.
 > - **Beta otomatis:** RPC `mentor_beta_self_enroll()` (SECURITY DEFINER, identitas dari `auth.uid()`, execute hanya `authenticated`; service_role tidak bertambah). Butuh email terverifikasi, maksimal 7 aktif termasuk akun lama, lock advisory yang sama dengan admin ADD/RESUME, idempoten, akun dijeda tidak diaktifkan ulang. Sakelar `mentor_ai_scopes.beta_self_enroll` (default false). Penuh → pesan "beta penuh" tanpa janji. Signup terbuka lewat `MENTOR_SIGNUP_OPEN=on`. Kuota/plafon tidak berubah.

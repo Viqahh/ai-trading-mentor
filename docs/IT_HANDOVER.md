@@ -1,8 +1,32 @@
 # Luna AI: serah terima IT
 
-Status per 9 Desember 2026. Dokumen ini tidak memuat secret. Nama repo, tabel dan identifier internal masih memakai nama lama (`ai-trading-mentor`, `mentor_*`). Itu disengaja.
+Status per 30 Desember 2026. Dokumen ini tidak memuat secret. Nama repo, tabel dan identifier internal masih memakai nama lama (`ai-trading-mentor`, `mentor_*`). Itu disengaja.
 
-> **Kode dan konfigurasi aplikasi siap diserahkan (30 Des 2026).** Tautan email kini berfungsi lintas browser/perangkat dan template Luna AI terpasang. **Belum selesai:** penggantian SMTP sementara (Gmail pribadi pemilik) ke SMTP perusahaan beserta pencabutan kredensial pribadi (§5, §9), dan butir checklist IT lain di §9.
+> **Kode dan konfigurasi aplikasi siap diserahkan (30 Des 2026).** Tautan email berfungsi lintas browser/perangkat dan template Luna AI terpasang. Tindakan yang masih pending ada di §0.
+
+## 0. Paket serah terima
+
+| Item | Nilai |
+|---|---|
+| Repository | https://github.com/Viqahh/ai-trading-mentor |
+| **Branch yang dipakai IT** | `codex/market-scenarios` — https://github.com/Viqahh/ai-trading-mentor/tree/codex/market-scenarios |
+| Kode yang berjalan di Production | `a6dccf29aca6650959494682ba3dabfd84dff614`. Commit sesudahnya di branch ini hanya dokumen dan skrip SQL admin. SHA final branch: `git log -1 origin/codex/market-scenarios` (dicantumkan di pesan serah terima) |
+| Branch default repo | `feat/ta1-text-mentor` — **tertinggal 163 commit**, tidak memuat Luna AI. Jangan dipakai untuk deploy |
+| Deployment aktif | `dpl_2j2FGwdYMjYc1gxefzoJRNxs4EsL` (source `a6dccf2`) di `https://ai-trading-mentor-production.vercel.app` |
+| Migration terakhir di Production | `20261209000001_beta_terms_and_requests` (tercatat di `schema_migrations`) |
+| Dokumen ini | `docs/IT_HANDOVER.md`; riwayat rilis di `docs/STATUS.md`, keputusan di `docs/DECISIONS.md` |
+
+Branch ini belum di-merge dan tidak ada PR: workflow `.github/workflows/local-integration.yml` berjalan pada `pull_request`. Merge/PR adalah keputusan IT setelah menyiapkan Actions.
+
+**Tindakan pending**
+
+| Tindakan | Pelaksana | Cara |
+|---|---|---|
+| Akses `/admin` akun pemilik | Pemilik | Jalankan `docs/sql/grant-owner-admin.sql` di Supabase SQL Editor (env `MENTOR_BETA_ADMIN_IDS` sudah diset; tidak perlu deploy ulang) |
+| Consent ulang ketentuan `beta-2` oleh supervisor | Supervisor | Login, baca ketentuan, tekan setuju. **Belum dilakukan** (consent supervisor masih `beta-1`; AI supervisor tertahan sampai itu) |
+| Kontak resmi `MENTOR_CONTACT_EMAIL` | IT / pemilik | Isi alamat resmi kantor di env Production, lalu deploy ulang (§3). **Pending** |
+| Migrasi SMTP ke SMTP perusahaan | IT, lalu pemilik | Urutan wajib §5. **Pending**; handover SMTP selesai hanya setelah langkah 1–4 terverifikasi |
+| Checklist IT lain | IT | §9 |
 
 ## 1. Komponen
 
@@ -45,8 +69,8 @@ Wajib:
 - AI: `OPENAI_API_KEY`, `MENTOR_PRIMARY_MODEL`, `MENTOR_OBSERVER_MODEL`, `MENTOR_MAX_OUTPUT_TOKENS` (2400), `MENTOR_FALLBACK_ENABLED`.
 - Beta: `MENTOR_BETA_ACCESS=on`, `MENTOR_BETA_NEWS_ENABLED`, `BRAVE_SEARCH_API_KEY`, `MENTOR_IMAGE_ENABLED`, `MENTOR_HISTORICAL_PRODUCTION_ENABLED`, `MENTOR_HISTORICAL_PREVIEW_ENABLED`.
 - Akun: `MENTOR_SIGNUP_OPEN=on` (signup publik), `MENTOR_SIGNUP_ALLOWLIST`.
-- Admin: `MENTOR_BETA_ADMIN_IDS` berisi UUID akun admin, dipisah koma. Harus cocok dengan tabel `mentor_beta_admins` (§6).
-- Kontak: `MENTOR_CONTACT_EMAIL`, alamat resmi pengelola. Jika kosong, halaman "Kontak & data" menyatakan bahwa alamat belum ditetapkan.
+- Admin: `MENTOR_BETA_ADMIN_IDS` berisi UUID akun admin, dipisah koma (sudah diset: akun pemilik). Harus cocok dengan tabel `mentor_beta_admins` (§6).
+- Kontak: `MENTOR_CONTACT_EMAIL`, alamat resmi pengelola. **Belum diisi (pending IT).** Jika kosong, halaman "Kontak & data" menyatakan bahwa alamat belum ditetapkan; permintaan penghapusan tetap tercatat.
 - Market: `MENTOR_MARKET_ENABLED`, `MENTOR_MARKET_KILL` (kill switch), `MENTOR_MARKET_SCOPE`, `MENTOR_MARKET_ACCOUNT_IDS` (akun internal), `TWELVE_DATA_API_KEY`, `MENTOR_MARKET_TWELVE_MINUTE_CAP`, `MENTOR_MARKET_TWELVE_DAY_CAP`, `MENTOR_MARKET_BINANCE_MINUTE_CAP`, `MENTOR_MARKET_BINANCE_DAY_CAP`.
 - Jalur lama (cadangan, tidak aktif selama beta menyala): `MENTOR_PRODUCTION_LIVE`, `MENTOR_PRODUCTION_OWNER_ID`, `MENTOR_PRODUCTION_MEMBER_IDS`.
 
@@ -82,7 +106,7 @@ Perubahan env baru berlaku setelah deployment baru.
   - Saat login, akun otomatis mengambil slot beta bila masih ada (maksimal 7 aktif). Setelah itu pengguna menyetujui ketentuan; baru kemudian AI dapat dipakai.
 - Template email Luna AI **terpasang di Production** (30 Des 2026, lewat Management API, hanya field subjek/isi; SMTP tidak diubah). Sumber:
   - Isinya ada di `supabase/templates/confirmation.html` (subjek "Verifikasi email Luna AI") dan `recovery.html` (subjek "Atur ulang password Luna AI").
-  - Tempel di Dashboard → Authentication → Emails, atau atur lewat Management API (`mailer_subjects_confirmation`, `mailer_templates_confirmation_content`, `mailer_subjects_recovery`, `mailer_templates_recovery_content`).
+  - Untuk memasang ulang: tempel di Dashboard → Authentication → Emails, atau lewat Management API (`mailer_subjects_confirmation`, `mailer_templates_confirmation_content`, `mailer_subjects_recovery`, `mailer_templates_recovery_content`).
 - SMTP yang terpasang sekarang (diperiksa 9 Desember 2026 lewat Management API, tanpa membaca password):
   - SMTP kustom aktif: Gmail pribadi pemilik, port 465, nama pengirim "AI Trading Mentor", `rate_limit_email_sent` 30/jam, `mailer_otp_exp` 3600 detik.
   - Dipakai sementara untuk UAT beta. Alamat itu **bukan** kontak publik.
@@ -111,13 +135,16 @@ Perubahan env baru berlaku setelah deployment baru.
   - Saat penuh, pengguna mendapat pesan "beta penuh".
   - Akun yang dijeda tidak aktif kembali dengan sendirinya.
 - **Admin:**
-  - Admin harus memenuhi dua syarat sekaligus: UUID-nya ada di `MENTOR_BETA_ADMIN_IDS` dan barisnya ada di `mentor_beta_admins` (ditambahkan pemilik lewat SQL).
+  - Admin harus memenuhi dua syarat sekaligus: UUID-nya ada di `MENTOR_BETA_ADMIN_IDS` dan barisnya ada di `mentor_beta_admins` (ditambahkan pemilik lewat SQL; skrip pemilik: `docs/sql/grant-owner-admin.sql`). Tabel ini tertutup untuk semua role API.
   - Halaman `/admin` dipakai untuk menambah akun terverifikasi, menjeda atau mengaktifkan lagi, dan melihat status consent serta permintaan penghapusan.
 - **Ketentuan:**
   - Versi saat ini `beta-2` (`BETA_TERMS_VERSION` di `src/mentor/contracts/pilot.ts` sama dengan `mentor_ai_scopes.beta_terms_version`).
   - Consent versi lama tidak berlaku. Pengguna harus menyetujui ulang sebelum panggilan AI berikutnya. Riwayat consent tersimpan per versi.
   - Bila nilai di kode dan di database berbeda, AI ditahan untuk semua akun (fail-closed).
   - Mengubah teks ketentuan memerlukan migration baru yang menaikkan versi (default kolom dan baris `BETA`) bersamaan dengan konstanta di kode.
+- **Internal vs eksternal:**
+  - Akun internal (`MENTOR_MARKET_ACCOUNT_IDS`, saat ini pemilik dan supervisor): tutor, gambar, berita, data market (harga, skenario edukatif, aset aktif) dan chart historis.
+  - Akun eksternal (signup publik): tutor, konsep, analisis gambar dan berita sesuai kuota; **tanpa** data market dan chart historis. Membuka market untuk eksternal menunggu lisensi data kantor (keputusan pemilik).
 - **Market:**
   - Hanya untuk akun di `MENTOR_MARKET_ACCOUNT_IDS`. Akun lain mendapat penjelasan di UI, dan API market menolak dengan 422 `FEATURE_UNAVAILABLE`.
   - Signup tidak memberi hak data market.
@@ -158,6 +185,14 @@ Migration diterapkan sebelum alias dan harus kompatibel ke depan. Catat deployme
 
 Rollback:
 - Jalankan `vercel alias set <deployment-sebelumnya> ai-trading-mentor-production.vercel.app`. Deployment saat ini dan targetnya tercatat di `docs/STATUS.md` (entri paling atas).
+- Target rollback dan ketergantungannya:
+
+  | Target | Source | Syarat sebelum alias |
+  |---|---|---|
+  | `dpl_BxbNChDSivdFJYpnrPrcv6fPm7Vv` | `a9bf856` | **Kembalikan dulu template email** konfirmasi dan reset ke `{{ .ConfirmationURL }}` (Dashboard → Authentication → Emails). Kode ini tidak membaca `token_hash`, jadi tautan template sekarang akan gagal. Akibatnya tautan kembali hanya berfungsi di browser yang meminta email. |
+  | `dpl_7p9es6dM1zHgtwTQKgDqgxXwRuKt` | `d14bdba` | Syarat di atas, plus catatan consent berversi di bawah. |
+
+- Maju lagi ke `a6dccf2` atau lebih baru: deploy dulu, baru pasang template `token_hash` (kode baru menerima kedua bentuk tautan).
 - Migration bersifat aditif. Setelah rollback kode, matikan sakelar fitur baru bila perlu:
   ```sql
   update mentor_ai_scopes set beta_self_enroll = false where prefix = 'BETA';
@@ -165,17 +200,25 @@ Rollback:
   dan setel `MENTOR_SIGNUP_OPEN` kosong, lalu deploy ulang.
 - Catatan untuk rollback ke deployment sebelum `20261209000001`: kode lama memanggil `mentor_beta_consent(uuid)` dengan satu argumen, padahal fungsi itu sudah diganti. Consent baru akan gagal sampai fungsi lama dibuat kembali. Akun yang sudah memberi consent tidak terdampak.
 
-## 9. Checklist penerimaan IT
+## 9. Pengujian penerimaan
+
+Sudah lulus (bukti di `docs/STATUS.md`):
+- Unit + SQL 1191 dan UI browser 6 suite; e2e auth 15/15 termasuk signup dan reset lintas browser (dua browser context), tautan salah/kedaluwarsa/terpakai, redirect same-origin; build, cek trace dan audit secret bundle bersih (30 Des).
+- Production: consent ulang `beta-2` pemilik (9 Des); signup nyata akun eksternal uji sampai slot, consent, tutor dan penolakan market UI/API (10 Des); reset password nyata lintas perangkat (30 Des).
+- Belum diuji di Production: verifikasi signup lintas browser (butuh akun baru; uji saat migrasi SMTP, §5 langkah 2).
+
+Checklist IT:
 
 - [ ] SMTP sementara (Gmail pemilik) diganti SMTP perusahaan, nama pengirim "Luna AI", SPF/DKIM/DMARC lulus, dan `rate_limit_email_sent` disetel.
 - [ ] Satu email verifikasi dan satu email reset password lewat SMTP perusahaan berhasil sampai login (§5, langkah 2).
 - [ ] Kredensial SMTP pribadi tidak ada lagi di konfigurasi Supabase, dan pemilik sudah mencabut App Password Gmail khusus aplikasi ini. **Handover SMTP selesai hanya setelah ketiga butir SMTP ini dicentang.**
 - [x] Template email "Luna AI" terpasang (konfirmasi dan reset password), 30 Des 2026.
-- [ ] `MENTOR_CONTACT_EMAIL` diisi alamat resmi, lalu dideploy ulang.
+- [ ] `MENTOR_CONTACT_EMAIL` diisi alamat resmi, lalu dideploy ulang. (pending)
+- [ ] Pemilik menjalankan `docs/sql/grant-owner-admin.sql` dan `/admin/beta` terbuka untuk akun pemilik.
 - [x] (10 Des, dengan SMTP sementara; lihat STATUS) Signup nyata memakai alamat di luar tim Supabase: email diterima, verifikasi berhasil, password dibuat, slot beta diambil, consent `beta-2` diberikan, pertanyaan tutor dijawab, dan market ditolak di UI maupun API (422 `FEATURE_UNAVAILABLE`, "Data market belum tersedia untuk akun ini.").
 - [ ] Beta penuh: akun ke-8 mendapat pesan penuh tanpa slot. Akun yang dijeda tidak aktif kembali.
 - [ ] Permintaan penghapusan muncul di `/admin`, diproses lewat Dashboard, dan data akun hilang.
-- [ ] Owner dan supervisor menyetujui ulang ketentuan `beta-2` (owner sudah, 9 Des).
+- [ ] Supervisor menyetujui ulang ketentuan `beta-2` (pemilik sudah, 9 Des; supervisor **belum**).
 - [x] Tautan email berfungsi lintas browser/perangkat (30 Des 2026): e2e dua browser context untuk signup dan reset; uji nyata reset Production (diminta di browser pane, dibuka pemilik di perangkat lain, login dengan password baru). Verifikasi signup lintas browser di Production belum diuji (butuh akun baru); IT dapat mengujinya saat uji SMTP perusahaan (§5 langkah 2).
 - [ ] Backup harian terlihat di Dashboard. Keputusan PITR dicatat.
 - [ ] Akses Vercel, Supabase, OpenAI, Brave dan Twelve Data dipindahkan ke akun perusahaan atau ditambahkan anggota IT. Rotasi key dilakukan setelah serah terima.

@@ -34,7 +34,7 @@ export default function LoginForm({ notice }: { notice: string | null }) {
           <input name="password" type="password" autoComplete="current-password" required />
         </label>
         {error && <p role="alert" className="error">{error}</p>}
-        {notice && <p role="status" className="notice">{notice}</p>}
+        {notice && <p role="status" className="notice">{notice} <a href="/signup/resend">Kirim ulang verifikasi</a> · <a href="/forgot">Atur ulang password</a></p>}
         <button className="primary" disabled={busy}>{busy ? "Masuk…" : "Masuk"}</button>
         <p className="muted"><a href="/forgot">Lupa password?</a> · <a href="/signup">Daftar</a></p>
       </form>

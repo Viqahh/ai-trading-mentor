@@ -94,7 +94,13 @@ Perubahan env baru berlaku setelah deployment baru.
   - Data yang dibutuhkan dari IT: host, port (587 STARTTLS atau 465), username, password atau app password, alamat pengirim (misalnya `no-reply@<domain kantor>`), dan nama pengirim "Luna AI".
   - Domain pengirim perlu SPF, DKIM dan DMARC agar email tidak masuk spam.
   - Isi di Dashboard → Authentication → SMTP Settings. Setelah itu naikkan `rate_limit_email_sent` sesuai kebutuhan kantor; perkiraan awal 30 email per jam sudah cukup untuk beta 7 akun.
-  - Jangan menyimpan password SMTP di repo.
+  - Password SMTP tidak boleh disalin ke repo, dokumen, tiket, atau chat; hanya diisi langsung di Dashboard.
+- **Wajib, urutan penggantian SMTP** (SMTP Gmail pribadi pemilik hanya sementara untuk beta):
+  1. IT mengisi SMTP perusahaan di Dashboard → Authentication → SMTP Settings (menggantikan kredensial Gmail pemilik di field yang sama).
+  2. IT menguji **satu email verifikasi** (signup alamat uji baru) dan **satu email reset password** (Lupa password), masing-masing diterima dari alamat pengirim perusahaan, dan tautannya berhasil dibuka sampai password tersimpan dan login.
+  3. Setelah kedua uji berhasil, pastikan tidak ada lagi kredensial SMTP pribadi di konfigurasi Supabase (host, user dan password Gmail pemilik sudah tergantikan seluruhnya).
+  4. Pemilik mencabut App Password Gmail yang khusus dipakai aplikasi ini (Akun Google → Keamanan → App passwords).
+  5. Catat tanggal dan hasil uji di `docs/STATUS.md`. Handover SMTP baru boleh ditandai selesai setelah langkah 1–4 terverifikasi.
 
 ## 6. Batas akses
 
@@ -161,6 +167,8 @@ Rollback:
 ## 9. Checklist penerimaan IT
 
 - [ ] SMTP sementara (Gmail pemilik) diganti SMTP perusahaan, nama pengirim "Luna AI", SPF/DKIM/DMARC lulus, dan `rate_limit_email_sent` disetel.
+- [ ] Satu email verifikasi dan satu email reset password lewat SMTP perusahaan berhasil sampai login (§5, langkah 2).
+- [ ] Kredensial SMTP pribadi tidak ada lagi di konfigurasi Supabase, dan pemilik sudah mencabut App Password Gmail khusus aplikasi ini. **Handover SMTP selesai hanya setelah ketiga butir SMTP ini dicentang.**
 - [ ] Template email "Luna AI" terpasang (konfirmasi dan reset password).
 - [ ] `MENTOR_CONTACT_EMAIL` diisi alamat resmi, lalu dideploy ulang.
 - [x] (10 Des, dengan SMTP sementara; lihat STATUS) Signup nyata memakai alamat di luar tim Supabase: email diterima, verifikasi berhasil, password dibuat, slot beta diambil, consent `beta-2` diberikan, pertanyaan tutor dijawab, dan market ditolak di UI maupun API (422 `FEATURE_UNAVAILABLE`, "Data market belum tersedia untuk akun ini.").

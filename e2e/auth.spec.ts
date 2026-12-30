@@ -16,13 +16,13 @@ const GENERIC = /Jika email ini dapat dipakai, kami sudah mengirim tautan/;
 async function mails(to: string): Promise<{ ID: string }[]> {
   return (await (await fetch(`${MAIL}/search?query=${encodeURIComponent(`to:"${to}"`)}`)).json()).messages ?? [];
 }
-/** Newest link to Supabase's verify endpoint sent to this address (waits for delivery). */
+/** Newest e-mail link sent to this address (waits for delivery): the app callback with token_hash (D-103 templates). */
 async function link(to: string, count = 1): Promise<string> {
   for (let i = 0; i < 40; i++) {
     const list = await mails(to);
     if (list.length >= count) {
       const m = await (await fetch(`${MAIL}/message/${list[0].ID}`)).json();
-      return (m.Text as string).match(/https?:\/\/\S+\/verify\?\S+/)![0];
+      return (m.HTML as string).match(/href="(https?:\/\/[^"]+\/auth\/callback\?[^"]+)"/)![1].replaceAll("&amp;", "&");
     }
     await new Promise((r) => setTimeout(r, 250));
   }
@@ -132,8 +132,60 @@ test("links: a used verification link and a tampered one end on login with one n
   await page.goto(url); // reused
   await expect(page).toHaveURL(/\/login\?notice=link(#.*)?$/);
   await expect(page.getByRole("status")).toContainText("Tautan tidak valid, kedaluwarsa atau sudah dipakai");
-  await page.goto(url.replace(/token=[^&]+/, "token=pkce_0000000000000000000000000000000000000000000000000000")); // tampered
+  await page.goto(url.replace(/token_hash=[^&]+/, "token_hash=pkce_0000000000000000000000000000000000000000000000000000")); // tampered
   await expect(page).toHaveURL(/\/login\?notice=link(#.*)?$/);
+  // the notice says how to get a new link
+  await expect(page.getByRole("status").getByRole("link", { name: "Kirim ulang verifikasi" })).toHaveAttribute("href", "/signup/resend");
+  await expect(page.getByRole("status").getByRole("link", { name: "Atur ulang password" })).toHaveAttribute("href", "/forgot");
+});
+
+// ---------------------------------------------------------------- D-103: links work in another browser (token_hash)
+test("cross-browser signup: requested in browser A, link opened in browser B → create password → signed in; login in browser C", async ({ browser, page }) => {
+  const email = address();
+  await submitEmail(page, "/signup", email, /Kirim tautan verifikasi/); // browser A (holds the PKCE verifier cookie)
+  const url = await link(email);
+  expect(url).not.toMatch(/[?&]code=/);
+  const b = await browser.newContext(), pb = await b.newPage(); // browser B: no cookies from A
+  await pb.goto(url);
+  await expect(pb).toHaveURL(/\/auth\/password\?new=1$/);
+  await setPassword(pb, "cross1234x");
+  await expect(pb).toHaveURL(/127\.0\.0\.1:3100\/$/);
+  await b.close();
+  const c = await browser.newContext(), pc = await c.newPage();
+  await login(pc, email, "cross1234x");
+  await expect(pc).toHaveURL(/127\.0\.0\.1:3100\/$/);
+  await c.close();
+});
+
+test("cross-browser reset: requested in browser A, link opened in browser B → new password → login with it; old refused", async ({ browser, page }) => {
+  const email = address();
+  await admin.auth.admin.createUser({ email, password: "start1234x", email_confirm: true });
+  await submitEmail(page, "/forgot", email, /Kirim tautan/); // browser A
+  const b = await browser.newContext(), pb = await b.newPage();
+  await pb.goto(await link(email)); // browser B
+  await expect(pb.getByRole("heading", { name: "Password baru" })).toBeVisible();
+  await setPassword(pb, "fresh5678y");
+  await expect(pb).toHaveURL(/127\.0\.0\.1:3100\/$/);
+  await b.close();
+  const c = await browser.newContext(), pc = await c.newPage();
+  await login(pc, email, "start1234x");
+  await expect(pc.locator("p.error")).toHaveText("Email atau password salah.");
+  await login(pc, email, "fresh5678y");
+  await expect(pc).toHaveURL(/127\.0\.0\.1:3100\/$/);
+  await c.close();
+});
+
+test("a genuine token with a type the callback does not accept (magiclink) is refused and stays unused", async ({ browser, page }) => {
+  const email = address();
+  await admin.auth.admin.createUser({ email, password: "start1234x", email_confirm: true });
+  await submitEmail(page, "/forgot", email, /Kirim tautan/);
+  const url = await link(email);
+  await page.goto(url.replace("type=recovery", "type=magiclink"));
+  await expect(page).toHaveURL(/\/login\?notice=link(#.*)?$/);
+  const b = await browser.newContext(), pb = await b.newPage();
+  await pb.goto(url); // the real link still works once
+  await expect(pb.getByRole("heading", { name: "Password baru" })).toBeVisible();
+  await b.close();
 });
 
 test("an expired reset link (sent over an hour ago; otp_expiry 3600 s) ends on login with the neutral notice", async ({ browser, page }) => {
@@ -212,11 +264,9 @@ for (const [name, next] of [["tab", "/\t/evil.example/x"], ["tab + backslash", "
     const p2 = await ctx.newPage();
     await submitEmail(p2, "/forgot", email, /Kirim tautan/);
     const u = new URL(await link(email));
-    const to = new URL(u.searchParams.get("redirect_to")!);
-    to.searchParams.set("next", next); // an attacker-chosen next on a genuine link
-    u.searchParams.set("redirect_to", to.href);
+    u.searchParams.set("next", next); // an attacker-chosen next on a genuine link
     await p2.goto(u.href);
-    await expect(p2).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/(#.*)?$/); // code exchanged (session), redirected home
+    await expect(p2).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/(#.*)?$/); // token verified (session), redirected home
     expect((await p2.request.get("/api/mentor/preferences")).status()).toBe(200);
     await ctx.close();
   });

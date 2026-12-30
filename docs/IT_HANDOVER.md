@@ -2,7 +2,7 @@
 
 Status per 9 Desember 2026. Dokumen ini tidak memuat secret. Nama repo, tabel dan identifier internal masih memakai nama lama (`ai-trading-mentor`, `mentor_*`). Itu disengaja.
 
-> **Belum final.** Uji signup nyata lulus 10 Des dengan satu cacat terbuka: tautan email hanya berfungsi di browser yang memintanya (§9). Untuk beta, email verifikasi memakai SMTP sementara (lihat §5); penggantian ke SMTP perusahaan adalah langkah migrasi IT.
+> **Kode dan konfigurasi aplikasi siap diserahkan (30 Des 2026).** Tautan email kini berfungsi lintas browser/perangkat dan template Luna AI terpasang. **Belum selesai:** penggantian SMTP sementara (Gmail pribadi pemilik) ke SMTP perusahaan beserta pencabutan kredensial pribadi (§5, §9), dan butir checklist IT lain di §9.
 
 ## 1. Komponen
 
@@ -80,13 +80,14 @@ Perubahan env baru berlaku setelah deployment baru.
   - Server membuat user dengan `email_confirm: false`, lalu Supabase mengirim email verifikasi.
   - Pengguna mengklik tautan, membuat password, lalu login.
   - Saat login, akun otomatis mengambil slot beta bila masih ada (maksimal 7 aktif). Setelah itu pengguna menyetujui ketentuan; baru kemudian AI dapat dipakai.
-- Template email (perlu tindakan IT):
+- Template email Luna AI **terpasang di Production** (30 Des 2026, lewat Management API, hanya field subjek/isi; SMTP tidak diubah). Sumber:
   - Isinya ada di `supabase/templates/confirmation.html` (subjek "Verifikasi email Luna AI") dan `recovery.html` (subjek "Atur ulang password Luna AI").
   - Tempel di Dashboard → Authentication → Emails, atau atur lewat Management API (`mailer_subjects_confirmation`, `mailer_templates_confirmation_content`, `mailer_subjects_recovery`, `mailer_templates_recovery_content`).
 - SMTP yang terpasang sekarang (diperiksa 9 Desember 2026 lewat Management API, tanpa membaca password):
   - SMTP kustom aktif: Gmail pribadi pemilik, port 465, nama pengirim "AI Trading Mentor", `rate_limit_email_sent` 30/jam, `mailer_otp_exp` 3600 detik.
   - Dipakai sementara untuk UAT beta. Alamat itu **bukan** kontak publik.
-  - Template konfirmasi dan reset masih default Supabase (bahasa Inggris) sampai template Luna AI dipasang.
+  - Tautan di template: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email|recovery` ke `/auth/callback` (sudah di allow list). Server memverifikasi dengan `verifyOtp`, jadi tautan bisa dibuka di browser/perangkat mana pun; Supabase tetap memeriksa token, masa berlaku dan pemakaian sekali. Bila template diganti (misalnya saat ganti SMTP), **jangan kembali ke `{{ .ConfirmationURL }}`**: tautan itu hanya berfungsi di browser yang meminta email.
+  - Bila domain berubah, tambahkan `https://<domain baru>/auth/callback**` ke Redirect allow list sebelum mengganti Site URL; tanpa itu tautan email rusak.
 - Penggantian ke SMTP perusahaan (tindakan IT saat handoff):
   - Ganti host, port, username, password, alamat pengirim dan nama pengirim ("Luna AI").
   - Tanpa SMTP kustom, layanan email bawaan Supabase hanya mengirim ke anggota tim organisasi Supabase. Alamat lain gagal dengan kode `email_address_not_authorized`, dan jumlah email per jam juga dibatasi.
@@ -169,13 +170,13 @@ Rollback:
 - [ ] SMTP sementara (Gmail pemilik) diganti SMTP perusahaan, nama pengirim "Luna AI", SPF/DKIM/DMARC lulus, dan `rate_limit_email_sent` disetel.
 - [ ] Satu email verifikasi dan satu email reset password lewat SMTP perusahaan berhasil sampai login (§5, langkah 2).
 - [ ] Kredensial SMTP pribadi tidak ada lagi di konfigurasi Supabase, dan pemilik sudah mencabut App Password Gmail khusus aplikasi ini. **Handover SMTP selesai hanya setelah ketiga butir SMTP ini dicentang.**
-- [ ] Template email "Luna AI" terpasang (konfirmasi dan reset password).
+- [x] Template email "Luna AI" terpasang (konfirmasi dan reset password), 30 Des 2026.
 - [ ] `MENTOR_CONTACT_EMAIL` diisi alamat resmi, lalu dideploy ulang.
 - [x] (10 Des, dengan SMTP sementara; lihat STATUS) Signup nyata memakai alamat di luar tim Supabase: email diterima, verifikasi berhasil, password dibuat, slot beta diambil, consent `beta-2` diberikan, pertanyaan tutor dijawab, dan market ditolak di UI maupun API (422 `FEATURE_UNAVAILABLE`, "Data market belum tersedia untuk akun ini.").
 - [ ] Beta penuh: akun ke-8 mendapat pesan penuh tanpa slot. Akun yang dijeda tidak aktif kembali.
 - [ ] Permintaan penghapusan muncul di `/admin`, diproses lewat Dashboard, dan data akun hilang.
 - [ ] Owner dan supervisor menyetujui ulang ketentuan `beta-2` (owner sudah, 9 Des).
-- [ ] Tautan email berfungsi lintas perangkat (daftar di laptop, buka email di ponsel). Saat ini **gagal**: alur PKCE butuh browser yang sama.
+- [x] Tautan email berfungsi lintas browser/perangkat (30 Des 2026): e2e dua browser context untuk signup dan reset; uji nyata reset Production (diminta di browser pane, dibuka pemilik di perangkat lain, login dengan password baru). Verifikasi signup lintas browser di Production belum diuji (butuh akun baru); IT dapat mengujinya saat uji SMTP perusahaan (§5 langkah 2).
 - [ ] Backup harian terlihat di Dashboard. Keputusan PITR dicatat.
 - [ ] Akses Vercel, Supabase, OpenAI, Brave dan Twelve Data dipindahkan ke akun perusahaan atau ditambahkan anggota IT. Rotasi key dilakukan setelah serah terima.
 - [ ] DeepSeek tetap OFF (`MENTOR_TEXT_PROVIDER` kosong).

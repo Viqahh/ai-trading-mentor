@@ -11,7 +11,7 @@ Status per 30 Desember 2026. Dokumen ini tidak memuat secret. Nama repo, tabel d
 | Repository | https://github.com/Viqahh/ai-trading-mentor |
 | **Branch yang dipakai IT** | `codex/market-scenarios` — https://github.com/Viqahh/ai-trading-mentor/tree/codex/market-scenarios |
 | Kode yang berjalan di Production | `a6dccf29aca6650959494682ba3dabfd84dff614`. Commit sesudahnya di branch ini hanya dokumen dan skrip SQL admin. SHA final branch: `git log -1 origin/codex/market-scenarios` (dicantumkan di pesan serah terima) |
-| Branch default repo | `feat/ta1-text-mentor` — **tertinggal 163 commit**, tidak memuat Luna AI. Jangan dipakai untuk deploy |
+| Branch default repo | `feat/ta1-text-mentor` — **tertinggal lebih dari 160 commit dan tidak punya commit yang belum ada di branch ini** (`git rev-list --left-right --count origin/feat/ta1-text-mentor...origin/codex/market-scenarios` → `0 …`); tidak memuat Luna AI. Jangan dipakai untuk deploy |
 | Deployment aktif | `dpl_2j2FGwdYMjYc1gxefzoJRNxs4EsL` (source `a6dccf2`) di `https://ai-trading-mentor-production.vercel.app` |
 | Migration terakhir di Production | `20261209000001_beta_terms_and_requests` (tercatat di `schema_migrations`) |
 | Dokumen ini | `docs/IT_HANDOVER.md`; riwayat rilis di `docs/STATUS.md`, keputusan di `docs/DECISIONS.md` |
